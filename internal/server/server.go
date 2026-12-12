@@ -1,0 +1,109 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net/http"
+	"strings"
+
+	"miko/internal/api"
+	"miko/internal/session"
+	"miko/internal/store"
+)
+
+type Server struct {
+	sessions      *session.Service
+	hub           *Hub
+	userInterface fs.FS
+}
+
+func New(sessions *session.Service, hub *Hub, userInterface fs.FS) http.Handler {
+	server := &Server{sessions: sessions, hub: hub, userInterface: userInterface}
+	routes := http.NewServeMux()
+	routes.HandleFunc("GET /api/sessions", server.listSessions)
+	routes.HandleFunc("POST /api/sessions", server.createSession)
+	routes.HandleFunc("GET /api/sessions/{id}/messages", server.listMessages)
+	routes.HandleFunc("POST /api/sessions/{id}/messages", server.sendMessage)
+	routes.HandleFunc("GET /ws", hub.ServeWebSocket)
+	routes.HandleFunc("GET /", server.serveInterface)
+	return routes
+}
+
+func (server *Server) listSessions(writer http.ResponseWriter, request *http.Request) {
+	sessions, err := server.sessions.Sessions(request.Context())
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, sessions)
+}
+
+func (server *Server) createSession(writer http.ResponseWriter, request *http.Request) {
+	created, err := server.sessions.CreateScratchSession(request.Context())
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, created)
+}
+
+func (server *Server) listMessages(writer http.ResponseWriter, request *http.Request) {
+	messages, err := server.sessions.Messages(request.Context(), request.PathValue("id"))
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, messages)
+}
+
+func (server *Server) sendMessage(writer http.ResponseWriter, request *http.Request) {
+	var body api.SendMessageRequest
+	if err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 1<<20)).Decode(&body); err != nil {
+		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: "invalid request body"})
+		return
+	}
+	message, err := server.sessions.SendMessage(request.Context(), request.PathValue("id"), body.Text)
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	writeJSON(writer, http.StatusAccepted, message)
+}
+
+func (server *Server) serveInterface(writer http.ResponseWriter, request *http.Request) {
+	path := strings.TrimPrefix(request.URL.Path, "/")
+	if path != "" && fileExists(server.userInterface, path) {
+		http.ServeFileFS(writer, request, server.userInterface, path)
+		return
+	}
+	if !fileExists(server.userInterface, "index.html") {
+		http.Error(writer, "The web interface is not built. Run `make build`, or use `make dev`.", http.StatusNotFound)
+		return
+	}
+	http.ServeFileFS(writer, request, server.userInterface, "index.html")
+}
+
+func fileExists(files fs.FS, path string) bool {
+	info, err := fs.Stat(files, path)
+	return err == nil && !info.IsDir()
+}
+
+func writeJSON(writer http.ResponseWriter, status int, body any) {
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(status)
+	json.NewEncoder(writer).Encode(body)
+}
+
+func writeError(writer http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeJSON(writer, http.StatusNotFound, api.ErrorResponse{Error: "session not found"})
+	case errors.Is(err, session.ErrTurnRunning):
+		writeJSON(writer, http.StatusConflict, api.ErrorResponse{Error: err.Error()})
+	case errors.Is(err, session.ErrEmptyText):
+		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: err.Error()})
+	default:
+		writeJSON(writer, http.StatusInternalServerError, api.ErrorResponse{Error: err.Error()})
+	}
+}

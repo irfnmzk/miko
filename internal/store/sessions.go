@@ -1,0 +1,105 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+)
+
+type Session struct {
+	ID               string
+	Title            string
+	Location         string
+	Cwd              string
+	HarnessSessionID string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+const sessionColumns = `id, title, location, cwd, harness_session_id, created_at, updated_at`
+
+func (store *Store) CreateSession(ctx context.Context, session Session) error {
+	_, err := store.database.ExecContext(ctx,
+		`INSERT INTO sessions (`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		session.ID, session.Title, session.Location, session.Cwd, session.HarnessSessionID,
+		formatTime(session.CreatedAt), formatTime(session.UpdatedAt),
+	)
+	if err != nil {
+		return fmt.Errorf("create session: %w", err)
+	}
+	return nil
+}
+
+func (store *Store) Session(ctx context.Context, id string) (Session, error) {
+	row := store.database.QueryRowContext(ctx, `SELECT `+sessionColumns+` FROM sessions WHERE id = ?`, id)
+	session, err := scanSession(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Session{}, ErrNotFound
+	}
+	if err != nil {
+		return Session{}, fmt.Errorf("read session %s: %w", id, err)
+	}
+	return session, nil
+}
+
+func (store *Store) Sessions(ctx context.Context) ([]Session, error) {
+	rows, err := store.database.QueryContext(ctx, `SELECT `+sessionColumns+` FROM sessions ORDER BY updated_at DESC`)
+	if err != nil {
+		return nil, fmt.Errorf("list sessions: %w", err)
+	}
+	defer rows.Close()
+	sessions := []Session{}
+	for rows.Next() {
+		session, err := scanSession(rows)
+		if err != nil {
+			return nil, fmt.Errorf("read session row: %w", err)
+		}
+		sessions = append(sessions, session)
+	}
+	return sessions, rows.Err()
+}
+
+func (store *Store) SetSessionTitle(ctx context.Context, id string, title string) error {
+	return store.updateSession(ctx, `UPDATE sessions SET title = ? WHERE id = ?`, title, id)
+}
+
+func (store *Store) SetHarnessSessionID(ctx context.Context, id string, harnessSessionID string) error {
+	return store.updateSession(ctx, `UPDATE sessions SET harness_session_id = ? WHERE id = ?`, harnessSessionID, id)
+}
+
+func (store *Store) TouchSession(ctx context.Context, id string, moment time.Time) error {
+	return store.updateSession(ctx, `UPDATE sessions SET updated_at = ? WHERE id = ?`, formatTime(moment), id)
+}
+
+func (store *Store) updateSession(ctx context.Context, statement string, value any, id string) error {
+	result, err := store.database.ExecContext(ctx, statement, value, id)
+	if err != nil {
+		return fmt.Errorf("update session %s: %w", id, err)
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("update session %s: %w", id, err)
+	}
+	if changed == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+type rowScanner interface {
+	Scan(destinations ...any) error
+}
+
+func scanSession(row rowScanner) (Session, error) {
+	var session Session
+	var createdAt, updatedAt string
+	err := row.Scan(&session.ID, &session.Title, &session.Location, &session.Cwd, &session.HarnessSessionID, &createdAt, &updatedAt)
+	if err != nil {
+		return Session{}, err
+	}
+	session.CreatedAt = parseTime(createdAt)
+	session.UpdatedAt = parseTime(updatedAt)
+	return session, nil
+}

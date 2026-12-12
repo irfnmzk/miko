@@ -1,0 +1,45 @@
+import type { Message } from "~/api/types";
+import { EmptyTimeline } from "~/features/chat/empty-timeline";
+import { TimelineRowContent } from "~/features/chat/timeline-row-content";
+import { TimelineRowFrame } from "~/features/chat/timeline-row-frame";
+import { buildTimelineRows, timelineRowSpacing } from "~/features/chat/timeline-rows";
+import { useFollowEnd } from "~/features/chat/use-follow-end";
+
+interface MessagesTimelineProps {
+  sessionId: string;
+  messages: Message[];
+  streamingText: string;
+  running: boolean;
+  error: string | null;
+  bottomInset: number;
+}
+
+export function MessagesTimeline({
+  sessionId,
+  messages,
+  streamingText,
+  running,
+  error,
+  bottomInset,
+}: MessagesTimelineProps) {
+  const { scrollRef, handleScroll } = useFollowEnd(sessionId);
+  const rows = buildTimelineRows({ messages, streamingText, running, error });
+
+  if (rows.length === 0) return <EmptyTimeline bottomInset={bottomInset} />;
+
+  return (
+    <div
+      ref={scrollRef}
+      onScroll={handleScroll}
+      className="messages-timeline-scroll topbar-scroll-fade min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain [overflow-anchor:none]"
+      style={{ paddingBottom: bottomInset }}
+    >
+      <div className="h-[var(--workspace-titlebar-scroll-fade-height)]" />
+      {rows.map((row) => (
+        <TimelineRowFrame key={row.id} spacingClassName={timelineRowSpacing(row)}>
+          <TimelineRowContent row={row} />
+        </TimelineRowFrame>
+      ))}
+    </div>
+  );
+}

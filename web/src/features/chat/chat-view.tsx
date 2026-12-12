@@ -1,0 +1,78 @@
+import type { CSSProperties } from "react";
+
+import { SidebarInset } from "~/components/ui/sidebar-inset";
+import { ChatComposer } from "~/features/chat/chat-composer";
+import { ChatHeader } from "~/features/chat/chat-header";
+import { MessagesTimeline } from "~/features/chat/messages-timeline";
+import { useElementHeight } from "~/features/chat/use-element-height";
+import { useSessionChat } from "~/features/chat/use-session-chat";
+import { sessionDisplayTitle } from "~/features/sidebar/session-title";
+import { collapsedSidebarTitlebarInsetClassName } from "~/lib/workspace-titlebar";
+import { cn } from "~/lib/utils";
+
+const chatColumnStyle: CSSProperties = {
+  "--chat-header-height": "var(--workspace-topbar-height)",
+};
+
+export function ChatView({ sessionId }: { sessionId: string }) {
+  const chat = useSessionChat(sessionId);
+  const composerOverlay = useElementHeight();
+  const running = chat.session?.running ?? false;
+  const title = chat.session ? sessionDisplayTitle(chat.session) : "New session";
+
+  return (
+    <SidebarInset className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
+      <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background">
+        <div
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden"
+          data-chat-column
+          style={chatColumnStyle}
+        >
+          <header
+            data-chat-header
+            className={cn(
+              "relative flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center bg-background pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
+              collapsedSidebarTitlebarInsetClassName,
+            )}
+          >
+            <ChatHeader title={title} />
+          </header>
+          <div className="relative flex min-h-0 min-w-0 flex-1" data-chat-canvas>
+            <div className="relative flex min-h-0 flex-1 flex-col bg-background">
+              {chat.messagesLoaded ? (
+                <MessagesTimeline
+                  sessionId={sessionId}
+                  messages={chat.messages}
+                  streamingText={chat.streamingText}
+                  running={running}
+                  error={chat.error}
+                  bottomInset={composerOverlay.height}
+                />
+              ) : null}
+            </div>
+            <div
+              ref={composerOverlay.measureRef}
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
+              data-chat-composer-overlay="true"
+            >
+              <div className="chat-composer-lane w-full">
+                <div
+                  className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
+                  data-chat-composer-stack="true"
+                >
+                  <div className="relative z-10">
+                    <ChatComposer key={sessionId} sessionId={sessionId} running={running} />
+                    <div
+                      aria-hidden
+                      className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </SidebarInset>
+  );
+}

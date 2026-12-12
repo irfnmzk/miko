@@ -1,0 +1,8 @@
+/bin/
+/.dev/
+/web/node_modules/
+/web/dist/*
+!/web/dist/.gitkeep
+*.log
+.DS_Store
+/web/.tanstack/
