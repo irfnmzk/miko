@@ -1,0 +1,20 @@
+# Decisions
+
+One line per decision: date, what, why. Newest first. When a decision changes, rewrite its line.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-13 | Lint: `react/react-in-jsx-scope` off; dev dependencies `@oxlint/plugins` (comment rule) and `@types/node` (Vite config) | The rule is wrong for the `react-jsx` runtime; the plugin and types are needed for `vp check` |
+| 2026-12-13 | Dependencies: Go `modernc.org/sqlite`, `github.com/coder/websocket`; Go tools `staticcheck`, `tygo` (pinned with `go get -tool`); web `react`, `@base-ui/react`, `@tanstack/react-router`, `zustand`, `class-variance-authority`, `tailwind-merge`, `lucide-react`, `@fontsource-variable/inter`, `tailwindcss`, `vite-plus` | Same stack as T3 Code; approved for slice 1 |
+| 2026-12-13 | miko keeps its own transcript in SQLite and resumes the agent's session with ACP `session/load` | History works without the agent running and the same for every harness |
+| 2026-12-13 | UI is ported from T3 Code (theme tokens, `components/ui`, chat markup); no new visual design without approval | No design iteration; internal use, MIT code, no T3 branding |
+| 2026-12-12 | Comments are banned in all code; only compiler directives stay | Readable names and small functions carry the meaning; comments drift |
+| 2026-12-12 | `make` for tasks | Already on every Linux and macOS host; no extra tool |
+| 2026-12-12 | No OpenSpec; plans live in issues and miko sessions | Fewer artifacts to keep in sync |
+| 2026-12-12 | No AI watermark on commits, pull requests or tags | Developer preference |
+| 2026-12-12 | Web UI uses the T3 Code stack (React, Vite+, Tailwind 4, Base UI, TanStack, Zustand, `@pierre/diffs`) | Reuse T3 Code components and patterns; agents write React well |
+| 2026-12-12 | Build miko in Go from scratch instead of forking T3 Code | T3 needs Node and Electron at runtime and is shaped for coding threads, not bots |
+| 2026-12-12 | Sessions are user-driven worktree threads; bots cannot reach them | The developer does not trust bots to manage sessions |
+| 2026-12-12 | Headed Chrome per bot: Xvnc display on Linux, off-screen window on Windows and macOS, no WSL | Headless Chrome is flagged as automation; Windows must work without WSL |
+| 2026-12-12 | kiro-cli over ACP is the first harness; Claude Code and Codex later | Kiro credits available; Kiro allows custom ACP clients |
+| 2026-12-12 | One Go binary owns state, no Node or Python at runtime | Lightweight; runs the same on a laptop, over SSH and in Docker |

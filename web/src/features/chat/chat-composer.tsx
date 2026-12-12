@@ -1,0 +1,55 @@
+import { ComposerHost } from "~/features/chat/composer-host";
+import { ComposerShell } from "~/features/chat/composer-shell";
+import { composerMainSurfaceClassName } from "~/features/chat/composer-surface-classes";
+import { HarnessLabel } from "~/features/chat/harness-label";
+import { SendButton } from "~/features/chat/send-button";
+import { useChatComposer } from "~/features/chat/use-chat-composer";
+
+export function ChatComposer({ sessionId, running }: { sessionId: string; running: boolean }) {
+  const composer = useChatComposer(sessionId, running);
+
+  return (
+    <ComposerShell>
+      <ComposerHost>
+        <form className="relative z-10" onSubmit={composer.handleSubmit}>
+          <div className={composerMainSurfaceClassName()} data-chat-composer-main-surface="true">
+            <div
+              className="rounded-2xl transition-[background-color] duration-200"
+              data-chat-composer-surface="true"
+            >
+              <div className="relative px-4 pb-2 pt-3.5 sm:pt-4" data-chat-composer-body="true">
+                <div className="relative grid grid-cols-[minmax(0,1fr)] font-(family-name:--font-composer,var(--font-sans)) text-(length:--font-size-prompt,var(--text-sm)) max-sm:pointer-coarse:text-(length:--font-size-prompt-touch)">
+                  <textarea
+                    autoFocus
+                    dir="auto"
+                    rows={2}
+                    aria-label="Message"
+                    placeholder="Ask anything"
+                    value={composer.text}
+                    onChange={(event) => composer.setText(event.target.value)}
+                    onKeyDown={composer.handleKeyDown}
+                    className="-m-1 block field-sizing-content max-h-52 min-h-[round(up,calc(2lh+--spacing(2)),1px)] w-[calc(100%+--spacing(2))] resize-none overflow-y-auto bg-transparent p-1 leading-relaxed whitespace-pre-wrap wrap-break-word text-foreground placeholder:text-placeholder focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div
+                className="flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2"
+                data-chat-composer-footer="true"
+              >
+                <div className="relative flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2">
+                  <div
+                    className="relative flex min-w-0 flex-1 items-center justify-end gap-0.5"
+                    data-chat-composer-footer-controls="true"
+                  >
+                    <HarnessLabel />
+                  </div>
+                  <SendButton disabled={!composer.canSend} sending={composer.sending} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </ComposerHost>
+    </ComposerShell>
+  );
+}

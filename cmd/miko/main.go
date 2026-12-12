@@ -1,0 +1,112 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"miko/internal/harness"
+	"miko/internal/harness/kiro"
+	"miko/internal/server"
+	"miko/internal/session"
+	"miko/internal/store"
+	"miko/web"
+)
+
+type configuration struct {
+	home        string
+	listen      string
+	kiroCommand string
+}
+
+func main() {
+	if err := run(readConfiguration()); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func readConfiguration() configuration {
+	var settings configuration
+	flag.StringVar(&settings.home, "home", defaultHome(), "folder where miko keeps its state")
+	flag.StringVar(&settings.listen, "listen", "127.0.0.1:7420", "address the web interface listens on")
+	flag.StringVar(&settings.kiroCommand, "kiro", "kiro-cli", "kiro-cli executable")
+	flag.Parse()
+	return settings
+}
+
+func defaultHome() string {
+	if home := os.Getenv("MIKO_HOME"); home != "" {
+		return home
+	}
+	userHome, err := os.UserHomeDir()
+	if err != nil {
+		return ".miko"
+	}
+	return filepath.Join(userHome, ".miko")
+}
+
+func run(settings configuration) error {
+	home, err := filepath.Abs(settings.home)
+	if err != nil {
+		return fmt.Errorf("resolve home: %w", err)
+	}
+	if err := os.MkdirAll(home, 0o700); err != nil {
+		return fmt.Errorf("create home: %w", err)
+	}
+	database, err := store.Open(filepath.Join(home, "miko.db"))
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	kiroLogs, err := os.OpenFile(filepath.Join(home, "kiro.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("open kiro log: %w", err)
+	}
+	defer kiroLogs.Close()
+
+	hub := server.NewHub()
+	var sessions *session.Service
+	agent := kiro.New(kiro.Options{
+		Command:   settings.kiroCommand,
+		Directory: home,
+		Logs:      kiroLogs,
+		Listener:  func(event harness.Event) { sessions.HandleHarnessEvent(event) },
+	})
+	sessions = session.NewService(session.Options{
+		Store:       database,
+		Harness:     agent,
+		Publisher:   hub,
+		ScratchRoot: filepath.Join(home, "scratch"),
+	})
+
+	httpServer := &http.Server{Addr: settings.listen, Handler: server.New(sessions, hub, web.Files())}
+	stopped := make(chan error, 1)
+	go func() { stopped <- httpServer.ListenAndServe() }()
+	log.Printf("miko is running at http://%s (home %s)", settings.listen, home)
+
+	interrupted, stopListening := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopListening()
+	select {
+	case err := <-stopped:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("serve http: %w", err)
+		}
+	case <-interrupted.Done():
+	}
+	return shutDown(httpServer, agent)
+}
+
+func shutDown(httpServer *http.Server, agent *kiro.Kiro) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	httpServer.Shutdown(ctx)
+	return agent.Close(ctx)
+}

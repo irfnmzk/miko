@@ -1,0 +1,60 @@
+package acp
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os/exec"
+	"time"
+)
+
+type Process struct {
+	command    *exec.Cmd
+	Connection *Connection
+	exited     chan struct{}
+}
+
+func StartProcess(name string, arguments []string, directory string, handler Handler, logs io.Writer) (*Process, error) {
+	command := exec.Command(name, arguments...)
+	command.Dir = directory
+	command.Stderr = logs
+	prepareProcessGroup(command)
+	input, err := command.StdinPipe()
+	if err != nil {
+		return nil, fmt.Errorf("open stdin of %s: %w", name, err)
+	}
+	output, err := command.StdoutPipe()
+	if err != nil {
+		return nil, fmt.Errorf("open stdout of %s: %w", name, err)
+	}
+	if err := command.Start(); err != nil {
+		return nil, fmt.Errorf("start %s: %w", name, err)
+	}
+	process := &Process{
+		command:    command,
+		Connection: NewConnection(input, handler),
+		exited:     make(chan struct{}),
+	}
+	go func() {
+		process.Connection.Serve(output)
+		command.Wait()
+		close(process.exited)
+	}()
+	return process, nil
+}
+
+func (process *Process) Exited() <-chan struct{} {
+	return process.exited
+}
+
+func (process *Process) Stop(ctx context.Context) {
+	interruptProcessGroup(process.command)
+	select {
+	case <-process.exited:
+		return
+	case <-time.After(3 * time.Second):
+	case <-ctx.Done():
+	}
+	killProcessGroup(process.command)
+	<-process.exited
+}

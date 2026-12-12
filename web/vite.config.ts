@@ -1,0 +1,48 @@
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite-plus";
+
+const workspaceAddress = process.env.MIKO_ADDRESS ?? "127.0.0.1:7420";
+
+export default defineConfig({
+  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
+  resolve: {
+    tsconfigPaths: true,
+  },
+  server: {
+    host: "127.0.0.1",
+    port: 5173,
+    proxy: {
+      "/api": `http://${workspaceAddress}`,
+      "/ws": { target: `ws://${workspaceAddress}`, ws: true },
+    },
+  },
+  build: {
+    outDir: "dist",
+    emptyOutDir: false,
+  },
+  fmt: {
+    ignorePatterns: ["dist", "node_modules", "src/routeTree.gen.ts", "src/api/types.ts"],
+  },
+  lint: {
+    ignorePatterns: ["dist", "node_modules", "src/routeTree.gen.ts", "src/api/types.ts"],
+    plugins: ["eslint", "oxc", "react", "unicorn", "typescript"],
+    jsPlugins: ["./lint/miko-rules.ts"],
+    categories: {
+      correctness: "error",
+      suspicious: "error",
+      perf: "error",
+    },
+    rules: {
+      "miko/no-comments": "error",
+      "typescript/no-explicit-any": "error",
+      "react/react-in-jsx-scope": "off",
+    },
+    options: {
+      reportUnusedDisableDirectives: "error",
+      typeAware: true,
+      typeCheck: true,
+    },
+  },
+});
