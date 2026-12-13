@@ -6,6 +6,7 @@ import { defineConfig } from "vite-plus";
 const workspaceAddress = process.env.MIKO_ADDRESS ?? "127.0.0.1:7420";
 
 export default defineConfig({
+  assetsInclude: ["**/*.wasm"],
   plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
   resolve: {
     tsconfigPaths: true,
@@ -14,7 +15,7 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     proxy: {
-      "/api": `http://${workspaceAddress}`,
+      "/api": { target: `http://${workspaceAddress}`, ws: true },
       "/ws": { target: `ws://${workspaceAddress}`, ws: true },
     },
   },

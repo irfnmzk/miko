@@ -4,6 +4,8 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-13 | Terminal PTY via `charmbracelet/x/xpty` (creack/pty on Unix, ConPTY on Windows) | `creack/pty` alone has no Windows support; `xpty` wraps it and adds ConPTY, maintained by Charm |
+| 2026-12-13 | Terminal rendering uses T3's vendored libghostty-vt WebAssembly build | Same terminal look as T3 without an npm dependency |
 | 2026-12-13 | Dependency: web `@pierre/trees` 1.0.0, the version T3 Code pins | Renders the files panel tree the way T3 does: lazy folders, search filtering, file icons and changed-file marks |
 | 2026-12-13 | Dependency: web `@pierre/diffs` 1.7.0-beta.4, the version T3 Code pins | Renders the diff panel the way T3 does: parsed git patches, virtualized files, syntax highlighting in workers |
 | 2026-12-13 | Agents run with full access: miko approves every permission request, no approval UI | Approving each action is too slow; the developer reviews the work log and diffs instead |

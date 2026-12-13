@@ -11,6 +11,8 @@ import {
   isSession,
   isSessionDiff,
   isSessionList,
+  isTerminal,
+  isTerminalList,
 } from "~/api/guards";
 import type {
   AddProjectRequest,
@@ -25,7 +27,9 @@ import type {
   SaveFileRequest,
   SendMessageRequest,
   Session,
+  OpenTerminalRequest,
   SessionDiff,
+  Terminal,
 } from "~/api/types";
 
 export class ApiError extends Error {
@@ -186,4 +190,25 @@ export async function saveFile(
   const body: unknown = await response.json();
   if (!isFileContent(body)) throw new ApiError(response.status, "Unexpected save response");
   return { kind: "saved", file: body };
+}
+
+function terminalPath(terminalId: string): string {
+  return `/api/terminals/${encodeURIComponent(terminalId)}`;
+}
+
+export function listTerminals(sessionId: string): Promise<Terminal[]> {
+  return requestJson(`${sessionPath(sessionId)}/terminals`, isTerminalList);
+}
+
+export function openTerminal(sessionId: string, request: OpenTerminalRequest): Promise<Terminal> {
+  return requestJson(`${sessionPath(sessionId)}/terminals`, isTerminal, jsonBody(request));
+}
+
+export async function closeTerminal(terminalId: string): Promise<void> {
+  await send(terminalPath(terminalId), { method: "DELETE" });
+}
+
+export function terminalStreamUrl(terminalId: string): string {
+  const protocol = location.protocol === "https:" ? "wss" : "ws";
+  return `${protocol}://${location.host}${terminalPath(terminalId)}/stream`;
 }

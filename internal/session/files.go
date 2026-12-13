@@ -25,7 +25,7 @@ func (conflict *FileConflictError) Unwrap() error {
 }
 
 func (service *Service) ListFiles(ctx context.Context, sessionID string, path string) (api.FileListing, error) {
-	root, err := service.sessionFolder(ctx, sessionID)
+	root, err := service.Folder(ctx, sessionID)
 	if err != nil {
 		return api.FileListing{}, err
 	}
@@ -41,7 +41,7 @@ func (service *Service) ListFiles(ctx context.Context, sessionID string, path st
 }
 
 func (service *Service) ReadFile(ctx context.Context, sessionID string, path string) (api.FileContent, error) {
-	root, err := service.sessionFolder(ctx, sessionID)
+	root, err := service.Folder(ctx, sessionID)
 	if err != nil {
 		return api.FileContent{}, err
 	}
@@ -53,7 +53,7 @@ func (service *Service) ReadFile(ctx context.Context, sessionID string, path str
 }
 
 func (service *Service) SaveFile(ctx context.Context, sessionID string, path string, request api.SaveFileRequest) (api.FileContent, error) {
-	root, err := service.sessionFolder(ctx, sessionID)
+	root, err := service.Folder(ctx, sessionID)
 	if err != nil {
 		return api.FileContent{}, err
 	}
@@ -68,7 +68,7 @@ func (service *Service) SaveFile(ctx context.Context, sessionID string, path str
 }
 
 func (service *Service) FileIndex(ctx context.Context, sessionID string) (api.FileIndex, error) {
-	root, err := service.sessionFolder(ctx, sessionID)
+	root, err := service.Folder(ctx, sessionID)
 	if err != nil {
 		return api.FileIndex{}, err
 	}
@@ -82,7 +82,7 @@ func (service *Service) FileIndex(ctx context.Context, sessionID string) (api.Fi
 	return api.FileIndex{Paths: paths}, nil
 }
 
-func (service *Service) sessionFolder(ctx context.Context, sessionID string) (string, error) {
+func (service *Service) Folder(ctx context.Context, sessionID string) (string, error) {
 	record, err := service.options.Store.Session(ctx, sessionID)
 	if err != nil {
 		return "", err

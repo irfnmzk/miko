@@ -12,23 +12,26 @@ import (
 	"github.com/irfnmzk/miko/internal/project"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/terminal"
 )
 
 type Server struct {
 	sessions      *session.Service
+	terminals     *terminal.Manager
 	projects      *project.Service
 	userInterface fs.FS
 }
 
 type Dependencies struct {
 	Sessions      *session.Service
+	Terminals     *terminal.Manager
 	Projects      *project.Service
 	Hub           *Hub
 	UserInterface fs.FS
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{sessions: dependencies.Sessions, projects: dependencies.Projects, userInterface: dependencies.UserInterface}
+	server := &Server{sessions: dependencies.Sessions, terminals: dependencies.Terminals, projects: dependencies.Projects, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/projects", server.listProjects)
@@ -46,6 +49,10 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/sessions/{id}/file", server.readFile)
 	routes.HandleFunc("PUT /api/sessions/{id}/file", server.saveFile)
 	routes.HandleFunc("GET /api/sessions/{id}/file-index", server.fileIndex)
+	routes.HandleFunc("GET /api/sessions/{id}/terminals", server.listTerminals)
+	routes.HandleFunc("POST /api/sessions/{id}/terminals", server.openTerminal)
+	routes.HandleFunc("DELETE /api/terminals/{terminalId}", server.closeTerminal)
+	routes.HandleFunc("GET /api/terminals/{terminalId}/stream", server.streamTerminal)
 	routes.HandleFunc("GET /ws", hub.ServeWebSocket)
 	routes.HandleFunc("GET /", server.serveInterface)
 	return routes

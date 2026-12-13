@@ -6,6 +6,8 @@ import {
   EventProjectChanged,
   EventProjectRemoved,
   EventSessionChanged,
+  EventTerminalChanged,
+  EventTerminalRemoved,
 } from "~/api/types";
 import { removeProjectFromStore, upsertProject } from "~/state/projects-store";
 import {
@@ -14,6 +16,7 @@ import {
   upsertItem,
   upsertSession,
 } from "~/state/sessions-store";
+import { removeTerminal, upsertTerminal } from "~/state/terminal-store";
 
 function applyProjectRemoved(projectId: string) {
   removeProjectFromStore(projectId);
@@ -41,6 +44,16 @@ function applyItemEvent(event: Event) {
   }
 }
 
+function applyTerminalEvent(event: Event) {
+  if (event.type === EventTerminalChanged && event.terminal) {
+    upsertTerminal(event.terminal);
+    return;
+  }
+  if (event.type === EventTerminalRemoved && event.terminal) {
+    removeTerminal(event.terminal);
+  }
+}
+
 export function applyEvent(event: Event) {
   if (event.type === EventSessionChanged && event.session) {
     upsertSession(event.session);
@@ -48,4 +61,5 @@ export function applyEvent(event: Event) {
   }
   applyItemEvent(event);
   applyProjectEvent(event);
+  applyTerminalEvent(event);
 }

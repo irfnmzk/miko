@@ -142,6 +142,27 @@ type FileIndex struct {
 	Paths []string `json:"paths"`
 }
 
+type Terminal struct {
+	ID        string `json:"id"`
+	SessionID string `json:"sessionId"`
+	Title     string `json:"title"`
+	Running   bool   `json:"running"`
+	ExitCode  int    `json:"exitCode"`
+	CreatedAt string `json:"createdAt"`
+}
+
+type OpenTerminalRequest struct {
+	Columns int `json:"columns"`
+	Rows    int `json:"rows"`
+}
+
+type TerminalControl struct {
+	Type     string `json:"type"`
+	Columns  int    `json:"columns,omitempty"`
+	Rows     int    `json:"rows,omitempty"`
+	ExitCode int    `json:"exitCode,omitempty"`
+}
+
 type SendMessageRequest struct {
 	Text string `json:"text"`
 }
@@ -153,12 +174,14 @@ type ErrorResponse struct {
 type EventType string
 
 const (
-	EventSessionChanged EventType = "session.changed"
-	EventItemAdded      EventType = "item.added"
-	EventItemUpdated    EventType = "item.updated"
-	EventItemDelta      EventType = "item.delta"
-	EventProjectChanged EventType = "project.changed"
-	EventProjectRemoved EventType = "project.removed"
+	EventSessionChanged  EventType = "session.changed"
+	EventItemAdded       EventType = "item.added"
+	EventItemUpdated     EventType = "item.updated"
+	EventItemDelta       EventType = "item.delta"
+	EventProjectChanged  EventType = "project.changed"
+	EventProjectRemoved  EventType = "project.removed"
+	EventTerminalChanged EventType = "terminal.changed"
+	EventTerminalRemoved EventType = "terminal.removed"
 )
 
 type Event struct {
@@ -168,6 +191,7 @@ type Event struct {
 	Project   *Project  `json:"project,omitempty"`
 	Session   *Session  `json:"session,omitempty"`
 	Item      *Item     `json:"item,omitempty"`
+	Terminal  *Terminal `json:"terminal,omitempty"`
 	ItemID    string    `json:"itemId,omitempty"`
 	Text      string    `json:"text,omitempty"`
 }

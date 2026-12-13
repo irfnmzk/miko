@@ -1,18 +1,9 @@
 import { type PointerEvent, useLayoutEffect, useState } from "react";
 
-import { clampToBounds, createResizeDrag } from "~/lib/resize-drag";
-import { readStoredWidth, writeStoredWidth } from "~/lib/stored-width";
+import { clampToBounds, createResizeDrag, type ResizeHandlers } from "~/lib/resize-drag";
+import { readStoredSize, writeStoredSize } from "~/lib/stored-size";
 
 export const resizableWidthProperty = "--resizable-width";
-
-export interface ResizableWidthHandlers {
-  readonly ref: (node: HTMLElement | null) => (() => void) | undefined;
-  readonly onPointerDown: (event: PointerEvent<HTMLElement>) => void;
-  readonly onPointerMove: (event: PointerEvent<HTMLElement>) => void;
-  readonly onPointerUp: (event: PointerEvent<HTMLElement>) => void;
-  readonly onPointerCancel: (event: PointerEvent<HTMLElement>) => void;
-  readonly onLostPointerCapture: (event: PointerEvent<HTMLElement>) => void;
-}
 
 export interface ResizableWidthOptions {
   readonly storageKey: string;
@@ -30,7 +21,7 @@ export function useResizableWidth({
   edge,
 }: ResizableWidthOptions) {
   const [storedWidth, setStoredWidth] = useState(() =>
-    readStoredWidth(window.localStorage, storageKey),
+    readStoredSize(window.localStorage, storageKey),
   );
   const [drag] = useState(createResizeDrag);
   const bounds = { min: minWidth, max: Math.max(minWidth, maxWidth) };
@@ -38,7 +29,7 @@ export function useResizableWidth({
 
   const commitWidth = (nextWidth: number) => {
     setStoredWidth(nextWidth);
-    writeStoredWidth(window.localStorage, storageKey, nextWidth);
+    writeStoredSize(window.localStorage, storageKey, nextWidth);
   };
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) =>
@@ -46,7 +37,7 @@ export function useResizableWidth({
       const host = start.currentTarget.parentElement;
       host?.style.setProperty("transition-property", "none");
       return {
-        width,
+        size: width,
         edge,
         bounds,
         resize(nextWidth) {
@@ -78,6 +69,6 @@ export function useResizableWidth({
       onPointerUp: drag.onPointerUp,
       onPointerCancel: drag.onPointerCancel,
       onLostPointerCapture: drag.onLostPointerCapture,
-    } satisfies ResizableWidthHandlers,
+    } satisfies ResizeHandlers,
   };
 }

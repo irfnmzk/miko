@@ -13,6 +13,8 @@ import { PanelToggleControls } from "~/features/panel/panel-toggle-controls";
 import { RightPanel } from "~/features/panel/right-panel";
 import { sessionRootLabel } from "~/features/panel/session-root-label";
 import { sessionDisplayTitle } from "~/features/sidebar/session-title";
+import { TerminalDrawers } from "~/features/terminal/terminal-drawers";
+import { useTerminalToggleShortcut } from "~/features/terminal/use-terminal-toggle-shortcut";
 import { collapsedSidebarTitlebarInsetClassName } from "~/lib/workspace-titlebar";
 import { cn } from "~/lib/utils";
 import { useProject } from "~/state/projects-store";
@@ -31,6 +33,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
   const panelOpen = useRightPanelStore((state) => state.openBySession[sessionId] ?? false);
   useDiffToggleShortcut(sessionId);
   useFilePickerShortcut();
+  useTerminalToggleShortcut(sessionId);
   const rootLabel = chat.session ? sessionRootLabel(chat.session, project) : title;
 
   return (
@@ -85,6 +88,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
               </div>
             </div>
           </div>
+          <TerminalDrawers activeSessionId={sessionId} composerHeight={composerOverlay.height} />
         </div>
         {panelOpen && chat.session ? (
           <RightPanel

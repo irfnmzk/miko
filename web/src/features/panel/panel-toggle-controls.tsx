@@ -1,5 +1,6 @@
 import { DiffToggleButton } from "~/features/diff/diff-toggle-button";
 import { FilesToggleButton } from "~/features/files/files-toggle-button";
+import { TerminalToggleButton } from "~/features/terminal/terminal-toggle-button";
 
 export function PanelToggleControls({ sessionId }: { sessionId: string }) {
   return (
@@ -8,6 +9,7 @@ export function PanelToggleControls({ sessionId }: { sessionId: string }) {
       data-workspace-titlebar-controls
     >
       <div className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
+        <TerminalToggleButton sessionId={sessionId} />
         <FilesToggleButton sessionId={sessionId} />
         <DiffToggleButton sessionId={sessionId} />
       </div>

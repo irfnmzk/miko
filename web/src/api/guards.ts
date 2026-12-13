@@ -10,6 +10,8 @@ import type {
   SaveFileConflict,
   Session,
   SessionDiff,
+  Terminal,
+  TerminalControl,
 } from "~/api/types";
 
 type UnknownRecord = Record<string, unknown>;
@@ -132,4 +134,26 @@ export function isSaveFileConflict(value: unknown): value is SaveFileConflict {
 export function isFileIndex(value: unknown): value is FileIndex {
   if (!isRecord(value)) return false;
   return Array.isArray(value.paths) && value.paths.every((path) => typeof path === "string");
+}
+
+export function isTerminal(value: unknown): value is Terminal {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["id", "sessionId", "title", "createdAt"]) &&
+    hasBooleans(value, ["running"]) &&
+    typeof value.exitCode === "number"
+  );
+}
+
+export function isTerminalList(value: unknown): value is Terminal[] {
+  return Array.isArray(value) && value.every(isTerminal);
+}
+
+export function isTerminalControl(value: unknown): value is TerminalControl {
+  if (!isRecord(value)) return false;
+  const optionalNumbers = ["columns", "rows", "exitCode"];
+  return (
+    typeof value.type === "string" &&
+    optionalNumbers.every((key) => value[key] === undefined || typeof value[key] === "number")
+  );
 }

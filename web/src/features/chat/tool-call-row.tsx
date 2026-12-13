@@ -8,6 +8,8 @@ import { WorkEntryChevron } from "~/features/chat/work-entry-chevron";
 import { workEntryIconName } from "~/features/chat/work-entry-icon-name";
 import { WorkEntryIconView } from "~/features/chat/work-entry-icon-view";
 import { WorkLogRow } from "~/features/chat/work-log-row";
+import { RunInTerminalButton } from "~/features/terminal/run-in-terminal-button";
+import { runnableCommand } from "~/features/terminal/runnable-command";
 import { observeVisibleAnimation } from "~/lib/visible-animation";
 import { cn } from "~/lib/utils";
 
@@ -19,6 +21,7 @@ export function ToolCallRow({ entry, active }: { entry: Item; active: boolean })
   const accessibleLabel = failed ? `${label}, tool call failed` : label;
   const disclosure = useDisclosure(canExpand, accessibleLabel);
   const wrapLabel = disclosure.expanded;
+  const command = runnableCommand(toolCall);
 
   return (
     <WorkLogRow
@@ -46,6 +49,7 @@ export function ToolCallRow({ entry, active }: { entry: Item; active: boolean })
       trailing={
         <>
           {active ? <Spinner size="xs" className="shrink-0 text-icon-muted" /> : null}
+          {command ? <RunInTerminalButton sessionId={entry.sessionId} command={command} /> : null}
           {canExpand ? (
             <WorkEntryChevron expanded={disclosure.expanded} wrapLabel={wrapLabel} />
           ) : null}

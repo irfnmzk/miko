@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
 	"github.com/irfnmzk/miko/internal/instance"
@@ -20,6 +21,7 @@ import (
 	"github.com/irfnmzk/miko/internal/server"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/terminal"
 	"github.com/irfnmzk/miko/web"
 )
 
@@ -103,8 +105,18 @@ func run(settings configuration) error {
 	}
 	projects := project.NewService(project.Options{Store: database, Publisher: hub, Home: userHome})
 
+	terminals := terminal.NewManager(func(info terminal.Info, removed bool) {
+		changed := server.ToAPITerminal(info)
+		if removed {
+			hub.Publish(api.Event{Type: api.EventTerminalRemoved, SessionID: info.SessionID, Terminal: &changed})
+			return
+		}
+		hub.Publish(api.Event{Type: api.EventTerminalChanged, SessionID: info.SessionID, Terminal: &changed})
+	})
+
 	httpServer := &http.Server{Addr: settings.listen, Handler: server.New(server.Dependencies{
 		Sessions:      sessions,
+		Terminals:     terminals,
 		Projects:      projects,
 		Hub:           hub,
 		UserInterface: web.Files(),
@@ -122,13 +134,14 @@ func run(settings configuration) error {
 		}
 	case <-interrupted.Done():
 	}
-	return shutDown(httpServer, sessions, agent)
+	return shutDown(httpServer, sessions, terminals, agent)
 }
 
-func shutDown(httpServer *http.Server, sessions *session.Service, agent *kiro.Kiro) error {
+func shutDown(httpServer *http.Server, sessions *session.Service, terminals *terminal.Manager, agent *kiro.Kiro) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	httpServer.Shutdown(ctx)
+	terminals.CloseAll()
 	sessions.Close()
 	return agent.Close(ctx)
 }
