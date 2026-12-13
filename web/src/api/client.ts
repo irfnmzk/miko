@@ -1,7 +1,7 @@
 import {
   isFolderListing,
-  isMessage,
-  isMessageList,
+  isItem,
+  isItemList,
   isProject,
   isProjectList,
   isSession,
@@ -12,7 +12,7 @@ import type {
   CreateSessionRequest,
   ErrorResponse,
   FolderListing,
-  Message,
+  Item,
   Project,
   SendMessageRequest,
   Session,
@@ -92,13 +92,17 @@ export function createSession(request: CreateSessionRequest): Promise<Session> {
   return requestJson("/api/sessions", isSession, jsonBody(request));
 }
 
-export function listMessages(sessionId: string): Promise<Message[]> {
-  return requestJson(`${sessionPath(sessionId)}/messages`, isMessageList);
+export function listItems(sessionId: string): Promise<Item[]> {
+  return requestJson(`${sessionPath(sessionId)}/items`, isItemList);
 }
 
-export function sendMessage(sessionId: string, text: string): Promise<Message> {
+export function sendMessage(sessionId: string, text: string): Promise<Item> {
   const body: SendMessageRequest = { text };
-  return requestJson(`${sessionPath(sessionId)}/messages`, isMessage, jsonBody(body));
+  return requestJson(`${sessionPath(sessionId)}/messages`, isItem, jsonBody(body));
+}
+
+export async function cancelTurn(sessionId: string): Promise<void> {
+  await send(`${sessionPath(sessionId)}/cancel`, { method: "POST" });
 }
 
 export function listProjects(): Promise<Project[]> {

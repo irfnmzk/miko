@@ -1,63 +1,199 @@
-import type { Message } from "~/api/types";
+import type { Item } from "~/api/types";
+import {
+  ItemError,
+  ItemMessage,
+  ItemNotice,
+  ItemPlan,
+  ItemThought,
+  ItemToolCall,
+} from "~/api/types";
+import { toolCallFailed, toolCallIsRunning } from "~/features/chat/tool-call-status";
+
+export interface WorkTimelineRow {
+  kind: "work";
+  id: string;
+  entries: Item[];
+  activeEntryIds: string[];
+  expanded: boolean;
+}
 
 export type TimelineRow =
-  | { kind: "user"; id: string; message: Message }
-  | { kind: "turn-fold"; id: string; durationMs: number }
-  | { kind: "assistant"; id: string; message: Message }
+  | { kind: "user"; id: string; item: Item }
+  | { kind: "turn-fold"; id: string; durationMs: number; expanded: boolean }
   | { kind: "working"; id: string; startedAt: string }
-  | { kind: "streaming"; id: string; text: string }
+  | { kind: "assistant"; id: string; item: Item; streaming: boolean }
+  | WorkTimelineRow
+  | { kind: "plan"; id: string; item: Item }
+  | { kind: "notice"; id: string; item: Item }
   | { kind: "error"; id: string; error: string };
 
 interface TimelineInput {
-  messages: Message[];
-  streamingText: string;
+  items: Item[];
   running: boolean;
   error: string | null;
+  expandedIds: ReadonlySet<string>;
 }
 
-function turnDurationMs(userMessage: Message, assistantMessage: Message): number {
-  const durationMs = Date.parse(assistantMessage.createdAt) - Date.parse(userMessage.createdAt);
+interface Turn {
+  prompt: Item | null;
+  items: Item[];
+}
+
+interface TurnContext {
+  live: boolean;
+  streamingItemId: string | null;
+  expandedIds: ReadonlySet<string>;
+}
+
+function isUserMessage(item: Item): boolean {
+  return item.kind === ItemMessage && item.role === "user";
+}
+
+function isAssistantMessage(item: Item): boolean {
+  return item.kind === ItemMessage && item.role !== "user";
+}
+
+function isWorkEntry(item: Item): boolean {
+  return item.kind === ItemToolCall || item.kind === ItemThought;
+}
+
+export function splitTurns(items: Item[]): Turn[] {
+  const turns: Turn[] = [];
+  let current: Turn = { prompt: null, items: [] };
+  for (const item of items) {
+    if (isUserMessage(item)) {
+      if (current.prompt !== null || current.items.length > 0) turns.push(current);
+      current = { prompt: item, items: [] };
+      continue;
+    }
+    current.items.push(item);
+  }
+  if (current.prompt !== null || current.items.length > 0) turns.push(current);
+  return turns;
+}
+
+function staysOutsideFold(item: Item): boolean {
+  if (item.kind === ItemError || item.kind === ItemNotice) return true;
+  return item.kind === ItemToolCall && toolCallFailed(item.toolCall);
+}
+
+export function foldedItemIds(items: Item[]): Set<string> {
+  const terminalIndex = items.findLastIndex(isAssistantMessage);
+  const foldEnd = terminalIndex === -1 ? items.length : terminalIndex;
+  const folded = new Set<string>();
+  for (const item of items.slice(0, foldEnd)) {
+    if (!staysOutsideFold(item)) folded.add(item.id);
+  }
+  return folded;
+}
+
+function turnDurationMs(prompt: Item, items: Item[]): number {
+  const startMs = Date.parse(prompt.createdAt);
+  const endMs = Math.max(...items.map((item) => Date.parse(item.updatedAt)));
+  const durationMs = endMs - startMs;
   return Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
 }
 
-function messageRows(messages: Message[]): TimelineRow[] {
+function isActiveEntry(entry: Item, context: TurnContext): boolean {
+  if (!context.live) return false;
+  if (entry.kind === ItemThought) return entry.id === context.streamingItemId;
+  return toolCallIsRunning(entry.toolCall);
+}
+
+function workRow(entries: Item[], context: TurnContext): WorkTimelineRow {
+  const id = `work:${entries[0]?.id ?? ""}`;
+  return {
+    kind: "work",
+    id,
+    entries,
+    activeEntryIds: entries
+      .filter((entry) => isActiveEntry(entry, context))
+      .map((entry) => entry.id),
+    expanded: context.expandedIds.has(id),
+  };
+}
+
+function itemRow(item: Item, context: TurnContext): TimelineRow | null {
+  switch (item.kind) {
+    case ItemMessage:
+      return {
+        kind: "assistant",
+        id: item.id,
+        item,
+        streaming: item.id === context.streamingItemId,
+      };
+    case ItemPlan:
+      return { kind: "plan", id: item.id, item };
+    case ItemNotice:
+      return { kind: "notice", id: item.id, item };
+    case ItemError:
+      return { kind: "error", id: item.id, error: item.text };
+  }
+  return null;
+}
+
+function itemRows(items: Item[], context: TurnContext): TimelineRow[] {
   const rows: TimelineRow[] = [];
-  let turnPrompt: Message | null = null;
-  for (const message of messages) {
-    if (message.role === "user") {
-      rows.push({ kind: "user", id: message.id, message });
-      turnPrompt = message;
+  let workEntries: Item[] = [];
+  for (const item of items) {
+    if (isWorkEntry(item)) {
+      workEntries.push(item);
       continue;
     }
-    if (turnPrompt !== null) {
-      const durationMs = turnDurationMs(turnPrompt, message);
-      rows.push({ kind: "turn-fold", id: `turn-fold:${message.id}`, durationMs });
-      turnPrompt = null;
-    }
-    rows.push({ kind: "assistant", id: message.id, message });
+    if (workEntries.length > 0) rows.push(workRow(workEntries, context));
+    workEntries = [];
+    const row = itemRow(item, context);
+    if (row !== null) rows.push(row);
   }
+  if (workEntries.length > 0) rows.push(workRow(workEntries, context));
   return rows;
 }
 
-function lastUserMessage(messages: Message[]): Message | undefined {
-  return messages.findLast((message) => message.role === "user");
+function settledTurnRows(turn: Turn, prompt: Item, context: TurnContext): TimelineRow[] {
+  const folded = foldedItemIds(turn.items);
+  if (folded.size === 0) return itemRows(turn.items, context);
+  const foldId = `turn-fold:${prompt.id}`;
+  const expanded = context.expandedIds.has(foldId);
+  const visibleItems = expanded ? turn.items : turn.items.filter((item) => !folded.has(item.id));
+  const durationMs = turnDurationMs(prompt, turn.items);
+  return [
+    { kind: "turn-fold", id: foldId, durationMs, expanded },
+    ...itemRows(visibleItems, context),
+  ];
+}
+
+function turnRows(turn: Turn, context: TurnContext): TimelineRow[] {
+  const prompt = turn.prompt;
+  if (prompt === null) return itemRows(turn.items, context);
+  const userRow: TimelineRow = { kind: "user", id: prompt.id, item: prompt };
+  if (!context.live) return [userRow, ...settledTurnRows(turn, prompt, context)];
+  const workingRow: TimelineRow = {
+    kind: "working",
+    id: "working-indicator-row",
+    startedAt: prompt.createdAt,
+  };
+  return [userRow, workingRow, ...itemRows(turn.items, context)];
+}
+
+function turnContext(turn: Turn, live: boolean, expandedIds: ReadonlySet<string>): TurnContext {
+  const lastItem = turn.items.at(-1);
+  const streamingItemId = live && lastItem ? lastItem.id : null;
+  return { live, streamingItemId, expandedIds };
 }
 
 export function buildTimelineRows(input: TimelineInput): TimelineRow[] {
-  const rows = messageRows(input.messages);
-  const prompt = lastUserMessage(input.messages);
-  if (input.running && prompt) {
-    rows.push({ kind: "working", id: "working-indicator-row", startedAt: prompt.createdAt });
-  }
-  if (input.streamingText.length > 0) {
-    rows.push({ kind: "streaming", id: "streaming-assistant-row", text: input.streamingText });
-  }
+  const turns = splitTurns(input.items);
+  const rows = turns.flatMap((turn, index) => {
+    const live = input.running && index === turns.length - 1;
+    return turnRows(turn, turnContext(turn, live, input.expandedIds));
+  });
   if (input.error) rows.push({ kind: "error", id: "turn-error-row", error: input.error });
   return rows;
 }
 
 export function timelineRowSpacing(row: TimelineRow): string {
   if (row.kind === "turn-fold" || row.kind === "working") return "pb-1.5";
-  if (row.kind === "assistant" || row.kind === "streaming") return "pb-2";
+  if (row.kind === "assistant") return "pb-2";
+  if (row.kind === "work" || row.kind === "plan" || row.kind === "notice") return "pb-2";
   return "pb-4";
 }

@@ -1,22 +1,41 @@
 import { AssistantMessageRow } from "~/features/chat/assistant-message-row";
+import { NoticeRow } from "~/features/chat/notice-row";
+import { PlanRow } from "~/features/chat/plan-row";
 import type { TimelineRow } from "~/features/chat/timeline-rows";
 import { TurnErrorRow } from "~/features/chat/turn-error-row";
 import { TurnFoldRow } from "~/features/chat/turn-fold-row";
 import { UserMessageRow } from "~/features/chat/user-message-row";
+import { WorkGroupRow } from "~/features/chat/work-group-row";
 import { WorkingRow } from "~/features/chat/working-row";
 
-export function TimelineRowContent({ row }: { row: TimelineRow }) {
+export function TimelineRowContent({
+  row,
+  onToggle,
+}: {
+  row: TimelineRow;
+  onToggle: (id: string) => void;
+}) {
   switch (row.kind) {
     case "user":
-      return <UserMessageRow text={row.message.text} />;
+      return <UserMessageRow text={row.item.text} />;
     case "turn-fold":
-      return <TurnFoldRow durationMs={row.durationMs} />;
-    case "assistant":
-      return <AssistantMessageRow text={row.message.text} streaming={false} />;
+      return (
+        <TurnFoldRow
+          durationMs={row.durationMs}
+          expanded={row.expanded}
+          onToggle={() => onToggle(row.id)}
+        />
+      );
     case "working":
       return <WorkingRow startedAt={row.startedAt} />;
-    case "streaming":
-      return <AssistantMessageRow text={row.text} streaming />;
+    case "assistant":
+      return <AssistantMessageRow text={row.item.text} streaming={row.streaming} />;
+    case "work":
+      return <WorkGroupRow row={row} onToggle={() => onToggle(row.id)} />;
+    case "plan":
+      return <PlanRow plan={row.item.plan ?? []} />;
+    case "notice":
+      return <NoticeRow text={row.item.text} />;
   }
   return <TurnErrorRow error={row.error} />;
 }

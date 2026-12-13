@@ -4,6 +4,9 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-13 | Agents run with full access: miko approves every permission request, no approval UI | Approving each action is too slow; the developer reviews the work log and diffs instead |
+| 2026-12-13 | Transcript is a list of items (message, thought, tool call, plan, notice, error) | Tool calls must show between the text in the order they happened |
+| 2026-12-13 | One miko per home, enforced by a lock file | A second process would mark the first one's running turns as interrupted |
 | 2026-12-13 | Lint: `react/react-in-jsx-scope` off; dev dependencies `@oxlint/plugins` (comment rule) and `@types/node` (Vite config) | The rule is wrong for the `react-jsx` runtime; the plugin and types are needed for `vp check` |
 | 2026-12-13 | Dependencies: Go `modernc.org/sqlite`, `github.com/coder/websocket`; Go tools `staticcheck`, `tygo` (pinned with `go get -tool`); web `react`, `@base-ui/react`, `@tanstack/react-router`, `zustand`, `class-variance-authority`, `tailwind-merge`, `lucide-react`, `@fontsource-variable/inter`, `tailwindcss`, `vite-plus` | Same stack as T3 Code; approved for slice 1 |
 | 2026-12-13 | miko keeps its own transcript in SQLite and resumes the agent's session with ACP `session/load` | History works without the agent running and the same for every harness |

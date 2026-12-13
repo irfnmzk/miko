@@ -15,12 +15,43 @@ export interface Session {
   createdAt: string;
   updatedAt: string;
 }
-export interface Message {
+export type ItemKind = string;
+export const ItemMessage: ItemKind = "message";
+export const ItemThought: ItemKind = "thought";
+export const ItemToolCall: ItemKind = "tool_call";
+export const ItemPlan: ItemKind = "plan";
+export const ItemNotice: ItemKind = "notice";
+export const ItemError: ItemKind = "error";
+export interface Item {
   id: string;
   sessionId: string;
+  kind: ItemKind;
   role: string;
   text: string;
+  toolCall?: ToolCall;
+  plan?: PlanEntry[];
   createdAt: string;
+  updatedAt: string;
+}
+export interface ToolCall {
+  id: string;
+  title: string;
+  kind: string;
+  status: string;
+  input: string;
+  output: string;
+  diffs: Diff[];
+  locations: string[];
+}
+export interface Diff {
+  path: string;
+  oldText: string;
+  newText: string;
+}
+export interface PlanEntry {
+  content: string;
+  status: string;
+  priority: string;
 }
 export interface CreateSessionRequest {
   projectId: string;
@@ -59,9 +90,9 @@ export interface ErrorResponse {
 }
 export type EventType = string;
 export const EventSessionChanged: EventType = "session.changed";
-export const EventMessageAdded: EventType = "message.added";
-export const EventMessageDelta: EventType = "message.delta";
-export const EventTurnFailed: EventType = "turn.failed";
+export const EventItemAdded: EventType = "item.added";
+export const EventItemUpdated: EventType = "item.updated";
+export const EventItemDelta: EventType = "item.delta";
 export const EventProjectChanged: EventType = "project.changed";
 export const EventProjectRemoved: EventType = "project.removed";
 export interface Event {
@@ -70,7 +101,7 @@ export interface Event {
   projectId?: string;
   project?: Project;
   session?: Session;
-  message?: Message;
+  item?: Item;
+  itemId?: string;
   text?: string;
-  error?: string;
 }

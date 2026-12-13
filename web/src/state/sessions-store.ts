@@ -1,20 +1,18 @@
 import { create } from "zustand";
 
-import type { Message, Session } from "~/api/types";
+import type { Item, Session } from "~/api/types";
 
 export interface SessionsState {
   sessions: Session[];
   sessionsLoaded: boolean;
-  messagesBySession: Record<string, Message[]>;
-  streamingTextBySession: Record<string, string>;
+  itemsBySession: Record<string, Item[]>;
   errorBySession: Record<string, string>;
 }
 
 export const useSessionsStore = create<SessionsState>(() => ({
   sessions: [],
   sessionsLoaded: false,
-  messagesBySession: {},
-  streamingTextBySession: {},
+  itemsBySession: {},
   errorBySession: {},
 }));
 
@@ -47,38 +45,37 @@ export function detachSessionsFromProject(projectId: string) {
   }));
 }
 
-export function replaceMessages(sessionId: string, messages: Message[]) {
+export function replaceItems(sessionId: string, items: Item[]) {
   useSessionsStore.setState((state) => ({
-    messagesBySession: { ...state.messagesBySession, [sessionId]: messages },
+    itemsBySession: { ...state.itemsBySession, [sessionId]: items },
   }));
 }
 
-export function addMessage(message: Message) {
-  useSessionsStore.setState((state) => {
-    const existing = state.messagesBySession[message.sessionId] ?? [];
-    if (existing.some((known) => known.id === message.id)) return {};
-    return {
-      messagesBySession: {
-        ...state.messagesBySession,
-        [message.sessionId]: [...existing, message],
-      },
-    };
-  });
+function withItem(items: Item[], item: Item): Item[] {
+  const index = items.findIndex((known) => known.id === item.id);
+  if (index === -1) return [...items, item];
+  return items.map((known) => (known.id === item.id ? item : known));
 }
 
-export function appendStreamingText(sessionId: string, text: string) {
+export function upsertItem(item: Item) {
   useSessionsStore.setState((state) => ({
-    streamingTextBySession: {
-      ...state.streamingTextBySession,
-      [sessionId]: (state.streamingTextBySession[sessionId] ?? "") + text,
+    itemsBySession: {
+      ...state.itemsBySession,
+      [item.sessionId]: withItem(state.itemsBySession[item.sessionId] ?? [], item),
     },
   }));
 }
 
-export function clearStreamingText(sessionId: string) {
-  useSessionsStore.setState((state) => ({
-    streamingTextBySession: withoutKey(state.streamingTextBySession, sessionId),
-  }));
+export function appendItemText(sessionId: string, itemId: string, text: string) {
+  useSessionsStore.setState((state) => {
+    const items = state.itemsBySession[sessionId];
+    const target = items?.find((item) => item.id === itemId);
+    if (items === undefined || target === undefined) return {};
+    const updated = { ...target, text: target.text + text };
+    return {
+      itemsBySession: { ...state.itemsBySession, [sessionId]: withItem(items, updated) },
+    };
+  });
 }
 
 export function setSessionError(sessionId: string, error: string) {
@@ -93,6 +90,6 @@ export function clearSessionError(sessionId: string) {
   }));
 }
 
-export function loadedMessageSessionIds(): string[] {
-  return Object.keys(useSessionsStore.getState().messagesBySession);
+export function loadedItemSessionIds(): string[] {
+  return Object.keys(useSessionsStore.getState().itemsBySession);
 }

@@ -18,10 +18,12 @@ type fakeHarness struct {
 	mutex       sync.Mutex
 	listener    harness.Listener
 	reply       []string
+	events      []harness.Event
 	promptErr   error
 	release     chan struct{}
 	newSessions int
 	resumed     []string
+	cancelled   []string
 }
 
 func (fake *fakeHarness) NewSession(ctx context.Context, cwd string) (string, error) {
@@ -38,17 +40,42 @@ func (fake *fakeHarness) ResumeSession(ctx context.Context, harnessSessionID str
 	return nil
 }
 
-func (fake *fakeHarness) Prompt(ctx context.Context, harnessSessionID string, text string) error {
-	if fake.release != nil {
-		<-fake.release
+func (fake *fakeHarness) Prompt(ctx context.Context, harnessSessionID string, text string) (harness.StopReason, error) {
+	for _, event := range fake.events {
+		event.HarnessSessionID = harnessSessionID
+		fake.listener(event)
+	}
+	fake.mutex.Lock()
+	release := fake.release
+	fake.mutex.Unlock()
+	if release != nil {
+		<-release
+	}
+	if fake.wasCancelled() {
+		return harness.StopCancelled, nil
 	}
 	for _, piece := range fake.reply {
 		fake.listener(harness.Event{HarnessSessionID: harnessSessionID, Kind: harness.EventTextDelta, Text: piece})
 	}
-	return fake.promptErr
+	return harness.StopEndTurn, fake.promptErr
 }
 
-func (fake *fakeHarness) Cancel(harnessSessionID string) error { return nil }
+func (fake *fakeHarness) Cancel(harnessSessionID string) error {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.cancelled = append(fake.cancelled, harnessSessionID)
+	if fake.release != nil {
+		close(fake.release)
+		fake.release = nil
+	}
+	return nil
+}
+
+func (fake *fakeHarness) wasCancelled() bool {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	return len(fake.cancelled) > 0
+}
 
 func (fake *fakeHarness) Close(ctx context.Context) error { return nil }
 
@@ -106,20 +133,35 @@ func waitUntil(t *testing.T, condition func() bool) {
 	}
 }
 
+func turnFinishes(t *testing.T, test fixture, sessionID string) []api.Item {
+	t.Helper()
+	waitUntil(t, func() bool { return !test.service.isRunning(sessionID) })
+	items, err := test.service.Items(context.Background(), sessionID)
+	if err != nil {
+		t.Fatalf("items: %v", err)
+	}
+	return items
+}
+
 func assistantReplyIsSaved(t *testing.T, test fixture, sessionID string) string {
 	t.Helper()
-	var reply string
-	waitUntil(t, func() bool {
-		messages, _ := test.service.Messages(context.Background(), sessionID)
-		for _, message := range messages {
-			if message.Role == string(store.RoleAssistant) {
-				reply = message.Text
-				return true
-			}
+	for _, item := range turnFinishes(t, test, sessionID) {
+		if item.Kind == api.ItemMessage && item.Role == string(store.RoleAssistant) {
+			return item.Text
 		}
-		return false
-	})
-	return reply
+	}
+	t.Fatal("no assistant reply was saved")
+	return ""
+}
+
+func itemsOfKind(items []api.Item, kind api.ItemKind) []api.Item {
+	var matching []api.Item
+	for _, item := range items {
+		if item.Kind == kind {
+			matching = append(matching, item)
+		}
+	}
+	return matching
 }
 
 func TestAScratchSessionGetsItsOwnFolder(t *testing.T) {
@@ -147,7 +189,7 @@ func TestSendingAMessageSavesTheStreamedReply(t *testing.T) {
 	if reply := assistantReplyIsSaved(t, test, created.ID); reply != "Hello" {
 		t.Fatalf("expected Hello, got %q", reply)
 	}
-	if !test.events.has(func(event api.Event) bool { return event.Type == api.EventMessageDelta && event.Text == "lo" }) {
+	if !test.events.has(func(event api.Event) bool { return event.Type == api.EventItemDelta && event.Text == "lo" }) {
 		t.Fatal("expected streamed deltas to be published")
 	}
 }
@@ -174,12 +216,12 @@ func TestASecondMessageWaitsForTheRunningTurn(t *testing.T) {
 	test.service.SendMessage(ctx, created.ID, "first")
 
 	_, err := test.service.SendMessage(ctx, created.ID, "second")
-	close(fake.release)
+	test.service.Cancel(ctx, created.ID)
 
 	if !errors.Is(err, ErrTurnRunning) {
 		t.Fatalf("expected ErrTurnRunning, got %v", err)
 	}
-	assistantReplyIsSaved(t, test, created.ID)
+	turnFinishes(t, test, created.ID)
 }
 
 func TestALaterTurnResumesTheSameHarnessSession(t *testing.T) {
@@ -209,11 +251,10 @@ func TestAFailedPromptIsReported(t *testing.T) {
 
 	test.service.SendMessage(ctx, created.ID, "hi")
 
-	waitUntil(t, func() bool {
-		return test.events.has(func(event api.Event) bool {
-			return event.Type == api.EventTurnFailed && strings.Contains(event.Error, "kiro crashed")
-		})
-	})
+	errors := itemsOfKind(turnFinishes(t, test, created.ID), api.ItemError)
+	if len(errors) != 1 || !strings.Contains(errors[0].Text, "kiro crashed") {
+		t.Fatalf("expected one error item, got %+v", errors)
+	}
 }
 
 func TestEmptyMessagesAreRefused(t *testing.T) {
@@ -225,4 +266,108 @@ func TestEmptyMessagesAreRefused(t *testing.T) {
 	if !errors.Is(err, ErrEmptyText) {
 		t.Fatalf("expected ErrEmptyText, got %v", err)
 	}
+}
+
+func TestToolCallsBecomeItemsBetweenTheText(t *testing.T) {
+	fake := &fakeHarness{
+		events: []harness.Event{
+			{Kind: harness.EventThoughtDelta, Text: "plan it"},
+			{Kind: harness.EventTextDelta, Text: "Writing it."},
+			{Kind: harness.EventToolCall, ToolCall: &harness.ToolCall{ID: "call", Title: "Write File", Kind: "edit", Status: "in_progress"}},
+			{Kind: harness.EventToolCall, ToolCall: &harness.ToolCall{ID: "call", Status: "completed", Diffs: []harness.Diff{{Path: "/a.txt", NewText: "hi"}}}},
+			{Kind: harness.EventPlan, Plan: []harness.PlanEntry{{Content: "write", Status: "completed"}}},
+		},
+		reply: []string{"Done."},
+	}
+	test := newFixture(t, fake)
+	ctx := context.Background()
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+
+	test.service.SendMessage(ctx, created.ID, "write a.txt")
+	items := turnFinishes(t, test, created.ID)
+
+	var kinds []string
+	for _, item := range items {
+		kinds = append(kinds, string(item.Kind))
+	}
+	if strings.Join(kinds, ",") != "message,thought,message,tool_call,plan,message" {
+		t.Fatalf("unexpected item order %v", kinds)
+	}
+	toolCall := items[3].ToolCall
+	if toolCall.Title != "Write File" || toolCall.Status != "completed" || len(toolCall.Diffs) != 1 {
+		t.Fatalf("expected the update merged into the tool call, got %+v", toolCall)
+	}
+	if items[2].Text != "Writing it." || items[5].Text != "Done." {
+		t.Fatalf("unexpected text items %q and %q", items[2].Text, items[5].Text)
+	}
+}
+
+func TestStoppingATurnFailsItsOpenToolCalls(t *testing.T) {
+	fake := &fakeHarness{
+		events:  []harness.Event{{Kind: harness.EventToolCall, ToolCall: &harness.ToolCall{ID: "call", Title: "Run Command", Status: "in_progress"}}},
+		release: make(chan struct{}),
+	}
+	test := newFixture(t, fake)
+	ctx := context.Background()
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	test.service.SendMessage(ctx, created.ID, "run something long")
+	waitUntil(t, func() bool {
+		items, _ := test.service.Items(ctx, created.ID)
+		return len(itemsOfKind(items, api.ItemToolCall)) == 1
+	})
+
+	if err := test.service.Cancel(ctx, created.ID); err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	items := turnFinishes(t, test, created.ID)
+
+	if itemsOfKind(items, api.ItemToolCall)[0].ToolCall.Status != "failed" {
+		t.Fatal("expected the open tool call to be marked failed")
+	}
+	notices := itemsOfKind(items, api.ItemNotice)
+	if len(notices) != 1 || notices[0].Text != stoppedNotice {
+		t.Fatalf("expected a stopped notice, got %+v", notices)
+	}
+}
+
+func TestATurnCutShortByARestartIsMarkedInterrupted(t *testing.T) {
+	test := newFixture(t, &fakeHarness{})
+	ctx := context.Background()
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	moment := time.Now()
+	test.store.AddItem(ctx, store.Item{ID: "call", SessionID: created.ID, Kind: store.ItemToolCall, Payload: `{"id":"call","status":"in_progress"}`, CreatedAt: moment, UpdatedAt: moment})
+	test.store.SetTurnRunning(ctx, created.ID, true)
+
+	if err := test.service.RecoverInterruptedTurns(ctx); err != nil {
+		t.Fatalf("recover: %v", err)
+	}
+
+	items, _ := test.service.Items(ctx, created.ID)
+	if items[0].ToolCall.Status != "failed" || items[1].Kind != api.ItemNotice || items[1].Text != interruptedNotice {
+		t.Fatalf("unexpected items after recovery %+v", items)
+	}
+	running, _ := test.store.SessionsWithRunningTurns(ctx)
+	if len(running) != 0 {
+		t.Fatalf("expected no running turns left, got %v", running)
+	}
+}
+
+func TestTurnsRunningAtShutdownAreLeftForRecovery(t *testing.T) {
+	fake := &fakeHarness{release: make(chan struct{})}
+	test := newFixture(t, fake)
+	ctx := context.Background()
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	test.service.SendMessage(ctx, created.ID, "long task")
+
+	test.service.Close()
+	fake.mutex.Lock()
+	close(fake.release)
+	fake.release = nil
+	fake.mutex.Unlock()
+
+	waitUntil(t, func() bool {
+		running, _ := test.store.SessionsWithRunningTurns(ctx)
+		items, _ := test.service.Items(ctx, created.ID)
+		return len(running) == 1 && len(items) == 1
+	})
 }

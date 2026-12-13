@@ -40,21 +40,40 @@ func TestSessionsAreListedNewestFirst(t *testing.T) {
 	}
 }
 
-func TestMessagesKeepTheOrderTheyWereAdded(t *testing.T) {
+func TestItemsKeepTheOrderTheyWereAdded(t *testing.T) {
 	store := openTestStore(t)
 	ctx := context.Background()
 	moment := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 	store.CreateSession(ctx, Session{ID: "session", Location: "scratch", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
-	store.AddMessage(ctx, Message{ID: "first", SessionID: "session", Role: RoleUser, Text: "hello", CreatedAt: moment})
-	store.AddMessage(ctx, Message{ID: "second", SessionID: "session", Role: RoleAssistant, Text: "hi", CreatedAt: moment})
+	store.AddItem(ctx, Item{ID: "first", SessionID: "session", Kind: ItemMessage, Role: RoleUser, Text: "hello", CreatedAt: moment, UpdatedAt: moment})
+	store.AddItem(ctx, Item{ID: "second", SessionID: "session", Kind: ItemToolCall, Payload: "{}", CreatedAt: moment, UpdatedAt: moment})
+	store.UpdateItem(ctx, Item{ID: "first", Text: "hello there", UpdatedAt: moment})
 
-	messages, err := store.Messages(ctx, "session")
+	items, err := store.Items(ctx, "session")
 	if err != nil {
-		t.Fatalf("list messages: %v", err)
+		t.Fatalf("list items: %v", err)
 	}
 
-	if len(messages) != 2 || messages[0].ID != "first" || messages[1].Role != RoleAssistant {
-		t.Fatalf("unexpected messages %+v", messages)
+	if len(items) != 2 || items[0].Text != "hello there" || items[1].Kind != ItemToolCall {
+		t.Fatalf("unexpected items %+v", items)
+	}
+}
+
+func TestRunningTurnsAreRemembered(t *testing.T) {
+	store := openTestStore(t)
+	ctx := context.Background()
+	moment := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
+	store.CreateSession(ctx, Session{ID: "busy", Location: "scratch", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
+	store.CreateSession(ctx, Session{ID: "idle", Location: "scratch", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
+	store.SetTurnRunning(ctx, "busy", true)
+
+	ids, err := store.SessionsWithRunningTurns(ctx)
+	if err != nil {
+		t.Fatalf("list running: %v", err)
+	}
+
+	if len(ids) != 1 || ids[0] != "busy" {
+		t.Fatalf("expected only busy, got %v", ids)
 	}
 }
 
