@@ -1,0 +1,292 @@
+package bot
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/problem"
+	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/store"
+)
+
+const (
+	memoryLimit    = 4 << 10
+	memoryFileName = "MEMORY.md"
+	toolServerName = "miko"
+)
+
+type Publisher interface {
+	Publish(event api.Event)
+}
+
+type Options struct {
+	Store     *store.Store
+	Sessions  *session.Service
+	Publisher Publisher
+	Root      string
+	ToolsURL  string
+	Now       func() time.Time
+}
+
+type Service struct {
+	options  Options
+	mutex    sync.Mutex
+	tokens   map[string]string
+	injected map[string]int
+}
+
+func NewService(options Options) *Service {
+	if options.Now == nil {
+		options.Now = time.Now
+	}
+	return &Service{options: options, tokens: map[string]string{}, injected: map[string]int{}}
+}
+
+func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {
+	name := strings.TrimSpace(request.Name)
+	if name == "" {
+		return api.Bot{}, problem.New("Give the bot a name.")
+	}
+	id := newID()
+	home := service.homeOf(id)
+	if err := os.MkdirAll(home, 0o700); err != nil {
+		return api.Bot{}, err
+	}
+	if err := os.WriteFile(filepath.Join(home, memoryFileName), nil, 0o600); err != nil {
+		return api.Bot{}, err
+	}
+	selection := api.SelectionRequest{Harness: request.Harness, Model: request.Model, ModelOptions: request.ModelOptions}
+	chat, err := service.options.Sessions.CreateBotChat(ctx, home, name, selection)
+	if err != nil {
+		return api.Bot{}, err
+	}
+	now := service.options.Now()
+	record := store.Bot{ID: id, Name: name, PictureShape: request.PictureShape, PictureColor: request.PictureColor, SessionID: chat.ID, CreatedAt: now, UpdatedAt: now}
+	if err := service.options.Store.CreateBot(ctx, record); err != nil {
+		return api.Bot{}, err
+	}
+	created := service.publish(ctx, record)
+	if err := service.options.Sessions.StartHiddenTurn(ctx, chat.ID, session.TriggerCreated, greetingPrompt); err != nil {
+		return api.Bot{}, err
+	}
+	return created, nil
+}
+
+func (service *Service) List(ctx context.Context) ([]api.Bot, error) {
+	records, err := service.options.Store.Bots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	bots := make([]api.Bot, 0, len(records))
+	for _, record := range records {
+		bots = append(bots, service.toAPI(ctx, record))
+	}
+	return bots, nil
+}
+
+func (service *Service) Update(ctx context.Context, id string, request api.UpdateBotRequest) (api.Bot, error) {
+	record, err := service.options.Store.Bot(ctx, id)
+	if err != nil {
+		return api.Bot{}, err
+	}
+	if request.Name != nil {
+		name := strings.TrimSpace(*request.Name)
+		if name == "" {
+			return api.Bot{}, problem.New("Give the bot a name.")
+		}
+		record.Name = name
+	}
+	if request.PictureShape != nil {
+		record.PictureShape = *request.PictureShape
+	}
+	if request.PictureColor != nil {
+		record.PictureColor = *request.PictureColor
+	}
+	if request.Label != nil {
+		record.Label = strings.TrimSpace(*request.Label)
+	}
+	if request.Pinned != nil {
+		record.Pinned = *request.Pinned
+	}
+	if request.Hidden != nil {
+		record.Hidden = *request.Hidden
+	}
+	record.UpdatedAt = service.options.Now()
+	if err := service.options.Store.UpdateBot(ctx, record); err != nil {
+		return api.Bot{}, err
+	}
+	return service.publish(ctx, record), nil
+}
+
+func (service *Service) Archive(ctx context.Context, id string) error {
+	record, err := service.options.Store.Bot(ctx, id)
+	if err != nil {
+		return err
+	}
+	record.ArchivedAt = service.options.Now()
+	record.UpdatedAt = record.ArchivedAt
+	if err := service.options.Store.UpdateBot(ctx, record); err != nil {
+		return err
+	}
+	removed := service.toAPI(ctx, record)
+	service.options.Publisher.Publish(api.Event{Type: api.EventBotRemoved, Bot: &removed})
+	return nil
+}
+
+func (service *Service) Jobs(ctx context.Context, id string) ([]api.Job, error) {
+	if _, err := service.options.Store.Bot(ctx, id); err != nil {
+		return nil, err
+	}
+	records, err := service.options.Store.Jobs(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	jobs := make([]api.Job, 0, len(records))
+	for _, record := range records {
+		jobs = append(jobs, toAPIJob(record))
+	}
+	return jobs, nil
+}
+
+func (service *Service) RestoreJob(ctx context.Context, id string, version int) (api.Bot, error) {
+	record, err := service.options.Store.Bot(ctx, id)
+	if err != nil {
+		return api.Bot{}, err
+	}
+	jobs, err := service.options.Store.Jobs(ctx, id)
+	if err != nil {
+		return api.Bot{}, err
+	}
+	for _, job := range jobs {
+		if job.Version == version {
+			if _, err := service.addJobVersion(ctx, record, job.Text, sourceRestored); err != nil {
+				return api.Bot{}, err
+			}
+			return service.publish(ctx, record), nil
+		}
+	}
+	return api.Bot{}, store.ErrNotFound
+}
+
+func (service *Service) Memory(ctx context.Context, id string) (api.BotMemory, error) {
+	if _, err := service.options.Store.Bot(ctx, id); err != nil {
+		return api.BotMemory{}, err
+	}
+	text := service.readMemory(id)
+	return api.BotMemory{Text: text, Bytes: len(text), Limit: memoryLimit}, nil
+}
+
+func (service *Service) addJobVersion(ctx context.Context, record store.Bot, text string, source string) (int, error) {
+	current, err := service.options.Store.CurrentJob(ctx, record.ID)
+	if err != nil {
+		return 0, err
+	}
+	job := store.Job{BotID: record.ID, Version: current.Version + 1, Text: text, Source: source, CreatedAt: service.options.Now()}
+	return job.Version, service.options.Store.AddJob(ctx, job)
+}
+
+func (service *Service) publish(ctx context.Context, record store.Bot) api.Bot {
+	converted := service.toAPI(ctx, record)
+	service.options.Publisher.Publish(api.Event{Type: api.EventBotChanged, Bot: &converted})
+	return converted
+}
+
+func (service *Service) PublishBotOfSession(ctx context.Context, sessionID string) {
+	record, err := service.options.Store.Session(ctx, sessionID)
+	if err != nil || record.BotID == "" {
+		return
+	}
+	if bot, err := service.options.Store.Bot(ctx, record.BotID); err == nil && bot.ArchivedAt.IsZero() {
+		service.publish(ctx, bot)
+	}
+}
+
+func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
+	job, _ := service.options.Store.CurrentJob(ctx, record.ID)
+	return api.Bot{
+		ID:           record.ID,
+		Name:         record.Name,
+		PictureShape: record.PictureShape,
+		PictureColor: record.PictureColor,
+		Label:        record.Label,
+		SessionID:    record.SessionID,
+		Pinned:       record.Pinned,
+		Hidden:       record.Hidden,
+		Job:          toAPIJob(job),
+		Running:      service.options.Sessions.IsRunning(record.SessionID),
+		LastReplyAt:  service.lastReplyAt(ctx, record),
+		CreatedAt:    record.CreatedAt.UTC().Format(time.RFC3339Nano),
+		UpdatedAt:    record.UpdatedAt.UTC().Format(time.RFC3339Nano),
+	}
+}
+
+func (service *Service) lastReplyAt(ctx context.Context, record store.Bot) string {
+	items, err := service.options.Store.Items(ctx, record.SessionID)
+	if err != nil {
+		return ""
+	}
+	for index := len(items) - 1; index >= 0; index-- {
+		item := items[index]
+		if item.Kind == store.ItemMessage && item.Role == store.RoleAssistant && strings.TrimSpace(item.Text) != "" {
+			return item.CreatedAt.UTC().Format(time.RFC3339Nano)
+		}
+	}
+	return ""
+}
+
+func toAPIJob(job store.Job) api.Job {
+	converted := api.Job{Version: job.Version, Text: job.Text, Source: job.Source}
+	if !job.CreatedAt.IsZero() {
+		converted.CreatedAt = job.CreatedAt.UTC().Format(time.RFC3339Nano)
+	}
+	return converted
+}
+
+func (service *Service) homeOf(id string) string {
+	return filepath.Join(service.options.Root, id, "home")
+}
+
+func (service *Service) readMemory(id string) string {
+	content, _ := os.ReadFile(filepath.Join(service.homeOf(id), memoryFileName))
+	return string(content)
+}
+
+func (service *Service) toolServer(botID string) harness.ToolServer {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	token, found := service.tokens[botID]
+	if !found {
+		token = newID() + newID()
+		service.tokens[botID] = token
+	}
+	return harness.ToolServer{
+		Name:    toolServerName,
+		URL:     service.options.ToolsURL,
+		Headers: []harness.Header{{Name: "Authorization", Value: "Bearer " + token}},
+	}
+}
+
+func (service *Service) botForToken(token string) (string, bool) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	for botID, candidate := range service.tokens {
+		if candidate == token && token != "" {
+			return botID, true
+		}
+	}
+	return "", false
+}
+
+func newID() string {
+	bytes := make([]byte, 12)
+	rand.Read(bytes)
+	return hex.EncodeToString(bytes)
+}

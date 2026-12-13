@@ -1,10 +1,15 @@
-import { listItems, listProjects, listSessions, listTerminals } from "~/api/client";
+import { listBots, listItems, listProjects, listSessions, listTerminals } from "~/api/client";
+import { replaceBots } from "~/state/bots-store";
 import { replaceProjects } from "~/state/projects-store";
 import { loadedItemSessionIds, replaceItems, replaceSessions } from "~/state/sessions-store";
 import { replaceSessionTerminals, useTerminalStore } from "~/state/terminal-store";
 
 export async function refreshSessions() {
   replaceSessions(await listSessions());
+}
+
+export async function refreshBots() {
+  replaceBots(await listBots());
 }
 
 export async function refreshProjects() {
@@ -27,6 +32,7 @@ export async function refreshEverything() {
   await Promise.all([
     refreshSessions(),
     refreshProjects(),
+    refreshBots(),
     ...loadedItemSessionIds().map(refreshItems),
     ...loadedTerminalSessionIds().map(refreshTerminals),
   ]);

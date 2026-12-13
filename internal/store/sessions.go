@@ -20,17 +20,18 @@ type Session struct {
 	Harness          string
 	Model            string
 	ModelOptions     string
+	BotID            string
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
 
-const sessionColumns = `id, title, location, cwd, harness_session_id, project_id, branch, base_branch, harness, model, model_options, created_at, updated_at`
+const sessionColumns = `id, title, location, cwd, harness_session_id, project_id, branch, base_branch, harness, model, model_options, bot_id, created_at, updated_at`
 
 func (store *Store) CreateSession(ctx context.Context, session Session) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO sessions (`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO sessions (`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		session.ID, session.Title, session.Location, session.Cwd, session.HarnessSessionID,
-		session.ProjectID, session.Branch, session.BaseBranch, session.Harness, session.Model, session.ModelOptions,
+		session.ProjectID, session.Branch, session.BaseBranch, session.Harness, session.Model, session.ModelOptions, session.BotID,
 		formatTime(session.CreatedAt), formatTime(session.UpdatedAt),
 	)
 	if err != nil {
@@ -137,7 +138,7 @@ func scanSession(row rowScanner) (Session, error) {
 	err := row.Scan(
 		&session.ID, &session.Title, &session.Location, &session.Cwd, &session.HarnessSessionID,
 		&session.ProjectID, &session.Branch, &session.BaseBranch, &session.Harness, &session.Model, &session.ModelOptions,
-		&createdAt, &updatedAt,
+		&session.BotID, &createdAt, &updatedAt,
 	)
 	if err != nil {
 		return Session{}, err

@@ -44,19 +44,21 @@ func (current *turn) belongsTo(harnessSessionID string) bool {
 	return current.harnessSessionID == harnessSessionID
 }
 
-func (service *Service) runTurn(record store.Session, current *turn, prompt harness.Prompt) {
+func (service *Service) runTurn(record store.Session, current *turn, prompt harness.Prompt, trigger string, userItemID string) {
 	ctx := context.Background()
-	stopReason, err := service.promptHarness(ctx, record, current, prompt)
+	service.hooks().BeforeTurn(ctx, record)
+	stopReason, err := service.promptHarness(ctx, record, current, prompt, trigger, userItemID)
 	if service.isClosing() {
 		return
 	}
 	service.finishTurn(ctx, current, stopReason, err)
 	service.endTurn(ctx, record.ID)
+	service.hooks().AfterTurn(ctx, record)
 	service.publishSession(ctx, record.ID)
 }
 
-func (service *Service) promptHarness(ctx context.Context, record store.Session, current *turn, prompt harness.Prompt) (harness.StopReason, error) {
-	harnessSessionID, err := service.prepareHarnessSession(ctx, record)
+func (service *Service) promptHarness(ctx context.Context, record store.Session, current *turn, prompt harness.Prompt, trigger string, userItemID string) (harness.StopReason, error) {
+	harnessSessionID, fresh, handoff, err := service.prepareHarnessSession(ctx, record, userItemID)
 	if err != nil {
 		return "", err
 	}
@@ -68,6 +70,7 @@ func (service *Service) promptHarness(ctx context.Context, record store.Session,
 	if err := agent.Configure(ctx, harnessSessionID, selection); err != nil {
 		return "", err
 	}
+	prompt = service.hooks().PreparePrompt(ctx, Turn{Session: record, Fresh: fresh, Handoff: handoff, Trigger: trigger}, prompt)
 	return agent.Prompt(ctx, harnessSessionID, prompt)
 }
 

@@ -215,7 +215,7 @@ func startFakeKiro(t *testing.T) (*Kiro, *collectedEvents, *lockedBuffer) {
 func TestPromptStreamsTheAgentsReply(t *testing.T) {
 	kiro, events, _ := startFakeKiro(t)
 	ctx := context.Background()
-	sessionID, err := kiro.NewSession(ctx, t.TempDir())
+	sessionID, err := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
 	if err != nil {
 		t.Fatalf("new session: %v", err)
 	}
@@ -236,7 +236,7 @@ func TestPromptStreamsTheAgentsReply(t *testing.T) {
 func TestToolCallsArriveAsEvents(t *testing.T) {
 	kiro, events, _ := startFakeKiro(t)
 	ctx := context.Background()
-	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
+	sessionID, _ := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
 
 	kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "hi"})
 
@@ -263,7 +263,7 @@ func TestToolCallsArriveAsEvents(t *testing.T) {
 func TestPermissionRequestsAreAlwaysAllowed(t *testing.T) {
 	kiro, _, logs := startFakeKiro(t)
 	ctx := context.Background()
-	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
+	sessionID, _ := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
 
 	kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "hi"})
 
@@ -279,7 +279,7 @@ func TestPermissionRequestsAreAlwaysAllowed(t *testing.T) {
 func TestResumingHidesTheReplayedHistory(t *testing.T) {
 	kiro, events, _ := startFakeKiro(t)
 
-	if err := kiro.ResumeSession(context.Background(), "old-session", t.TempDir()); err != nil {
+	if err := kiro.ResumeSession(context.Background(), "old-session", harness.Setup{Cwd: t.TempDir()}); err != nil {
 		t.Fatalf("resume: %v", err)
 	}
 
@@ -322,7 +322,7 @@ func TestTheCatalogListsModelsEffortAndAgents(t *testing.T) {
 func TestConfigureSetsTheAgentModelAndEffort(t *testing.T) {
 	kiro, _, logs := startFakeKiro(t)
 	ctx := context.Background()
-	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
+	sessionID, _ := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
 
 	err := kiro.Configure(ctx, sessionID, harness.Selection{Model: "claude-opus-5.5", Options: map[string]string{"mode": "plan", "reasoningEffort": "max"}})
 	if err != nil {
@@ -344,7 +344,7 @@ func TestConfigureSetsTheAgentModelAndEffort(t *testing.T) {
 func TestConfiguringTheDefaultModelOnANewSessionSendsNothing(t *testing.T) {
 	kiro, _, logs := startFakeKiro(t)
 	ctx := context.Background()
-	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
+	sessionID, _ := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
 
 	kiro.Configure(ctx, sessionID, harness.Selection{Model: "default"})
 
@@ -356,7 +356,7 @@ func TestConfiguringTheDefaultModelOnANewSessionSendsNothing(t *testing.T) {
 func TestImagesAreSentAsImageBlocks(t *testing.T) {
 	kiro, _, logs := startFakeKiro(t)
 	ctx := context.Background()
-	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
+	sessionID, _ := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
 
 	kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "look", Images: []harness.Image{{MimeType: "image/png", Data: []byte{1, 2, 3}}}})
 
@@ -366,7 +366,7 @@ func TestImagesAreSentAsImageBlocks(t *testing.T) {
 func TestCompactUsesKirosOwnRequest(t *testing.T) {
 	kiro, _, logs := startFakeKiro(t)
 	ctx := context.Background()
-	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
+	sessionID, _ := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
 
 	if err := kiro.RunCommand(ctx, sessionID, "compact"); err != nil {
 		t.Fatalf("compact: %v", err)

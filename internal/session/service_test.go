@@ -29,14 +29,14 @@ type fakeHarness struct {
 	prompts     []harness.Prompt
 }
 
-func (fake *fakeHarness) NewSession(ctx context.Context, cwd string) (string, error) {
+func (fake *fakeHarness) NewSession(ctx context.Context, setup harness.Setup) (string, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	fake.newSessions++
 	return "harness-session", nil
 }
 
-func (fake *fakeHarness) ResumeSession(ctx context.Context, harnessSessionID string, cwd string) error {
+func (fake *fakeHarness) ResumeSession(ctx context.Context, harnessSessionID string, setup harness.Setup) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	fake.resumed = append(fake.resumed, harnessSessionID)

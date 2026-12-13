@@ -101,11 +101,27 @@ type Prompt struct {
 	Images []Image
 }
 
+type Header struct {
+	Name  string
+	Value string
+}
+
+type ToolServer struct {
+	Name    string
+	URL     string
+	Headers []Header
+}
+
+type Setup struct {
+	Cwd         string
+	ToolServers []ToolServer
+}
+
 type Harness interface {
 	ID() string
 	Catalog(ctx context.Context) Catalog
-	NewSession(ctx context.Context, cwd string) (string, error)
-	ResumeSession(ctx context.Context, harnessSessionID string, cwd string) error
+	NewSession(ctx context.Context, setup Setup) (string, error)
+	ResumeSession(ctx context.Context, harnessSessionID string, setup Setup) error
 	Configure(ctx context.Context, harnessSessionID string, selection Selection) error
 	Prompt(ctx context.Context, harnessSessionID string, prompt Prompt) (StopReason, error)
 	RunCommand(ctx context.Context, harnessSessionID string, command string) error

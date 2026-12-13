@@ -20,11 +20,12 @@ export function ToolCallDetails({
 }) {
   const sessionFolder = useSessionFolder(sessionId);
   if (!toolCallHasDetails(toolCall)) return null;
+  const hasPanels = sessionFolder.length > 0;
   const openFile = (relativePath: string) => openFileInPanel(sessionId, relativePath);
   const fileLink = (path: string) => (
     <ToolCallFileLink
       path={path}
-      relativePath={sessionRelativePath(path, sessionFolder)}
+      relativePath={hasPanels ? sessionRelativePath(path, sessionFolder) : null}
       onOpen={openFile}
     />
   );
@@ -46,7 +47,7 @@ export function ToolCallDetails({
             key={diff.path}
             diff={diff}
             fileLink={fileLink(diff.path)}
-            onOpenDiff={() => openDiffAtPath(sessionId, diff.path)}
+            onOpenDiff={hasPanels ? () => openDiffAtPath(sessionId, diff.path) : undefined}
           />
         ))}
         <StructuredValue value={toolCall.output} />

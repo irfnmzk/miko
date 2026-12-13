@@ -21,6 +21,7 @@ export type TimelineRow =
   | { kind: "user"; id: string; item: Item }
   | { kind: "turn-fold"; id: string; durationMs: number; expanded: boolean }
   | { kind: "working"; id: string; startedAt: string }
+  | { kind: "replying"; id: string }
   | { kind: "assistant"; id: string; item: Item; streaming: boolean }
   | WorkTimelineRow
   | { kind: "plan"; id: string; item: Item }
@@ -32,6 +33,7 @@ interface TimelineInput {
   running: boolean;
   error: string | null;
   expandedIds: ReadonlySet<string>;
+  showActivity: boolean;
 }
 
 interface Turn {
@@ -72,8 +74,10 @@ export function splitTurns(items: Item[]): Turn[] {
   return turns;
 }
 
+const unfoldedKinds = new Set([ItemError, ItemNotice]);
+
 function staysOutsideFold(item: Item): boolean {
-  if (item.kind === ItemError || item.kind === ItemNotice) return true;
+  if (unfoldedKinds.has(item.kind)) return true;
   return item.kind === ItemToolCall && toolCallFailed(item.toolCall);
 }
 
@@ -175,6 +179,22 @@ function turnRows(turn: Turn, context: TurnContext): TimelineRow[] {
   return [userRow, workingRow, ...itemRows(turn.items, context)];
 }
 
+function isMessageOrError(item: Item): boolean {
+  return isAssistantMessage(item) || item.kind === ItemError;
+}
+
+function messageTurnRows(turn: Turn, context: TurnContext): TimelineRow[] {
+  const rows: TimelineRow[] = turn.prompt
+    ? [{ kind: "user", id: turn.prompt.id, item: turn.prompt }]
+    : [];
+  for (const item of turn.items.filter(isMessageOrError)) {
+    const row = itemRow(item, context);
+    if (row !== null) rows.push(row);
+  }
+  if (context.live) rows.push({ kind: "replying", id: "replying-indicator-row" });
+  return rows;
+}
+
 function turnContext(turn: Turn, live: boolean, expandedIds: ReadonlySet<string>): TurnContext {
   const lastItem = turn.items.at(-1);
   const streamingItemId = live && lastItem ? lastItem.id : null;
@@ -185,14 +205,17 @@ export function buildTimelineRows(input: TimelineInput): TimelineRow[] {
   const turns = splitTurns(input.items);
   const rows = turns.flatMap((turn, index) => {
     const live = input.running && index === turns.length - 1;
-    return turnRows(turn, turnContext(turn, live, input.expandedIds));
+    const context = turnContext(turn, live, input.expandedIds);
+    return input.showActivity ? turnRows(turn, context) : messageTurnRows(turn, context);
   });
   if (input.error) rows.push({ kind: "error", id: "turn-error-row", error: input.error });
   return rows;
 }
 
 export function timelineRowSpacing(row: TimelineRow): string {
-  if (row.kind === "turn-fold" || row.kind === "working") return "pb-1.5";
+  if (row.kind === "turn-fold" || row.kind === "working" || row.kind === "replying") {
+    return "pb-1.5";
+  }
   if (row.kind === "assistant") return "pb-2";
   if (row.kind === "work" || row.kind === "plan" || row.kind === "notice") return "pb-2";
   return "pb-4";

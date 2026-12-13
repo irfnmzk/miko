@@ -1,5 +1,7 @@
 import type { Event } from "~/api/types";
 import {
+  EventBotChanged,
+  EventBotRemoved,
   EventItemAdded,
   EventItemDelta,
   EventItemUpdated,
@@ -9,6 +11,7 @@ import {
   EventTerminalChanged,
   EventTerminalRemoved,
 } from "~/api/types";
+import { removeBotFromStore, upsertBot } from "~/state/bots-store";
 import { removeProjectFromStore, upsertProject } from "~/state/projects-store";
 import {
   appendItemText,
@@ -54,6 +57,16 @@ function applyTerminalEvent(event: Event) {
   }
 }
 
+function applyBotEvent(event: Event) {
+  if (event.type === EventBotChanged && event.bot) {
+    upsertBot(event.bot);
+    return;
+  }
+  if (event.type === EventBotRemoved && event.bot) {
+    removeBotFromStore(event.bot.id);
+  }
+}
+
 export function applyEvent(event: Event) {
   if (event.type === EventSessionChanged && event.session) {
     upsertSession(event.session);
@@ -62,4 +75,5 @@ export function applyEvent(event: Event) {
   applyItemEvent(event);
   applyProjectEvent(event);
   applyTerminalEvent(event);
+  applyBotEvent(event);
 }

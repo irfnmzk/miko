@@ -12,6 +12,7 @@ interface MessagesTimelineProps {
   running: boolean;
   error: string | null;
   bottomInset: number;
+  showActivity: boolean;
 }
 
 export function MessagesTimeline({
@@ -20,10 +21,11 @@ export function MessagesTimeline({
   running,
   error,
   bottomInset,
+  showActivity,
 }: MessagesTimelineProps) {
   const { scrollRef, handleScroll } = useFollowEnd(sessionId);
   const { expandedIds, toggle } = useExpandedIds();
-  const rows = buildTimelineRows({ items, running, error, expandedIds });
+  const rows = buildTimelineRows({ items, running, error, expandedIds, showActivity });
 
   if (rows.length === 0) return <EmptyTimeline bottomInset={bottomInset} />;
 

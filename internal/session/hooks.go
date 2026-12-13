@@ -1,0 +1,76 @@
+package session
+
+import (
+	"context"
+	"strings"
+
+	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/store"
+)
+
+const (
+	handoffMessages = 30
+	handoffBytes    = 16 << 10
+)
+
+type Turn struct {
+	Session store.Session
+	Fresh   bool
+	Handoff string
+	Trigger string
+}
+
+type Hooks interface {
+	ToolServers(ctx context.Context, record store.Session) []harness.ToolServer
+	BeforeTurn(ctx context.Context, record store.Session)
+	PreparePrompt(ctx context.Context, turn Turn, prompt harness.Prompt) harness.Prompt
+	AfterTurn(ctx context.Context, record store.Session)
+}
+
+type noHooks struct{}
+
+func (noHooks) ToolServers(context.Context, store.Session) []harness.ToolServer { return nil }
+func (noHooks) BeforeTurn(context.Context, store.Session)                       {}
+func (noHooks) PreparePrompt(_ context.Context, _ Turn, prompt harness.Prompt) harness.Prompt {
+	return prompt
+}
+func (noHooks) AfterTurn(context.Context, store.Session) {}
+
+func (service *Service) hooks() Hooks {
+	if service.options.Hooks == nil {
+		return noHooks{}
+	}
+	return service.options.Hooks
+}
+
+func (service *Service) setupFor(ctx context.Context, record store.Session) harness.Setup {
+	return harness.Setup{Cwd: record.Cwd, ToolServers: service.hooks().ToolServers(ctx, record)}
+}
+
+func (service *Service) handoff(ctx context.Context, sessionID string, skipItemID string) string {
+	records, err := service.options.Store.Items(ctx, sessionID)
+	if err != nil {
+		return ""
+	}
+	var lines []string
+	for index := len(records) - 1; index >= 0 && len(lines) < handoffMessages; index-- {
+		record := records[index]
+		if record.Kind != store.ItemMessage || record.ID == skipItemID || strings.TrimSpace(record.Text) == "" {
+			continue
+		}
+		speaker := "User"
+		if record.Role == store.RoleAssistant {
+			speaker = "You"
+		}
+		lines = append(lines, speaker+": "+record.Text)
+	}
+	var builder strings.Builder
+	for index := len(lines) - 1; index >= 0; index-- {
+		if builder.Len()+len(lines[index]) > handoffBytes {
+			builder.Reset()
+		}
+		builder.WriteString(lines[index])
+		builder.WriteString("\n\n")
+	}
+	return strings.TrimSpace(builder.String())
+}

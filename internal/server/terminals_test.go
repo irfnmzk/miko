@@ -36,7 +36,7 @@ func newTerminalServer(t *testing.T) (*httptest.Server, api.Session) {
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	httpServer := httptest.NewServer(New(Dependencies{Sessions: sessions, Terminals: terminals, Hub: hub}))
+	httpServer := httptest.NewServer(New(Dependencies{Sessions: sessions, Terminals: terminals, Hub: hub, Tools: http.NotFoundHandler()}))
 	t.Cleanup(httpServer.Close)
 	return httpServer, created
 }

@@ -1,6 +1,7 @@
 import { AssistantMessageRow } from "~/features/chat/assistant-message-row";
 import { NoticeRow } from "~/features/chat/notice-row";
 import { PlanRow } from "~/features/chat/plan-row";
+import { ReplyingRow } from "~/features/chat/replying-row";
 import type { TimelineRow } from "~/features/chat/timeline-rows";
 import { TurnErrorRow } from "~/features/chat/turn-error-row";
 import { TurnFoldRow } from "~/features/chat/turn-fold-row";
@@ -28,6 +29,8 @@ export function TimelineRowContent({
       );
     case "working":
       return <WorkingRow startedAt={row.startedAt} />;
+    case "replying":
+      return <ReplyingRow />;
     case "assistant":
       return <AssistantMessageRow text={row.item.text} streaming={row.streaming} />;
     case "work":

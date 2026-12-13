@@ -1,0 +1,255 @@
+package bot
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/store"
+)
+
+type fakeHarness struct {
+	mutex      sync.Mutex
+	listener   harness.Listener
+	prompts    []string
+	setups     []harness.Setup
+	resumeErr  error
+	onPrompt   func(cwd string)
+	sessionNum int
+}
+
+func (fake *fakeHarness) ID() string { return "kiro" }
+func (fake *fakeHarness) Catalog(context.Context) harness.Catalog {
+	return harness.Catalog{ID: "kiro", Name: "Kiro", Available: true}
+}
+func (fake *fakeHarness) NewSession(ctx context.Context, setup harness.Setup) (string, error) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.setups = append(fake.setups, setup)
+	fake.sessionNum++
+	return "kiro-session-" + string(rune('0'+fake.sessionNum)), nil
+}
+func (fake *fakeHarness) ResumeSession(ctx context.Context, id string, setup harness.Setup) error {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.setups = append(fake.setups, setup)
+	return fake.resumeErr
+}
+func (fake *fakeHarness) Configure(context.Context, string, harness.Selection) error { return nil }
+func (fake *fakeHarness) RunCommand(context.Context, string, string) error           { return nil }
+func (fake *fakeHarness) Cancel(string) error                                        { return nil }
+func (fake *fakeHarness) Close(context.Context) error                                { return nil }
+func (fake *fakeHarness) Prompt(ctx context.Context, id string, prompt harness.Prompt) (harness.StopReason, error) {
+	fake.mutex.Lock()
+	fake.prompts = append(fake.prompts, prompt.Text)
+	onPrompt := fake.onPrompt
+	cwd := fake.setups[len(fake.setups)-1].Cwd
+	fake.mutex.Unlock()
+	if onPrompt != nil {
+		onPrompt(cwd)
+	}
+	fake.listener(harness.Event{HarnessSessionID: id, Kind: harness.EventTextDelta, Text: "Hi! What should I do?"})
+	return harness.StopEndTurn, nil
+}
+
+func (fake *fakeHarness) lastPrompt() string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	return fake.prompts[len(fake.prompts)-1]
+}
+
+type nopPublisher struct{}
+
+func (nopPublisher) Publish(api.Event) {}
+
+type fixture struct {
+	bots     *Service
+	sessions *session.Service
+	harness  *fakeHarness
+	store    *store.Store
+}
+
+func newFixture(t *testing.T) fixture {
+	t.Helper()
+	directory := t.TempDir()
+	database, err := store.Open(filepath.Join(directory, "miko.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { database.Close() })
+	fake := &fakeHarness{}
+	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}, ScratchRoot: filepath.Join(directory, "scratch")})
+	fake.listener = sessions.HandleHarnessEvent
+	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp"})
+	sessions.SetHooks(bots)
+	return fixture{bots: bots, sessions: sessions, harness: fake, store: database}
+}
+
+func waitIdle(t *testing.T, test fixture, sessionID string) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for test.sessions.IsRunning(sessionID) {
+		if time.Now().After(deadline) {
+			t.Fatal("turn did not finish")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func createBot(t *testing.T, test fixture) api.Bot {
+	t.Helper()
+	created, err := test.bots.Create(context.Background(), api.CreateBotRequest{Name: "Homelab watch"})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	waitIdle(t, test, created.SessionID)
+	return created
+}
+
+func items(t *testing.T, test fixture, sessionID string) []api.Item {
+	t.Helper()
+	listed, err := test.sessions.Items(context.Background(), sessionID)
+	if err != nil {
+		t.Fatalf("items: %v", err)
+	}
+	return listed
+}
+
+func TestCreatingABotGreetsWithItsContextAndTools(t *testing.T) {
+	test := newFixture(t)
+
+	created := createBot(t, test)
+
+	if _, err := os.Stat(filepath.Join(test.bots.homeOf(created.ID), "MEMORY.md")); err != nil {
+		t.Fatalf("expected MEMORY.md: %v", err)
+	}
+	prompt := test.harness.lastPrompt()
+	if !strings.Contains(prompt, "You are Homelab watch") || !strings.Contains(prompt, "Your job: not set yet.") || !strings.Contains(prompt, "You were just created") {
+		t.Fatalf("unexpected first prompt %q", prompt)
+	}
+	setup := test.harness.setups[0]
+	if len(setup.ToolServers) != 1 || !strings.HasPrefix(setup.ToolServers[0].Headers[0].Value, "Bearer ") {
+		t.Fatalf("expected the miko tool server, got %+v", setup)
+	}
+	listed := items(t, test, created.SessionID)
+	if len(listed) != 1 || listed[0].Role != "assistant" {
+		t.Fatalf("expected only the greeting, got %+v", listed)
+	}
+	sessions, _ := test.sessions.Sessions(context.Background())
+	if len(sessions) != 1 || sessions[0].Location != session.LocationBot || sessions[0].Model != "" {
+		t.Fatalf("expected the bot chat listed as a bot location, got %+v", sessions)
+	}
+}
+
+func setJobThroughTools(t *testing.T, test fixture, botID string, job string) {
+	t.Helper()
+	token := strings.TrimPrefix(test.bots.toolServer(botID).Headers[0].Value, "Bearer ")
+	tools, found := test.bots.ResolveTools(token)
+	if !found {
+		t.Fatal("token did not resolve")
+	}
+	arguments, _ := json.Marshal(map[string]string{"job": job})
+	if _, err := tools.Call(context.Background(), "set_job", arguments); err != nil {
+		t.Fatalf("set job: %v", err)
+	}
+}
+
+func TestTheBotSetsItsJobWithoutAnythingInTheChat(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	ctx := context.Background()
+	before := len(items(t, test, created.SessionID))
+
+	setJobThroughTools(t, test, created.ID, "Watch the NAS disks.")
+
+	bots, _ := test.bots.List(ctx)
+	if bots[0].Job.Version != 1 || bots[0].Job.Text != "Watch the NAS disks." || bots[0].Job.Source != sourceBot {
+		t.Fatalf("unexpected job %+v", bots[0].Job)
+	}
+	if after := len(items(t, test, created.SessionID)); after != before {
+		t.Fatalf("expected no chat items for a job change, got %d new", after-before)
+	}
+	test.sessions.SendMessage(ctx, created.SessionID, api.SendMessageRequest{Text: "status?"})
+	waitIdle(t, test, created.SessionID)
+	if prompt := test.harness.lastPrompt(); strings.Contains(prompt, "Your job was changed") {
+		t.Fatalf("the bot set its own job, so it must not be told again: %q", prompt)
+	}
+}
+
+func TestARestoredJobReachesTheNextTurn(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	ctx := context.Background()
+	setJobThroughTools(t, test, created.ID, "First job.")
+	setJobThroughTools(t, test, created.ID, "Second job.")
+
+	restored, err := test.bots.RestoreJob(ctx, created.ID, 1)
+	if err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	test.sessions.SendMessage(ctx, created.SessionID, api.SendMessageRequest{Text: "status?"})
+	waitIdle(t, test, created.SessionID)
+
+	if restored.Job.Version != 3 || restored.Job.Text != "First job." || restored.Job.Source != sourceRestored {
+		t.Fatalf("unexpected restored job %+v", restored.Job)
+	}
+	if prompt := test.harness.lastPrompt(); !strings.Contains(prompt, "Your job was changed") || !strings.Contains(prompt, "First job.") {
+		t.Fatalf("expected the restored job in the next turn, got %q", prompt)
+	}
+}
+
+func TestOnlyTheBotsOwnTokenWorks(t *testing.T) {
+	test := newFixture(t)
+	createBot(t, test)
+
+	if _, found := test.bots.ResolveTools("forged"); found {
+		t.Fatal("expected a forged token to be refused")
+	}
+}
+
+func TestMemorySavesStayOutOfTheChat(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	test.harness.onPrompt = func(cwd string) {
+		os.WriteFile(filepath.Join(cwd, "MEMORY.md"), []byte("- favorite color: blue\n"), 0o600)
+	}
+
+	test.sessions.SendMessage(context.Background(), created.SessionID, api.SendMessageRequest{Text: "remember my favorite color is blue"})
+	waitIdle(t, test, created.SessionID)
+
+	listed := items(t, test, created.SessionID)
+	last := listed[len(listed)-1]
+	if last.Kind != api.ItemMessage || last.Role != "assistant" {
+		t.Fatalf("expected the reply last, got %+v", last)
+	}
+	memory, _ := test.bots.Memory(context.Background(), created.ID)
+	if memory.Text != "- favorite color: blue\n" {
+		t.Fatalf("expected the memory to be readable, got %q", memory.Text)
+	}
+}
+
+func TestALostSessionIsRebuiltFromTheChat(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	test.harness.resumeErr = errors.New("session not found")
+
+	test.sessions.SendMessage(context.Background(), created.SessionID, api.SendMessageRequest{Text: "are you there?"})
+	waitIdle(t, test, created.SessionID)
+
+	prompt := test.harness.lastPrompt()
+	if !strings.Contains(prompt, "<miko_bot>") || !strings.Contains(prompt, "Recent conversation") || !strings.Contains(prompt, "You: Hi! What should I do?") {
+		t.Fatalf("expected a rebuilt session with the handoff, got %q", prompt)
+	}
+	if strings.Contains(prompt, "User: are you there?") {
+		t.Fatal("the new message must not be repeated in the handoff")
+	}
+}

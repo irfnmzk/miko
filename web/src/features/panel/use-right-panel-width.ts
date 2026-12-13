@@ -9,11 +9,23 @@ import { useResizableWidth } from "~/lib/use-resizable-width";
 
 const rightPanelWidthStorageKey = "miko.rightPanelWidth";
 
-export function useRightPanelWidth() {
-  const [maxWidth, setMaxWidth] = useState(() => rightPanelMaxWidth(window.innerWidth));
-  const resizable = useResizableWidth({
+interface PanelWidthOptions {
+  storageKey: string;
+  defaultWidth: number;
+}
+
+function sessionPanelWidth(): PanelWidthOptions {
+  return {
     storageKey: rightPanelWidthStorageKey,
     defaultWidth: rightPanelDefaultWidth(window.innerWidth),
+  };
+}
+
+export function useRightPanelWidth(options: PanelWidthOptions = sessionPanelWidth()) {
+  const [maxWidth, setMaxWidth] = useState(() => rightPanelMaxWidth(window.innerWidth));
+  const resizable = useResizableWidth({
+    storageKey: options.storageKey,
+    defaultWidth: options.defaultWidth,
     minWidth: rightPanelMinWidth,
     maxWidth,
     edge: "left",

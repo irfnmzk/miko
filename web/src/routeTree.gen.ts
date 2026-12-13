@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BotsBotIdRouteImport } from './routes/bots.$botId'
 import { Route as DraftsDraftIdRouteImport } from './routes/drafts.$draftId'
 import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BotsBotIdRoute = BotsBotIdRouteImport.update({
+  id: '/bots/$botId',
+  path: '/bots/$botId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DraftsDraftIdRoute = DraftsDraftIdRouteImport.update({
@@ -31,30 +37,39 @@ const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/bots/$botId': typeof BotsBotIdRoute
   '/drafts/$draftId': typeof DraftsDraftIdRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/bots/$botId': typeof BotsBotIdRoute
   '/drafts/$draftId': typeof DraftsDraftIdRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/bots/$botId': typeof BotsBotIdRoute
   '/drafts/$draftId': typeof DraftsDraftIdRoute
   '/sessions/$sessionId': typeof SessionsSessionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/drafts/$draftId' | '/sessions/$sessionId'
+  fullPaths: '/' | '/bots/$botId' | '/drafts/$draftId' | '/sessions/$sessionId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/drafts/$draftId' | '/sessions/$sessionId'
-  id: '__root__' | '/' | '/drafts/$draftId' | '/sessions/$sessionId'
+  to: '/' | '/bots/$botId' | '/drafts/$draftId' | '/sessions/$sessionId'
+  id:
+    | '__root__'
+    | '/'
+    | '/bots/$botId'
+    | '/drafts/$draftId'
+    | '/sessions/$sessionId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BotsBotIdRoute: typeof BotsBotIdRoute
   DraftsDraftIdRoute: typeof DraftsDraftIdRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRoute
 }
@@ -66,6 +81,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bots/$botId': {
+      id: '/bots/$botId'
+      path: '/bots/$botId'
+      fullPath: '/bots/$botId'
+      preLoaderRoute: typeof BotsBotIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/drafts/$draftId': {
@@ -87,6 +109,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BotsBotIdRoute: BotsBotIdRoute,
   DraftsDraftIdRoute: DraftsDraftIdRoute,
   SessionsSessionIdRoute: SessionsSessionIdRoute,
 }

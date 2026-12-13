@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -14,9 +15,11 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
 	"github.com/irfnmzk/miko/internal/instance"
+	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/project"
 	"github.com/irfnmzk/miko/internal/server"
 	"github.com/irfnmzk/miko/internal/session"
@@ -97,6 +100,14 @@ func run(settings configuration) error {
 		ScratchRoot:     filepath.Join(home, "scratch"),
 		WorktreesRoot:   filepath.Join(home, "worktrees"),
 	})
+	bots := bot.NewService(bot.Options{
+		Store:     database,
+		Sessions:  sessions,
+		Publisher: hub,
+		Root:      filepath.Join(home, "bots"),
+		ToolsURL:  "http://" + loopbackAddress(settings.listen) + "/mcp",
+	})
+	sessions.SetHooks(bots)
 	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {
 		return fmt.Errorf("recover interrupted turns: %w", err)
 	}
@@ -117,6 +128,8 @@ func run(settings configuration) error {
 
 	httpServer := &http.Server{Addr: settings.listen, Handler: server.New(server.Dependencies{
 		ListenAddress: settings.listen,
+		Bots:          bots,
+		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,
 		Terminals:     terminals,
 		Projects:      projects,
@@ -146,4 +159,15 @@ func shutDown(httpServer *http.Server, sessions *session.Service, terminals *ter
 	terminals.CloseAll()
 	sessions.Close()
 	return agent.Close(ctx)
+}
+
+func loopbackAddress(listen string) string {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return listen
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(host, port)
 }

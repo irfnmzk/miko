@@ -3,6 +3,7 @@ import { Spinner } from "~/components/ui/spinner";
 import { ToolCallDetails } from "~/features/chat/tool-call-details";
 import { toolCallHasDetails } from "~/features/chat/tool-call-detail";
 import { toolCallFailed, toolCallLabel } from "~/features/chat/tool-call-status";
+import { useSessionFolder } from "~/features/chat/use-session-folder";
 import { useDisclosure } from "~/features/chat/use-disclosure";
 import { WorkEntryChevron } from "~/features/chat/work-entry-chevron";
 import { workEntryIconName } from "~/features/chat/work-entry-icon-name";
@@ -21,7 +22,8 @@ export function ToolCallRow({ entry, active }: { entry: Item; active: boolean })
   const accessibleLabel = failed ? `${label}, tool call failed` : label;
   const disclosure = useDisclosure(canExpand, accessibleLabel);
   const wrapLabel = disclosure.expanded;
-  const command = runnableCommand(toolCall);
+  const hasTerminal = useSessionFolder(entry.sessionId).length > 0;
+  const command = hasTerminal ? runnableCommand(toolCall) : null;
 
   return (
     <WorkLogRow

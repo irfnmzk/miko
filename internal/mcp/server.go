@@ -1,0 +1,142 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+)
+
+const (
+	latestProtocolVersion = "2025-06-18"
+	maxRequestBytes       = 1 << 20
+)
+
+var supportedProtocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
+
+var ErrUnknownTool = errors.New("unknown tool")
+
+type Tool struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	InputSchema json.RawMessage `json:"inputSchema"`
+}
+
+type Toolbox interface {
+	Tools() []Tool
+	Call(ctx context.Context, name string, arguments json.RawMessage) (string, error)
+}
+
+type Resolver func(token string) (Toolbox, bool)
+
+type Server struct {
+	name    string
+	resolve Resolver
+}
+
+func NewServer(name string, resolve Resolver) *Server {
+	return &Server{name: name, resolve: resolve}
+}
+
+type request struct {
+	Version string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+type response struct {
+	Version string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Result  any             `json:"result,omitempty"`
+	Error   *responseError  `json:"error,omitempty"`
+}
+
+type responseError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+func (server *Server) ServeHTTP(writer http.ResponseWriter, httpRequest *http.Request) {
+	toolbox, authorized := server.resolve(bearerToken(httpRequest))
+	if !authorized {
+		http.Error(writer, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if httpRequest.Method != http.MethodPost {
+		writer.Header().Set("Allow", http.MethodPost)
+		http.Error(writer, "this server only answers POST", http.StatusMethodNotAllowed)
+		return
+	}
+	var incoming request
+	if err := json.NewDecoder(http.MaxBytesReader(writer, httpRequest.Body, maxRequestBytes)).Decode(&incoming); err != nil {
+		writeResponse(writer, response{Version: "2.0", ID: json.RawMessage("null"), Error: &responseError{Code: -32700, Message: "parse error"}})
+		return
+	}
+	if len(incoming.ID) == 0 {
+		writer.WriteHeader(http.StatusAccepted)
+		return
+	}
+	result, failure := server.handle(httpRequest.Context(), toolbox, incoming)
+	writeResponse(writer, response{Version: "2.0", ID: incoming.ID, Result: result, Error: failure})
+}
+
+func (server *Server) handle(ctx context.Context, toolbox Toolbox, incoming request) (any, *responseError) {
+	switch incoming.Method {
+	case "initialize":
+		var params struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		json.Unmarshal(incoming.Params, &params)
+		version := latestProtocolVersion
+		if slices.Contains(supportedProtocolVersions, params.ProtocolVersion) {
+			version = params.ProtocolVersion
+		}
+		return map[string]any{
+			"protocolVersion": version,
+			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
+			"serverInfo":      map[string]any{"name": server.name, "version": "0.1.0"},
+		}, nil
+	case "ping":
+		return map[string]any{}, nil
+	case "tools/list":
+		return map[string]any{"tools": toolbox.Tools()}, nil
+	case "tools/call":
+		var params struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if err := json.Unmarshal(incoming.Params, &params); err != nil {
+			return nil, &responseError{Code: -32602, Message: "invalid params"}
+		}
+		text, err := toolbox.Call(ctx, params.Name, params.Arguments)
+		if errors.Is(err, ErrUnknownTool) {
+			return nil, &responseError{Code: -32602, Message: "unknown tool " + params.Name}
+		}
+		if err != nil {
+			return toolResult(err.Error(), true), nil
+		}
+		return toolResult(text, false), nil
+	}
+	return nil, &responseError{Code: -32601, Message: "method not found: " + incoming.Method}
+}
+
+func toolResult(text string, isError bool) map[string]any {
+	return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": isError}
+}
+
+func writeResponse(writer http.ResponseWriter, outgoing response) {
+	writer.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(writer).Encode(outgoing)
+}
+
+func bearerToken(httpRequest *http.Request) string {
+	value := httpRequest.Header.Get("Authorization")
+	token, found := strings.CutPrefix(value, "Bearer ")
+	if !found {
+		return ""
+	}
+	return strings.TrimSpace(token)
+}

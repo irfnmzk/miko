@@ -48,13 +48,13 @@ func New(options Options) *Kiro {
 	return &Kiro{options: options, resumed: map[string]bool{}, replaying: map[string]bool{}, configs: map[string]*sessionConfig{}}
 }
 
-func (kiro *Kiro) NewSession(ctx context.Context, cwd string) (string, error) {
+func (kiro *Kiro) NewSession(ctx context.Context, setup harness.Setup) (string, error) {
 	connection, err := kiro.connection(ctx)
 	if err != nil {
 		return "", err
 	}
 	var result acp.NewSessionResult
-	if err := connection.Call(ctx, acp.MethodSessionNew, acp.NewSessionParams{Cwd: cwd, MCPServers: []any{}}, &result); err != nil {
+	if err := connection.Call(ctx, acp.MethodSessionNew, acp.NewSessionParams{Cwd: setup.Cwd, MCPServers: mcpServers(setup.ToolServers)}, &result); err != nil {
 		return "", fmt.Errorf("kiro new session: %w", err)
 	}
 	kiro.configFor(result.SessionID).replace(result.ConfigOptions)
@@ -62,7 +62,7 @@ func (kiro *Kiro) NewSession(ctx context.Context, cwd string) (string, error) {
 	return result.SessionID, nil
 }
 
-func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, cwd string) error {
+func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, setup harness.Setup) error {
 	if kiro.isResumed(harnessSessionID) {
 		return nil
 	}
@@ -72,7 +72,7 @@ func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, cw
 	}
 	kiro.setReplaying(harnessSessionID, true)
 	defer kiro.setReplaying(harnessSessionID, false)
-	params := acp.LoadSessionParams{SessionID: harnessSessionID, Cwd: cwd, MCPServers: []any{}}
+	params := acp.LoadSessionParams{SessionID: harnessSessionID, Cwd: setup.Cwd, MCPServers: mcpServers(setup.ToolServers)}
 	var result acp.LoadSessionResult
 	if err := connection.Call(ctx, acp.MethodSessionLoad, params, &result); err != nil {
 		return fmt.Errorf("kiro load session %s: %w", harnessSessionID, err)
@@ -248,4 +248,16 @@ func configOptionsOf(raw json.RawMessage) ([]acp.ConfigOption, bool) {
 		return nil, false
 	}
 	return update.ConfigOptions, true
+}
+
+func mcpServers(servers []harness.ToolServer) []acp.MCPServer {
+	converted := make([]acp.MCPServer, 0, len(servers))
+	for _, server := range servers {
+		headers := make([]acp.HTTPHeader, 0, len(server.Headers))
+		for _, header := range server.Headers {
+			headers = append(headers, acp.HTTPHeader{Name: header.Name, Value: header.Value})
+		}
+		converted = append(converted, acp.MCPServer{Type: "http", Name: server.Name, URL: server.URL, Headers: headers})
+	}
+	return converted
 }
