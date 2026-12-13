@@ -2,7 +2,7 @@ import { type FormEvent, type KeyboardEvent, useState } from "react";
 
 import { ApiError, sendMessage } from "~/api/client";
 import { isPlainEnter } from "~/features/chat/composer-key";
-import { addMessage, clearSessionError, setSessionError } from "~/state/sessions-store";
+import { clearSessionError, setSessionError, upsertItem } from "~/state/sessions-store";
 
 function describeSendFailure(error: unknown): string {
   if (error instanceof ApiError && error.status === 409) return "A turn is already running.";
@@ -22,7 +22,7 @@ export function useChatComposer(sessionId: string, running: boolean) {
     setText("");
     clearSessionError(sessionId);
     try {
-      addMessage(await sendMessage(sessionId, draft));
+      upsertItem(await sendMessage(sessionId, draft));
     } catch (error) {
       setText((current) => (current.length === 0 ? draft : current));
       setSessionError(sessionId, describeSendFailure(error));

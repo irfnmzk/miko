@@ -17,6 +17,8 @@ import (
 
 const titleLength = 60
 
+const interruptedNotice = "Interrupted: miko stopped while this turn was running."
+
 var (
 	ErrTurnRunning = errors.New("a turn is already running in this session")
 	ErrEmptyText   = errors.New("message text is empty")
@@ -39,12 +41,7 @@ type Service struct {
 	options Options
 	turns   sync.Mutex
 	running map[string]*turn
-}
-
-type turn struct {
-	sessionID        string
-	harnessSessionID string
-	reply            strings.Builder
+	closing bool
 }
 
 func NewService(options Options) *Service {
@@ -66,88 +63,103 @@ func (service *Service) Sessions(ctx context.Context) ([]api.Session, error) {
 	return sessions, nil
 }
 
-func (service *Service) Messages(ctx context.Context, sessionID string) ([]api.Message, error) {
+func (service *Service) Items(ctx context.Context, sessionID string) ([]api.Item, error) {
 	if _, err := service.options.Store.Session(ctx, sessionID); err != nil {
 		return nil, err
 	}
-	records, err := service.options.Store.Messages(ctx, sessionID)
+	records, err := service.options.Store.Items(ctx, sessionID)
 	if err != nil {
 		return nil, err
 	}
-	messages := make([]api.Message, 0, len(records))
+	items := make([]api.Item, 0, len(records))
 	for _, record := range records {
-		messages = append(messages, toAPIMessage(record))
+		items = append(items, toAPIItem(record))
 	}
-	return messages, nil
+	return items, nil
 }
 
-func (service *Service) SendMessage(ctx context.Context, sessionID string, text string) (api.Message, error) {
+func (service *Service) SendMessage(ctx context.Context, sessionID string, text string) (api.Item, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return api.Message{}, ErrEmptyText
+		return api.Item{}, ErrEmptyText
 	}
 	record, err := service.options.Store.Session(ctx, sessionID)
 	if err != nil {
-		return api.Message{}, err
+		return api.Item{}, err
 	}
-	current, err := service.beginTurn(sessionID)
+	current, err := service.beginTurn(ctx, sessionID)
 	if err != nil {
-		return api.Message{}, err
+		return api.Item{}, err
 	}
-	userMessage, err := service.saveMessage(ctx, sessionID, store.RoleUser, text)
-	if err != nil {
-		service.endTurn(sessionID)
-		return api.Message{}, err
+	userMessage := service.newItem(sessionID, store.ItemMessage)
+	userMessage.Role = store.RoleUser
+	userMessage.Text = text
+	if err := service.addItem(ctx, userMessage); err != nil {
+		service.endTurn(ctx, sessionID)
+		return api.Item{}, err
 	}
 	if record.Title == "" {
 		service.options.Store.SetSessionTitle(ctx, sessionID, titleFrom(text))
 	}
 	service.publishSession(ctx, sessionID)
 	go service.runTurn(record, current, text)
-	return userMessage, nil
+	return toAPIItem(userMessage), nil
 }
 
-func (service *Service) HandleHarnessEvent(event harness.Event) {
-	if event.Kind != harness.EventTextDelta {
-		return
+func (service *Service) Cancel(ctx context.Context, sessionID string) error {
+	if _, err := service.options.Store.Session(ctx, sessionID); err != nil {
+		return err
 	}
-	current := service.turnFor(event.HarnessSessionID)
+	service.turns.Lock()
+	current := service.running[sessionID]
+	service.turns.Unlock()
 	if current == nil {
-		return
+		return nil
 	}
-	service.turns.Lock()
-	current.reply.WriteString(event.Text)
-	service.turns.Unlock()
-	service.options.Publisher.Publish(api.Event{Type: api.EventMessageDelta, SessionID: current.sessionID, Text: event.Text})
+	harnessSessionID := current.markCancelled()
+	if harnessSessionID == "" {
+		return nil
+	}
+	return service.options.Harness.Cancel(harnessSessionID)
 }
 
-func (service *Service) runTurn(record store.Session, current *turn, text string) {
-	ctx := context.Background()
-	defer func() {
-		service.endTurn(record.ID)
-		service.publishSession(ctx, record.ID)
-	}()
-	harnessSessionID, err := service.prepareHarnessSession(ctx, record)
+func (service *Service) RecoverInterruptedTurns(ctx context.Context) error {
+	sessionIDs, err := service.options.Store.SessionsWithRunningTurns(ctx)
 	if err != nil {
-		service.failTurn(record.ID, err)
-		return
+		return err
 	}
-	service.turns.Lock()
-	current.harnessSessionID = harnessSessionID
-	service.turns.Unlock()
-	promptErr := service.options.Harness.Prompt(ctx, harnessSessionID, text)
-	service.turns.Lock()
-	reply := current.reply.String()
-	service.turns.Unlock()
-	if reply != "" {
-		if _, err := service.saveMessage(ctx, record.ID, store.RoleAssistant, reply); err != nil {
-			service.failTurn(record.ID, err)
-			return
+	for _, sessionID := range sessionIDs {
+		records, err := service.options.Store.Items(ctx, sessionID)
+		if err != nil {
+			return err
+		}
+		for _, record := range records {
+			service.failUnfinishedToolCall(ctx, record)
+		}
+		notice := service.newItem(sessionID, store.ItemNotice)
+		notice.Text = interruptedNotice
+		if err := service.addItem(ctx, notice); err != nil {
+			return err
+		}
+		if err := service.options.Store.SetTurnRunning(ctx, sessionID, false); err != nil {
+			return err
 		}
 	}
-	if promptErr != nil {
-		service.failTurn(record.ID, promptErr)
+	return nil
+}
+
+func (service *Service) failUnfinishedToolCall(ctx context.Context, record store.Item) {
+	if record.Kind != store.ItemToolCall {
+		return
 	}
+	toolCall := decodeToolCall(record.Payload)
+	if isFinished(toolCall.Status) {
+		return
+	}
+	toolCall.Status = toolStatusFailed
+	record.Payload = encode(toolCall)
+	record.UpdatedAt = service.options.Now()
+	service.updateItem(ctx, record)
 }
 
 func (service *Service) prepareHarnessSession(ctx context.Context, record store.Session) (string, error) {
@@ -164,22 +176,30 @@ func (service *Service) prepareHarnessSession(ctx context.Context, record store.
 	return harnessSessionID, nil
 }
 
-func (service *Service) saveMessage(ctx context.Context, sessionID string, role store.Role, text string) (api.Message, error) {
+func (service *Service) newItem(sessionID string, kind store.ItemKind) store.Item {
 	now := service.options.Now()
-	record := store.Message{ID: newID(), SessionID: sessionID, Role: role, Text: text, CreatedAt: now}
-	if err := service.options.Store.AddMessage(ctx, record); err != nil {
-		return api.Message{}, err
-	}
-	if err := service.options.Store.TouchSession(ctx, sessionID, now); err != nil {
-		return api.Message{}, err
-	}
-	message := toAPIMessage(record)
-	service.options.Publisher.Publish(api.Event{Type: api.EventMessageAdded, SessionID: sessionID, Message: &message})
-	return message, nil
+	return store.Item{ID: newID(), SessionID: sessionID, Kind: kind, CreatedAt: now, UpdatedAt: now}
 }
 
-func (service *Service) failTurn(sessionID string, err error) {
-	service.options.Publisher.Publish(api.Event{Type: api.EventTurnFailed, SessionID: sessionID, Error: err.Error()})
+func (service *Service) addItem(ctx context.Context, record store.Item) error {
+	if err := service.options.Store.AddItem(ctx, record); err != nil {
+		return err
+	}
+	if err := service.options.Store.TouchSession(ctx, record.SessionID, record.UpdatedAt); err != nil {
+		return err
+	}
+	item := toAPIItem(record)
+	service.options.Publisher.Publish(api.Event{Type: api.EventItemAdded, SessionID: record.SessionID, Item: &item})
+	return nil
+}
+
+func (service *Service) updateItem(ctx context.Context, record store.Item) error {
+	if err := service.options.Store.UpdateItem(ctx, record); err != nil {
+		return err
+	}
+	item := toAPIItem(record)
+	service.options.Publisher.Publish(api.Event{Type: api.EventItemUpdated, SessionID: record.SessionID, Item: &item})
+	return nil
 }
 
 func (service *Service) publishSession(ctx context.Context, sessionID string) {
@@ -191,28 +211,44 @@ func (service *Service) publishSession(ctx context.Context, sessionID string) {
 	service.options.Publisher.Publish(api.Event{Type: api.EventSessionChanged, SessionID: sessionID, Session: &changed})
 }
 
-func (service *Service) beginTurn(sessionID string) (*turn, error) {
+func (service *Service) beginTurn(ctx context.Context, sessionID string) (*turn, error) {
 	service.turns.Lock()
 	defer service.turns.Unlock()
 	if _, busy := service.running[sessionID]; busy {
 		return nil, ErrTurnRunning
 	}
-	current := &turn{sessionID: sessionID}
+	if err := service.options.Store.SetTurnRunning(ctx, sessionID, true); err != nil {
+		return nil, err
+	}
+	current := newTurn(sessionID)
 	service.running[sessionID] = current
 	return current, nil
 }
 
-func (service *Service) endTurn(sessionID string) {
+func (service *Service) endTurn(ctx context.Context, sessionID string) {
 	service.turns.Lock()
 	defer service.turns.Unlock()
 	delete(service.running, sessionID)
+	service.options.Store.SetTurnRunning(ctx, sessionID, false)
+}
+
+func (service *Service) Close() {
+	service.turns.Lock()
+	defer service.turns.Unlock()
+	service.closing = true
+}
+
+func (service *Service) isClosing() bool {
+	service.turns.Lock()
+	defer service.turns.Unlock()
+	return service.closing
 }
 
 func (service *Service) turnFor(harnessSessionID string) *turn {
 	service.turns.Lock()
 	defer service.turns.Unlock()
 	for _, current := range service.running {
-		if current.harnessSessionID == harnessSessionID {
+		if current.belongsTo(harnessSessionID) {
 			return current
 		}
 	}
@@ -238,16 +274,6 @@ func (service *Service) toAPISession(record store.Session) api.Session {
 		Running:    service.isRunning(record.ID),
 		CreatedAt:  record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:  record.UpdatedAt.UTC().Format(time.RFC3339Nano),
-	}
-}
-
-func toAPIMessage(record store.Message) api.Message {
-	return api.Message{
-		ID:        record.ID,
-		SessionID: record.SessionID,
-		Role:      string(record.Role),
-		Text:      record.Text,
-		CreatedAt: record.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 

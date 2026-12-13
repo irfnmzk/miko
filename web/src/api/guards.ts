@@ -1,4 +1,4 @@
-import type { Event, FolderListing, Message, Project, Session } from "~/api/types";
+import type { Event, FolderListing, Item, Project, Session } from "~/api/types";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -30,9 +30,10 @@ export function isSession(value: unknown): value is Session {
   return hasStrings(value, stringKeys) && hasBooleans(value, ["running"]);
 }
 
-export function isMessage(value: unknown): value is Message {
+export function isItem(value: unknown): value is Item {
   if (!isRecord(value)) return false;
-  return hasStrings(value, ["id", "sessionId", "role", "text", "createdAt"]);
+  const stringKeys = ["id", "sessionId", "kind", "role", "text", "createdAt", "updatedAt"];
+  return hasStrings(value, stringKeys);
 }
 
 export function isProject(value: unknown): value is Project {
@@ -68,8 +69,8 @@ export function isSessionList(value: unknown): value is Session[] {
   return Array.isArray(value) && value.every(isSession);
 }
 
-export function isMessageList(value: unknown): value is Message[] {
-  return Array.isArray(value) && value.every(isMessage);
+export function isItemList(value: unknown): value is Item[] {
+  return Array.isArray(value) && value.every(isItem);
 }
 
 export function isProjectList(value: unknown): value is Project[] {

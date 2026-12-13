@@ -13,12 +13,50 @@ type Session struct {
 	UpdatedAt  string `json:"updatedAt"`
 }
 
-type Message struct {
-	ID        string `json:"id"`
-	SessionID string `json:"sessionId"`
-	Role      string `json:"role"`
-	Text      string `json:"text"`
-	CreatedAt string `json:"createdAt"`
+type ItemKind string
+
+const (
+	ItemMessage  ItemKind = "message"
+	ItemThought  ItemKind = "thought"
+	ItemToolCall ItemKind = "tool_call"
+	ItemPlan     ItemKind = "plan"
+	ItemNotice   ItemKind = "notice"
+	ItemError    ItemKind = "error"
+)
+
+type Item struct {
+	ID        string      `json:"id"`
+	SessionID string      `json:"sessionId"`
+	Kind      ItemKind    `json:"kind"`
+	Role      string      `json:"role"`
+	Text      string      `json:"text"`
+	ToolCall  *ToolCall   `json:"toolCall,omitempty"`
+	Plan      []PlanEntry `json:"plan,omitempty"`
+	CreatedAt string      `json:"createdAt"`
+	UpdatedAt string      `json:"updatedAt"`
+}
+
+type ToolCall struct {
+	ID        string   `json:"id"`
+	Title     string   `json:"title"`
+	Kind      string   `json:"kind"`
+	Status    string   `json:"status"`
+	Input     string   `json:"input"`
+	Output    string   `json:"output"`
+	Diffs     []Diff   `json:"diffs"`
+	Locations []string `json:"locations"`
+}
+
+type Diff struct {
+	Path    string `json:"path"`
+	OldText string `json:"oldText"`
+	NewText string `json:"newText"`
+}
+
+type PlanEntry struct {
+	Content  string `json:"content"`
+	Status   string `json:"status"`
+	Priority string `json:"priority"`
 }
 
 type CreateSessionRequest struct {
@@ -67,9 +105,9 @@ type EventType string
 
 const (
 	EventSessionChanged EventType = "session.changed"
-	EventMessageAdded   EventType = "message.added"
-	EventMessageDelta   EventType = "message.delta"
-	EventTurnFailed     EventType = "turn.failed"
+	EventItemAdded      EventType = "item.added"
+	EventItemUpdated    EventType = "item.updated"
+	EventItemDelta      EventType = "item.delta"
 	EventProjectChanged EventType = "project.changed"
 	EventProjectRemoved EventType = "project.removed"
 )
@@ -80,7 +118,7 @@ type Event struct {
 	ProjectID string    `json:"projectId,omitempty"`
 	Project   *Project  `json:"project,omitempty"`
 	Session   *Session  `json:"session,omitempty"`
-	Message   *Message  `json:"message,omitempty"`
+	Item      *Item     `json:"item,omitempty"`
+	ItemID    string    `json:"itemId,omitempty"`
 	Text      string    `json:"text,omitempty"`
-	Error     string    `json:"error,omitempty"`
 }

@@ -1,14 +1,14 @@
-import type { Message } from "~/api/types";
+import type { Item } from "~/api/types";
 import { EmptyTimeline } from "~/features/chat/empty-timeline";
 import { TimelineRowContent } from "~/features/chat/timeline-row-content";
 import { TimelineRowFrame } from "~/features/chat/timeline-row-frame";
 import { buildTimelineRows, timelineRowSpacing } from "~/features/chat/timeline-rows";
+import { useExpandedIds } from "~/features/chat/use-expanded-ids";
 import { useFollowEnd } from "~/features/chat/use-follow-end";
 
 interface MessagesTimelineProps {
   sessionId: string;
-  messages: Message[];
-  streamingText: string;
+  items: Item[];
   running: boolean;
   error: string | null;
   bottomInset: number;
@@ -16,14 +16,14 @@ interface MessagesTimelineProps {
 
 export function MessagesTimeline({
   sessionId,
-  messages,
-  streamingText,
+  items,
   running,
   error,
   bottomInset,
 }: MessagesTimelineProps) {
   const { scrollRef, handleScroll } = useFollowEnd(sessionId);
-  const rows = buildTimelineRows({ messages, streamingText, running, error });
+  const { expandedIds, toggle } = useExpandedIds();
+  const rows = buildTimelineRows({ items, running, error, expandedIds });
 
   if (rows.length === 0) return <EmptyTimeline bottomInset={bottomInset} />;
 
@@ -37,7 +37,7 @@ export function MessagesTimeline({
       <div className="h-[var(--workspace-titlebar-scroll-fade-height)]" />
       {rows.map((row) => (
         <TimelineRowFrame key={row.id} spacingClassName={timelineRowSpacing(row)}>
-          <TimelineRowContent row={row} />
+          <TimelineRowContent row={row} onToggle={toggle} />
         </TimelineRowFrame>
       ))}
     </div>

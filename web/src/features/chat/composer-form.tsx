@@ -14,6 +14,7 @@ interface ComposerFormProps {
   canSend: boolean;
   sending: boolean;
   contextStrip?: ReactNode;
+  primaryAction?: ReactNode;
 }
 
 export function ComposerForm({
@@ -24,6 +25,7 @@ export function ComposerForm({
   canSend,
   sending,
   contextStrip,
+  primaryAction,
 }: ComposerFormProps) {
   return (
     <ComposerShell contextRow={contextStrip !== undefined}>
@@ -60,7 +62,7 @@ export function ComposerForm({
                   >
                     <HarnessLabel />
                   </div>
-                  <SendButton disabled={!canSend} sending={sending} />
+                  {primaryAction ?? <SendButton disabled={!canSend} sending={sending} />}
                 </div>
               </div>
             </div>

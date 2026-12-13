@@ -38,8 +38,9 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/folders", server.listFolders)
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
 	routes.HandleFunc("POST /api/sessions", server.createSession)
-	routes.HandleFunc("GET /api/sessions/{id}/messages", server.listMessages)
+	routes.HandleFunc("GET /api/sessions/{id}/items", server.listItems)
 	routes.HandleFunc("POST /api/sessions/{id}/messages", server.sendMessage)
+	routes.HandleFunc("POST /api/sessions/{id}/cancel", server.cancelTurn)
 	routes.HandleFunc("GET /ws", hub.ServeWebSocket)
 	routes.HandleFunc("GET /", server.serveInterface)
 	return routes
@@ -67,13 +68,21 @@ func (server *Server) createSession(writer http.ResponseWriter, request *http.Re
 	writeJSON(writer, http.StatusCreated, created)
 }
 
-func (server *Server) listMessages(writer http.ResponseWriter, request *http.Request) {
-	messages, err := server.sessions.Messages(request.Context(), request.PathValue("id"))
+func (server *Server) listItems(writer http.ResponseWriter, request *http.Request) {
+	items, err := server.sessions.Items(request.Context(), request.PathValue("id"))
 	if err != nil {
 		writeError(writer, err)
 		return
 	}
-	writeJSON(writer, http.StatusOK, messages)
+	writeJSON(writer, http.StatusOK, items)
+}
+
+func (server *Server) cancelTurn(writer http.ResponseWriter, request *http.Request) {
+	if err := server.sessions.Cancel(request.Context(), request.PathValue("id")); err != nil {
+		writeError(writer, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
 }
 
 func (server *Server) sendMessage(writer http.ResponseWriter, request *http.Request) {

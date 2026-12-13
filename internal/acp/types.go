@@ -74,8 +74,41 @@ type SessionNotification struct {
 }
 
 type SessionUpdate struct {
-	Kind    string       `json:"sessionUpdate"`
+	Kind    string          `json:"sessionUpdate"`
+	Content json.RawMessage `json:"content"`
+}
+
+type ToolCallUpdate struct {
+	ToolCallID string             `json:"toolCallId"`
+	Title      string             `json:"title"`
+	Kind       string             `json:"kind"`
+	Status     string             `json:"status"`
+	RawInput   json.RawMessage    `json:"rawInput"`
+	RawOutput  json.RawMessage    `json:"rawOutput"`
+	Content    []ToolCallContent  `json:"content"`
+	Locations  []ToolCallLocation `json:"locations"`
+}
+
+type ToolCallContent struct {
+	Type    string       `json:"type"`
 	Content ContentBlock `json:"content"`
+	Path    string       `json:"path"`
+	OldText *string      `json:"oldText"`
+	NewText string       `json:"newText"`
+}
+
+type ToolCallLocation struct {
+	Path string `json:"path"`
+}
+
+type PlanUpdate struct {
+	Entries []PlanEntry `json:"entries"`
+}
+
+type PlanEntry struct {
+	Content  string `json:"content"`
+	Status   string `json:"status"`
+	Priority string `json:"priority"`
 }
 
 type PermissionOption struct {
@@ -108,4 +141,8 @@ const (
 	MethodSessionUpdate     = "session/update"
 	MethodRequestPermission = "session/request_permission"
 	UpdateAgentMessageChunk = "agent_message_chunk"
+	UpdateAgentThoughtChunk = "agent_thought_chunk"
+	UpdateToolCall          = "tool_call"
+	UpdateToolCallUpdate    = "tool_call_update"
+	UpdatePlan              = "plan"
 )

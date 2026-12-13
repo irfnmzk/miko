@@ -15,6 +15,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
+	"github.com/irfnmzk/miko/internal/instance"
 	"github.com/irfnmzk/miko/internal/project"
 	"github.com/irfnmzk/miko/internal/server"
 	"github.com/irfnmzk/miko/internal/session"
@@ -62,6 +63,11 @@ func run(settings configuration) error {
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return fmt.Errorf("create home: %w", err)
 	}
+	claim, err := instance.Claim(home)
+	if err != nil {
+		return err
+	}
+	defer claim.Release()
 	database, err := store.Open(filepath.Join(home, "miko.db"))
 	if err != nil {
 		return err
@@ -88,6 +94,9 @@ func run(settings configuration) error {
 		ScratchRoot:   filepath.Join(home, "scratch"),
 		WorktreesRoot: filepath.Join(home, "worktrees"),
 	})
+	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {
+		return fmt.Errorf("recover interrupted turns: %w", err)
+	}
 	userHome, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("find user home: %w", err)
@@ -113,12 +122,13 @@ func run(settings configuration) error {
 		}
 	case <-interrupted.Done():
 	}
-	return shutDown(httpServer, agent)
+	return shutDown(httpServer, sessions, agent)
 }
 
-func shutDown(httpServer *http.Server, agent *kiro.Kiro) error {
+func shutDown(httpServer *http.Server, sessions *session.Service, agent *kiro.Kiro) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	httpServer.Shutdown(ctx)
+	sessions.Close()
 	return agent.Close(ctx)
 }

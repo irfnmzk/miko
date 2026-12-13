@@ -1,31 +1,19 @@
-import type { Event, Message } from "~/api/types";
+import type { Event } from "~/api/types";
 import {
-  EventMessageAdded,
-  EventMessageDelta,
+  EventItemAdded,
+  EventItemDelta,
+  EventItemUpdated,
   EventProjectChanged,
   EventProjectRemoved,
   EventSessionChanged,
-  EventTurnFailed,
 } from "~/api/types";
 import { removeProjectFromStore, upsertProject } from "~/state/projects-store";
 import {
-  addMessage,
-  appendStreamingText,
-  clearStreamingText,
+  appendItemText,
   detachSessionsFromProject,
-  setSessionError,
+  upsertItem,
   upsertSession,
 } from "~/state/sessions-store";
-
-function applyMessageAdded(message: Message) {
-  addMessage(message);
-  if (message.role === "assistant") clearStreamingText(message.sessionId);
-}
-
-function applyTurnFailed(sessionId: string, error: string) {
-  clearStreamingText(sessionId);
-  setSessionError(sessionId, error);
-}
 
 function applyProjectRemoved(projectId: string) {
   removeProjectFromStore(projectId);
@@ -42,13 +30,14 @@ function applyProjectEvent(event: Event) {
   }
 }
 
-function applySessionEvent(event: Event, sessionId: string) {
-  if (event.type === EventMessageDelta && event.text) {
-    appendStreamingText(sessionId, event.text);
+function applyItemEvent(event: Event) {
+  const isItemChange = event.type === EventItemAdded || event.type === EventItemUpdated;
+  if (isItemChange && event.item) {
+    upsertItem(event.item);
     return;
   }
-  if (event.type === EventTurnFailed) {
-    applyTurnFailed(sessionId, event.error ?? "The turn failed.");
+  if (event.type === EventItemDelta && event.sessionId && event.itemId && event.text) {
+    appendItemText(event.sessionId, event.itemId, event.text);
   }
 }
 
@@ -57,10 +46,6 @@ export function applyEvent(event: Event) {
     upsertSession(event.session);
     return;
   }
-  if (event.type === EventMessageAdded && event.message) {
-    applyMessageAdded(event.message);
-    return;
-  }
+  applyItemEvent(event);
   applyProjectEvent(event);
-  if (event.sessionId) applySessionEvent(event, event.sessionId);
 }

@@ -1,0 +1,176 @@
+package session
+
+import (
+	"context"
+	"sync"
+
+	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/store"
+)
+
+const stoppedNotice = "Stopped."
+
+type turn struct {
+	mutex            sync.Mutex
+	sessionID        string
+	harnessSessionID string
+	cancelled        bool
+	streaming        *store.Item
+	toolCalls        map[string]*store.Item
+	plan             *store.Item
+}
+
+func newTurn(sessionID string) *turn {
+	return &turn{sessionID: sessionID, toolCalls: map[string]*store.Item{}}
+}
+
+func (current *turn) attach(harnessSessionID string) (cancelled bool) {
+	current.mutex.Lock()
+	defer current.mutex.Unlock()
+	current.harnessSessionID = harnessSessionID
+	return current.cancelled
+}
+
+func (current *turn) markCancelled() (harnessSessionID string) {
+	current.mutex.Lock()
+	defer current.mutex.Unlock()
+	current.cancelled = true
+	return current.harnessSessionID
+}
+
+func (current *turn) belongsTo(harnessSessionID string) bool {
+	current.mutex.Lock()
+	defer current.mutex.Unlock()
+	return current.harnessSessionID == harnessSessionID
+}
+
+func (service *Service) runTurn(record store.Session, current *turn, text string) {
+	ctx := context.Background()
+	stopReason, err := service.promptHarness(ctx, record, current, text)
+	if service.isClosing() {
+		return
+	}
+	service.finishTurn(ctx, current, stopReason, err)
+	service.endTurn(ctx, record.ID)
+	service.publishSession(ctx, record.ID)
+}
+
+func (service *Service) promptHarness(ctx context.Context, record store.Session, current *turn, text string) (harness.StopReason, error) {
+	harnessSessionID, err := service.prepareHarnessSession(ctx, record)
+	if err != nil {
+		return "", err
+	}
+	if cancelled := current.attach(harnessSessionID); cancelled {
+		return harness.StopCancelled, nil
+	}
+	return service.options.Harness.Prompt(ctx, harnessSessionID, text)
+}
+
+func (service *Service) HandleHarnessEvent(event harness.Event) {
+	current := service.turnFor(event.HarnessSessionID)
+	if current == nil {
+		return
+	}
+	ctx := context.Background()
+	current.mutex.Lock()
+	defer current.mutex.Unlock()
+	switch event.Kind {
+	case harness.EventTextDelta:
+		service.streamText(ctx, current, store.ItemMessage, event.Text)
+	case harness.EventThoughtDelta:
+		service.streamText(ctx, current, store.ItemThought, event.Text)
+	case harness.EventToolCall:
+		if event.ToolCall != nil {
+			service.recordToolCall(ctx, current, *event.ToolCall)
+		}
+	case harness.EventPlan:
+		service.recordPlan(ctx, current, event.Plan)
+	}
+}
+
+func (service *Service) streamText(ctx context.Context, current *turn, kind store.ItemKind, text string) {
+	if text == "" {
+		return
+	}
+	if current.streaming != nil && current.streaming.Kind == kind {
+		current.streaming.Text += text
+		service.publishDelta(current.sessionID, current.streaming.ID, text)
+		return
+	}
+	service.closeStreaming(ctx, current)
+	item := service.newItem(current.sessionID, kind)
+	if kind == store.ItemMessage {
+		item.Role = store.RoleAssistant
+	}
+	item.Text = text
+	if service.addItem(ctx, item) == nil {
+		current.streaming = &item
+	}
+}
+
+func (service *Service) closeStreaming(ctx context.Context, current *turn) {
+	if current.streaming == nil {
+		return
+	}
+	current.streaming.UpdatedAt = service.options.Now()
+	service.updateItem(ctx, *current.streaming)
+	current.streaming = nil
+}
+
+func (service *Service) recordToolCall(ctx context.Context, current *turn, update harness.ToolCall) {
+	existing := current.toolCalls[update.ID]
+	if existing == nil {
+		service.closeStreaming(ctx, current)
+		item := service.newItem(current.sessionID, store.ItemToolCall)
+		item.Payload = encode(mergeToolCall(newToolCall(update.ID), update))
+		if service.addItem(ctx, item) == nil {
+			current.toolCalls[update.ID] = &item
+		}
+		return
+	}
+	existing.Payload = encode(mergeToolCall(decodeToolCall(existing.Payload), update))
+	existing.UpdatedAt = service.options.Now()
+	service.updateItem(ctx, *existing)
+}
+
+func (service *Service) recordPlan(ctx context.Context, current *turn, entries []harness.PlanEntry) {
+	payload := encode(toAPIPlan(entries))
+	if current.plan == nil {
+		service.closeStreaming(ctx, current)
+		item := service.newItem(current.sessionID, store.ItemPlan)
+		item.Payload = payload
+		if service.addItem(ctx, item) == nil {
+			current.plan = &item
+		}
+		return
+	}
+	current.plan.Payload = payload
+	current.plan.UpdatedAt = service.options.Now()
+	service.updateItem(ctx, *current.plan)
+}
+
+func (service *Service) finishTurn(ctx context.Context, current *turn, stopReason harness.StopReason, err error) {
+	current.mutex.Lock()
+	defer current.mutex.Unlock()
+	service.closeStreaming(ctx, current)
+	stopped := current.cancelled || stopReason == harness.StopCancelled
+	if stopped || err != nil {
+		for _, item := range current.toolCalls {
+			service.failUnfinishedToolCall(ctx, *item)
+		}
+	}
+	switch {
+	case stopped:
+		service.addNotice(ctx, current.sessionID, store.ItemNotice, stoppedNotice)
+	case err != nil:
+		service.addNotice(ctx, current.sessionID, store.ItemError, err.Error())
+	case stopReason != "" && stopReason != harness.StopEndTurn:
+		service.addNotice(ctx, current.sessionID, store.ItemNotice, "Turn ended early: "+string(stopReason))
+	}
+}
+
+func (service *Service) addNotice(ctx context.Context, sessionID string, kind store.ItemKind, text string) {
+	notice := service.newItem(sessionID, kind)
+	notice.Text = text
+	service.addItem(ctx, notice)
+}

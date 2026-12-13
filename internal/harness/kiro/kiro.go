@@ -73,17 +73,17 @@ func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, cw
 	return nil
 }
 
-func (kiro *Kiro) Prompt(ctx context.Context, harnessSessionID string, text string) error {
+func (kiro *Kiro) Prompt(ctx context.Context, harnessSessionID string, text string) (harness.StopReason, error) {
 	connection, err := kiro.connection(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	params := acp.PromptParams{SessionID: harnessSessionID, Prompt: []acp.ContentBlock{{Type: "text", Text: text}}}
 	var result acp.PromptResult
 	if err := connection.Call(ctx, acp.MethodSessionPrompt, params, &result); err != nil {
-		return fmt.Errorf("kiro prompt: %w", err)
+		return "", fmt.Errorf("kiro prompt: %w", err)
 	}
-	return nil
+	return harness.StopReason(result.StopReason), nil
 }
 
 func (kiro *Kiro) Cancel(harnessSessionID string) error {
@@ -117,12 +117,8 @@ func (kiro *Kiro) HandleNotification(method string, params json.RawMessage) {
 	if kiro.isReplaying(notification.SessionID) {
 		return
 	}
-	var update acp.SessionUpdate
-	if err := json.Unmarshal(notification.Update, &update); err != nil {
-		return
-	}
-	if update.Kind == acp.UpdateAgentMessageChunk && update.Content.Type == "text" {
-		kiro.options.Listener(harness.Event{HarnessSessionID: notification.SessionID, Kind: harness.EventTextDelta, Text: update.Content.Text})
+	if event, known := translateUpdate(notification.SessionID, notification.Update); known {
+		kiro.options.Listener(event)
 	}
 }
 
@@ -134,13 +130,15 @@ func (kiro *Kiro) HandleRequest(ctx context.Context, method string, params json.
 	if err := json.Unmarshal(params, &request); err != nil {
 		return nil, fmt.Errorf("decode permission request: %w", err)
 	}
-	return rejectOnce(request.Options), nil
+	return allow(request.Options), nil
 }
 
-func rejectOnce(options []acp.PermissionOption) acp.RequestPermissionResult {
-	for _, option := range options {
-		if option.Kind == "reject_once" {
-			return acp.RequestPermissionResult{Outcome: acp.PermissionOutcome{Outcome: "selected", OptionID: option.OptionID}}
+func allow(options []acp.PermissionOption) acp.RequestPermissionResult {
+	for _, kind := range []string{"allow_always", "allow_once"} {
+		for _, option := range options {
+			if option.Kind == kind {
+				return acp.RequestPermissionResult{Outcome: acp.PermissionOutcome{Outcome: "selected", OptionID: option.OptionID}}
+			}
 		}
 	}
 	return acp.RequestPermissionResult{Outcome: acp.PermissionOutcome{Outcome: "cancelled"}}

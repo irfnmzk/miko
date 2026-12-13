@@ -15,20 +15,24 @@ browser ── HTTP /api ──▶ internal/server ──▶ internal/session �
 
 1. The UI sends a message with `POST /api/sessions/{id}/messages`.
 2. `session.Service` saves it, starts a turn in the background and returns the user message.
-3. The harness streams reply chunks back as `harness.Event`s; the service publishes them to every browser through the WebSocket hub.
-4. When the turn ends, the full reply is saved as an assistant message.
+3. The harness turns agent updates into `harness.Event`s: text, thoughts, tool calls and plans.
+4. The service saves each one as an item, in order, and publishes `item.added`, `item.updated` and `item.delta` to every browser through the WebSocket hub.
+5. `POST /api/sessions/{id}/cancel` stops the turn. Open tool calls are marked failed and a "Stopped." notice is added.
 
 ## State
 
 - `MIKO_HOME` (default `~/.miko`, `./.dev` in `make dev`) holds `miko.db`, `kiro.log` and `scratch/<session id>/`.
-- miko keeps its own copy of every message, so history shows without the agent running and works the same for every harness.
+- miko keeps its own transcript as `items`: messages, thoughts, tool calls, plans, notices and errors. History shows without the agent running and works the same for every harness.
+- Text items are saved when they stop streaming; tool calls and plans are saved on every update.
+- `sessions.turn_running` is set while a turn runs. On start, miko marks turns it was running when it stopped as "Interrupted" and fails their open tool calls.
+- `miko.lock` in the home allows one miko per home, so two processes never share a database.
 - Each session stores the agent's own session id. After a restart, the next message resumes it with ACP `session/load`; the replayed history is not streamed to the UI.
 
 ## Agent process
 
 - One `kiro-cli acp --agent-engine v3` process serves every session. It starts on first use and restarts on the next call if it died.
 - It runs in its own process group; stopping miko stops the whole group.
-- Permission requests are rejected until approvals exist in the UI.
+- Every permission request is approved (`allow_always`, else `allow_once`). miko runs agents with full access; there are no approvals in the UI.
 
 ## Web UI
 

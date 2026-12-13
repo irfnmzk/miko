@@ -77,6 +77,27 @@ func (store *Store) TouchSession(ctx context.Context, id string, moment time.Tim
 	return store.updateSession(ctx, `UPDATE sessions SET updated_at = ? WHERE id = ?`, formatTime(moment), id)
 }
 
+func (store *Store) SetTurnRunning(ctx context.Context, id string, running bool) error {
+	return store.updateSession(ctx, `UPDATE sessions SET turn_running = ? WHERE id = ?`, running, id)
+}
+
+func (store *Store) SessionsWithRunningTurns(ctx context.Context) ([]string, error) {
+	rows, err := store.database.QueryContext(ctx, `SELECT id FROM sessions WHERE turn_running = 1`)
+	if err != nil {
+		return nil, fmt.Errorf("list sessions with running turns: %w", err)
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("read session id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 func (store *Store) updateSession(ctx context.Context, statement string, value any, id string) error {
 	result, err := store.database.ExecContext(ctx, statement, value, id)
 	if err != nil {

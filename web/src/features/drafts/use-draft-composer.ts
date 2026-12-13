@@ -9,11 +9,11 @@ import {
   type DraftWorkspace,
 } from "~/features/drafts/draft-workspace";
 import { deleteDraft, type Draft, updateDraft } from "~/state/drafts-store";
-import { addMessage, setSessionError, upsertSession } from "~/state/sessions-store";
+import { setSessionError, upsertItem, upsertSession } from "~/state/sessions-store";
 
 async function sendFirstMessage(sessionId: string, text: string) {
   try {
-    addMessage(await sendMessage(sessionId, text));
+    upsertItem(await sendMessage(sessionId, text));
   } catch (error) {
     setSessionError(sessionId, describeError(error, "Could not send the message."));
   }
