@@ -36,6 +36,8 @@ type Publisher interface {
 type Options struct {
 	Store           *store.Store
 	Harnesses       []harness.Harness
+	BotHarness      harness.Harness
+	BotMachine      harness.Machine
 	Hooks           Hooks
 	AttachmentsRoot string
 	Publisher       Publisher
@@ -153,7 +155,7 @@ func (service *Service) Cancel(ctx context.Context, sessionID string) error {
 	if harnessSessionID == "" {
 		return nil
 	}
-	return service.sessionHarness(record.Harness).Cancel(harnessSessionID)
+	return service.sessionHarness(record).Cancel(harnessSessionID)
 }
 
 func (service *Service) RecoverInterruptedTurns(ctx context.Context) error {
@@ -196,7 +198,7 @@ func (service *Service) failUnfinishedToolCall(ctx context.Context, record store
 }
 
 func (service *Service) prepareHarnessSession(ctx context.Context, record store.Session, skipItemID string) (string, bool, string, error) {
-	agent := service.sessionHarness(record.Harness)
+	agent := service.sessionHarness(record)
 	setup := service.setupFor(ctx, record)
 	if record.HarnessSessionID != "" {
 		if err := agent.ResumeSession(ctx, record.HarnessSessionID, setup); err == nil {

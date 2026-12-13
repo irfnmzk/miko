@@ -28,7 +28,8 @@ browser ── HTTP /api ──▶ internal/server ──▶ internal/session �
 
 ## Bots
 
-- A bot (`internal/bot`) is a row in `bots` plus a folder `MIKO_HOME/bots/<id>/home/` (its working folder, holding `MEMORY.md`). Its chat is a session row linked by `sessions.bot_id`, so it reuses turns, items, streaming and Stop; bot chats are not listed as sessions.
+- A bot (`internal/bot`) is a row in `bots` plus a working folder on the computer, `/home/miko/bots/<id>/home/` (holding `MEMORY.md` and its pages). The host keeps an empty `MIKO_HOME/bots/<id>/home/` as kiro's working directory. Its chat is a session row linked by `sessions.bot_id`, so it reuses turns, items, streaming and Stop; bot chats are not listed as sessions.
+- miko reads `MEMORY.md` and page files (`/api/sessions/{id}/raw/...`) from the computer, never from the host.
 - The job lives only in `bot_jobs` (versioned). The bot sets it through the `set_job` tool, without approval and without anything in the chat; restoring an old version (`POST /api/bots/{id}/jobs/{version}/restore`) adds it as a new version. A restored job is sent to the bot on its next turn; a job the bot set itself is not repeated.
 - miko serves its tools to kiro as an MCP server at `POST /mcp` on loopback. Each bot gets a random bearer token, passed in ACP `session/new` and `session/load`; the token decides which bot a call belongs to.
 - Session hooks (`session.Hooks`) let the bot package add the tool server, put a `<miko_bot>` block (name, job, memory, time, rules) in front of the first prompt of every kiro session and a short `<miko_turn>` block on later turns. Memory saves leave nothing in the chat.
@@ -36,6 +37,14 @@ browser ── HTTP /api ──▶ internal/server ──▶ internal/session �
 - If kiro cannot load a session, a new one is started and the last 30 messages (≤16 KB) go into the `<miko_bot>` block, so the bot continues where it left off.
 
 Every request passes a guard first: the `Host` must be loopback or the `--listen` host (stops DNS rebinding), and any request that changes state must come from miko's own origin (stops other web pages and sandboxed previews from driving the agent). Open tool calls are marked failed and a "Stopped." notice is added.
+
+## Bots' computer
+
+- `internal/computer` runs one container per workspace through the `docker` command (`--container` picks `podman` instead). Name `miko-computer-<first 8 hex of sha256(MIKO_HOME)>`, volume `<name>-home` at `/home/miko`, hostname `miko-computer`, image from `--computer-image` (default `ghcr.io/irfnmzk/miko-computer:1`, built from `deploy/docker/computer/`: Debian, user `miko` with passwordless sudo).
+- It is created on the first bot turn: pull the image if missing, `docker run --init ... sleep infinity`. A stopped container is started; one built from another image is removed and recreated, and the volume is kept.
+- Host paths under `MIKO_HOME/bots` map to `/home/miko/bots`; other absolute paths are taken as paths inside the computer.
+- Files: `docker exec cat` and `docker exec -i bash -c 'cat > file'`. Commands: `docker exec setsid --wait bash -c` in the bot's folder; the run's process group id goes to `/tmp/miko-runs/<run id>`, and stopping a command kills that group as root inside the container (killing `docker exec` alone would leave it running). Commands stop after 30 minutes; output keeps the newest 1 MB.
+- No Docker, or Docker not running, ends the turn with a message telling the user what to install or start.
 
 ## State
 
@@ -48,7 +57,8 @@ Every request passes a guard first: the `Host` must be loopback or the `--listen
 
 ## Agent process
 
-- One `kiro-cli acp --agent-engine v3` process serves every session. It starts on first use and restarts on the next call if it died.
+- One `kiro-cli acp --agent-engine v3` process serves every coding session, and a second one serves every bot chat. Each starts on first use and restarts on the next call if it died.
+- The bot kiro is given the computer (`harness.Machine`): `initialize` advertises the `fs` and `terminal` client capabilities, so kiro sends its own Read, Write, Replace and Run Command as `fs/read_text_file`, `fs/write_text_file` and `terminal/*` requests, which miko carries out on the computer. `_kiro/terminal/shell_type` is answered `bash`. kiro does not release terminals when a turn is cancelled, so Stop kills every command of that session itself.
 - It runs in its own process group; stopping miko stops the whole group.
 - Every permission request is approved (`allow_always`, else `allow_once`). miko runs agents with full access; there are no approvals in the UI.
 

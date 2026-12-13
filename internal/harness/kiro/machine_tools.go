@@ -1,0 +1,254 @@
+package kiro
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+	"sync"
+	"unicode/utf8"
+
+	"github.com/irfnmzk/miko/internal/acp"
+	"github.com/irfnmzk/miko/internal/harness"
+)
+
+const methodShellType = "_kiro/terminal/shell_type"
+
+type terminal struct {
+	sessionID string
+	process   harness.MachineProcess
+	limit     int
+}
+
+type terminals struct {
+	mutex  sync.Mutex
+	nextID int
+	byID   map[string]*terminal
+}
+
+func newTerminals() *terminals {
+	return &terminals{byID: map[string]*terminal{}}
+}
+
+func (registry *terminals) add(created *terminal) string {
+	registry.mutex.Lock()
+	defer registry.mutex.Unlock()
+	registry.nextID++
+	id := "terminal-" + strconv.Itoa(registry.nextID)
+	registry.byID[id] = created
+	return id
+}
+
+func (registry *terminals) find(id string) (*terminal, error) {
+	registry.mutex.Lock()
+	defer registry.mutex.Unlock()
+	found, exists := registry.byID[id]
+	if !exists {
+		return nil, fmt.Errorf("unknown terminal %s", id)
+	}
+	return found, nil
+}
+
+func (registry *terminals) remove(id string) *terminal {
+	registry.mutex.Lock()
+	defer registry.mutex.Unlock()
+	found := registry.byID[id]
+	delete(registry.byID, id)
+	return found
+}
+
+func (registry *terminals) killAll() {
+	registry.mutex.Lock()
+	all := registry.byID
+	registry.byID = map[string]*terminal{}
+	registry.mutex.Unlock()
+	for _, each := range all {
+		each.process.Kill()
+	}
+}
+
+func (registry *terminals) killSession(sessionID string) {
+	registry.mutex.Lock()
+	var running []*terminal
+	for _, each := range registry.byID {
+		if each.sessionID == sessionID {
+			running = append(running, each)
+		}
+	}
+	registry.mutex.Unlock()
+	for _, each := range running {
+		each.process.Kill()
+	}
+}
+
+func (kiro *Kiro) handleMachineRequest(ctx context.Context, method string, params json.RawMessage) (any, error) {
+	machine := kiro.options.Machine
+	switch method {
+	case methodShellType:
+		return map[string]string{"shellType": "bash"}, nil
+	case acp.MethodReadTextFile:
+		return readTextFile(ctx, machine, params)
+	case acp.MethodWriteTextFile:
+		return writeTextFile(ctx, machine, params)
+	case acp.MethodTerminalCreate:
+		return kiro.createTerminal(ctx, params)
+	case acp.MethodTerminalOutput:
+		return kiro.terminalOutput(params)
+	case acp.MethodTerminalWait:
+		return kiro.waitForTerminal(ctx, params)
+	case acp.MethodTerminalKill:
+		return kiro.killTerminal(params)
+	case acp.MethodTerminalRelease:
+		return kiro.releaseTerminal(params)
+	}
+	return nil, fmt.Errorf("unsupported request %s", method)
+}
+
+func readTextFile(ctx context.Context, machine harness.Machine, params json.RawMessage) (any, error) {
+	var request acp.ReadTextFileParams
+	if err := json.Unmarshal(params, &request); err != nil {
+		return nil, fmt.Errorf("decode read request: %w", err)
+	}
+	content, err := machine.ReadFile(ctx, request.Path)
+	if err != nil {
+		return nil, err
+	}
+	return acp.ReadTextFileResult{Content: selectLines(string(content), request.Line, request.Limit)}, nil
+}
+
+func selectLines(content string, firstLine int, limit int) string {
+	if firstLine <= 1 && limit <= 0 {
+		return content
+	}
+	lines := strings.SplitAfter(content, "\n")
+	start := max(firstLine-1, 0)
+	if start >= len(lines) {
+		return ""
+	}
+	end := len(lines)
+	if limit > 0 {
+		end = min(start+limit, end)
+	}
+	return strings.Join(lines[start:end], "")
+}
+
+func writeTextFile(ctx context.Context, machine harness.Machine, params json.RawMessage) (any, error) {
+	var request acp.WriteTextFileParams
+	if err := json.Unmarshal(params, &request); err != nil {
+		return nil, fmt.Errorf("decode write request: %w", err)
+	}
+	if err := machine.WriteFile(ctx, request.Path, []byte(request.Content)); err != nil {
+		return nil, err
+	}
+	return nil, nil
+}
+
+func (kiro *Kiro) createTerminal(ctx context.Context, params json.RawMessage) (any, error) {
+	var request acp.CreateTerminalParams
+	if err := json.Unmarshal(params, &request); err != nil {
+		return nil, fmt.Errorf("decode terminal request: %w", err)
+	}
+	process, err := kiro.options.Machine.Start(ctx, harness.MachineCommand{
+		Line:        commandLine(request.Command, request.Args),
+		Directory:   request.Cwd,
+		Environment: environment(request.Env),
+	})
+	if err != nil {
+		return nil, err
+	}
+	created := &terminal{sessionID: request.SessionID, process: process, limit: request.OutputByteLimit}
+	return acp.CreateTerminalResult{TerminalID: kiro.terminals.add(created)}, nil
+}
+
+func commandLine(command string, arguments []string) string {
+	parts := []string{command}
+	for _, argument := range arguments {
+		parts = append(parts, shellQuote(argument))
+	}
+	return strings.Join(parts, " ")
+}
+
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
+}
+
+func environment(variables []acp.EnvVariable) []string {
+	pairs := make([]string, 0, len(variables))
+	for _, variable := range variables {
+		pairs = append(pairs, variable.Name+"="+variable.Value)
+	}
+	return pairs
+}
+
+func (kiro *Kiro) terminalOutput(params json.RawMessage) (any, error) {
+	found, err := kiro.terminalFrom(params)
+	if err != nil {
+		return nil, err
+	}
+	output, truncated := tail(found.process.Output(), found.limit)
+	result := acp.TerminalOutputResult{Output: string(output), Truncated: truncated}
+	select {
+	case <-found.process.Done():
+		result.ExitStatus = exitStatus(found.process)
+	default:
+	}
+	return result, nil
+}
+
+func tail(output []byte, limit int) ([]byte, bool) {
+	if limit <= 0 || len(output) <= limit {
+		return output, false
+	}
+	start := len(output) - limit
+	for start < len(output) && !utf8.RuneStart(output[start]) {
+		start++
+	}
+	return output[start:], true
+}
+
+func exitStatus(process harness.MachineProcess) *acp.TerminalExitStatus {
+	code := process.ExitCode()
+	return &acp.TerminalExitStatus{ExitCode: &code}
+}
+
+func (kiro *Kiro) waitForTerminal(ctx context.Context, params json.RawMessage) (any, error) {
+	found, err := kiro.terminalFrom(params)
+	if err != nil {
+		return nil, err
+	}
+	select {
+	case <-found.process.Done():
+		return exitStatus(found.process), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (kiro *Kiro) killTerminal(params json.RawMessage) (any, error) {
+	found, err := kiro.terminalFrom(params)
+	if err != nil {
+		return nil, err
+	}
+	found.process.Kill()
+	return struct{}{}, nil
+}
+
+func (kiro *Kiro) releaseTerminal(params json.RawMessage) (any, error) {
+	var request acp.TerminalParams
+	if err := json.Unmarshal(params, &request); err != nil {
+		return nil, fmt.Errorf("decode terminal request: %w", err)
+	}
+	if found := kiro.terminals.remove(request.TerminalID); found != nil {
+		found.process.Kill()
+	}
+	return struct{}{}, nil
+}
+
+func (kiro *Kiro) terminalFrom(params json.RawMessage) (*terminal, error) {
+	var request acp.TerminalParams
+	if err := json.Unmarshal(params, &request); err != nil {
+		return nil, fmt.Errorf("decode terminal request: %w", err)
+	}
+	return kiro.terminals.find(request.TerminalID)
+}

@@ -51,10 +51,11 @@ func runFakeAgent() {
 			Method string          `json:"method"`
 			Result json.RawMessage `json:"result"`
 			Params struct {
-				SessionID string `json:"sessionId"`
-				ConfigID  string `json:"configId"`
-				Value     string `json:"value"`
-				Prompt    []struct {
+				Capabilities json.RawMessage `json:"clientCapabilities"`
+				SessionID    string          `json:"sessionId"`
+				ConfigID     string          `json:"configId"`
+				Value        string          `json:"value"`
+				Prompt       []struct {
 					Type     string `json:"type"`
 					MimeType string `json:"mimeType"`
 				} `json:"prompt"`
@@ -66,6 +67,7 @@ func runFakeAgent() {
 		}
 		switch message.Method {
 		case "initialize":
+			fmt.Fprintf(os.Stderr, "client capabilities %s\n", message.Params.Capabilities)
 			reply(map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{"loadSession": true}})
 		case "session/new":
 			reply(map[string]any{"sessionId": "fake-session", "configOptions": fakeConfig.options()})

@@ -65,7 +65,7 @@ func (service *Service) promptHarness(ctx context.Context, record store.Session,
 	if cancelled := current.attach(harnessSessionID); cancelled {
 		return harness.StopCancelled, nil
 	}
-	agent := service.sessionHarness(record.Harness)
+	agent := service.sessionHarness(record)
 	selection := harness.Selection{Model: record.Model, Options: decodeOptions(record.ModelOptions)}
 	if err := agent.Configure(ctx, harnessSessionID, selection); err != nil {
 		return "", err

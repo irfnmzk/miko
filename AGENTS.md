@@ -13,7 +13,7 @@ Three things live in a workspace:
   - **worktree**: its own branch and worktree at `~/.miko/worktrees/<repo>/<branch>/`
   - **cloud**: a Kiro cloud sandbox on a GitHub or GitLab repository
   The usual flow: issue → worktree or cloud session → iterate → pull request merged → clean up.
-- **Bot**: a persistent teammate with memory, routines, its own browser computer and its own repo clones, under `~/.miko/bots/<id>/` (`home/` is its working directory, `repos/` its clones, `chrome/` its browser profile). It can make quick fixes and open pull requests from its own clone. It never edits its own instructions or config without the user's approval.
+- **Bot**: a persistent teammate with memory, routines and its own desktop on the bots' **computer**: one Docker container per workspace, where all its commands and files live (`/home/miko/bots/<id>/home/`). kiro runs on the host; miko carries out the bot's file and shell requests inside the computer. The bot installs its own tools, keeps its own clones there and pushes from them. It never edits its own instructions or config without the user's approval.
 
 Sessions come first; bots are built after the session loop works.
 
@@ -38,7 +38,8 @@ miko builds itself. Once the session loop works, all work on miko happens inside
 | Transport | `net/http`, WebSocket through `github.com/coder/websocket` |
 | Agent CLIs | Our own ACP client (JSON-RPC over stdio) in `internal/acp` |
 | Bot tools | MCP server through `github.com/modelcontextprotocol/go-sdk` |
-| Browser | Headed Chrome driven over CDP (`github.com/chromedp/chromedp`); Xvnc display on Linux, off-screen window on Windows and macOS |
+| Bots' computer | One container per workspace, driven only through the `docker` command (`--container podman` allowed); image `ghcr.io/irfnmzk/miko-computer` |
+| Browser | Headed Chrome driven over CDP (`github.com/chromedp/chromedp`), one Xvnc display and Chrome per bot inside the computer |
 | Terminal | `github.com/creack/pty` |
 | Web UI | The T3 Code stack: React 19, Vite (Vite+ `vp` for lint, format and tests), TypeScript, Tailwind 4, Base UI, TanStack Router, Zustand, `@pierre/diffs`, xterm.js, lucide-react |
 | Wire types | Go structs in `internal/api`, generated to TypeScript with `tygo` |
@@ -76,12 +77,12 @@ miko builds itself. Once the session loop works, all work on miko happens inside
 | `internal/harness/` | Harness interface and capability flags; `kiro/` holds everything Kiro-specific |
 | `internal/acp/` | ACP client, independent of any CLI |
 | `internal/tools/` | MCP server with the bot's tools |
-| `internal/computer/` | Displays, Chrome processes, screen streaming, control lease |
+| `internal/computer/` | The bots' container: start, files, commands; later displays, Chrome, screen streaming, control lease |
 | `internal/terminal/` | PTY sessions |
 | `internal/selfupdate/` | Build from `main`, swap binary, health check, rollback |
 | `web/` | React app: routes in `src/routes/`, features in `src/features/<feature>/`, shared UI in `src/components/ui/`, generated types in `src/api/` |
 | `tools/` | Our checks, such as the comment check |
-| `deploy/docker/` | Workspace image with Xvnc and Chrome |
+| `deploy/docker/computer/` | Image of the bots' computer, published to ghcr.io by `.github/workflows/computer-image.yml`; bump `VERSION` and `defaultComputerImage` together |
 | `docs/` | How the code works now, and decisions |
 
 ## Hard rules
@@ -94,7 +95,7 @@ miko builds itself. Once the session loop works, all work on miko happens inside
 - **Go:** no package-level mutable state; dependencies are passed in. Errors are wrapped with what failed: `fmt.Errorf("start xvnc: %w", err)`. Every spawned process gets a context, a timeout and its whole process tree killed on stop.
 - **Web:** components only render, one per file; logic lives in hooks and plain functions next to them. No `any`. No barrel files. Server data goes through `src/api/client.ts`, the generated types and the Zustand store, which WebSocket events keep current.
 - **Kiro stays in `internal/harness/kiro/`.** Other packages ask the harness for capabilities, never for a CLI by name.
-- **Bots never touch sessions.** The bot's MCP server has no tool to create, read, prompt or close a session. A bot works only in its own clone, and push or pull request needs the user's approval.
+- **Bots never touch sessions.** The bot's MCP server has no tool to create, read, prompt or close a session. A bot works only in its own clones on the computer.
 - **Safe by default.** Listen on loopback only. Tokens never go in URLs or logs. Approvals are on.
 - **Tests follow behavior,** sit next to the code, are named as sentences, and fake only what is outside the process: a fake harness or a recorded ACP transcript instead of a real CLI.
 
