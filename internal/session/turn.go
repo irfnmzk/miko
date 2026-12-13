@@ -44,9 +44,9 @@ func (current *turn) belongsTo(harnessSessionID string) bool {
 	return current.harnessSessionID == harnessSessionID
 }
 
-func (service *Service) runTurn(record store.Session, current *turn, text string) {
+func (service *Service) runTurn(record store.Session, current *turn, prompt harness.Prompt) {
 	ctx := context.Background()
-	stopReason, err := service.promptHarness(ctx, record, current, text)
+	stopReason, err := service.promptHarness(ctx, record, current, prompt)
 	if service.isClosing() {
 		return
 	}
@@ -55,7 +55,7 @@ func (service *Service) runTurn(record store.Session, current *turn, text string
 	service.publishSession(ctx, record.ID)
 }
 
-func (service *Service) promptHarness(ctx context.Context, record store.Session, current *turn, text string) (harness.StopReason, error) {
+func (service *Service) promptHarness(ctx context.Context, record store.Session, current *turn, prompt harness.Prompt) (harness.StopReason, error) {
 	harnessSessionID, err := service.prepareHarnessSession(ctx, record)
 	if err != nil {
 		return "", err
@@ -63,7 +63,12 @@ func (service *Service) promptHarness(ctx context.Context, record store.Session,
 	if cancelled := current.attach(harnessSessionID); cancelled {
 		return harness.StopCancelled, nil
 	}
-	return service.options.Harness.Prompt(ctx, harnessSessionID, text)
+	agent := service.sessionHarness(record.Harness)
+	selection := harness.Selection{Model: record.Model, Options: decodeOptions(record.ModelOptions)}
+	if err := agent.Configure(ctx, harnessSessionID, selection); err != nil {
+		return "", err
+	}
+	return agent.Prompt(ctx, harnessSessionID, prompt)
 }
 
 func (service *Service) HandleHarnessEvent(event harness.Event) {

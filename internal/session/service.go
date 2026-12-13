@@ -29,12 +29,13 @@ type Publisher interface {
 }
 
 type Options struct {
-	Store         *store.Store
-	Harness       harness.Harness
-	Publisher     Publisher
-	ScratchRoot   string
-	WorktreesRoot string
-	Now           func() time.Time
+	Store           *store.Store
+	Harnesses       []harness.Harness
+	AttachmentsRoot string
+	Publisher       Publisher
+	ScratchRoot     string
+	WorktreesRoot   string
+	Now             func() time.Time
 }
 
 type Service struct {
@@ -78,10 +79,14 @@ func (service *Service) Items(ctx context.Context, sessionID string) ([]api.Item
 	return items, nil
 }
 
-func (service *Service) SendMessage(ctx context.Context, sessionID string, text string) (api.Item, error) {
-	text = strings.TrimSpace(text)
-	if text == "" {
+func (service *Service) SendMessage(ctx context.Context, sessionID string, request api.SendMessageRequest) (api.Item, error) {
+	text := strings.TrimSpace(request.Text)
+	if text == "" && len(request.Attachments) == 0 {
 		return api.Item{}, ErrEmptyText
+	}
+	attachments, images, err := service.saveAttachments(request.Attachments)
+	if err != nil {
+		return api.Item{}, err
 	}
 	record, err := service.options.Store.Session(ctx, sessionID)
 	if err != nil {
@@ -94,20 +99,24 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, text 
 	userMessage := service.newItem(sessionID, store.ItemMessage)
 	userMessage.Role = store.RoleUser
 	userMessage.Text = text
+	if len(attachments) > 0 {
+		userMessage.Payload = encode(messagePayload{Attachments: attachments})
+	}
 	if err := service.addItem(ctx, userMessage); err != nil {
 		service.endTurn(ctx, sessionID)
 		return api.Item{}, err
 	}
-	if record.Title == "" {
+	if record.Title == "" && text != "" {
 		service.options.Store.SetSessionTitle(ctx, sessionID, titleFrom(text))
 	}
 	service.publishSession(ctx, sessionID)
-	go service.runTurn(record, current, text)
+	go service.runTurn(record, current, harness.Prompt{Text: text, Images: images})
 	return toAPIItem(userMessage), nil
 }
 
 func (service *Service) Cancel(ctx context.Context, sessionID string) error {
-	if _, err := service.options.Store.Session(ctx, sessionID); err != nil {
+	record, err := service.options.Store.Session(ctx, sessionID)
+	if err != nil {
 		return err
 	}
 	service.turns.Lock()
@@ -120,7 +129,7 @@ func (service *Service) Cancel(ctx context.Context, sessionID string) error {
 	if harnessSessionID == "" {
 		return nil
 	}
-	return service.options.Harness.Cancel(harnessSessionID)
+	return service.sessionHarness(record.Harness).Cancel(harnessSessionID)
 }
 
 func (service *Service) RecoverInterruptedTurns(ctx context.Context) error {
@@ -164,9 +173,9 @@ func (service *Service) failUnfinishedToolCall(ctx context.Context, record store
 
 func (service *Service) prepareHarnessSession(ctx context.Context, record store.Session) (string, error) {
 	if record.HarnessSessionID != "" {
-		return record.HarnessSessionID, service.options.Harness.ResumeSession(ctx, record.HarnessSessionID, record.Cwd)
+		return record.HarnessSessionID, service.sessionHarness(record.Harness).ResumeSession(ctx, record.HarnessSessionID, record.Cwd)
 	}
-	harnessSessionID, err := service.options.Harness.NewSession(ctx, record.Cwd)
+	harnessSessionID, err := service.sessionHarness(record.Harness).NewSession(ctx, record.Cwd)
 	if err != nil {
 		return "", err
 	}
@@ -264,16 +273,19 @@ func (service *Service) isRunning(sessionID string) bool {
 
 func (service *Service) toAPISession(record store.Session) api.Session {
 	return api.Session{
-		ID:         record.ID,
-		Title:      record.Title,
-		Location:   record.Location,
-		Cwd:        record.Cwd,
-		ProjectID:  record.ProjectID,
-		Branch:     record.Branch,
-		BaseBranch: record.BaseBranch,
-		Running:    service.isRunning(record.ID),
-		CreatedAt:  record.CreatedAt.UTC().Format(time.RFC3339Nano),
-		UpdatedAt:  record.UpdatedAt.UTC().Format(time.RFC3339Nano),
+		ID:           record.ID,
+		Title:        record.Title,
+		Location:     record.Location,
+		Cwd:          record.Cwd,
+		ProjectID:    record.ProjectID,
+		Branch:       record.Branch,
+		BaseBranch:   record.BaseBranch,
+		Harness:      record.Harness,
+		Model:        record.Model,
+		ModelOptions: decodeOptions(record.ModelOptions),
+		Running:      service.isRunning(record.ID),
+		CreatedAt:    record.CreatedAt.UTC().Format(time.RFC3339Nano),
+		UpdatedAt:    record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 

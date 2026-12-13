@@ -60,6 +60,10 @@ func toAPIItem(record store.Item) api.Item {
 		UpdatedAt: record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
 	switch record.Kind {
+	case store.ItemMessage:
+		var payload messagePayload
+		json.Unmarshal([]byte(record.Payload), &payload)
+		item.Attachments = payload.Attachments
 	case store.ItemToolCall:
 		toolCall := decodeToolCall(record.Payload)
 		item.ToolCall = &toolCall

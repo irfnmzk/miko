@@ -3,6 +3,7 @@ import {
   isFileIndex,
   isFileListing,
   isFolderListing,
+  isHarnessCatalogList,
   isItem,
   isItemList,
   isProject,
@@ -22,9 +23,13 @@ import type {
   FileIndex,
   FileListing,
   FolderListing,
+  HarnessCatalog,
   Item,
+  NewAttachment,
   Project,
   SaveFileRequest,
+  RunCommandRequest,
+  SelectionRequest,
   SendMessageRequest,
   Session,
   OpenTerminalRequest,
@@ -110,9 +115,36 @@ export function listItems(sessionId: string): Promise<Item[]> {
   return requestJson(`${sessionPath(sessionId)}/items`, isItemList);
 }
 
-export function sendMessage(sessionId: string, text: string): Promise<Item> {
-  const body: SendMessageRequest = { text };
+export function sendMessage(
+  sessionId: string,
+  text: string,
+  attachments: NewAttachment[] = [],
+): Promise<Item> {
+  const body: SendMessageRequest = { text, attachments };
   return requestJson(`${sessionPath(sessionId)}/messages`, isItem, jsonBody(body));
+}
+
+export function listHarnesses(): Promise<HarnessCatalog[]> {
+  return requestJson("/api/harnesses", isHarnessCatalogList);
+}
+
+export function setSessionSelection(
+  sessionId: string,
+  selection: SelectionRequest,
+): Promise<Session> {
+  return requestJson(`${sessionPath(sessionId)}/selection`, isSession, {
+    ...jsonBody(selection),
+    method: "PUT",
+  });
+}
+
+export async function runSessionCommand(sessionId: string, name: string): Promise<void> {
+  const body: RunCommandRequest = { name };
+  await send(`${sessionPath(sessionId)}/commands`, jsonBody(body));
+}
+
+export function attachmentUrl(attachmentId: string): string {
+  return `/api/attachments/${encodeURIComponent(attachmentId)}`;
 }
 
 export function getSessionDiff(sessionId: string, scope: string): Promise<SessionDiff> {

@@ -21,10 +21,17 @@ const (
 )
 
 func (service *Service) CreateSession(ctx context.Context, request api.CreateSessionRequest) (api.Session, error) {
+	harnessID, err := service.validHarness(request.Harness)
+	if err != nil {
+		return api.Session{}, err
+	}
 	record, err := service.prepareLocation(ctx, request)
 	if err != nil {
 		return api.Session{}, err
 	}
+	record.Harness = harnessID
+	record.Model = request.Model
+	record.ModelOptions = encodeOptions(request.ModelOptions)
 	now := service.options.Now()
 	record.CreatedAt = now
 	record.UpdatedAt = now

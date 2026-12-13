@@ -5,6 +5,10 @@ import type {
   FileIndex,
   FileListing,
   FolderListing,
+  HarnessCatalog,
+  HarnessChoice,
+  HarnessModel,
+  HarnessOption,
   Item,
   Project,
   SaveFileConflict,
@@ -156,4 +160,48 @@ export function isTerminalControl(value: unknown): value is TerminalControl {
     typeof value.type === "string" &&
     optionalNumbers.every((key) => value[key] === undefined || typeof value[key] === "number")
   );
+}
+
+function isHarnessChoice(value: unknown): value is HarnessChoice {
+  if (!isRecord(value)) return false;
+  return hasStrings(value, ["id", "label", "description"]) && hasBooleans(value, ["isDefault"]);
+}
+
+function isHarnessOption(value: unknown): value is HarnessOption {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["id", "label"]) &&
+    Array.isArray(value.choices) &&
+    value.choices.every(isHarnessChoice)
+  );
+}
+
+function isHarnessModel(value: unknown): value is HarnessModel {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["id", "name"]) &&
+    hasBooleans(value, ["isDefault"]) &&
+    Array.isArray(value.options) &&
+    value.options.every(isHarnessOption)
+  );
+}
+
+function isSlashCommand(value: unknown): boolean {
+  return isRecord(value) && hasStrings(value, ["name", "description"]);
+}
+
+function isHarnessCatalog(value: unknown): value is HarnessCatalog {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["id", "name", "problem"]) &&
+    hasBooleans(value, ["available"]) &&
+    Array.isArray(value.models) &&
+    value.models.every(isHarnessModel) &&
+    Array.isArray(value.slashCommands) &&
+    value.slashCommands.every(isSlashCommand)
+  );
+}
+
+export function isHarnessCatalogList(value: unknown): value is HarnessCatalog[] {
+  return Array.isArray(value) && value.every(isHarnessCatalog);
 }

@@ -49,6 +49,10 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/sessions/{id}/file", server.readFile)
 	routes.HandleFunc("PUT /api/sessions/{id}/file", server.saveFile)
 	routes.HandleFunc("GET /api/sessions/{id}/file-index", server.fileIndex)
+	routes.HandleFunc("GET /api/harnesses", server.listHarnesses)
+	routes.HandleFunc("PUT /api/sessions/{id}/selection", server.setSelection)
+	routes.HandleFunc("POST /api/sessions/{id}/commands", server.runCommand)
+	routes.HandleFunc("GET /api/attachments/{attachmentId}", server.serveAttachment)
 	routes.HandleFunc("GET /api/sessions/{id}/terminals", server.listTerminals)
 	routes.HandleFunc("POST /api/sessions/{id}/terminals", server.openTerminal)
 	routes.HandleFunc("DELETE /api/terminals/{terminalId}", server.closeTerminal)
@@ -99,10 +103,10 @@ func (server *Server) cancelTurn(writer http.ResponseWriter, request *http.Reque
 
 func (server *Server) sendMessage(writer http.ResponseWriter, request *http.Request) {
 	var body api.SendMessageRequest
-	if !readJSON(writer, request, &body) {
+	if !readJSONLimit(writer, request, &body, 150<<20) {
 		return
 	}
-	message, err := server.sessions.SendMessage(request.Context(), request.PathValue("id"), body.Text)
+	message, err := server.sessions.SendMessage(request.Context(), request.PathValue("id"), body)
 	if err != nil {
 		writeError(writer, err)
 		return

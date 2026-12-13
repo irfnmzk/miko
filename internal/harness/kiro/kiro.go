@@ -2,11 +2,13 @@ package kiro
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"sync"
+	"time"
 
 	"github.com/irfnmzk/miko/internal/acp"
 	"github.com/irfnmzk/miko/internal/harness"
@@ -21,12 +23,16 @@ type Options struct {
 }
 
 type Kiro struct {
-	options   Options
-	starting  sync.Mutex
-	process   *acp.Process
-	state     sync.Mutex
-	resumed   map[string]bool
-	replaying map[string]bool
+	options      Options
+	starting     sync.Mutex
+	process      *acp.Process
+	state        sync.Mutex
+	resumed      map[string]bool
+	replaying    map[string]bool
+	configs      map[string]*sessionConfig
+	catalogMutex sync.Mutex
+	catalog      *harness.Catalog
+	catalogAt    time.Time
 }
 
 func New(options Options) *Kiro {
@@ -39,7 +45,7 @@ func New(options Options) *Kiro {
 	if options.Logs == nil {
 		options.Logs = io.Discard
 	}
-	return &Kiro{options: options, resumed: map[string]bool{}, replaying: map[string]bool{}}
+	return &Kiro{options: options, resumed: map[string]bool{}, replaying: map[string]bool{}, configs: map[string]*sessionConfig{}}
 }
 
 func (kiro *Kiro) NewSession(ctx context.Context, cwd string) (string, error) {
@@ -51,6 +57,7 @@ func (kiro *Kiro) NewSession(ctx context.Context, cwd string) (string, error) {
 	if err := connection.Call(ctx, acp.MethodSessionNew, acp.NewSessionParams{Cwd: cwd, MCPServers: []any{}}, &result); err != nil {
 		return "", fmt.Errorf("kiro new session: %w", err)
 	}
+	kiro.configFor(result.SessionID).replace(result.ConfigOptions)
 	kiro.markResumed(result.SessionID)
 	return result.SessionID, nil
 }
@@ -66,19 +73,25 @@ func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, cw
 	kiro.setReplaying(harnessSessionID, true)
 	defer kiro.setReplaying(harnessSessionID, false)
 	params := acp.LoadSessionParams{SessionID: harnessSessionID, Cwd: cwd, MCPServers: []any{}}
-	if err := connection.Call(ctx, acp.MethodSessionLoad, params, nil); err != nil {
+	var result acp.LoadSessionResult
+	if err := connection.Call(ctx, acp.MethodSessionLoad, params, &result); err != nil {
 		return fmt.Errorf("kiro load session %s: %w", harnessSessionID, err)
 	}
+	kiro.configFor(harnessSessionID).replace(result.ConfigOptions)
 	kiro.markResumed(harnessSessionID)
 	return nil
 }
 
-func (kiro *Kiro) Prompt(ctx context.Context, harnessSessionID string, text string) (harness.StopReason, error) {
+func (kiro *Kiro) Prompt(ctx context.Context, harnessSessionID string, prompt harness.Prompt) (harness.StopReason, error) {
 	connection, err := kiro.connection(ctx)
 	if err != nil {
 		return "", err
 	}
-	params := acp.PromptParams{SessionID: harnessSessionID, Prompt: []acp.ContentBlock{{Type: "text", Text: text}}}
+	blocks := []acp.ContentBlock{{Type: "text", Text: prompt.Text}}
+	for _, image := range prompt.Images {
+		blocks = append(blocks, acp.ContentBlock{Type: "image", MimeType: image.MimeType, Data: base64.StdEncoding.EncodeToString(image.Data)})
+	}
+	params := acp.PromptParams{SessionID: harnessSessionID, Prompt: blocks}
 	var result acp.PromptResult
 	if err := connection.Call(ctx, acp.MethodSessionPrompt, params, &result); err != nil {
 		return "", fmt.Errorf("kiro prompt: %w", err)
@@ -112,6 +125,10 @@ func (kiro *Kiro) HandleNotification(method string, params json.RawMessage) {
 	}
 	var notification acp.SessionNotification
 	if err := json.Unmarshal(params, &notification); err != nil {
+		return
+	}
+	if options, isConfig := configOptionsOf(notification.Update); isConfig {
+		kiro.configFor(notification.SessionID).replace(options)
 		return
 	}
 	if kiro.isReplaying(notification.SessionID) {
@@ -203,6 +220,7 @@ func (kiro *Kiro) forgetResumedSessions() {
 	kiro.state.Lock()
 	defer kiro.state.Unlock()
 	kiro.resumed = map[string]bool{}
+	kiro.configs = map[string]*sessionConfig{}
 }
 
 func (kiro *Kiro) setReplaying(harnessSessionID string, replaying bool) {
@@ -219,4 +237,15 @@ func (kiro *Kiro) isReplaying(harnessSessionID string) bool {
 	kiro.state.Lock()
 	defer kiro.state.Unlock()
 	return kiro.replaying[harnessSessionID]
+}
+
+func configOptionsOf(raw json.RawMessage) ([]acp.ConfigOption, bool) {
+	var update struct {
+		Kind          string             `json:"sessionUpdate"`
+		ConfigOptions []acp.ConfigOption `json:"configOptions"`
+	}
+	if json.Unmarshal(raw, &update) != nil || update.Kind != acp.UpdateConfigOption {
+		return nil, false
+	}
+	return update.ConfigOptions, true
 }

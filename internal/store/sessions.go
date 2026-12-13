@@ -17,17 +17,20 @@ type Session struct {
 	ProjectID        string
 	Branch           string
 	BaseBranch       string
+	Harness          string
+	Model            string
+	ModelOptions     string
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
 
-const sessionColumns = `id, title, location, cwd, harness_session_id, project_id, branch, base_branch, created_at, updated_at`
+const sessionColumns = `id, title, location, cwd, harness_session_id, project_id, branch, base_branch, harness, model, model_options, created_at, updated_at`
 
 func (store *Store) CreateSession(ctx context.Context, session Session) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO sessions (`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO sessions (`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		session.ID, session.Title, session.Location, session.Cwd, session.HarnessSessionID,
-		session.ProjectID, session.Branch, session.BaseBranch,
+		session.ProjectID, session.Branch, session.BaseBranch, session.Harness, session.Model, session.ModelOptions,
 		formatTime(session.CreatedAt), formatTime(session.UpdatedAt),
 	)
 	if err != nil {
@@ -77,6 +80,17 @@ func (store *Store) TouchSession(ctx context.Context, id string, moment time.Tim
 	return store.updateSession(ctx, `UPDATE sessions SET updated_at = ? WHERE id = ?`, formatTime(moment), id)
 }
 
+func (store *Store) SetSelection(ctx context.Context, id string, harness string, model string, modelOptions string) error {
+	result, err := store.database.ExecContext(ctx, `UPDATE sessions SET harness = ?, model = ?, model_options = ? WHERE id = ?`, harness, model, modelOptions, id)
+	if err != nil {
+		return fmt.Errorf("update session %s: %w", id, err)
+	}
+	if changed, err := result.RowsAffected(); err != nil || changed == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (store *Store) SetTurnRunning(ctx context.Context, id string, running bool) error {
 	return store.updateSession(ctx, `UPDATE sessions SET turn_running = ? WHERE id = ?`, running, id)
 }
@@ -122,7 +136,8 @@ func scanSession(row rowScanner) (Session, error) {
 	var createdAt, updatedAt string
 	err := row.Scan(
 		&session.ID, &session.Title, &session.Location, &session.Cwd, &session.HarnessSessionID,
-		&session.ProjectID, &session.Branch, &session.BaseBranch, &createdAt, &updatedAt,
+		&session.ProjectID, &session.Branch, &session.BaseBranch, &session.Harness, &session.Model, &session.ModelOptions,
+		&createdAt, &updatedAt,
 	)
 	if err != nil {
 		return Session{}, err

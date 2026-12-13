@@ -1,4 +1,4 @@
-import type { CreateSessionRequest, Project } from "~/api/types";
+import type { CreateSessionRequest, Project, SelectionRequest } from "~/api/types";
 import type { Draft, DraftMode } from "~/state/drafts-store";
 
 export type GitSetup = "initialize" | "first-commit" | null;
@@ -29,10 +29,9 @@ export function resolveDraftWorkspace(draft: Draft, project: Project | null): Dr
   };
 }
 
-export function createSessionRequest(
-  draft: Draft,
-  workspace: DraftWorkspace,
-): CreateSessionRequest {
+const noSelection: SelectionRequest = { harness: "", model: "", modelOptions: {} };
+
+function sessionPlace(draft: Draft, workspace: DraftWorkspace) {
   if (workspace.project === null) {
     return { projectId: "", location: "scratch", branch: "", baseBranch: "" };
   }
@@ -45,6 +44,14 @@ export function createSessionRequest(
     branch: draft.branch.trim(),
     baseBranch: workspace.baseBranch.trim(),
   };
+}
+
+export function createSessionRequest(
+  draft: Draft,
+  workspace: DraftWorkspace,
+  selection: SelectionRequest | null,
+): CreateSessionRequest {
+  return { ...sessionPlace(draft, workspace), ...(selection ?? noSelection) };
 }
 
 export function draftBlocker(draft: Draft, workspace: DraftWorkspace): string | null {

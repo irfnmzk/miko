@@ -41,7 +41,12 @@ type NewSessionParams struct {
 }
 
 type NewSessionResult struct {
-	SessionID string `json:"sessionId"`
+	SessionID     string         `json:"sessionId"`
+	ConfigOptions []ConfigOption `json:"configOptions"`
+}
+
+type LoadSessionResult struct {
+	ConfigOptions []ConfigOption `json:"configOptions"`
 }
 
 type LoadSessionParams struct {
@@ -51,8 +56,38 @@ type LoadSessionParams struct {
 }
 
 type ContentBlock struct {
-	Type string `json:"type"`
-	Text string `json:"text,omitempty"`
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	MimeType string `json:"mimeType,omitempty"`
+	Data     string `json:"data,omitempty"`
+}
+
+type ConfigChoice struct {
+	Value       string `json:"value"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+type ConfigOption struct {
+	ID           string          `json:"id"`
+	Type         string          `json:"type"`
+	Category     string          `json:"category"`
+	CurrentValue json.RawMessage `json:"currentValue"`
+	Options      []ConfigChoice  `json:"options"`
+}
+
+type ConfigOptionsUpdate struct {
+	ConfigOptions []ConfigOption `json:"configOptions"`
+}
+
+type SetConfigOptionParams struct {
+	SessionID string `json:"sessionId"`
+	ConfigID  string `json:"configId"`
+	Value     string `json:"value"`
+}
+
+type SessionIDParams struct {
+	SessionID string `json:"sessionId"`
 }
 
 type PromptParams struct {
@@ -145,4 +180,6 @@ const (
 	UpdateToolCall          = "tool_call"
 	UpdateToolCallUpdate    = "tool_call_update"
 	UpdatePlan              = "plan"
+	UpdateConfigOption      = "config_option_update"
+	MethodSetConfigOption   = "session/set_config_option"
 )

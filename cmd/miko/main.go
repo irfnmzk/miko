@@ -90,11 +90,12 @@ func run(settings configuration) error {
 		Listener:  func(event harness.Event) { sessions.HandleHarnessEvent(event) },
 	})
 	sessions = session.NewService(session.Options{
-		Store:         database,
-		Harness:       agent,
-		Publisher:     hub,
-		ScratchRoot:   filepath.Join(home, "scratch"),
-		WorktreesRoot: filepath.Join(home, "worktrees"),
+		Store:           database,
+		Harnesses:       []harness.Harness{agent},
+		AttachmentsRoot: filepath.Join(home, "attachments"),
+		Publisher:       hub,
+		ScratchRoot:     filepath.Join(home, "scratch"),
+		WorktreesRoot:   filepath.Join(home, "worktrees"),
 	})
 	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {
 		return fmt.Errorf("recover interrupted turns: %w", err)

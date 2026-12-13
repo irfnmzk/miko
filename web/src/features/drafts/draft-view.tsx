@@ -39,7 +39,7 @@ export function DraftView({ draftId }: { draftId: string }) {
                     </div>
                   </div>
                   <div className="relative z-10">
-                    <DraftComposer draft={draft} workspace={workspace} />
+                    <DraftComposer key={draft.id} draft={draft} workspace={workspace} />
                     {draft.error ? (
                       <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4">
                         <TurnErrorRow error={draft.error} />

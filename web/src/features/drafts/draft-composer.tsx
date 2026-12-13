@@ -9,12 +9,9 @@ export function DraftComposer({ draft, workspace }: { draft: Draft; workspace: D
 
   return (
     <ComposerForm
-      text={draft.text}
-      onTextChange={composer.changeText}
-      onKeyDown={composer.handleKeyDown}
-      onSubmit={composer.handleSubmit}
-      canSend={composer.canSend}
-      sending={composer.sending}
+      input={composer.input}
+      sessionId={null}
+      picker={composer.picker}
       contextStrip={
         workspace.project ? <DraftContextStrip draft={draft} workspace={workspace} /> : undefined
       }
