@@ -89,3 +89,34 @@ func TestReopeningKeepsSessions(t *testing.T) {
 		t.Fatalf("expected session after reopen: %v", err)
 	}
 }
+
+func TestAProjectPathCanOnlyBeAddedOnce(t *testing.T) {
+	store := openTestStore(t)
+	ctx := context.Background()
+	project := Project{ID: "one", Name: "miko", Path: "/code/miko", CreatedAt: time.Now()}
+	store.CreateProject(ctx, project)
+
+	project.ID = "two"
+	err := store.CreateProject(ctx, project)
+
+	if !errors.Is(err, ErrDuplicate) {
+		t.Fatalf("expected ErrDuplicate, got %v", err)
+	}
+}
+
+func TestDeletingAProjectKeepsItsSessionsWithoutAProject(t *testing.T) {
+	store := openTestStore(t)
+	ctx := context.Background()
+	moment := time.Now()
+	store.CreateProject(ctx, Project{ID: "project", Name: "miko", Path: "/code/miko", CreatedAt: moment})
+	store.CreateSession(ctx, Session{ID: "session", Location: "folder", Cwd: "/code/miko", ProjectID: "project", CreatedAt: moment, UpdatedAt: moment})
+
+	if err := store.DeleteProject(ctx, "project"); err != nil {
+		t.Fatalf("delete project: %v", err)
+	}
+
+	session, _ := store.Session(ctx, "session")
+	if session.ProjectID != "" {
+		t.Fatalf("expected the session to lose its project, got %q", session.ProjectID)
+	}
+}

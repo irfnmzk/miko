@@ -1,0 +1,10 @@
+CREATE TABLE projects (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    path TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL
+);
+
+ALTER TABLE sessions ADD COLUMN project_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN branch TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN base_branch TEXT NOT NULL DEFAULT '';

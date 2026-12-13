@@ -15,6 +15,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
+	"github.com/irfnmzk/miko/internal/project"
 	"github.com/irfnmzk/miko/internal/server"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
@@ -81,13 +82,24 @@ func run(settings configuration) error {
 		Listener:  func(event harness.Event) { sessions.HandleHarnessEvent(event) },
 	})
 	sessions = session.NewService(session.Options{
-		Store:       database,
-		Harness:     agent,
-		Publisher:   hub,
-		ScratchRoot: filepath.Join(home, "scratch"),
+		Store:         database,
+		Harness:       agent,
+		Publisher:     hub,
+		ScratchRoot:   filepath.Join(home, "scratch"),
+		WorktreesRoot: filepath.Join(home, "worktrees"),
 	})
+	userHome, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("find user home: %w", err)
+	}
+	projects := project.NewService(project.Options{Store: database, Publisher: hub, Home: userHome})
 
-	httpServer := &http.Server{Addr: settings.listen, Handler: server.New(sessions, hub, web.Files())}
+	httpServer := &http.Server{Addr: settings.listen, Handler: server.New(server.Dependencies{
+		Sessions:      sessions,
+		Projects:      projects,
+		Hub:           hub,
+		UserInterface: web.Files(),
+	})}
 	stopped := make(chan error, 1)
 	go func() { stopped <- httpServer.ListenAndServe() }()
 	log.Printf("miko is running at http://%s (home %s)", settings.listen, home)

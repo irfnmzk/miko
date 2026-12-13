@@ -8,6 +8,9 @@ export interface Session {
   title: string;
   location: string;
   cwd: string;
+  projectId: string;
+  branch: string;
+  baseBranch: string;
   running: boolean;
   createdAt: string;
   updatedAt: string;
@@ -18,6 +21,35 @@ export interface Message {
   role: string;
   text: string;
   createdAt: string;
+}
+export interface CreateSessionRequest {
+  projectId: string;
+  location: string;
+  branch: string;
+  baseBranch: string;
+}
+export interface Project {
+  id: string;
+  name: string;
+  path: string;
+  isRepository: boolean;
+  hasCommits: boolean;
+  currentBranch: string;
+  sessionCount: number /* int */;
+  createdAt: string;
+}
+export interface AddProjectRequest {
+  path: string;
+}
+export interface Folder {
+  name: string;
+  path: string;
+  isRepository: boolean;
+}
+export interface FolderListing {
+  path: string;
+  parent: string;
+  folders: Folder[];
 }
 export interface SendMessageRequest {
   text: string;
@@ -30,9 +62,13 @@ export const EventSessionChanged: EventType = "session.changed";
 export const EventMessageAdded: EventType = "message.added";
 export const EventMessageDelta: EventType = "message.delta";
 export const EventTurnFailed: EventType = "turn.failed";
+export const EventProjectChanged: EventType = "project.changed";
+export const EventProjectRemoved: EventType = "project.removed";
 export interface Event {
   type: EventType;
-  sessionId: string;
+  sessionId?: string;
+  projectId?: string;
+  project?: Project;
   session?: Session;
   message?: Message;
   text?: string;

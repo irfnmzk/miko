@@ -1,4 +1,4 @@
-import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import type { KeyboardEvent } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -7,15 +7,15 @@ import { SidebarHeaderIconButton } from "~/features/sidebar/sidebar-header-icon-
 interface SidebarSearchHeaderProps {
   query: string;
   onQueryChange: (query: string) => void;
-  creating: boolean;
-  onCreateSession: () => void;
+  onAddProject: () => void;
+  onNewSession: () => void;
 }
 
 export function SidebarSearchHeader({
   query,
   onQueryChange,
-  creating,
-  onCreateSession,
+  onAddProject,
+  onNewSession,
 }: SidebarSearchHeaderProps) {
   const isSearching = query.length > 0;
 
@@ -55,7 +55,10 @@ export function SidebarSearchHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center">
-        <SidebarHeaderIconButton label="New session" disabled={creating} onClick={onCreateSession}>
+        <SidebarHeaderIconButton label="Add project" onClick={onAddProject}>
+          <FolderPlusIcon />
+        </SidebarHeaderIconButton>
+        <SidebarHeaderIconButton label="New session" onClick={onNewSession}>
           <SquarePenIcon />
         </SidebarHeaderIconButton>
       </div>

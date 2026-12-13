@@ -8,19 +8,34 @@ import (
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/problem"
+	"github.com/irfnmzk/miko/internal/project"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
 
 type Server struct {
 	sessions      *session.Service
-	hub           *Hub
+	projects      *project.Service
 	userInterface fs.FS
 }
 
-func New(sessions *session.Service, hub *Hub, userInterface fs.FS) http.Handler {
-	server := &Server{sessions: sessions, hub: hub, userInterface: userInterface}
+type Dependencies struct {
+	Sessions      *session.Service
+	Projects      *project.Service
+	Hub           *Hub
+	UserInterface fs.FS
+}
+
+func New(dependencies Dependencies) http.Handler {
+	server := &Server{sessions: dependencies.Sessions, projects: dependencies.Projects, userInterface: dependencies.UserInterface}
+	hub := dependencies.Hub
 	routes := http.NewServeMux()
+	routes.HandleFunc("GET /api/projects", server.listProjects)
+	routes.HandleFunc("POST /api/projects", server.addProject)
+	routes.HandleFunc("DELETE /api/projects/{id}", server.removeProject)
+	routes.HandleFunc("POST /api/projects/{id}/git-init", server.initializeGit)
+	routes.HandleFunc("GET /api/folders", server.listFolders)
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
 	routes.HandleFunc("POST /api/sessions", server.createSession)
 	routes.HandleFunc("GET /api/sessions/{id}/messages", server.listMessages)
@@ -40,7 +55,11 @@ func (server *Server) listSessions(writer http.ResponseWriter, request *http.Req
 }
 
 func (server *Server) createSession(writer http.ResponseWriter, request *http.Request) {
-	created, err := server.sessions.CreateScratchSession(request.Context())
+	var body api.CreateSessionRequest
+	if !readJSON(writer, request, &body) {
+		return
+	}
+	created, err := server.sessions.CreateSession(request.Context(), body)
 	if err != nil {
 		writeError(writer, err)
 		return
@@ -59,8 +78,7 @@ func (server *Server) listMessages(writer http.ResponseWriter, request *http.Req
 
 func (server *Server) sendMessage(writer http.ResponseWriter, request *http.Request) {
 	var body api.SendMessageRequest
-	if err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 1<<20)).Decode(&body); err != nil {
-		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: "invalid request body"})
+	if !readJSON(writer, request, &body) {
 		return
 	}
 	message, err := server.sessions.SendMessage(request.Context(), request.PathValue("id"), body.Text)
@@ -89,6 +107,14 @@ func fileExists(files fs.FS, path string) bool {
 	return err == nil && !info.IsDir()
 }
 
+func readJSON(writer http.ResponseWriter, request *http.Request, destination any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 1<<20)).Decode(destination); err != nil {
+		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: "invalid request body"})
+		return false
+	}
+	return true
+}
+
 func writeJSON(writer http.ResponseWriter, status int, body any) {
 	writer.Header().Set("Content-Type", "application/json")
 	writer.WriteHeader(status)
@@ -96,9 +122,13 @@ func writeJSON(writer http.ResponseWriter, status int, body any) {
 }
 
 func writeError(writer http.ResponseWriter, err error) {
+	if message, isProblem := problem.Message(err); isProblem {
+		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: message})
+		return
+	}
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		writeJSON(writer, http.StatusNotFound, api.ErrorResponse{Error: "session not found"})
+		writeJSON(writer, http.StatusNotFound, api.ErrorResponse{Error: "not found"})
 	case errors.Is(err, session.ErrTurnRunning):
 		writeJSON(writer, http.StatusConflict, api.ErrorResponse{Error: err.Error()})
 	case errors.Is(err, session.ErrEmptyText):

@@ -14,16 +14,20 @@ type Session struct {
 	Location         string
 	Cwd              string
 	HarnessSessionID string
+	ProjectID        string
+	Branch           string
+	BaseBranch       string
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
 
-const sessionColumns = `id, title, location, cwd, harness_session_id, created_at, updated_at`
+const sessionColumns = `id, title, location, cwd, harness_session_id, project_id, branch, base_branch, created_at, updated_at`
 
 func (store *Store) CreateSession(ctx context.Context, session Session) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO sessions (`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO sessions (`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		session.ID, session.Title, session.Location, session.Cwd, session.HarnessSessionID,
+		session.ProjectID, session.Branch, session.BaseBranch,
 		formatTime(session.CreatedAt), formatTime(session.UpdatedAt),
 	)
 	if err != nil {
@@ -95,7 +99,10 @@ type rowScanner interface {
 func scanSession(row rowScanner) (Session, error) {
 	var session Session
 	var createdAt, updatedAt string
-	err := row.Scan(&session.ID, &session.Title, &session.Location, &session.Cwd, &session.HarnessSessionID, &createdAt, &updatedAt)
+	err := row.Scan(
+		&session.ID, &session.Title, &session.Location, &session.Cwd, &session.HarnessSessionID,
+		&session.ProjectID, &session.Branch, &session.BaseBranch, &createdAt, &updatedAt,
+	)
 	if err != nil {
 		return Session{}, err
 	}

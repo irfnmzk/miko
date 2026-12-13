@@ -1,5 +1,22 @@
-import { isMessage, isMessageList, isSession, isSessionList } from "~/api/guards";
-import type { ErrorResponse, Message, SendMessageRequest, Session } from "~/api/types";
+import {
+  isFolderListing,
+  isMessage,
+  isMessageList,
+  isProject,
+  isProjectList,
+  isSession,
+  isSessionList,
+} from "~/api/guards";
+import type {
+  AddProjectRequest,
+  CreateSessionRequest,
+  ErrorResponse,
+  FolderListing,
+  Message,
+  Project,
+  SendMessageRequest,
+  Session,
+} from "~/api/types";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -25,15 +42,20 @@ async function readErrorMessage(response: Response): Promise<string> {
   }
 }
 
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(path, init);
+  if (!response.ok) {
+    throw new ApiError(response.status, await readErrorMessage(response));
+  }
+  return response;
+}
+
 async function requestJson<Result>(
   path: string,
   isExpected: (value: unknown) => value is Result,
   init?: RequestInit,
 ): Promise<Result> {
-  const response = await fetch(path, init);
-  if (!response.ok) {
-    throw new ApiError(response.status, await readErrorMessage(response));
-  }
+  const response = await send(path, init);
   const body: unknown = await response.json();
   if (!isExpected(body)) {
     throw new ApiError(response.status, `Unexpected response from ${path}`);
@@ -41,27 +63,61 @@ async function requestJson<Result>(
   return body;
 }
 
-function messagesPath(sessionId: string): string {
-  return `/api/sessions/${encodeURIComponent(sessionId)}/messages`;
+function jsonBody(body: unknown): RequestInit {
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
+function sessionPath(sessionId: string): string {
+  return `/api/sessions/${encodeURIComponent(sessionId)}`;
+}
+
+function projectPath(projectId: string): string {
+  return `/api/projects/${encodeURIComponent(projectId)}`;
+}
+
+export function describeError(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message.length > 0) return error.message;
+  return fallback;
 }
 
 export function listSessions(): Promise<Session[]> {
   return requestJson("/api/sessions", isSessionList);
 }
 
-export function createSession(): Promise<Session> {
-  return requestJson("/api/sessions", isSession, { method: "POST" });
+export function createSession(request: CreateSessionRequest): Promise<Session> {
+  return requestJson("/api/sessions", isSession, jsonBody(request));
 }
 
 export function listMessages(sessionId: string): Promise<Message[]> {
-  return requestJson(messagesPath(sessionId), isMessageList);
+  return requestJson(`${sessionPath(sessionId)}/messages`, isMessageList);
 }
 
 export function sendMessage(sessionId: string, text: string): Promise<Message> {
   const body: SendMessageRequest = { text };
-  return requestJson(messagesPath(sessionId), isMessage, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  return requestJson(`${sessionPath(sessionId)}/messages`, isMessage, jsonBody(body));
+}
+
+export function listProjects(): Promise<Project[]> {
+  return requestJson("/api/projects", isProjectList);
+}
+
+export function addProject(path: string): Promise<Project> {
+  const body: AddProjectRequest = { path };
+  return requestJson("/api/projects", isProject, jsonBody(body));
+}
+
+export async function removeProject(projectId: string): Promise<void> {
+  await send(projectPath(projectId), { method: "DELETE" });
+}
+
+export function initializeProjectGit(projectId: string): Promise<Project> {
+  return requestJson(`${projectPath(projectId)}/git-init`, isProject, { method: "POST" });
+}
+
+export function listFolders(path: string): Promise<FolderListing> {
+  return requestJson(`/api/folders?path=${encodeURIComponent(path)}`, isFolderListing);
 }

@@ -5,9 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -18,10 +15,7 @@ import (
 	"github.com/irfnmzk/miko/internal/store"
 )
 
-const (
-	LocationScratch = "scratch"
-	titleLength     = 60
-)
+const titleLength = 60
 
 var (
 	ErrTurnRunning = errors.New("a turn is already running in this session")
@@ -33,11 +27,12 @@ type Publisher interface {
 }
 
 type Options struct {
-	Store       *store.Store
-	Harness     harness.Harness
-	Publisher   Publisher
-	ScratchRoot string
-	Now         func() time.Time
+	Store         *store.Store
+	Harness       harness.Harness
+	Publisher     Publisher
+	ScratchRoot   string
+	WorktreesRoot string
+	Now           func() time.Time
 }
 
 type Service struct {
@@ -57,22 +52,6 @@ func NewService(options Options) *Service {
 		options.Now = time.Now
 	}
 	return &Service{options: options, running: map[string]*turn{}}
-}
-
-func (service *Service) CreateScratchSession(ctx context.Context) (api.Session, error) {
-	id := newID()
-	cwd := filepath.Join(service.options.ScratchRoot, id)
-	if err := os.MkdirAll(cwd, 0o755); err != nil {
-		return api.Session{}, fmt.Errorf("create scratch folder: %w", err)
-	}
-	now := service.options.Now()
-	record := store.Session{ID: id, Location: LocationScratch, Cwd: cwd, CreatedAt: now, UpdatedAt: now}
-	if err := service.options.Store.CreateSession(ctx, record); err != nil {
-		return api.Session{}, err
-	}
-	created := service.toAPISession(record)
-	service.options.Publisher.Publish(api.Event{Type: api.EventSessionChanged, SessionID: id, Session: &created})
-	return created, nil
 }
 
 func (service *Service) Sessions(ctx context.Context) ([]api.Session, error) {
@@ -249,13 +228,16 @@ func (service *Service) isRunning(sessionID string) bool {
 
 func (service *Service) toAPISession(record store.Session) api.Session {
 	return api.Session{
-		ID:        record.ID,
-		Title:     record.Title,
-		Location:  record.Location,
-		Cwd:       record.Cwd,
-		Running:   service.isRunning(record.ID),
-		CreatedAt: record.CreatedAt.UTC().Format(time.RFC3339Nano),
-		UpdatedAt: record.UpdatedAt.UTC().Format(time.RFC3339Nano),
+		ID:         record.ID,
+		Title:      record.Title,
+		Location:   record.Location,
+		Cwd:        record.Cwd,
+		ProjectID:  record.ProjectID,
+		Branch:     record.Branch,
+		BaseBranch: record.BaseBranch,
+		Running:    service.isRunning(record.ID),
+		CreatedAt:  record.CreatedAt.UTC().Format(time.RFC3339Nano),
+		UpdatedAt:  record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 

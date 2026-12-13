@@ -9,6 +9,7 @@ import { useSessionChat } from "~/features/chat/use-session-chat";
 import { sessionDisplayTitle } from "~/features/sidebar/session-title";
 import { collapsedSidebarTitlebarInsetClassName } from "~/lib/workspace-titlebar";
 import { cn } from "~/lib/utils";
+import { useProject } from "~/state/projects-store";
 
 const chatColumnStyle: CSSProperties = {
   "--chat-header-height": "var(--workspace-topbar-height)",
@@ -17,6 +18,7 @@ const chatColumnStyle: CSSProperties = {
 export function ChatView({ sessionId }: { sessionId: string }) {
   const chat = useSessionChat(sessionId);
   const composerOverlay = useElementHeight();
+  const project = useProject(chat.session?.projectId ?? "");
   const running = chat.session?.running ?? false;
   const title = chat.session ? sessionDisplayTitle(chat.session) : "New session";
 
@@ -35,7 +37,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
               collapsedSidebarTitlebarInsetClassName,
             )}
           >
-            <ChatHeader title={title} />
+            <ChatHeader project={project} title={title} />
           </header>
           <div className="relative flex min-h-0 min-w-0 flex-1" data-chat-canvas>
             <div className="relative flex min-h-0 flex-1 flex-col bg-background">

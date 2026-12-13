@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { SidebarProvider } from "~/components/ui/sidebar-provider";
+import { AddProjectDialog } from "~/features/projects/add-project-dialog";
 import { AppSidebar } from "~/features/sidebar/app-sidebar";
 import { SidebarControl } from "~/features/sidebar/sidebar-control";
 import { useWorkspaceConnection } from "~/features/sidebar/use-workspace-connection";
@@ -13,6 +14,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <AppSidebar />
       {children}
       <SidebarControl />
+      <AddProjectDialog />
     </SidebarProvider>
   );
 }
