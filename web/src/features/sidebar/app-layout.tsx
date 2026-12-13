@@ -5,6 +5,7 @@ import { CreateBotDialog } from "~/features/bots/create-bot-dialog";
 import { DeleteBotDialog } from "~/features/bots/delete-bot-dialog";
 import { RenameBotDialog } from "~/features/bots/rename-bot-dialog";
 import { useNewBotShortcut } from "~/features/bots/use-new-bot-shortcut";
+import { PageDialog } from "~/features/pages/page-dialog";
 import { AddProjectDialog } from "~/features/projects/add-project-dialog";
 import { AppSidebar } from "~/features/sidebar/app-sidebar";
 import { SidebarControl } from "~/features/sidebar/sidebar-control";
@@ -23,6 +24,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <CreateBotDialog />
       <RenameBotDialog />
       <DeleteBotDialog />
+      <PageDialog />
     </SidebarProvider>
   );
 }

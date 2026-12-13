@@ -4,6 +4,7 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-13 | Pages use a text directive, as Orca does, not a tool: placement inline, works with any harness | The page shows exactly where the bot puts the line; any harness that writes text and files can do it |
 | 2026-12-13 | Bots: no approvals. The bot changes its job (and later routines, memory, skills) silently through miko tools, never files; history and Restore live in Details. Later, only money and outbound or destructive actions will ask | Approval cards made the bot feel like a form; Rakazo and OpenBot both let the bot change itself and keep history. Replaces the earlier job-approval decision |
 | 2026-12-13 | Routines will be fully silent too: no chat line when the bot creates, changes or deletes one; the user pauses, edits or deletes them in Details | Same rule as jobs and memory; one less kind of chat noise |
 | 2026-12-13 | Bot chats hide the bot's work (tools, thinking, memory); an optional "Show bot activity" setting shows one collapsed line per turn; the sidebar row is picture and name only | Grok-style clean interface, as Rakazo does by default |
