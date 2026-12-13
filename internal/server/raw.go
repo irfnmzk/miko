@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"io"
 	"mime"
 	"net/http"
 	"path"
@@ -46,6 +48,15 @@ func (server *Server) rawFile(writer http.ResponseWriter, request *http.Request)
 	headers.Set("X-Content-Type-Options", "nosniff")
 	headers.Set("Cache-Control", "no-cache")
 	headers.Set("Cross-Origin-Resource-Policy", "same-site")
+	if style, themed := pageThemeStyle(request.URL.Query().Get("theme")); themed && isPageDocument(info.Name()) && info.Size() <= themedPageLimit {
+		document, err := io.ReadAll(file)
+		if err != nil {
+			writeError(writer, session.FileProblem(err))
+			return
+		}
+		http.ServeContent(writer, request, info.Name(), info.ModTime(), bytes.NewReader(injectPageTheme(document, style)))
+		return
+	}
 	http.ServeContent(writer, request, info.Name(), info.ModTime(), file)
 }
 

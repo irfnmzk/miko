@@ -34,3 +34,37 @@ func TestRawFilesAreServedSandboxedFromTheSessionFolder(t *testing.T) {
 		t.Fatal("expected an escaping path to be refused")
 	}
 }
+
+func TestRawHtmlGetsTheThemeOnlyWhenAsked(t *testing.T) {
+	httpServer, created := newTerminalServer(t)
+	os.WriteFile(filepath.Join(created.Cwd, "page.html"), []byte("<html><head></head><body>hi</body></html>"), 0o644)
+	os.WriteFile(filepath.Join(created.Cwd, "notes.txt"), []byte("<head></head>"), 0o644)
+	base := httpServer.URL + "/api/sessions/" + created.ID + "/raw/"
+
+	read := func(url string) string {
+		response, err := http.Get(url)
+		if err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		defer response.Body.Close()
+		body, _ := io.ReadAll(response.Body)
+		return string(body)
+	}
+
+	if body := read(base + "page.html"); body != "<html><head></head><body>hi</body></html>" {
+		t.Fatalf("expected the page unchanged, got %q", body)
+	}
+	dark := read(base + "page.html?theme=dark")
+	if !strings.HasPrefix(dark, "<html><head><style data-miko-theme>:root{color-scheme:dark;") || !strings.HasSuffix(dark, "</style></head><body>hi</body></html>") {
+		t.Fatalf("expected the dark theme in the head, got %q", dark)
+	}
+	if light := read(base + "page.html?theme=light"); !strings.Contains(light, "color-scheme:light;") {
+		t.Fatalf("expected the light theme, got %q", light)
+	}
+	if body := read(base + "page.html?theme=neon"); body != "<html><head></head><body>hi</body></html>" {
+		t.Fatalf("expected an unknown theme to leave the page unchanged, got %q", body)
+	}
+	if body := read(base + "notes.txt?theme=dark"); body != "<head></head>" {
+		t.Fatalf("expected other files unchanged, got %q", body)
+	}
+}

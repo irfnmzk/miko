@@ -11,9 +11,11 @@ import { WorkingRow } from "~/features/chat/working-row";
 
 export function TimelineRowContent({
   row,
+  pageVersion,
   onToggle,
 }: {
   row: TimelineRow;
+  pageVersion: string;
   onToggle: (id: string) => void;
 }) {
   switch (row.kind) {
@@ -32,7 +34,9 @@ export function TimelineRowContent({
     case "replying":
       return <ReplyingRow />;
     case "assistant":
-      return <AssistantMessageRow text={row.item.text} streaming={row.streaming} />;
+      return (
+        <AssistantMessageRow item={row.item} streaming={row.streaming} pageVersion={pageVersion} />
+      );
     case "work":
       return <WorkGroupRow row={row} onToggle={() => onToggle(row.id)} />;
     case "plan":

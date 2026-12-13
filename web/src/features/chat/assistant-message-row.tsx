@@ -1,14 +1,43 @@
-export function AssistantMessageRow({ text, streaming }: { text: string; streaming: boolean }) {
+import { useMemo } from "react";
+
+import type { Item } from "~/api/types";
+import { ChatMarkdown } from "~/features/markdown/chat-markdown";
+import { PageCard } from "~/features/pages/page-card";
+import { splitPageDirectives } from "~/features/pages/page-directives";
+
+export function AssistantMessageRow({
+  item,
+  streaming,
+  pageVersion,
+}: {
+  item: Item;
+  streaming: boolean;
+  pageVersion: string;
+}) {
+  const parts = useMemo(() => splitPageDirectives(item.text), [item.text]);
+
   return (
-    <div className="relative min-w-0 px-1 py-0.5">
+    <div className="relative flex min-w-0 flex-col gap-3 px-1 py-0.5">
       <h3 className="sr-only select-none">Assistant</h3>
-      <div
-        dir="auto"
-        className="chat-markdown w-full min-w-0 text-sm leading-relaxed whitespace-pre-wrap text-foreground/[calc(90%+var(--appearance-contrast-boost)/10)] [overflow-wrap:anywhere] [word-break:break-word]"
-        data-streaming={streaming ? "" : undefined}
-      >
-        {text}
-      </div>
+      {parts.map((part) =>
+        part.kind === "markdown" ? (
+          <div
+            key={`markdown:${part.line}`}
+            dir="auto"
+            className="chat-markdown w-full min-w-0 text-sm leading-relaxed text-foreground/[calc(90%+var(--appearance-contrast-boost)/10)] [overflow-wrap:anywhere] [word-break:break-word]"
+            data-streaming={streaming ? "" : undefined}
+          >
+            <ChatMarkdown text={part.text} />
+          </div>
+        ) : (
+          <PageCard
+            key={`page:${part.line}`}
+            sessionId={item.sessionId}
+            page={part.page}
+            version={pageVersion}
+          />
+        ),
+      )}
     </div>
   );
 }
