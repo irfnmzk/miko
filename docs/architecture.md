@@ -18,7 +18,8 @@ browser ── HTTP /api ──▶ internal/server ──▶ internal/session �
 3. The harness turns agent updates into `harness.Event`s: text, thoughts, tool calls and plans.
 4. The service saves each one as an item, in order, and publishes `item.added`, `item.updated` and `item.delta` to every browser through the WebSocket hub.
 5. `GET /api/sessions/{id}/diff?scope=uncommitted|branch` returns a unified git patch of the session folder, untracked files included. `branch` compares against the merge-base with the session's base branch, or the repository's default branch.
-6. `POST /api/sessions/{id}/cancel` stops the turn. Open tool calls are marked failed and a "Stopped." notice is added.
+6. `/api/sessions/{id}/files`, `/file` (GET and PUT) and `/file-index` browse and edit the session folder. Paths cannot leave the folder, even through symlinks. A save carries the revision it started from; if the file changed since, the server answers 409 with the current file instead of overwriting.
+7. `POST /api/sessions/{id}/cancel` stops the turn. Open tool calls are marked failed and a "Stopped." notice is added.
 
 ## State
 
@@ -40,4 +41,7 @@ browser ── HTTP /api ──▶ internal/server ──▶ internal/session �
 - `web/` is a Vite+ React app. `make build` embeds `web/dist` into the binary; `make dev` runs Vite with `/api` and `/ws` proxied to the Go server.
 - `web/src/api/types.ts` is generated from `internal/api` by `tygo` (`make gen`).
 - The look is ported from T3 Code.
-- The diff panel (`web/src/features/diff/`) renders `GET /api/sessions/{id}/diff` with `@pierre/diffs`. It reloads when it opens, when a turn ends and when an edit, delete or move tool call completes. Open/closed and scope are kept per session in `state/diff-panel-store.ts`.
+- The right panel (`web/src/features/panel/`) holds two tabs, Diff and Files. Open/closed, the active tab and the open file are kept per session in `state/right-panel-store.ts`; Mod+D toggles the Diff tab and Mod+P opens the file picker. The panel and the file tree beside the editor are resized by dragging their left edge; both widths are kept in localStorage.
+- The diff panel (`web/src/features/diff/`) renders `GET /api/sessions/{id}/diff` with `@pierre/diffs`. It reloads when it opens, when a turn ends and when an edit, delete or move tool call completes. Scope is kept per session in `state/diff-panel-store.ts`. Clicking a file name in a diff header opens it in the Files tab.
+- The files panel (`web/src/features/files/`) shows the session folder as a `@pierre/trees` tree, loading each folder when it opens, and edits the open file with the `@pierre/diffs` editor. Edits save themselves 500 ms after typing stops, with the revision they started from. A 409 shows a notice offering Reload (take the file on disk) or Overwrite (save again over the new revision). Files with uncommitted changes are marked from the uncommitted diff. The open file reloads when a completed tool call touches it and it has no unsaved edits; folders reload when a turn ends. Unsaved drafts live in `state/open-files-store.ts`.
+- File paths in tool call details are shown relative to the session folder and open in the Files tab.

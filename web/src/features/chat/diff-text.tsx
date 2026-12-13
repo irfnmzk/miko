@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { Diff } from "~/api/types";
 import { Button } from "~/components/ui/button";
 import { type DiffLine, diffLineCounts, diffLines } from "~/features/chat/diff-lines";
@@ -16,15 +18,21 @@ const linePrefixes: Record<DiffLine["kind"], string> = {
   addition: "+",
 };
 
-export function DiffText({ diff, onOpenDiff }: { diff: Diff; onOpenDiff?: () => void }) {
+export function DiffText({
+  diff,
+  fileLink,
+  onOpenDiff,
+}: {
+  diff: Diff;
+  fileLink: ReactNode;
+  onOpenDiff?: () => void;
+}) {
   const lines = diffLines(diff);
   const counts = diffLineCounts(lines);
   return (
     <div className="space-y-1">
       <div className="flex items-baseline gap-2">
-        <span className={cn("min-w-0 wrap-anywhere text-foreground", monoClassName)}>
-          {diff.path}
-        </span>
+        {fileLink}
         <span
           className="shrink-0"
           role="group"

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import type { DiffScope } from "~/api/types";
+import { showRightPanelTab } from "~/state/right-panel-store";
 
 export type DiffLayout = "stacked" | "split";
 
@@ -11,7 +12,6 @@ export interface DiffRevealRequest {
 }
 
 interface DiffPanelState {
-  openBySession: Record<string, boolean>;
   scopeBySession: Record<string, DiffScope>;
   revealBySession: Record<string, DiffRevealRequest>;
   layout: DiffLayout;
@@ -19,23 +19,11 @@ interface DiffPanelState {
 }
 
 export const useDiffPanelStore = create<DiffPanelState>(() => ({
-  openBySession: {},
   scopeBySession: {},
   revealBySession: {},
   layout: "stacked",
   wordWrap: false,
 }));
-
-export function setDiffPanelOpen(sessionId: string, open: boolean) {
-  useDiffPanelStore.setState((state) => ({
-    openBySession: { ...state.openBySession, [sessionId]: open },
-  }));
-}
-
-export function toggleDiffPanel(sessionId: string) {
-  const open = useDiffPanelStore.getState().openBySession[sessionId] ?? false;
-  setDiffPanelOpen(sessionId, !open);
-}
 
 export function selectDiffScope(sessionId: string, scope: DiffScope) {
   useDiffPanelStore.setState((state) => ({
@@ -44,10 +32,10 @@ export function selectDiffScope(sessionId: string, scope: DiffScope) {
 }
 
 export function openDiffAtPath(sessionId: string, path: string) {
+  showRightPanelTab(sessionId, "diff");
   useDiffPanelStore.setState((state) => {
     const previous = state.revealBySession[sessionId]?.requestId ?? 0;
     return {
-      openBySession: { ...state.openBySession, [sessionId]: true },
       revealBySession: {
         ...state.revealBySession,
         [sessionId]: { path, requestId: previous + 1, pending: true },

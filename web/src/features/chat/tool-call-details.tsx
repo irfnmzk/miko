@@ -1,11 +1,15 @@
 import type { ToolCall } from "~/api/types";
 import { DiffText } from "~/features/chat/diff-text";
 import { StructuredValue } from "~/features/chat/structured-value";
+import { ToolCallFileLink } from "~/features/chat/tool-call-file-link";
+import { useSessionFolder } from "~/features/chat/use-session-folder";
 import { toolCallHasDetails, toolCallInputDetail } from "~/features/chat/tool-call-detail";
 import { monoClassName } from "~/features/chat/work-log-classes";
 import { WorkLogDetails } from "~/features/chat/work-log-details";
+import { sessionRelativePath } from "~/features/diff/diff-file-path";
 import { cn } from "~/lib/utils";
 import { openDiffAtPath } from "~/state/diff-panel-store";
+import { openFileInPanel } from "~/state/right-panel-store";
 
 export function ToolCallDetails({
   sessionId,
@@ -14,7 +18,16 @@ export function ToolCallDetails({
   sessionId: string;
   toolCall: ToolCall;
 }) {
+  const sessionFolder = useSessionFolder(sessionId);
   if (!toolCallHasDetails(toolCall)) return null;
+  const openFile = (relativePath: string) => openFileInPanel(sessionId, relativePath);
+  const fileLink = (path: string) => (
+    <ToolCallFileLink
+      path={path}
+      relativePath={sessionRelativePath(path, sessionFolder)}
+      onOpen={openFile}
+    />
+  );
   const input = toolCallInputDetail(toolCall);
   const showLocations = toolCall.diffs.length === 0 && toolCall.locations.length > 0;
   return (
@@ -23,7 +36,7 @@ export function ToolCallDetails({
         {showLocations ? (
           <ul className={cn("space-y-1 text-foreground", monoClassName)}>
             {toolCall.locations.map((location) => (
-              <li key={location}>{location}</li>
+              <li key={location}>{fileLink(location)}</li>
             ))}
           </ul>
         ) : null}
@@ -32,6 +45,7 @@ export function ToolCallDetails({
           <DiffText
             key={diff.path}
             diff={diff}
+            fileLink={fileLink(diff.path)}
             onOpenDiff={() => openDiffAtPath(sessionId, diff.path)}
           />
         ))}

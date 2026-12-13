@@ -1,4 +1,4 @@
-const diffSurfaceThemeCss = `
+export const diffSurfaceThemeCss = `
 [data-diffs-header],
 [data-diff],
 [data-file],

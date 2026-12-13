@@ -3,8 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   diffToggleShortcutLabel,
   isDiffToggleShortcut,
-  platformIsMac,
 } from "~/features/diff/diff-toggle-shortcut";
+import { platformIsMac } from "~/lib/mod-shortcut";
 
 const noModifiers = { metaKey: false, ctrlKey: false, shiftKey: false, altKey: false };
 

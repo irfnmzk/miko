@@ -3,7 +3,7 @@ import type { MouseEvent } from "react";
 
 import { DiffCodeView, type DiffCodeViewHandle } from "~/features/diff/diff-code-view";
 import { DiffFileCollapseToggle } from "~/features/diff/diff-file-collapse-toggle";
-import { diffHeaderToggleKey } from "~/features/diff/diff-header-click";
+import { diffHeaderClickAction } from "~/features/diff/diff-header-click";
 import { fileDiffPath } from "~/features/diff/diff-rendering";
 import { diffThemeName } from "~/features/diff/diff-theme";
 import type { CodeViewFileReveal } from "~/features/diff/code-view-file-reveal";
@@ -15,21 +15,24 @@ export function DiffFilesView({
   loadingLabel,
   fileReveal,
   onToggleFile,
+  onOpenFile,
   onFileCollapsedChange,
 }: {
   items: CodeViewDiffItem[];
   loadingLabel: string;
   fileReveal: CodeViewFileReveal;
   onToggleFile: (fileKey: string) => void;
+  onOpenFile: (filePath: string) => void;
   onFileCollapsedChange: (fileKey: string, collapsed: boolean) => void;
 }) {
   const appearance = useAppearance();
   const layout = useDiffPanelStore((state) => state.layout);
   const wordWrap = useDiffPanelStore((state) => state.wordWrap);
 
-  const toggleFromHeader = (event: MouseEvent) => {
-    const fileKey = diffHeaderToggleKey(event.nativeEvent);
-    if (fileKey !== null) onToggleFile(fileKey);
+  const handleHeaderClick = (event: MouseEvent) => {
+    const action = diffHeaderClickAction(event.nativeEvent);
+    if (action?.type === "open") onOpenFile(action.filePath);
+    else if (action?.type === "toggle") onToggleFile(action.fileKey);
   };
   const renderHeaderPrefix = (item: CodeViewItem<undefined>) => {
     if (item.type !== "diff") return null;
@@ -52,7 +55,7 @@ export function DiffFilesView({
         onTouchStartCapture={fileReveal.cancel}
         onPointerDownCapture={fileReveal.cancel}
         onKeyDownCapture={fileReveal.cancel}
-        onClickCapture={toggleFromHeader}
+        onClickCapture={handleHeaderClick}
       >
         <DiffCodeView
           items={items}

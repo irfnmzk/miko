@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 )
@@ -133,4 +134,21 @@ func CommitEverything(ctx context.Context, directory string, message string) err
 		return fmt.Errorf("create commit: %w", err)
 	}
 	return nil
+}
+
+func ListFiles(ctx context.Context, directory string) ([]string, error) {
+	output, err := run(ctx, directory, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	seen := map[string]bool{}
+	for _, path := range strings.Split(output, "\x00") {
+		if path != "" && !seen[path] {
+			seen[path] = true
+			paths = append(paths, path)
+		}
+	}
+	sort.Strings(paths)
+	return paths, nil
 }
