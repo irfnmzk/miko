@@ -23,6 +23,7 @@ type Server struct {
 }
 
 type Dependencies struct {
+	ListenAddress string
 	Sessions      *session.Service
 	Terminals     *terminal.Manager
 	Projects      *project.Service
@@ -49,6 +50,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/sessions/{id}/file", server.readFile)
 	routes.HandleFunc("PUT /api/sessions/{id}/file", server.saveFile)
 	routes.HandleFunc("GET /api/sessions/{id}/file-index", server.fileIndex)
+	routes.HandleFunc("GET /api/sessions/{id}/raw/{path...}", server.rawFile)
 	routes.HandleFunc("GET /api/harnesses", server.listHarnesses)
 	routes.HandleFunc("PUT /api/sessions/{id}/selection", server.setSelection)
 	routes.HandleFunc("POST /api/sessions/{id}/commands", server.runCommand)
@@ -59,7 +61,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/terminals/{terminalId}/stream", server.streamTerminal)
 	routes.HandleFunc("GET /ws", hub.ServeWebSocket)
 	routes.HandleFunc("GET /", server.serveInterface)
-	return routes
+	return newGuard(dependencies.ListenAddress, routes)
 }
 
 func (server *Server) listSessions(writer http.ResponseWriter, request *http.Request) {

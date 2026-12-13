@@ -116,6 +116,7 @@ func run(settings configuration) error {
 	})
 
 	httpServer := &http.Server{Addr: settings.listen, Handler: server.New(server.Dependencies{
+		ListenAddress: settings.listen,
 		Sessions:      sessions,
 		Terminals:     terminals,
 		Projects:      projects,

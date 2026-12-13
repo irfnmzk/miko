@@ -23,7 +23,10 @@ browser ── HTTP /api ──▶ internal/server ──▶ internal/session �
 8. `GET /api/harnesses` lists each harness's catalog: models, per-model options (reasoning effort, agent) and slash commands. Kiro's models come from `kiro-cli chat --list-models --format json`, its agents from ACP `_kiro/config/template`, and effort levels from a built-in table, as T3 Code does. A session stores its harness, model and options; before every prompt the harness applies them with ACP `session/set_config_option` (agent, then model, then effort). The harness is fixed after the first message; the model is not.
 9. Image attachments are saved to `MIKO_HOME/attachments/<id>`, listed on the user message, served from `GET /api/attachments/{id}`, and sent to the agent as ACP image blocks.
 10. `POST /api/sessions/{id}/commands` runs a harness command; kiro's `/compact` uses `_kiro/session/compact`.
-11. `POST /api/sessions/{id}/cancel` stops the turn. Open tool calls are marked failed and a "Stopped." notice is added.
+11. `GET /api/sessions/{id}/raw/<path>` serves a workspace file for previews, with `Content-Security-Policy: sandbox`, so an HTML page runs with an opaque origin even when opened directly; its relative CSS, scripts and images load from the files beside it.
+12. `POST /api/sessions/{id}/cancel` stops the turn.
+
+Every request passes a guard first: the `Host` must be loopback or the `--listen` host (stops DNS rebinding), and any request that changes state must come from miko's own origin (stops other web pages and sandboxed previews from driving the agent). Open tool calls are marked failed and a "Stopped." notice is added.
 
 ## State
 

@@ -31,7 +31,7 @@ func (service *Service) ListFiles(ctx context.Context, sessionID string, path st
 	}
 	entries, err := files.List(root, path)
 	if err != nil {
-		return api.FileListing{}, fileProblem(err)
+		return api.FileListing{}, FileProblem(err)
 	}
 	listing := api.FileListing{Path: path, Entries: make([]api.FileEntry, 0, len(entries))}
 	for _, entry := range entries {
@@ -47,7 +47,7 @@ func (service *Service) ReadFile(ctx context.Context, sessionID string, path str
 	}
 	file, err := files.Read(root, path)
 	if err != nil {
-		return api.FileContent{}, fileProblem(err)
+		return api.FileContent{}, FileProblem(err)
 	}
 	return toAPIFile(file), nil
 }
@@ -62,7 +62,7 @@ func (service *Service) SaveFile(ctx context.Context, sessionID string, path str
 		return api.FileContent{}, &FileConflictError{Current: toAPIFile(file)}
 	}
 	if err != nil {
-		return api.FileContent{}, fileProblem(err)
+		return api.FileContent{}, FileProblem(err)
 	}
 	return toAPIFile(file), nil
 }
@@ -90,7 +90,7 @@ func (service *Service) Folder(ctx context.Context, sessionID string) (string, e
 	return record.Cwd, nil
 }
 
-func fileProblem(err error) error {
+func FileProblem(err error) error {
 	switch {
 	case errors.Is(err, files.ErrNotFound):
 		return store.ErrNotFound
