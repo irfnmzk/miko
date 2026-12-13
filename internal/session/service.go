@@ -13,9 +13,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"miko/internal/api"
-	"miko/internal/harness"
-	"miko/internal/store"
+	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/store"
 )
 
 const (

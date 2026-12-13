@@ -13,12 +13,12 @@ import (
 	"syscall"
 	"time"
 
-	"miko/internal/harness"
-	"miko/internal/harness/kiro"
-	"miko/internal/server"
-	"miko/internal/session"
-	"miko/internal/store"
-	"miko/web"
+	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/harness/kiro"
+	"github.com/irfnmzk/miko/internal/server"
+	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/web"
 )
 
 type configuration struct {
