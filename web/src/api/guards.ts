@@ -215,21 +215,13 @@ export function isJob(value: unknown): value is Job {
 
 export function isBot(value: unknown): value is Bot {
   if (!isRecord(value)) return false;
-  const stringKeys = [
-    "id",
-    "name",
-    "pictureShape",
-    "pictureColor",
-    "label",
-    "sessionId",
-    "lastReplyAt",
-    "createdAt",
-    "updatedAt",
-  ];
+  const stringKeys = ["id", "name", "label", "sessionId", "lastReplyAt", "createdAt", "updatedAt"];
   return (
     hasStrings(value, stringKeys) &&
     hasBooleans(value, ["pinned", "hidden", "running"]) &&
-    isJob(value.job)
+    isJob(value.job) &&
+    isRecord(value.picture) &&
+    hasStrings(value.picture, ["shape", "eyes", "mouth", "color"])
   );
 }
 

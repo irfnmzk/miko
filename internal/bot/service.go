@@ -55,6 +55,10 @@ func (service *Service) Create(ctx context.Context, request api.CreateBotRequest
 	if name == "" {
 		return api.Bot{}, problem.New("Give the bot a name.")
 	}
+	picture, err := checkPicture(request.Picture)
+	if err != nil {
+		return api.Bot{}, err
+	}
 	id := newID()
 	home := service.homeOf(id)
 	if err := os.MkdirAll(home, 0o700); err != nil {
@@ -69,7 +73,8 @@ func (service *Service) Create(ctx context.Context, request api.CreateBotRequest
 		return api.Bot{}, err
 	}
 	now := service.options.Now()
-	record := store.Bot{ID: id, Name: name, PictureShape: request.PictureShape, PictureColor: request.PictureColor, SessionID: chat.ID, CreatedAt: now, UpdatedAt: now}
+	record := store.Bot{ID: id, Name: name, SessionID: chat.ID, CreatedAt: now, UpdatedAt: now}
+	setPicture(&record, picture)
 	if err := service.options.Store.CreateBot(ctx, record); err != nil {
 		return api.Bot{}, err
 	}
@@ -104,11 +109,12 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 		}
 		record.Name = name
 	}
-	if request.PictureShape != nil {
-		record.PictureShape = *request.PictureShape
-	}
-	if request.PictureColor != nil {
-		record.PictureColor = *request.PictureColor
+	if request.Picture != nil {
+		picture, err := checkPicture(request.Picture)
+		if err != nil {
+			return api.Bot{}, err
+		}
+		setPicture(&record, picture)
 	}
 	if request.Label != nil {
 		record.Label = strings.TrimSpace(*request.Label)
@@ -212,19 +218,18 @@ func (service *Service) PublishBotOfSession(ctx context.Context, sessionID strin
 func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 	job, _ := service.options.Store.CurrentJob(ctx, record.ID)
 	return api.Bot{
-		ID:           record.ID,
-		Name:         record.Name,
-		PictureShape: record.PictureShape,
-		PictureColor: record.PictureColor,
-		Label:        record.Label,
-		SessionID:    record.SessionID,
-		Pinned:       record.Pinned,
-		Hidden:       record.Hidden,
-		Job:          toAPIJob(job),
-		Running:      service.options.Sessions.IsRunning(record.SessionID),
-		LastReplyAt:  service.lastReplyAt(ctx, record),
-		CreatedAt:    record.CreatedAt.UTC().Format(time.RFC3339Nano),
-		UpdatedAt:    record.UpdatedAt.UTC().Format(time.RFC3339Nano),
+		ID:          record.ID,
+		Name:        record.Name,
+		Picture:     pictureOf(record),
+		Label:       record.Label,
+		SessionID:   record.SessionID,
+		Pinned:      record.Pinned,
+		Hidden:      record.Hidden,
+		Job:         toAPIJob(job),
+		Running:     service.options.Sessions.IsRunning(record.SessionID),
+		LastReplyAt: service.lastReplyAt(ctx, record),
+		CreatedAt:   record.CreatedAt.UTC().Format(time.RFC3339Nano),
+		UpdatedAt:   record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 
