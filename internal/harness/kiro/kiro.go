@@ -20,6 +20,7 @@ type Options struct {
 	Directory string
 	Logs      io.Writer
 	Listener  harness.Listener
+	Machine   harness.Machine
 }
 
 type Kiro struct {
@@ -33,6 +34,7 @@ type Kiro struct {
 	catalogMutex sync.Mutex
 	catalog      *harness.Catalog
 	catalogAt    time.Time
+	terminals    *terminals
 }
 
 func New(options Options) *Kiro {
@@ -45,7 +47,13 @@ func New(options Options) *Kiro {
 	if options.Logs == nil {
 		options.Logs = io.Discard
 	}
-	return &Kiro{options: options, resumed: map[string]bool{}, replaying: map[string]bool{}, configs: map[string]*sessionConfig{}}
+	return &Kiro{
+		options:   options,
+		resumed:   map[string]bool{},
+		replaying: map[string]bool{},
+		configs:   map[string]*sessionConfig{},
+		terminals: newTerminals(),
+	}
 }
 
 func (kiro *Kiro) NewSession(ctx context.Context, setup harness.Setup) (string, error) {
@@ -100,6 +108,7 @@ func (kiro *Kiro) Prompt(ctx context.Context, harnessSessionID string, prompt ha
 }
 
 func (kiro *Kiro) Cancel(harnessSessionID string) error {
+	kiro.terminals.killSession(harnessSessionID)
 	kiro.starting.Lock()
 	process := kiro.process
 	kiro.starting.Unlock()
@@ -112,6 +121,7 @@ func (kiro *Kiro) Cancel(harnessSessionID string) error {
 func (kiro *Kiro) Close(ctx context.Context) error {
 	kiro.starting.Lock()
 	defer kiro.starting.Unlock()
+	kiro.terminals.killAll()
 	if kiro.process != nil {
 		kiro.process.Stop(ctx)
 		kiro.process = nil
@@ -140,6 +150,9 @@ func (kiro *Kiro) HandleNotification(method string, params json.RawMessage) {
 }
 
 func (kiro *Kiro) HandleRequest(ctx context.Context, method string, params json.RawMessage) (any, error) {
+	if method != acp.MethodRequestPermission && kiro.options.Machine != nil {
+		return kiro.handleMachineRequest(ctx, method, params)
+	}
 	if method != acp.MethodRequestPermission {
 		return nil, fmt.Errorf("unsupported request %s", method)
 	}
@@ -162,6 +175,11 @@ func allow(options []acp.PermissionOption) acp.RequestPermissionResult {
 }
 
 func (kiro *Kiro) connection(ctx context.Context) (*acp.Connection, error) {
+	if kiro.options.Machine != nil {
+		if err := kiro.options.Machine.Ensure(ctx); err != nil {
+			return nil, err
+		}
+	}
 	kiro.starting.Lock()
 	defer kiro.starting.Unlock()
 	if kiro.process != nil && !hasExited(kiro.process) {
@@ -172,7 +190,7 @@ func (kiro *Kiro) connection(ctx context.Context) (*acp.Connection, error) {
 	if err != nil {
 		return nil, fmt.Errorf("start kiro: %w", err)
 	}
-	if err := initialize(ctx, process.Connection); err != nil {
+	if err := initialize(ctx, process.Connection, kiro.options.Machine != nil); err != nil {
 		process.Stop(ctx)
 		return nil, err
 	}
@@ -180,10 +198,16 @@ func (kiro *Kiro) connection(ctx context.Context) (*acp.Connection, error) {
 	return process.Connection, nil
 }
 
-func initialize(ctx context.Context, connection *acp.Connection) error {
+func initialize(ctx context.Context, connection *acp.Connection, servesMachine bool) error {
 	params := acp.InitializeParams{
 		ProtocolVersion: acp.ProtocolVersion,
 		ClientInfo:      acp.ClientInfo{Name: "miko", Version: "0.1.0"},
+	}
+	if servesMachine {
+		params.ClientCapabilities = acp.ClientCapabilities{
+			FileSystem: acp.FileSystemCapabilities{ReadTextFile: true, WriteTextFile: true},
+			Terminal:   true,
+		}
 	}
 	var result acp.InitializeResult
 	if err := connection.Call(ctx, acp.MethodInitialize, params, &result); err != nil {

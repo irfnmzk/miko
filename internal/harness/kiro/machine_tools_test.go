@@ -1,0 +1,233 @@
+package kiro
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/irfnmzk/miko/internal/acp"
+	"github.com/irfnmzk/miko/internal/harness"
+)
+
+type fakeMachine struct {
+	mutex     sync.Mutex
+	files     map[string]string
+	commands  []harness.MachineCommand
+	processes []*fakeProcess
+	ensureErr error
+}
+
+func newFakeMachine() *fakeMachine {
+	return &fakeMachine{files: map[string]string{}}
+}
+
+func (machine *fakeMachine) Ensure(context.Context) error {
+	return machine.ensureErr
+}
+
+func (machine *fakeMachine) ReadFile(_ context.Context, path string) ([]byte, error) {
+	machine.mutex.Lock()
+	defer machine.mutex.Unlock()
+	content, found := machine.files[path]
+	if !found {
+		return nil, harness.ErrFileNotFound
+	}
+	return []byte(content), nil
+}
+
+func (machine *fakeMachine) WriteFile(_ context.Context, path string, content []byte) error {
+	machine.mutex.Lock()
+	defer machine.mutex.Unlock()
+	machine.files[path] = string(content)
+	return nil
+}
+
+func (machine *fakeMachine) Start(_ context.Context, command harness.MachineCommand) (harness.MachineProcess, error) {
+	machine.mutex.Lock()
+	defer machine.mutex.Unlock()
+	machine.commands = append(machine.commands, command)
+	process := &fakeProcess{output: "output of " + command.Line, done: make(chan struct{})}
+	machine.processes = append(machine.processes, process)
+	return process, nil
+}
+
+type fakeProcess struct {
+	output   string
+	exitCode int
+	done     chan struct{}
+	finish   sync.Once
+	killed   bool
+}
+
+func (process *fakeProcess) Output() []byte        { return []byte(process.output) }
+func (process *fakeProcess) Done() <-chan struct{} { return process.done }
+func (process *fakeProcess) ExitCode() int         { return process.exitCode }
+func (process *fakeProcess) Kill() {
+	process.finish.Do(func() {
+		process.killed = true
+		process.exitCode = 137
+		close(process.done)
+	})
+}
+func (process *fakeProcess) exit(code int) {
+	process.finish.Do(func() {
+		process.exitCode = code
+		close(process.done)
+	})
+}
+
+func request(t *testing.T, kiro *Kiro, method string, params any) json.RawMessage {
+	t.Helper()
+	encoded, _ := json.Marshal(params)
+	result, err := kiro.HandleRequest(context.Background(), method, encoded)
+	if err != nil {
+		t.Fatalf("%s: %v", method, err)
+	}
+	reply, _ := json.Marshal(result)
+	return reply
+}
+
+func TestFileReadsAndWritesGoToTheMachine(t *testing.T) {
+	machine := newFakeMachine()
+	kiro := New(Options{Machine: machine})
+
+	request(t, kiro, acp.MethodWriteTextFile, acp.WriteTextFileParams{Path: "/bots/a/home/notes.md", Content: "one\ntwo\nthree\n"})
+	reply := request(t, kiro, acp.MethodReadTextFile, acp.ReadTextFileParams{Path: "/bots/a/home/notes.md", Line: 2, Limit: 1})
+
+	if machine.files["/bots/a/home/notes.md"] != "one\ntwo\nthree\n" {
+		t.Fatalf("file was not written to the machine: %q", machine.files)
+	}
+	if string(reply) != `{"content":"two\n"}` {
+		t.Fatalf("expected only the second line, got %s", reply)
+	}
+}
+
+func TestReadingAMissingFileFails(t *testing.T) {
+	kiro := New(Options{Machine: newFakeMachine()})
+	encoded, _ := json.Marshal(acp.ReadTextFileParams{Path: "/nowhere.txt"})
+
+	_, err := kiro.HandleRequest(context.Background(), acp.MethodReadTextFile, encoded)
+
+	if !errors.Is(err, harness.ErrFileNotFound) {
+		t.Fatalf("expected file not found, got %v", err)
+	}
+}
+
+func TestATerminalRunsOnTheMachineUntilItExits(t *testing.T) {
+	machine := newFakeMachine()
+	kiro := New(Options{Machine: machine})
+
+	created := request(t, kiro, acp.MethodTerminalCreate, acp.CreateTerminalParams{
+		Command: "git", Args: []string{"commit", "-m", "it's done"}, Cwd: "/bots/a/home",
+		Env: []acp.EnvVariable{{Name: "KIRO_SESSION_ID", Value: "s1"}}, OutputByteLimit: 6,
+	})
+	var terminal acp.CreateTerminalResult
+	json.Unmarshal(created, &terminal)
+	running := request(t, kiro, acp.MethodTerminalOutput, acp.TerminalParams{TerminalID: terminal.TerminalID})
+	machine.processes[0].exit(3)
+	waited := request(t, kiro, acp.MethodTerminalWait, acp.TerminalParams{TerminalID: terminal.TerminalID})
+	finished := request(t, kiro, acp.MethodTerminalOutput, acp.TerminalParams{TerminalID: terminal.TerminalID})
+
+	command := machine.commands[0]
+	if command.Line != `git 'commit' '-m' 'it'\''s done'` || command.Directory != "/bots/a/home" || command.Environment[0] != "KIRO_SESSION_ID=s1" {
+		t.Fatalf("unexpected command %+v", command)
+	}
+	if string(running) != `{"output":" done'","truncated":true}` {
+		t.Fatalf("expected the last 6 bytes and no exit status while running, got %s", running)
+	}
+	if string(waited) != `{"exitCode":3,"signal":null}` || !strings.Contains(string(finished), `"exitStatus":{"exitCode":3`) {
+		t.Fatalf("expected exit code 3, got %s and %s", waited, finished)
+	}
+}
+
+func TestTruncatedOutputNeverSplitsACharacter(t *testing.T) {
+	output, truncated := tail([]byte("ab€cd"), 4)
+
+	if string(output) != "cd" || !truncated {
+		t.Fatalf("expected the cut to move past the split euro sign, got %q", output)
+	}
+}
+
+func TestReleasingATerminalKillsItsCommand(t *testing.T) {
+	machine := newFakeMachine()
+	kiro := New(Options{Machine: machine})
+	created := request(t, kiro, acp.MethodTerminalCreate, acp.CreateTerminalParams{Command: "sleep 600"})
+	var terminal acp.CreateTerminalResult
+	json.Unmarshal(created, &terminal)
+
+	request(t, kiro, acp.MethodTerminalRelease, acp.TerminalParams{TerminalID: terminal.TerminalID})
+
+	if !machine.processes[0].killed {
+		t.Fatal("expected the command to be killed")
+	}
+	encoded, _ := json.Marshal(acp.TerminalParams{TerminalID: terminal.TerminalID})
+	if _, err := kiro.HandleRequest(context.Background(), acp.MethodTerminalOutput, encoded); err == nil {
+		t.Fatal("expected a released terminal to be gone")
+	}
+}
+
+func TestStoppingATurnKillsOnlyThatSessionsCommands(t *testing.T) {
+	machine := newFakeMachine()
+	kiro := New(Options{Machine: machine})
+	request(t, kiro, acp.MethodTerminalCreate, acp.CreateTerminalParams{SessionID: "stopped", Command: "sleep 300"})
+	request(t, kiro, acp.MethodTerminalCreate, acp.CreateTerminalParams{SessionID: "other", Command: "sleep 300"})
+
+	kiro.Cancel("stopped")
+
+	if !machine.processes[0].killed || machine.processes[1].killed {
+		t.Fatalf("expected only the stopped session's command killed, got %v and %v", machine.processes[0].killed, machine.processes[1].killed)
+	}
+}
+
+func TestTheMachineAnswersThatItsShellIsBash(t *testing.T) {
+	kiro := New(Options{Machine: newFakeMachine()})
+
+	reply := request(t, kiro, methodShellType, map[string]string{"sessionId": "s1"})
+
+	if string(reply) != `{"shellType":"bash"}` {
+		t.Fatalf("unexpected reply %s", reply)
+	}
+}
+
+func TestWithoutAMachineFileRequestsAreRefused(t *testing.T) {
+	kiro := New(Options{})
+
+	_, err := kiro.HandleRequest(context.Background(), acp.MethodReadTextFile, json.RawMessage(`{"path":"/etc/hostname"}`))
+
+	if err == nil {
+		t.Fatal("expected the request to be refused")
+	}
+}
+
+func TestKiroIsToldItMayUseTheMachineOnlyWhenOneIsGiven(t *testing.T) {
+	t.Setenv(fakeAgentVariable, "1")
+	for _, machine := range []harness.Machine{nil, newFakeMachine()} {
+		logs := &lockedBuffer{}
+		kiro := New(Options{Command: os.Args[0], Arguments: []string{}, Logs: logs, Machine: machine})
+		if _, err := kiro.NewSession(context.Background(), harness.Setup{Cwd: t.TempDir()}); err != nil {
+			t.Fatalf("new session: %v", err)
+		}
+		kiro.Close(context.Background())
+
+		advertised := strings.Contains(logs.String(), `"fs":{"readTextFile":true,"writeTextFile":true},"terminal":true`)
+		if advertised != (machine != nil) {
+			t.Fatalf("machine given: %v, capabilities advertised: %v (%s)", machine != nil, advertised, logs.String())
+		}
+	}
+}
+
+func TestAComputerThatCannotStartStopsTheTurnBeforeKiroRuns(t *testing.T) {
+	machine := newFakeMachine()
+	machine.ensureErr = errors.New("Docker is not running")
+	kiro := New(Options{Command: "kiro-cli-that-does-not-exist", Machine: machine})
+
+	_, err := kiro.NewSession(context.Background(), harness.Setup{Cwd: t.TempDir()})
+
+	if err == nil || err.Error() != "Docker is not running" {
+		t.Fatalf("expected the computer's error, got %v", err)
+	}
+}

@@ -1,0 +1,286 @@
+package computer
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/problem"
+)
+
+const fakeDockerVariable = "MIKO_FAKE_DOCKER_STATE"
+
+func TestMain(m *testing.M) {
+	if state := os.Getenv(fakeDockerVariable); state != "" {
+		os.Exit(runFakeDocker(state, os.Args[1:]))
+	}
+	os.Exit(m.Run())
+}
+
+func runFakeDocker(state string, arguments []string) int {
+	logCall(state, arguments)
+	containerFile := filepath.Join(state, "container")
+	switch {
+	case slices.Equal(arguments[:2], []string{"container", "inspect"}):
+		content, err := os.ReadFile(containerFile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "Error: no such container")
+			return 1
+		}
+		fmt.Print(string(content))
+	case slices.Equal(arguments[:2], []string{"image", "inspect"}):
+		if _, err := os.Stat(filepath.Join(state, "image")); err != nil {
+			return 1
+		}
+	case arguments[0] == "pull":
+		os.WriteFile(filepath.Join(state, "image"), nil, 0o600)
+	case arguments[0] == "run":
+		image := strings.TrimPrefix(valueAfter(arguments, "--label"), imageLabel+"=")
+		os.WriteFile(containerFile, []byte("true "+image), 0o600)
+	case arguments[0] == "rm":
+		os.Remove(containerFile)
+	case arguments[0] == "start":
+		content, _ := os.ReadFile(containerFile)
+		os.WriteFile(containerFile, []byte(strings.Replace(string(content), "false", "true", 1)), 0o600)
+	case arguments[0] == "exec":
+		return fakeExec(state, arguments)
+	}
+	return 0
+}
+
+func fakeExec(state string, arguments []string) int {
+	boxFile := func(path string) string { return filepath.Join(state, "box", filepath.FromSlash(path)) }
+	switch {
+	case slices.Contains(arguments, "cat"):
+		content, err := os.ReadFile(boxFile(arguments[len(arguments)-1]))
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "cat: %s: No such file or directory\n", arguments[len(arguments)-1])
+			return 1
+		}
+		os.Stdout.Write(content)
+	case slices.Contains(arguments, "miko-write"):
+		target := boxFile(arguments[len(arguments)-1])
+		os.MkdirAll(filepath.Dir(target), 0o700)
+		content, _ := io.ReadAll(os.Stdin)
+		os.WriteFile(target, content, 0o600)
+	case slices.Contains(arguments, "miko-run"):
+		line := arguments[slices.Index(arguments, "miko-run")+1]
+		if line == "wait forever" {
+			time.Sleep(time.Minute)
+		}
+		fmt.Println("ran " + line)
+		return 3
+	}
+	return 0
+}
+
+func valueAfter(arguments []string, flag string) string {
+	index := slices.Index(arguments, flag)
+	if index < 0 || index+1 >= len(arguments) {
+		return ""
+	}
+	return arguments[index+1]
+}
+
+func logCall(state string, arguments []string) {
+	file, err := os.OpenFile(filepath.Join(state, "calls"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+	fmt.Fprintln(file, strings.Join(arguments, " "))
+}
+
+type fakeDocker struct {
+	state    string
+	computer *Computer
+}
+
+func newFakeDocker(t *testing.T) *fakeDocker {
+	t.Helper()
+	state := t.TempDir()
+	t.Setenv(fakeDockerVariable, state)
+	computer := New(Options{Command: os.Args[0], Image: "miko-computer:test", Name: "miko-computer-test", Volume: "miko-computer-test-home", HostRoot: "/home/user/.miko/bots"})
+	t.Cleanup(computer.Close)
+	return &fakeDocker{state: state, computer: computer}
+}
+
+func (fake *fakeDocker) existing(content string) {
+	os.WriteFile(filepath.Join(fake.state, "container"), []byte(content), 0o600)
+}
+
+func (fake *fakeDocker) calls() []string {
+	content, _ := os.ReadFile(filepath.Join(fake.state, "calls"))
+	return strings.Split(strings.TrimSpace(string(content)), "\n")
+}
+
+func (fake *fakeDocker) calledWith(prefix string) bool {
+	return slices.ContainsFunc(fake.calls(), func(call string) bool { return strings.HasPrefix(call, prefix) })
+}
+
+func TestTheComputerIsCreatedFromItsImageWithItsVolume(t *testing.T) {
+	fake := newFakeDocker(t)
+
+	if err := fake.computer.Ensure(context.Background()); err != nil {
+		t.Fatalf("ensure: %v", err)
+	}
+
+	if !fake.calledWith("pull miko-computer:test") {
+		t.Fatalf("expected the image to be pulled: %v", fake.calls())
+	}
+	expected := "run --detach --name miko-computer-test --hostname miko-computer --init --label miko.image=miko-computer:test --volume miko-computer-test-home:/home/miko miko-computer:test sleep infinity"
+	if !fake.calledWith(expected) {
+		t.Fatalf("expected %q in %v", expected, fake.calls())
+	}
+}
+
+func TestARunningComputerIsReusedWithoutAskingAgain(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.existing("true miko-computer:test")
+
+	fake.computer.Ensure(context.Background())
+	fake.computer.Ensure(context.Background())
+
+	if len(fake.calls()) != 1 || fake.calledWith("run") {
+		t.Fatalf("expected one inspect and nothing else, got %v", fake.calls())
+	}
+}
+
+func TestAStoppedComputerIsStarted(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.existing("false miko-computer:test")
+
+	fake.computer.Ensure(context.Background())
+
+	if !fake.calledWith("start miko-computer-test") || fake.calledWith("run") {
+		t.Fatalf("expected a start and no new computer, got %v", fake.calls())
+	}
+}
+
+func TestAComputerFromAnotherImageIsReplacedButKeepsItsVolume(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.existing("true miko-computer:old")
+
+	fake.computer.Ensure(context.Background())
+
+	if !fake.calledWith("rm --force miko-computer-test") || !fake.calledWith("run --detach") {
+		t.Fatalf("expected the old computer removed and a new one created, got %v", fake.calls())
+	}
+	if fake.calledWith("volume") {
+		t.Fatalf("the volume must never be touched, got %v", fake.calls())
+	}
+}
+
+func TestBotFoldersMapIntoTheComputer(t *testing.T) {
+	computer := New(Options{HostRoot: filepath.FromSlash("/home/user/.miko/bots")})
+	cases := map[string]string{
+		"/home/user/.miko/bots/abc/home/notes.md": "/home/miko/bots/abc/home/notes.md",
+		"/home/user/.miko/bots":                   "/home/miko/bots",
+		"/etc/hostname":                           "/etc/hostname",
+		"/home/user/.miko/bots/../secret":         "/home/user/.miko/secret",
+	}
+	for hostPath, expected := range cases {
+		boxPath, err := computer.BoxPath(filepath.FromSlash(hostPath))
+		if err != nil || boxPath != expected {
+			t.Errorf("%s: expected %s, got %s (%v)", hostPath, expected, boxPath, err)
+		}
+	}
+	if _, err := computer.BoxPath("notes.md"); err == nil {
+		t.Error("expected a relative path to be refused")
+	}
+}
+
+func TestFilesAreWrittenAndReadInsideTheComputer(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.existing("true miko-computer:test")
+	ctx := context.Background()
+
+	if err := fake.computer.WriteFile(ctx, "/home/user/.miko/bots/abc/home/MEMORY.md", []byte("- likes tea\n")); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	content, err := fake.computer.ReadFile(ctx, "/home/user/.miko/bots/abc/home/MEMORY.md")
+
+	if err != nil || string(content) != "- likes tea\n" {
+		t.Fatalf("expected the memory back, got %q (%v)", content, err)
+	}
+	if _, err := os.Stat(filepath.Join(fake.state, "box", "home", "miko", "bots", "abc", "home", "MEMORY.md")); err != nil {
+		t.Fatalf("expected the file at the computer's path: %v", err)
+	}
+}
+
+func TestReadingAMissingFileSaysItIsNotFound(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.existing("true miko-computer:test")
+
+	_, err := fake.computer.ReadFile(context.Background(), "/home/user/.miko/bots/abc/home/nothing.md")
+
+	if !errors.Is(err, harness.ErrFileNotFound) {
+		t.Fatalf("expected file not found, got %v", err)
+	}
+}
+
+func TestACommandRunsInItsFolderWithItsEnvironment(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.existing("true miko-computer:test")
+
+	process, err := fake.computer.Start(context.Background(), harness.MachineCommand{
+		Line: "make test", Directory: "/home/user/.miko/bots/abc/home", Environment: []string{"KIRO_SESSION_ID=s1"},
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+
+	if process.ExitCode() != 3 || string(process.Output()) != "ran make test\n" {
+		t.Fatalf("expected output and exit code 3, got %q and %d", process.Output(), process.ExitCode())
+	}
+	call := fake.calls()[len(fake.calls())-1]
+	if !strings.HasPrefix(call, "exec --env KIRO_SESSION_ID=s1 miko-computer-test setsid --wait bash -c") || !strings.Contains(call, "miko-run make test /home/miko/bots/abc/home ") {
+		t.Fatalf("unexpected exec call %q", call)
+	}
+}
+
+func TestKillingACommandKillsItInsideTheComputer(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.existing("true miko-computer:test")
+	process, _ := fake.computer.Start(context.Background(), harness.MachineCommand{Line: "wait forever", Directory: "/home/user/.miko/bots/abc/home"})
+
+	started := time.Now()
+	process.Kill()
+
+	if time.Since(started) > 15*time.Second {
+		t.Fatal("kill took too long")
+	}
+	if !fake.calledWith("exec --user root miko-computer-test bash -c") {
+		t.Fatalf("expected the process group killed inside the computer, got %v", fake.calls())
+	}
+}
+
+func TestMissingDockerIsExplainedToTheUser(t *testing.T) {
+	computer := New(Options{Command: "docker-that-is-not-installed", Image: "image", Name: "name"})
+
+	err := computer.Ensure(context.Background())
+
+	message, isProblem := problem.Message(err)
+	if !isProblem || !strings.Contains(message, "Bots need Docker") {
+		t.Fatalf("expected a problem telling the user to install Docker, got %v", err)
+	}
+}
+
+func TestTheOutputKeepsOnlyItsNewestBytes(t *testing.T) {
+	buffer := newTailBuffer(5)
+
+	buffer.Write([]byte("abc"))
+	buffer.Write([]byte("defg"))
+
+	if string(buffer.Bytes()) != "cdefg" {
+		t.Fatalf("expected the newest five bytes, got %q", buffer.Bytes())
+	}
+}

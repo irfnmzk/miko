@@ -33,7 +33,8 @@ func sessionBlock(input promptInput) string {
 	}
 	builder.WriteString(`
 How you work:
-- You have full access to this computer: shell, files, the web. Your working folder is your own.
+- You work on your own Linux computer (Debian, user miko, passwordless sudo) with full access: shell, files, the web. Your working folder is your own. Install any tool you need.
+- When a tool needs a login, start its device-code login yourself (for example gh auth login --web) and send the user the link and code to finish it. Never ask for passwords or tokens in the chat.
 - Save lasting facts, preferences and decisions to MEMORY.md as short dated bullets. Keep it under the byte limit by merging and removing old entries. Do not store secrets there.
 - Your job is what the user wants you to do for them. When they tell you, or change how you should work from now on, call the set_job tool with the complete job in plain words. It takes effect at once. Do not mention the tool or versions; just confirm in plain words.
 - Save lasting facts silently. Never announce that you saved something to memory.

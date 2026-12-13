@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/irfnmzk/miko/internal/files"
 	"github.com/irfnmzk/miko/internal/session"
@@ -31,6 +32,19 @@ var extraContentTypes = map[string]string{
 }
 
 func (server *Server) rawFile(writer http.ResponseWriter, request *http.Request) {
+	botFile, isBot, err := server.sessions.ReadBotFile(request.Context(), request.PathValue("id"), request.PathValue("path"))
+	if err != nil && isBot {
+		writeError(writer, session.FileProblem(err))
+		return
+	}
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	if isBot {
+		servePreview(writer, request, botFile.Name, time.Time{}, botFile.Content)
+		return
+	}
 	folder, err := server.sessions.Folder(request.Context(), request.PathValue("id"))
 	if err != nil {
 		writeError(writer, err)
@@ -42,22 +56,40 @@ func (server *Server) rawFile(writer http.ResponseWriter, request *http.Request)
 		return
 	}
 	defer file.Close()
-	headers := writer.Header()
-	headers.Set("Content-Type", contentTypeFor(info.Name()))
-	headers.Set("Content-Security-Policy", previewPolicy)
-	headers.Set("X-Content-Type-Options", "nosniff")
-	headers.Set("Cache-Control", "no-cache")
-	headers.Set("Cross-Origin-Resource-Policy", "same-site")
-	if style, themed := pageThemeStyle(request.URL.Query().Get("theme")); themed && isPageDocument(info.Name()) && info.Size() <= themedPageLimit {
+	if isThemedRequest(request, info.Name(), info.Size()) {
 		document, err := io.ReadAll(file)
 		if err != nil {
 			writeError(writer, session.FileProblem(err))
 			return
 		}
-		http.ServeContent(writer, request, info.Name(), info.ModTime(), bytes.NewReader(injectPageTheme(document, style)))
+		servePreview(writer, request, info.Name(), info.ModTime(), document)
 		return
 	}
+	setPreviewHeaders(writer, info.Name())
 	http.ServeContent(writer, request, info.Name(), info.ModTime(), file)
+}
+
+func servePreview(writer http.ResponseWriter, request *http.Request, name string, modified time.Time, document []byte) {
+	setPreviewHeaders(writer, name)
+	if isThemedRequest(request, name, int64(len(document))) {
+		style, _ := pageThemeStyle(request.URL.Query().Get("theme"))
+		document = injectPageTheme(document, style)
+	}
+	http.ServeContent(writer, request, name, modified, bytes.NewReader(document))
+}
+
+func isThemedRequest(request *http.Request, name string, size int64) bool {
+	_, themed := pageThemeStyle(request.URL.Query().Get("theme"))
+	return themed && isPageDocument(name) && size <= themedPageLimit
+}
+
+func setPreviewHeaders(writer http.ResponseWriter, name string) {
+	headers := writer.Header()
+	headers.Set("Content-Type", contentTypeFor(name))
+	headers.Set("Content-Security-Policy", previewPolicy)
+	headers.Set("X-Content-Type-Options", "nosniff")
+	headers.Set("Cache-Control", "no-cache")
+	headers.Set("Cross-Origin-Resource-Policy", "same-site")
 }
 
 func contentTypeFor(name string) string {

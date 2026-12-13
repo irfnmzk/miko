@@ -31,7 +31,7 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		return prompt
 	}
 	job, _ := service.options.Store.CurrentJob(ctx, botID)
-	memory := service.readMemory(botID)
+	memory := service.readMemory(ctx, botID)
 	input := promptInput{
 		Name:        record.Name,
 		JobVersion:  job.Version,

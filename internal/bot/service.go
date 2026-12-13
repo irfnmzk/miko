@@ -33,6 +33,7 @@ type Options struct {
 	Publisher Publisher
 	Root      string
 	ToolsURL  string
+	Machine   harness.Machine
 	Now       func() time.Time
 }
 
@@ -64,8 +65,10 @@ func (service *Service) Create(ctx context.Context, request api.CreateBotRequest
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return api.Bot{}, err
 	}
-	if err := os.WriteFile(filepath.Join(home, memoryFileName), nil, 0o600); err != nil {
-		return api.Bot{}, err
+	if service.options.Machine == nil {
+		if err := os.WriteFile(filepath.Join(home, memoryFileName), nil, 0o600); err != nil {
+			return api.Bot{}, err
+		}
 	}
 	selection := api.SelectionRequest{Harness: request.Harness, Model: request.Model, ModelOptions: request.ModelOptions}
 	chat, err := service.options.Sessions.CreateBotChat(ctx, home, name, selection)
@@ -186,7 +189,7 @@ func (service *Service) Memory(ctx context.Context, id string) (api.BotMemory, e
 	if _, err := service.options.Store.Bot(ctx, id); err != nil {
 		return api.BotMemory{}, err
 	}
-	text := service.readMemory(id)
+	text := service.readMemory(ctx, id)
 	return api.BotMemory{Text: text, Bytes: len(text), Limit: memoryLimit}, nil
 }
 
@@ -259,8 +262,13 @@ func (service *Service) homeOf(id string) string {
 	return filepath.Join(service.options.Root, id, "home")
 }
 
-func (service *Service) readMemory(id string) string {
-	content, _ := os.ReadFile(filepath.Join(service.homeOf(id), memoryFileName))
+func (service *Service) readMemory(ctx context.Context, id string) string {
+	memoryPath := filepath.Join(service.homeOf(id), memoryFileName)
+	if service.options.Machine == nil {
+		content, _ := os.ReadFile(memoryPath)
+		return string(content)
+	}
+	content, _ := service.options.Machine.ReadFile(ctx, memoryPath)
 	return string(content)
 }
 

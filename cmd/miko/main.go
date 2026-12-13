@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,6 +18,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/bot"
+	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
 	"github.com/irfnmzk/miko/internal/instance"
@@ -28,10 +31,14 @@ import (
 	"github.com/irfnmzk/miko/web"
 )
 
+const defaultComputerImage = "ghcr.io/irfnmzk/miko-computer:1"
+
 type configuration struct {
-	home        string
-	listen      string
-	kiroCommand string
+	home             string
+	listen           string
+	kiroCommand      string
+	containerCommand string
+	computerImage    string
 }
 
 func main() {
@@ -45,6 +52,8 @@ func readConfiguration() configuration {
 	flag.StringVar(&settings.home, "home", defaultHome(), "folder where miko keeps its state")
 	flag.StringVar(&settings.listen, "listen", "127.0.0.1:7420", "address the web interface listens on")
 	flag.StringVar(&settings.kiroCommand, "kiro", "kiro-cli", "kiro-cli executable")
+	flag.StringVar(&settings.containerCommand, "container", "docker", "container command that runs the bots' computer (docker or podman)")
+	flag.StringVar(&settings.computerImage, "computer-image", defaultComputerImage, "image of the bots' computer")
 	flag.Parse()
 	return settings
 }
@@ -92,9 +101,25 @@ func run(settings configuration) error {
 		Logs:      kiroLogs,
 		Listener:  func(event harness.Event) { sessions.HandleHarnessEvent(event) },
 	})
+	botComputer := computer.New(computer.Options{
+		Command:  settings.containerCommand,
+		Image:    settings.computerImage,
+		Name:     computerName(home),
+		Volume:   computerName(home) + "-home",
+		HostRoot: filepath.Join(home, "bots"),
+	})
+	botAgent := kiro.New(kiro.Options{
+		Command:   settings.kiroCommand,
+		Directory: home,
+		Logs:      kiroLogs,
+		Listener:  func(event harness.Event) { sessions.HandleHarnessEvent(event) },
+		Machine:   botComputer,
+	})
 	sessions = session.NewService(session.Options{
 		Store:           database,
 		Harnesses:       []harness.Harness{agent},
+		BotHarness:      botAgent,
+		BotMachine:      botComputer,
 		AttachmentsRoot: filepath.Join(home, "attachments"),
 		Publisher:       hub,
 		ScratchRoot:     filepath.Join(home, "scratch"),
@@ -106,6 +131,7 @@ func run(settings configuration) error {
 		Publisher: hub,
 		Root:      filepath.Join(home, "bots"),
 		ToolsURL:  "http://" + loopbackAddress(settings.listen) + "/mcp",
+		Machine:   botComputer,
 	})
 	sessions.SetHooks(bots)
 	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {
@@ -149,16 +175,26 @@ func run(settings configuration) error {
 		}
 	case <-interrupted.Done():
 	}
-	return shutDown(httpServer, sessions, terminals, agent)
+	return shutDown(httpServer, sessions, terminals, botComputer, agent, botAgent)
 }
 
-func shutDown(httpServer *http.Server, sessions *session.Service, terminals *terminal.Manager, agent *kiro.Kiro) error {
+func shutDown(httpServer *http.Server, sessions *session.Service, terminals *terminal.Manager, botComputer *computer.Computer, agents ...*kiro.Kiro) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	httpServer.Shutdown(ctx)
 	terminals.CloseAll()
 	sessions.Close()
-	return agent.Close(ctx)
+	var closeErrors []error
+	for _, each := range agents {
+		closeErrors = append(closeErrors, each.Close(ctx))
+	}
+	botComputer.Close()
+	return errors.Join(closeErrors...)
+}
+
+func computerName(home string) string {
+	digest := sha256.Sum256([]byte(home))
+	return "miko-computer-" + hex.EncodeToString(digest[:4])
 }
 
 func loopbackAddress(listen string) string {

@@ -8,6 +8,7 @@ import (
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/problem"
+	"github.com/irfnmzk/miko/internal/store"
 )
 
 func (service *Service) Harnesses(ctx context.Context) []api.HarnessCatalog {
@@ -67,8 +68,11 @@ func (service *Service) harnessFor(id string) harness.Harness {
 	return nil
 }
 
-func (service *Service) sessionHarness(harnessID string) harness.Harness {
-	if found := service.harnessFor(harnessID); found != nil {
+func (service *Service) sessionHarness(record store.Session) harness.Harness {
+	if record.Location == LocationBot && service.options.BotHarness != nil {
+		return service.options.BotHarness
+	}
+	if found := service.harnessFor(record.Harness); found != nil {
 		return found
 	}
 	return service.defaultHarness()
@@ -124,7 +128,7 @@ func (service *Service) RunCommand(ctx context.Context, sessionID string, name s
 	if service.isRunning(sessionID) {
 		return ErrTurnRunning
 	}
-	agent := service.sessionHarness(record.Harness)
+	agent := service.sessionHarness(record)
 	if err := agent.ResumeSession(ctx, record.HarnessSessionID, service.setupFor(ctx, record)); err != nil {
 		return err
 	}
