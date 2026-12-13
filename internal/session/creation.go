@@ -18,6 +18,7 @@ const (
 	LocationScratch  = "scratch"
 	LocationFolder   = "folder"
 	LocationWorktree = "worktree"
+	LocationBot      = "bot"
 )
 
 func (service *Service) CreateSession(ctx context.Context, request api.CreateSessionRequest) (api.Session, error) {
@@ -140,4 +141,27 @@ func worktreeProblem(err error, branch string) error {
 	default:
 		return err
 	}
+}
+
+func (service *Service) CreateBotChat(ctx context.Context, cwd string, title string, selection api.SelectionRequest) (store.Session, error) {
+	harnessID, err := service.validHarness(selection.Harness)
+	if err != nil {
+		return store.Session{}, err
+	}
+	now := service.options.Now()
+	record := store.Session{
+		ID:           newID(),
+		Title:        title,
+		Location:     LocationBot,
+		Cwd:          cwd,
+		Harness:      harnessID,
+		Model:        selection.Model,
+		ModelOptions: encodeOptions(selection.ModelOptions),
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}
+	if err := service.options.Store.CreateSession(ctx, record); err != nil {
+		return store.Session{}, err
+	}
+	return record, nil
 }

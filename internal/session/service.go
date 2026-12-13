@@ -17,6 +17,11 @@ import (
 
 const titleLength = 60
 
+const (
+	TriggerUser    = "user message"
+	TriggerCreated = "bot created"
+)
+
 const interruptedNotice = "Interrupted: miko stopped while this turn was running."
 
 var (
@@ -31,6 +36,7 @@ type Publisher interface {
 type Options struct {
 	Store           *store.Store
 	Harnesses       []harness.Harness
+	Hooks           Hooks
 	AttachmentsRoot string
 	Publisher       Publisher
 	ScratchRoot     string
@@ -110,8 +116,26 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 		service.options.Store.SetSessionTitle(ctx, sessionID, titleFrom(text))
 	}
 	service.publishSession(ctx, sessionID)
-	go service.runTurn(record, current, harness.Prompt{Text: text, Images: images})
+	go service.runTurn(record, current, harness.Prompt{Text: text, Images: images}, TriggerUser, userMessage.ID)
 	return toAPIItem(userMessage), nil
+}
+
+func (service *Service) StartHiddenTurn(ctx context.Context, sessionID string, trigger string, text string) error {
+	record, err := service.options.Store.Session(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	current, err := service.beginTurn(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	service.publishSession(ctx, sessionID)
+	go service.runTurn(record, current, harness.Prompt{Text: text}, trigger, "")
+	return nil
+}
+
+func (service *Service) IsRunning(sessionID string) bool {
+	return service.isRunning(sessionID)
 }
 
 func (service *Service) Cancel(ctx context.Context, sessionID string) error {
@@ -171,18 +195,26 @@ func (service *Service) failUnfinishedToolCall(ctx context.Context, record store
 	service.updateItem(ctx, record)
 }
 
-func (service *Service) prepareHarnessSession(ctx context.Context, record store.Session) (string, error) {
+func (service *Service) prepareHarnessSession(ctx context.Context, record store.Session, skipItemID string) (string, bool, string, error) {
+	agent := service.sessionHarness(record.Harness)
+	setup := service.setupFor(ctx, record)
 	if record.HarnessSessionID != "" {
-		return record.HarnessSessionID, service.sessionHarness(record.Harness).ResumeSession(ctx, record.HarnessSessionID, record.Cwd)
+		if err := agent.ResumeSession(ctx, record.HarnessSessionID, setup); err == nil {
+			return record.HarnessSessionID, false, "", nil
+		}
 	}
-	harnessSessionID, err := service.sessionHarness(record.Harness).NewSession(ctx, record.Cwd)
+	harnessSessionID, err := agent.NewSession(ctx, setup)
 	if err != nil {
-		return "", err
+		return "", false, "", err
 	}
 	if err := service.options.Store.SetHarnessSessionID(ctx, record.ID, harnessSessionID); err != nil {
-		return "", err
+		return "", false, "", err
 	}
-	return harnessSessionID, nil
+	handoff := ""
+	if record.HarnessSessionID != "" {
+		handoff = service.handoff(ctx, record.ID, skipItemID)
+	}
+	return harnessSessionID, true, handoff, nil
 }
 
 func (service *Service) newItem(sessionID string, kind store.ItemKind) store.Item {
@@ -239,6 +271,10 @@ func (service *Service) endTurn(ctx context.Context, sessionID string) {
 	defer service.turns.Unlock()
 	delete(service.running, sessionID)
 	service.options.Store.SetTurnRunning(ctx, sessionID, false)
+}
+
+func (service *Service) SetHooks(hooks Hooks) {
+	service.options.Hooks = hooks
 }
 
 func (service *Service) Close() {

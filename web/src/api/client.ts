@@ -1,4 +1,6 @@
 import {
+  isBot,
+  isBotList,
   isFileContent,
   isFileIndex,
   isFileListing,
@@ -17,6 +19,8 @@ import {
 } from "~/api/guards";
 import type {
   AddProjectRequest,
+  Bot,
+  CreateBotRequest,
   CreateSessionRequest,
   ErrorResponse,
   FileContent,
@@ -35,6 +39,7 @@ import type {
   OpenTerminalRequest,
   SessionDiff,
   Terminal,
+  UpdateBotRequest,
 } from "~/api/types";
 
 export class ApiError extends Error {
@@ -243,4 +248,24 @@ export async function closeTerminal(terminalId: string): Promise<void> {
 export function terminalStreamUrl(terminalId: string): string {
   const protocol = location.protocol === "https:" ? "wss" : "ws";
   return `${protocol}://${location.host}${terminalPath(terminalId)}/stream`;
+}
+
+function botPath(botId: string): string {
+  return `/api/bots/${encodeURIComponent(botId)}`;
+}
+
+export function listBots(): Promise<Bot[]> {
+  return requestJson("/api/bots", isBotList);
+}
+
+export function createBot(request: CreateBotRequest): Promise<Bot> {
+  return requestJson("/api/bots", isBot, jsonBody(request));
+}
+
+export function updateBot(botId: string, request: UpdateBotRequest): Promise<Bot> {
+  return requestJson(botPath(botId), isBot, { ...jsonBody(request), method: "PATCH" });
+}
+
+export async function deleteBot(botId: string): Promise<void> {
+  await send(botPath(botId), { method: "DELETE" });
 }

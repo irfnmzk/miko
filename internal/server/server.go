@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/project"
 	"github.com/irfnmzk/miko/internal/session"
@@ -16,6 +17,7 @@ import (
 )
 
 type Server struct {
+	bots          *bot.Service
 	sessions      *session.Service
 	terminals     *terminal.Manager
 	projects      *project.Service
@@ -24,6 +26,8 @@ type Server struct {
 
 type Dependencies struct {
 	ListenAddress string
+	Bots          *bot.Service
+	Tools         http.Handler
 	Sessions      *session.Service
 	Terminals     *terminal.Manager
 	Projects      *project.Service
@@ -32,7 +36,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{sessions: dependencies.Sessions, terminals: dependencies.Terminals, projects: dependencies.Projects, userInterface: dependencies.UserInterface}
+	server := &Server{bots: dependencies.Bots, sessions: dependencies.Sessions, terminals: dependencies.Terminals, projects: dependencies.Projects, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/projects", server.listProjects)
@@ -52,6 +56,17 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/sessions/{id}/file-index", server.fileIndex)
 	routes.HandleFunc("GET /api/sessions/{id}/raw/{path...}", server.rawFile)
 	routes.HandleFunc("GET /api/harnesses", server.listHarnesses)
+	routes.HandleFunc("GET /api/bots", server.listBots)
+	routes.HandleFunc("POST /api/bots", server.createBot)
+	routes.HandleFunc("PATCH /api/bots/{id}", server.updateBot)
+	routes.HandleFunc("DELETE /api/bots/{id}", server.archiveBot)
+	routes.HandleFunc("GET /api/bots/{id}/jobs", server.listJobs)
+	routes.HandleFunc("POST /api/bots/{id}/jobs/{version}/restore", server.restoreJob)
+	routes.HandleFunc("GET /api/bots/{id}/memory", server.botMemory)
+	if dependencies.Tools != nil {
+		routes.Handle("POST /mcp", dependencies.Tools)
+		routes.Handle("GET /mcp", dependencies.Tools)
+	}
 	routes.HandleFunc("PUT /api/sessions/{id}/selection", server.setSelection)
 	routes.HandleFunc("POST /api/sessions/{id}/commands", server.runCommand)
 	routes.HandleFunc("GET /api/attachments/{attachmentId}", server.serveAttachment)

@@ -40,6 +40,53 @@ type Item struct {
 	UpdatedAt   string       `json:"updatedAt"`
 }
 
+type Job struct {
+	Version   int    `json:"version"`
+	Text      string `json:"text"`
+	Source    string `json:"source"`
+	CreatedAt string `json:"createdAt"`
+}
+
+type Bot struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	PictureShape string `json:"pictureShape"`
+	PictureColor string `json:"pictureColor"`
+	Label        string `json:"label"`
+	SessionID    string `json:"sessionId"`
+	Pinned       bool   `json:"pinned"`
+	Hidden       bool   `json:"hidden"`
+	Job          Job    `json:"job"`
+	Running      bool   `json:"running"`
+	LastReplyAt  string `json:"lastReplyAt"`
+	CreatedAt    string `json:"createdAt"`
+	UpdatedAt    string `json:"updatedAt"`
+}
+
+type CreateBotRequest struct {
+	Name         string            `json:"name"`
+	PictureShape string            `json:"pictureShape"`
+	PictureColor string            `json:"pictureColor"`
+	Harness      string            `json:"harness"`
+	Model        string            `json:"model"`
+	ModelOptions map[string]string `json:"modelOptions"`
+}
+
+type UpdateBotRequest struct {
+	Name         *string `json:"name,omitempty"`
+	PictureShape *string `json:"pictureShape,omitempty"`
+	PictureColor *string `json:"pictureColor,omitempty"`
+	Label        *string `json:"label,omitempty"`
+	Pinned       *bool   `json:"pinned,omitempty"`
+	Hidden       *bool   `json:"hidden,omitempty"`
+}
+
+type BotMemory struct {
+	Text  string `json:"text"`
+	Bytes int    `json:"bytes"`
+	Limit int    `json:"limit"`
+}
+
 type ToolCall struct {
 	ID        string   `json:"id"`
 	Title     string   `json:"title"`
@@ -247,6 +294,8 @@ const (
 	EventProjectRemoved  EventType = "project.removed"
 	EventTerminalChanged EventType = "terminal.changed"
 	EventTerminalRemoved EventType = "terminal.removed"
+	EventBotChanged      EventType = "bot.changed"
+	EventBotRemoved      EventType = "bot.removed"
 )
 
 type Event struct {
@@ -257,6 +306,7 @@ type Event struct {
 	Session   *Session  `json:"session,omitempty"`
 	Item      *Item     `json:"item,omitempty"`
 	Terminal  *Terminal `json:"terminal,omitempty"`
+	Bot       *Bot      `json:"bot,omitempty"`
 	ItemID    string    `json:"itemId,omitempty"`
 	Text      string    `json:"text,omitempty"`
 }

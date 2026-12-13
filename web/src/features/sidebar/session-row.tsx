@@ -5,6 +5,7 @@ import { ProviderIcon } from "~/components/icons/provider-icon";
 import type { Session } from "~/api/types";
 import { SessionBranchLine } from "~/features/sidebar/session-branch-line";
 import { projectDisplayName } from "~/features/sidebar/session-project";
+import { sidebarRowSurfaceClassName } from "~/features/sidebar/sidebar-row-classes";
 import { sessionDisplayTitle } from "~/features/sidebar/session-title";
 import { SessionWorkingStatus } from "~/features/sidebar/session-working-status";
 import { formatCompactRelativeTime } from "~/lib/relative-time";
@@ -14,19 +15,6 @@ import { useProject } from "~/state/projects-store";
 const cardHeightWithoutMeta = "3.75rem";
 const cardHeightWithMeta = "4.875rem";
 const lineBadgeRoomClassName = "-mr-0.75 pr-0.75";
-
-function rowSurfaceClassName(isActive: boolean, recedes: boolean): string {
-  return cn(
-    "group/sidebar-row relative block w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-    isActive
-      ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
-      : recedes
-        ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
-        : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
-    recedes &&
-      "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
-  );
-}
 
 function titleClassName(recedes: boolean): string {
   return cn(
@@ -70,7 +58,7 @@ export function SessionRow({
         params={{ sessionId: session.id }}
         aria-label={`${title}, ${projectName}`}
         aria-current={isActive ? "page" : undefined}
-        className={rowSurfaceClassName(isActive, recedes)}
+        className={sidebarRowSurfaceClassName(isActive, recedes)}
       >
         <div
           className="relative z-10 h-(--sidebar-card-height) px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)"

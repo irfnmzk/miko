@@ -1,21 +1,20 @@
-import { FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import { SearchIcon, XIcon } from "lucide-react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
-import { SidebarHeaderIconButton } from "~/features/sidebar/sidebar-header-icon-button";
 
 interface SidebarSearchHeaderProps {
   query: string;
   onQueryChange: (query: string) => void;
-  onAddProject: () => void;
-  onNewSession: () => void;
+  searchLabel: string;
+  children: ReactNode;
 }
 
 export function SidebarSearchHeader({
   query,
   onQueryChange,
-  onAddProject,
-  onNewSession,
+  searchLabel,
+  children,
 }: SidebarSearchHeaderProps) {
   const isSearching = query.length > 0;
 
@@ -37,7 +36,7 @@ export function SidebarSearchHeader({
             onChange={(event) => onQueryChange(event.currentTarget.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search"
-            aria-label="Search sessions"
+            aria-label={searchLabel}
             className="h-auto w-full min-w-0 rounded-[inherit] p-0 text-sm font-medium leading-normal text-sidebar-foreground outline-none placeholder:text-sidebar-muted-foreground [transition:background-color_5000000s_ease-in-out_0s] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none [&::-webkit-search-results-button]:appearance-none [&::-webkit-search-results-decoration]:appearance-none"
           />
         </span>
@@ -47,21 +46,14 @@ export function SidebarSearchHeader({
             size="icon-micro"
             variant="ghost-muted"
             className="shrink-0"
-            aria-label="Clear session search"
+            aria-label="Clear search"
             onClick={() => onQueryChange("")}
           >
             <XIcon className="size-3" />
           </Button>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center">
-        <SidebarHeaderIconButton label="Add project" onClick={onAddProject}>
-          <FolderPlusIcon />
-        </SidebarHeaderIconButton>
-        <SidebarHeaderIconButton label="New session" onClick={onNewSession}>
-          <SquarePenIcon />
-        </SidebarHeaderIconButton>
-      </div>
+      <div className="flex shrink-0 items-center">{children}</div>
     </div>
   );
 }

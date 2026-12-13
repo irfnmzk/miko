@@ -125,7 +125,7 @@ func (service *Service) RunCommand(ctx context.Context, sessionID string, name s
 		return ErrTurnRunning
 	}
 	agent := service.sessionHarness(record.Harness)
-	if err := agent.ResumeSession(ctx, record.HarnessSessionID, record.Cwd); err != nil {
+	if err := agent.ResumeSession(ctx, record.HarnessSessionID, service.setupFor(ctx, record)); err != nil {
 		return err
 	}
 	commandCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)

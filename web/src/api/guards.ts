@@ -1,4 +1,5 @@
 import type {
+  Bot,
   Event,
   FileContent,
   FileEntry,
@@ -10,6 +11,7 @@ import type {
   HarnessModel,
   HarnessOption,
   Item,
+  Job,
   Project,
   SaveFileConflict,
   Session,
@@ -204,4 +206,33 @@ function isHarnessCatalog(value: unknown): value is HarnessCatalog {
 
 export function isHarnessCatalogList(value: unknown): value is HarnessCatalog[] {
   return Array.isArray(value) && value.every(isHarnessCatalog);
+}
+
+export function isJob(value: unknown): value is Job {
+  if (!isRecord(value)) return false;
+  return hasStrings(value, ["text", "source", "createdAt"]) && typeof value.version === "number";
+}
+
+export function isBot(value: unknown): value is Bot {
+  if (!isRecord(value)) return false;
+  const stringKeys = [
+    "id",
+    "name",
+    "pictureShape",
+    "pictureColor",
+    "label",
+    "sessionId",
+    "lastReplyAt",
+    "createdAt",
+    "updatedAt",
+  ];
+  return (
+    hasStrings(value, stringKeys) &&
+    hasBooleans(value, ["pinned", "hidden", "running"]) &&
+    isJob(value.job)
+  );
+}
+
+export function isBotList(value: unknown): value is Bot[] {
+  return Array.isArray(value) && value.every(isBot);
 }

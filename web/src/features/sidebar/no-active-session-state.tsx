@@ -1,4 +1,4 @@
-import { SquarePenIcon } from "lucide-react";
+import { PlusIcon, SquarePenIcon } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Empty } from "~/components/ui/empty";
@@ -10,6 +10,8 @@ import { SidebarInset } from "~/components/ui/sidebar-inset";
 import { useOpenDraft } from "~/features/drafts/use-open-draft";
 import { cn } from "~/lib/utils";
 import { collapsedSidebarTitlebarInsetClassName } from "~/lib/workspace-titlebar";
+import { openCreateBotDialog } from "~/state/bot-dialogs-store";
+import { showSidebarView } from "~/state/sidebar-view-store";
 
 export function NoActiveSessionState() {
   const openDraft = useOpenDraft();
@@ -25,20 +27,30 @@ export function NoActiveSessionState() {
         >
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium text-foreground md:text-muted-foreground/60">
-              No active session
+              Nothing open
             </span>
           </div>
         </header>
         <Empty className="flex-1">
           <div className="w-full max-w-lg px-8 py-12">
             <EmptyHeader className="max-w-none">
-              <EmptyTitle>Pick a session to continue</EmptyTitle>
+              <EmptyTitle>Pick a bot to continue</EmptyTitle>
               <EmptyDescription>
-                Select an existing session or create a new one to get started.
+                Open a bot from the sidebar, make a new one, or start a coding session.
               </EmptyDescription>
             </EmptyHeader>
-            <EmptyContent className="mx-auto mt-6">
-              <Button onClick={openDraft}>
+            <EmptyContent className="mx-auto mt-6 flex-row justify-center">
+              <Button onClick={openCreateBotDialog}>
+                <PlusIcon />
+                New bot
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  showSidebarView("sessions");
+                  openDraft();
+                }}
+              >
                 <SquarePenIcon />
                 New session
               </Button>

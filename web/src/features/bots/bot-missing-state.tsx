@@ -1,0 +1,20 @@
+import { SidebarInset } from "~/components/ui/sidebar-inset";
+import { Empty } from "~/components/ui/empty";
+import { EmptyDescription } from "~/components/ui/empty-description";
+import { EmptyHeader } from "~/components/ui/empty-header";
+import { EmptyTitle } from "~/components/ui/empty-title";
+
+export function BotMissingState({ loading }: { loading: boolean }) {
+  return (
+    <SidebarInset className="h-dvh min-h-0 overflow-hidden">
+      {loading ? null : (
+        <Empty className="flex-1">
+          <EmptyHeader>
+            <EmptyTitle>Bot not found</EmptyTitle>
+            <EmptyDescription>It may have been deleted. Pick another bot.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+    </SidebarInset>
+  );
+}

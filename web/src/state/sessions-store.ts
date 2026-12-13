@@ -4,6 +4,7 @@ import type { Item, Session } from "~/api/types";
 
 export interface SessionsState {
   sessions: Session[];
+  botSessions: Record<string, Session>;
   sessionsLoaded: boolean;
   itemsBySession: Record<string, Item[]>;
   errorBySession: Record<string, string>;
@@ -11,6 +12,7 @@ export interface SessionsState {
 
 export const useSessionsStore = create<SessionsState>(() => ({
   sessions: [],
+  botSessions: {},
   sessionsLoaded: false,
   itemsBySession: {},
   errorBySession: {},
@@ -23,11 +25,29 @@ function withoutKey<Value>(record: Record<string, Value>, key: string): Record<s
   return copy;
 }
 
+export function isBotSession(session: Session): boolean {
+  return session.location === "bot";
+}
+
 export function replaceSessions(sessions: Session[]) {
-  useSessionsStore.setState({ sessions, sessionsLoaded: true });
+  const listed = sessions.filter((session) => !isBotSession(session));
+  const botSessions = Object.fromEntries(
+    sessions.filter(isBotSession).map((session) => [session.id, session]),
+  );
+  useSessionsStore.setState({ sessions: listed, botSessions, sessionsLoaded: true });
+}
+
+function upsertBotSession(session: Session) {
+  useSessionsStore.setState((state) => ({
+    botSessions: { ...state.botSessions, [session.id]: session },
+  }));
 }
 
 export function upsertSession(session: Session) {
+  if (isBotSession(session)) {
+    upsertBotSession(session);
+    return;
+  }
   useSessionsStore.setState((state) => {
     const exists = state.sessions.some((existing) => existing.id === session.id);
     if (!exists) return { sessions: [session, ...state.sessions] };

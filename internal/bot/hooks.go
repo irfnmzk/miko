@@ -1,0 +1,62 @@
+package bot
+
+import (
+	"context"
+
+	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/store"
+)
+
+func (service *Service) ToolServers(ctx context.Context, record store.Session) []harness.ToolServer {
+	if record.BotID == "" {
+		return nil
+	}
+	return []harness.ToolServer{service.toolServer(record.BotID)}
+}
+
+func (service *Service) BeforeTurn(ctx context.Context, record store.Session) {
+	if record.BotID != "" {
+		service.PublishBotOfSession(ctx, record.ID)
+	}
+}
+
+func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, prompt harness.Prompt) harness.Prompt {
+	botID := turn.Session.BotID
+	if botID == "" {
+		return prompt
+	}
+	record, err := service.options.Store.Bot(ctx, botID)
+	if err != nil {
+		return prompt
+	}
+	job, _ := service.options.Store.CurrentJob(ctx, botID)
+	memory := service.readMemory(botID)
+	input := promptInput{
+		Name:        record.Name,
+		JobVersion:  job.Version,
+		Job:         job.Text,
+		Memory:      memory,
+		MemoryBytes: len(memory),
+		MemoryFull:  len(memory) > memoryLimit,
+		Now:         service.options.Now(),
+		Trigger:     turn.Trigger,
+		Handoff:     turn.Handoff,
+	}
+	service.mutex.Lock()
+	lastInjected, known := service.injected[botID]
+	service.injected[botID] = job.Version
+	service.mutex.Unlock()
+	if turn.Fresh || !known {
+		prompt.Text = sessionBlock(input) + prompt.Text
+		return prompt
+	}
+	prompt.Text = turnBlock(input, job.Version != lastInjected) + prompt.Text
+	return prompt
+}
+
+func (service *Service) AfterTurn(ctx context.Context, record store.Session) {
+	if record.BotID != "" {
+		service.PublishBotOfSession(ctx, record.ID)
+	}
+}

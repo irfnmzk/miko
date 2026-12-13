@@ -36,8 +36,20 @@ type InitializeResult struct {
 
 type NewSessionParams struct {
 	Cwd        string         `json:"cwd"`
-	MCPServers []any          `json:"mcpServers"`
+	MCPServers []MCPServer    `json:"mcpServers"`
 	Meta       map[string]any `json:"_meta,omitempty"`
+}
+
+type HTTPHeader struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+type MCPServer struct {
+	Type    string       `json:"type"`
+	Name    string       `json:"name"`
+	URL     string       `json:"url"`
+	Headers []HTTPHeader `json:"headers"`
 }
 
 type NewSessionResult struct {
@@ -50,9 +62,9 @@ type LoadSessionResult struct {
 }
 
 type LoadSessionParams struct {
-	SessionID  string `json:"sessionId"`
-	Cwd        string `json:"cwd"`
-	MCPServers []any  `json:"mcpServers"`
+	SessionID  string      `json:"sessionId"`
+	Cwd        string      `json:"cwd"`
+	MCPServers []MCPServer `json:"mcpServers"`
 }
 
 type ContentBlock struct {

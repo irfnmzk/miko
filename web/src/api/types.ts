@@ -37,6 +37,48 @@ export interface Item {
   createdAt: string;
   updatedAt: string;
 }
+export interface Job {
+  version: number /* int */;
+  text: string;
+  source: string;
+  createdAt: string;
+}
+export interface Bot {
+  id: string;
+  name: string;
+  pictureShape: string;
+  pictureColor: string;
+  label: string;
+  sessionId: string;
+  pinned: boolean;
+  hidden: boolean;
+  job: Job;
+  running: boolean;
+  lastReplyAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CreateBotRequest {
+  name: string;
+  pictureShape: string;
+  pictureColor: string;
+  harness: string;
+  model: string;
+  modelOptions: { [key: string]: string};
+}
+export interface UpdateBotRequest {
+  name?: string;
+  pictureShape?: string;
+  pictureColor?: string;
+  label?: string;
+  pinned?: boolean;
+  hidden?: boolean;
+}
+export interface BotMemory {
+  text: string;
+  bytes: number /* int */;
+  limit: number /* int */;
+}
 export interface ToolCall {
   id: string;
   title: string;
@@ -209,6 +251,8 @@ export const EventProjectChanged: EventType = "project.changed";
 export const EventProjectRemoved: EventType = "project.removed";
 export const EventTerminalChanged: EventType = "terminal.changed";
 export const EventTerminalRemoved: EventType = "terminal.removed";
+export const EventBotChanged: EventType = "bot.changed";
+export const EventBotRemoved: EventType = "bot.removed";
 export interface Event {
   type: EventType;
   sessionId?: string;
@@ -217,6 +261,7 @@ export interface Event {
   session?: Session;
   item?: Item;
   terminal?: Terminal;
+  bot?: Bot;
   itemId?: string;
   text?: string;
 }

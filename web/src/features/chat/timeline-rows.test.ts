@@ -34,7 +34,19 @@ function toolCall(status: string, kind = "execute"): ToolCall {
 }
 
 function rowKinds(items: Item[], running = false, expandedIds: ReadonlySet<string> = new Set()) {
-  return buildTimelineRows({ items, running, error: null, expandedIds }).map((row) => row.kind);
+  return buildTimelineRows({ items, running, error: null, expandedIds, showActivity: true }).map(
+    (row) => row.kind,
+  );
+}
+
+function botRowKinds(items: Item[], running: boolean, showActivity: boolean) {
+  return buildTimelineRows({
+    items,
+    running,
+    error: null,
+    expandedIds: new Set(),
+    showActivity,
+  }).map((row) => row.kind);
 }
 
 describe("buildTimelineRows", () => {
@@ -66,7 +78,13 @@ describe("buildTimelineRows", () => {
       item("tool_call", { toolCall: toolCall("completed") }),
       item("tool_call", { toolCall: toolCall("in_progress") }),
     ];
-    const rows = buildTimelineRows({ items, running: true, error: null, expandedIds: new Set() });
+    const rows = buildTimelineRows({
+      items,
+      running: true,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: true,
+    });
     expect(rows.map((row) => row.kind)).toEqual(["user", "working", "work"]);
     const work = rows[2];
     expect(work?.kind === "work" ? work.activeEntryIds : []).toEqual([items[3]?.id]);
@@ -81,5 +99,76 @@ describe("buildTimelineRows", () => {
       item("error", { text: "boom" }),
     ];
     expect(rowKinds(items)).toEqual(["user", "turn-fold", "work", "notice", "error"]);
+  });
+});
+
+function botTurn(): Item[] {
+  return [
+    item("message", { role: "user", text: "check the build" }),
+    item("thought", { text: "looking" }),
+    item("tool_call", { toolCall: toolCall("completed") }),
+    item("plan", { plan: [] }),
+    item("message", { role: "assistant", text: "Checking now." }),
+    item("tool_call", { toolCall: toolCall("failed") }),
+    item("notice", { text: "Stopped." }),
+    item("message", { role: "assistant", text: "The build is green." }),
+  ];
+}
+
+describe("buildTimelineRows with bot activity hidden", () => {
+  it("shows only the messages of a finished turn", () => {
+    expect(botRowKinds(botTurn(), false, false)).toEqual(["user", "assistant", "assistant"]);
+  });
+
+  it("keeps errors", () => {
+    const items = [...botTurn(), item("error", { text: "boom" })];
+    expect(botRowKinds(items, false, false)).toEqual(["user", "assistant", "assistant", "error"]);
+  });
+
+  it("ends a running turn with the working indicator instead of the work log", () => {
+    const items = [
+      item("message", { role: "user", text: "hi" }),
+      item("thought", { text: "planning" }),
+      item("tool_call", { toolCall: toolCall("in_progress") }),
+    ];
+    expect(botRowKinds(items, true, false)).toEqual(["user", "replying"]);
+  });
+
+  it("streams the reply above the working indicator", () => {
+    const items = [
+      item("message", { role: "user", text: "hi" }),
+      item("tool_call", { toolCall: toolCall("completed") }),
+      item("message", { role: "assistant", text: "Hel" }),
+    ];
+    const rows = buildTimelineRows({
+      items,
+      running: true,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: false,
+    });
+    expect(rows.map((row) => row.kind)).toEqual(["user", "assistant", "replying"]);
+    const reply = rows[1];
+    expect(reply?.kind === "assistant" && reply.streaming).toBe(true);
+  });
+});
+
+describe("buildTimelineRows with bot activity shown", () => {
+  it("folds each turn's work like a regular session", () => {
+    expect(botRowKinds(botTurn(), false, true)).toEqual([
+      "user",
+      "turn-fold",
+      "work",
+      "notice",
+      "assistant",
+    ]);
+  });
+
+  it("shows the live work log while running", () => {
+    const items = [
+      item("message", { role: "user", text: "hi" }),
+      item("tool_call", { toolCall: toolCall("in_progress") }),
+    ];
+    expect(botRowKinds(items, true, true)).toEqual(["user", "working", "work"]);
   });
 });
