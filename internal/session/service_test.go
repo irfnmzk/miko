@@ -90,7 +90,7 @@ func newFixture(t *testing.T, fake *fakeHarness) fixture {
 	}
 	t.Cleanup(func() { database.Close() })
 	events := &eventLog{}
-	service := NewService(Options{Store: database, Harness: fake, Publisher: events, ScratchRoot: filepath.Join(directory, "scratch")})
+	service := NewService(Options{Store: database, Harness: fake, Publisher: events, ScratchRoot: filepath.Join(directory, "scratch"), WorktreesRoot: filepath.Join(directory, "worktrees")})
 	fake.listener = service.HandleHarnessEvent
 	return fixture{service: service, harness: fake, events: events, store: database}
 }
@@ -125,7 +125,7 @@ func assistantReplyIsSaved(t *testing.T, test fixture, sessionID string) string 
 func TestAScratchSessionGetsItsOwnFolder(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 
-	created, err := test.service.CreateScratchSession(context.Background())
+	created, err := test.service.CreateSession(context.Background(), api.CreateSessionRequest{Location: LocationScratch})
 
 	if err != nil {
 		t.Fatalf("create: %v", err)
@@ -138,7 +138,7 @@ func TestAScratchSessionGetsItsOwnFolder(t *testing.T) {
 func TestSendingAMessageSavesTheStreamedReply(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"Hel", "lo"}})
 	ctx := context.Background()
-	created, _ := test.service.CreateScratchSession(ctx)
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
 
 	if _, err := test.service.SendMessage(ctx, created.ID, "say hello"); err != nil {
 		t.Fatalf("send: %v", err)
@@ -155,7 +155,7 @@ func TestSendingAMessageSavesTheStreamedReply(t *testing.T) {
 func TestTheFirstMessageBecomesTheTitle(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
 	ctx := context.Background()
-	created, _ := test.service.CreateScratchSession(ctx)
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
 
 	test.service.SendMessage(ctx, created.ID, "Fix the login bug\nmore detail here")
 	assistantReplyIsSaved(t, test, created.ID)
@@ -170,7 +170,7 @@ func TestASecondMessageWaitsForTheRunningTurn(t *testing.T) {
 	fake := &fakeHarness{reply: []string{"done"}, release: make(chan struct{})}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateScratchSession(ctx)
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
 	test.service.SendMessage(ctx, created.ID, "first")
 
 	_, err := test.service.SendMessage(ctx, created.ID, "second")
@@ -185,7 +185,7 @@ func TestASecondMessageWaitsForTheRunningTurn(t *testing.T) {
 func TestALaterTurnResumesTheSameHarnessSession(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
 	ctx := context.Background()
-	created, _ := test.service.CreateScratchSession(ctx)
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
 	test.service.SendMessage(ctx, created.ID, "first")
 	assistantReplyIsSaved(t, test, created.ID)
 	waitUntil(t, func() bool { sessions, _ := test.service.Sessions(ctx); return !sessions[0].Running })
@@ -205,7 +205,7 @@ func TestALaterTurnResumesTheSameHarnessSession(t *testing.T) {
 func TestAFailedPromptIsReported(t *testing.T) {
 	test := newFixture(t, &fakeHarness{promptErr: errors.New("kiro crashed")})
 	ctx := context.Background()
-	created, _ := test.service.CreateScratchSession(ctx)
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
 
 	test.service.SendMessage(ctx, created.ID, "hi")
 
@@ -218,7 +218,7 @@ func TestAFailedPromptIsReported(t *testing.T) {
 
 func TestEmptyMessagesAreRefused(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
-	created, _ := test.service.CreateScratchSession(context.Background())
+	created, _ := test.service.CreateSession(context.Background(), api.CreateSessionRequest{Location: LocationScratch})
 
 	_, err := test.service.SendMessage(context.Background(), created.ID, "   ")
 

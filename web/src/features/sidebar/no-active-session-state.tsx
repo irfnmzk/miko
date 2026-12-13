@@ -7,13 +7,12 @@ import { EmptyDescription } from "~/components/ui/empty-description";
 import { EmptyHeader } from "~/components/ui/empty-header";
 import { EmptyTitle } from "~/components/ui/empty-title";
 import { SidebarInset } from "~/components/ui/sidebar-inset";
-import { Spinner } from "~/components/ui/spinner";
-import { useCreateSession } from "~/features/sidebar/use-create-session";
+import { useOpenDraft } from "~/features/drafts/use-open-draft";
 import { cn } from "~/lib/utils";
 import { collapsedSidebarTitlebarInsetClassName } from "~/lib/workspace-titlebar";
 
 export function NoActiveSessionState() {
-  const { createNewSession, creating } = useCreateSession();
+  const openDraft = useOpenDraft();
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
@@ -39,8 +38,8 @@ export function NoActiveSessionState() {
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent className="mx-auto mt-6">
-              <Button disabled={creating} onClick={() => void createNewSession()}>
-                {creating ? <Spinner /> : <SquarePenIcon />}
+              <Button onClick={openDraft}>
+                <SquarePenIcon />
                 New session
               </Button>
             </EmptyContent>

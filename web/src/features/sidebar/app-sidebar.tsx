@@ -1,17 +1,18 @@
 import { Sidebar } from "~/components/ui/sidebar";
 import { SidebarContent } from "~/components/ui/sidebar-content";
 import { SidebarGroup } from "~/components/ui/sidebar-group";
+import { useOpenDraft } from "~/features/drafts/use-open-draft";
+import { openAddProjectDialog } from "~/features/projects/add-project-dialog-store";
 import { SessionList } from "~/features/sidebar/session-list";
 import { SidebarBrandHeader } from "~/features/sidebar/sidebar-brand-header";
 import { SidebarSearchHeader } from "~/features/sidebar/sidebar-search-header";
-import { useCreateSession } from "~/features/sidebar/use-create-session";
 import { useSidebarSessions } from "~/features/sidebar/use-sidebar-sessions";
 import { useNow } from "~/lib/use-now";
 
 export function AppSidebar() {
   const sidebarSessions = useSidebarSessions();
   const nowMs = useNow(60_000);
-  const { createNewSession, creating } = useCreateSession();
+  const openDraft = useOpenDraft();
 
   return (
     <Sidebar data-app-sidebar="" role="navigation" aria-label="Sessions">
@@ -23,8 +24,8 @@ export function AppSidebar() {
             <SidebarSearchHeader
               query={sidebarSessions.query}
               onQueryChange={sidebarSessions.setQuery}
-              creating={creating}
-              onCreateSession={() => void createNewSession()}
+              onAddProject={openAddProjectDialog}
+              onNewSession={openDraft}
             />
           </SidebarGroup>
         }

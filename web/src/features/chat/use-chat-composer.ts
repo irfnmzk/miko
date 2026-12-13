@@ -1,17 +1,13 @@
 import { type FormEvent, type KeyboardEvent, useState } from "react";
 
 import { ApiError, sendMessage } from "~/api/client";
+import { isPlainEnter } from "~/features/chat/composer-key";
 import { addMessage, clearSessionError, setSessionError } from "~/state/sessions-store";
 
 function describeSendFailure(error: unknown): string {
   if (error instanceof ApiError && error.status === 409) return "A turn is already running.";
   if (error instanceof Error) return error.message;
   return "Could not send the message.";
-}
-
-function isPlainEnter(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
-  if (event.nativeEvent.isComposing) return false;
-  return event.key === "Enter" && !event.shiftKey && !event.altKey;
 }
 
 export function useChatComposer(sessionId: string, running: boolean) {

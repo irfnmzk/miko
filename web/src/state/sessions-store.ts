@@ -39,6 +39,14 @@ export function upsertSession(session: Session) {
   });
 }
 
+export function detachSessionsFromProject(projectId: string) {
+  useSessionsStore.setState((state) => ({
+    sessions: state.sessions.map((session) =>
+      session.projectId === projectId ? { ...session, projectId: "" } : session,
+    ),
+  }));
+}
+
 export function replaceMessages(sessionId: string, messages: Message[]) {
   useSessionsStore.setState((state) => ({
     messagesBySession: { ...state.messagesBySession, [sessionId]: messages },
