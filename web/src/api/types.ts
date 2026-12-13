@@ -120,6 +120,24 @@ export interface SaveFileConflict {
 export interface FileIndex {
   paths: string[];
 }
+export interface Terminal {
+  id: string;
+  sessionId: string;
+  title: string;
+  running: boolean;
+  exitCode: number /* int */;
+  createdAt: string;
+}
+export interface OpenTerminalRequest {
+  columns: number /* int */;
+  rows: number /* int */;
+}
+export interface TerminalControl {
+  type: string;
+  columns?: number /* int */;
+  rows?: number /* int */;
+  exitCode?: number /* int */;
+}
 export interface SendMessageRequest {
   text: string;
 }
@@ -133,6 +151,8 @@ export const EventItemUpdated: EventType = "item.updated";
 export const EventItemDelta: EventType = "item.delta";
 export const EventProjectChanged: EventType = "project.changed";
 export const EventProjectRemoved: EventType = "project.removed";
+export const EventTerminalChanged: EventType = "terminal.changed";
+export const EventTerminalRemoved: EventType = "terminal.removed";
 export interface Event {
   type: EventType;
   sessionId?: string;
@@ -140,6 +160,7 @@ export interface Event {
   project?: Project;
   session?: Session;
   item?: Item;
+  terminal?: Terminal;
   itemId?: string;
   text?: string;
 }

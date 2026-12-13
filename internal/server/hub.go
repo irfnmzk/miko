@@ -19,6 +19,8 @@ type Hub struct {
 	clients map[chan []byte]struct{}
 }
 
+var allowedOrigins = []string{"localhost:*", "127.0.0.1:*"}
+
 func NewHub() *Hub {
 	return &Hub{clients: map[chan []byte]struct{}{}}
 }
@@ -40,7 +42,7 @@ func (hub *Hub) Publish(event api.Event) {
 
 func (hub *Hub) ServeWebSocket(writer http.ResponseWriter, request *http.Request) {
 	socket, err := websocket.Accept(writer, request, &websocket.AcceptOptions{
-		OriginPatterns: []string{"localhost:*", "127.0.0.1:*"},
+		OriginPatterns: allowedOrigins,
 	})
 	if err != nil {
 		return
