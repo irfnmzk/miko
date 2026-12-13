@@ -1,4 +1,4 @@
 packages:
-  - path: "miko/internal/api"
+  - path: "github.com/irfnmzk/miko/internal/api"
     output_path: "web/src/api/types.ts"
     indent: "  "

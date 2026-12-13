@@ -8,8 +8,8 @@ import (
 	"io"
 	"sync"
 
-	"miko/internal/acp"
-	"miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/acp"
+	"github.com/irfnmzk/miko/internal/harness"
 )
 
 type Options struct {

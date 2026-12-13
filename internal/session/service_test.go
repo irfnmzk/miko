@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"miko/internal/api"
-	"miko/internal/harness"
-	"miko/internal/store"
+	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/store"
 )
 
 type fakeHarness struct {

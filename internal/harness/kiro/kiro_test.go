@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/harness"
 )
 
 const fakeAgentVariable = "MIKO_FAKE_ACP_AGENT"

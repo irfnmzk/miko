@@ -9,7 +9,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"miko/internal/api"
+	"github.com/irfnmzk/miko/internal/api"
 )
 
 const clientBacklog = 256

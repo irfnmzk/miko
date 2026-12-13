@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"strings"
 
-	"miko/internal/api"
-	"miko/internal/session"
-	"miko/internal/store"
+	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/store"
 )
 
 type Server struct {

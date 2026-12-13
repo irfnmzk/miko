@@ -1,4 +1,4 @@
-module miko
+module github.com/irfnmzk/miko
 
 go 1.27.5
 
