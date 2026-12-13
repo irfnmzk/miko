@@ -1,6 +1,5 @@
 FROM debian:trixie-slim
 
-LABEL org.opencontainers.image.source="https://github.com/irfnmzk/miko"
 LABEL org.opencontainers.image.description="The computer miko bots work in"
 
 RUN apt-get update \
