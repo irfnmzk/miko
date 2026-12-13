@@ -93,6 +93,21 @@ type FolderListing struct {
 	Folders []Folder `json:"folders"`
 }
 
+type DiffScope string
+
+const (
+	DiffUncommitted DiffScope = "uncommitted"
+	DiffBranch      DiffScope = "branch"
+)
+
+type SessionDiff struct {
+	Scope        DiffScope `json:"scope"`
+	IsRepository bool      `json:"isRepository"`
+	BaseRef      string    `json:"baseRef"`
+	Patch        string    `json:"patch"`
+	Truncated    bool      `json:"truncated"`
+}
+
 type SendMessageRequest struct {
 	Text string `json:"text"`
 }

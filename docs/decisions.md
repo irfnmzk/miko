@@ -4,6 +4,7 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-13 | Dependency: web `@pierre/diffs` 1.7.0-beta.4, the version T3 Code pins | Renders the diff panel the way T3 does: parsed git patches, virtualized files, syntax highlighting in workers |
 | 2026-12-13 | Agents run with full access: miko approves every permission request, no approval UI | Approving each action is too slow; the developer reviews the work log and diffs instead |
 | 2026-12-13 | Transcript is a list of items (message, thought, tool call, plan, notice, error) | Tool calls must show between the text in the order they happened |
 | 2026-12-13 | One miko per home, enforced by a lock file | A second process would mark the first one's running turns as interrupted |

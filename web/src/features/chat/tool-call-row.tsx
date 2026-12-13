@@ -52,7 +52,9 @@ export function ToolCallRow({ entry, active }: { entry: Item; active: boolean })
         </>
       }
     >
-      {disclosure.expanded && toolCall ? <ToolCallDetails toolCall={toolCall} /> : null}
+      {disclosure.expanded && toolCall ? (
+        <ToolCallDetails sessionId={entry.sessionId} toolCall={toolCall} />
+      ) : null}
     </WorkLogRow>
   );
 }

@@ -82,6 +82,16 @@ export interface FolderListing {
   parent: string;
   folders: Folder[];
 }
+export type DiffScope = string;
+export const DiffUncommitted: DiffScope = "uncommitted";
+export const DiffBranch: DiffScope = "branch";
+export interface SessionDiff {
+  scope: DiffScope;
+  isRepository: boolean;
+  baseRef: string;
+  patch: string;
+  truncated: boolean;
+}
 export interface SendMessageRequest {
   text: string;
 }

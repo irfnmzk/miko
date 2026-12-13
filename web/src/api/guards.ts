@@ -1,4 +1,4 @@
-import type { Event, FolderListing, Item, Project, Session } from "~/api/types";
+import type { Event, FolderListing, Item, Project, Session, SessionDiff } from "~/api/types";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -75,4 +75,12 @@ export function isItemList(value: unknown): value is Item[] {
 
 export function isProjectList(value: unknown): value is Project[] {
   return Array.isArray(value) && value.every(isProject);
+}
+
+export function isSessionDiff(value: unknown): value is SessionDiff {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["scope", "baseRef", "patch"]) &&
+    hasBooleans(value, ["isRepository", "truncated"])
+  );
 }
