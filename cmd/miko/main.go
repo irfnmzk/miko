@@ -31,14 +31,11 @@ import (
 	"github.com/irfnmzk/miko/web"
 )
 
-const defaultComputerImage = "ghcr.io/irfnmzk/miko-computer:1"
-
 type configuration struct {
 	home             string
 	listen           string
 	kiroCommand      string
 	containerCommand string
-	computerImage    string
 }
 
 func main() {
@@ -53,7 +50,6 @@ func readConfiguration() configuration {
 	flag.StringVar(&settings.listen, "listen", "127.0.0.1:7420", "address the web interface listens on")
 	flag.StringVar(&settings.kiroCommand, "kiro", "kiro-cli", "kiro-cli executable")
 	flag.StringVar(&settings.containerCommand, "container", "docker", "container command that runs the bots' computer (docker or podman)")
-	flag.StringVar(&settings.computerImage, "computer-image", defaultComputerImage, "image of the bots' computer")
 	flag.Parse()
 	return settings
 }
@@ -103,9 +99,9 @@ func run(settings configuration) error {
 	})
 	botComputer := computer.New(computer.Options{
 		Command:  settings.containerCommand,
-		Image:    settings.computerImage,
 		Name:     computerName(home),
 		Volume:   computerName(home) + "-home",
+		Network:  computerName(home) + "-network",
 		HostRoot: filepath.Join(home, "bots"),
 	})
 	botAgent := kiro.New(kiro.Options{

@@ -38,7 +38,7 @@ miko builds itself. Once the session loop works, all work on miko happens inside
 | Transport | `net/http`, WebSocket through `github.com/coder/websocket` |
 | Agent CLIs | Our own ACP client (JSON-RPC over stdio) in `internal/acp` |
 | Bot tools | MCP server through `github.com/modelcontextprotocol/go-sdk` |
-| Bots' computer | One container per workspace, driven only through the `docker` command (`--container podman` allowed); image `ghcr.io/irfnmzk/miko-computer` |
+| Bots' computer | One container per workspace, driven only through the `docker` command (`--container podman` allowed); image built locally from `internal/computer/Dockerfile`, embedded in the binary |
 | Browser | Headed Chrome driven over CDP (`github.com/chromedp/chromedp`), one Xvnc display and Chrome per bot inside the computer |
 | Terminal | `github.com/creack/pty` |
 | Web UI | The T3 Code stack: React 19, Vite (Vite+ `vp` for lint, format and tests), TypeScript, Tailwind 4, Base UI, TanStack Router, Zustand, `@pierre/diffs`, xterm.js, lucide-react |
@@ -82,7 +82,6 @@ miko builds itself. Once the session loop works, all work on miko happens inside
 | `internal/selfupdate/` | Build from `main`, swap binary, health check, rollback |
 | `web/` | React app: routes in `src/routes/`, features in `src/features/<feature>/`, shared UI in `src/components/ui/`, generated types in `src/api/` |
 | `tools/` | Our checks, such as the comment check |
-| `deploy/docker/computer/` | Image of the bots' computer, published to ghcr.io by `.github/workflows/computer-image.yml`; bump `VERSION` and `defaultComputerImage` together |
 | `docs/` | How the code works now, and decisions |
 
 ## Hard rules

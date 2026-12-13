@@ -17,17 +17,19 @@ const (
 	BoxHome       = "/home/miko"
 	BoxBotsRoot   = BoxHome + "/bots"
 	Hostname      = "miko-computer"
-	imageLabel    = "miko.image"
-	pullTimeout   = 15 * time.Minute
 	dockerTimeout = time.Minute
 )
 
 type Options struct {
-	Command  string
-	Image    string
-	Name     string
-	Volume   string
-	HostRoot string
+	Command      string
+	Image        string
+	Name         string
+	Volume       string
+	Network      string
+	HostRoot     string
+	Memory       string
+	SharedMemory string
+	Processes    int
 }
 
 type Computer struct {
@@ -41,6 +43,18 @@ type Computer struct {
 func New(options Options) *Computer {
 	if options.Command == "" {
 		options.Command = "docker"
+	}
+	if options.Image == "" {
+		options.Image = BuiltInImage()
+	}
+	if options.Memory == "" {
+		options.Memory = "4g"
+	}
+	if options.SharedMemory == "" {
+		options.SharedMemory = "1g"
+	}
+	if options.Processes == 0 {
+		options.Processes = 2048
 	}
 	return &Computer{options: options, running: map[string]*process{}}
 }
@@ -72,76 +86,6 @@ func (computer *Computer) Close() {
 	for _, run := range running {
 		run.Kill()
 	}
-}
-
-type containerState struct {
-	exists  bool
-	running bool
-	image   string
-}
-
-func (computer *Computer) containerState(ctx context.Context) (containerState, error) {
-	format := fmt.Sprintf(`{{.State.Running}} {{index .Config.Labels %q}}`, imageLabel)
-	output, err := computer.docker(ctx, nil, "container", "inspect", "--format", format, computer.options.Name)
-	if err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "no such") {
-			return containerState{}, nil
-		}
-		return containerState{}, err
-	}
-	fields := strings.Fields(string(output))
-	state := containerState{exists: true, running: len(fields) > 0 && fields[0] == "true"}
-	if len(fields) > 1 {
-		state.image = fields[1]
-	}
-	return state, nil
-}
-
-func (computer *Computer) bringUp(ctx context.Context, state containerState) error {
-	if state.exists && state.image != computer.options.Image {
-		if _, err := computer.docker(ctx, nil, "rm", "--force", computer.options.Name); err != nil {
-			return fmt.Errorf("replace computer: %w", err)
-		}
-		state = containerState{}
-	}
-	if !state.exists {
-		return computer.create(ctx)
-	}
-	if !state.running {
-		if _, err := computer.docker(ctx, nil, "start", computer.options.Name); err != nil {
-			return fmt.Errorf("start computer: %w", err)
-		}
-	}
-	return nil
-}
-
-func (computer *Computer) create(ctx context.Context) error {
-	if err := computer.pullImage(ctx); err != nil {
-		return err
-	}
-	_, err := computer.docker(ctx, nil, "run", "--detach",
-		"--name", computer.options.Name,
-		"--hostname", Hostname,
-		"--init",
-		"--label", imageLabel+"="+computer.options.Image,
-		"--volume", computer.options.Volume+":"+BoxHome,
-		computer.options.Image, "sleep", "infinity")
-	if err != nil {
-		return fmt.Errorf("create computer: %w", err)
-	}
-	return nil
-}
-
-func (computer *Computer) pullImage(ctx context.Context) error {
-	if _, err := computer.docker(ctx, nil, "image", "inspect", computer.options.Image); err == nil {
-		return nil
-	}
-	pullCtx, cancel := context.WithTimeout(ctx, pullTimeout)
-	defer cancel()
-	if _, err := computer.docker(pullCtx, nil, "pull", computer.options.Image); err != nil {
-		return fmt.Errorf("download computer image %s: %w", computer.options.Image, err)
-	}
-	return nil
 }
 
 func (computer *Computer) docker(ctx context.Context, input []byte, arguments ...string) ([]byte, error) {
@@ -181,7 +125,9 @@ func isDaemonDown(message string) bool {
 	lower := strings.ToLower(message)
 	return strings.Contains(lower, "cannot connect to the docker daemon") ||
 		strings.Contains(lower, "is the docker daemon running") ||
-		strings.Contains(lower, "unable to connect to podman")
+		strings.Contains(lower, "unable to connect to podman") ||
+		strings.Contains(lower, "dockerdesktoplinuxengine") ||
+		strings.Contains(lower, "error during connect")
 }
 
 func (computer *Computer) forgetIfStopped(err error) {

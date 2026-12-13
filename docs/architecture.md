@@ -40,9 +40,10 @@ Every request passes a guard first: the `Host` must be loopback or the `--listen
 
 ## Bots' computer
 
-- `internal/computer` runs one container per workspace through the `docker` command (`--container` picks `podman` instead). Name `miko-computer-<first 8 hex of sha256(MIKO_HOME)>`, volume `<name>-home` at `/home/miko`, hostname `miko-computer`, image from `--computer-image` (default `ghcr.io/irfnmzk/miko-computer:1`, built from `deploy/docker/computer/`: Debian, user `miko` with passwordless sudo).
-- It is created on the first bot turn: pull the image if missing, `docker run --init ... sleep infinity`. A stopped container is started; one built from another image is removed and recreated, and the volume is kept.
-- Host paths under `MIKO_HOME/bots` map to `/home/miko/bots`; other absolute paths are taken as paths inside the computer.
+- `internal/computer` runs one container per workspace through the `docker` command (`--container` picks `podman` instead). Name `miko-computer-<first 8 hex of sha256(MIKO_HOME)>`, volume `<name>-home` at `/home/miko`, network `<name>-network`, hostname `miko-computer`, 4 GB memory, 1 GB shared memory, 2048 processes.
+- The image is built locally from `internal/computer/Dockerfile` (Debian, user `miko` with passwordless sudo), which is embedded in the binary and sent to `docker build -`; its tag is `miko-computer:<first 12 hex of sha256(Dockerfile)>`, so editing the Dockerfile builds a new image.
+- It is created on the first bot turn: build the image if missing, create the network if missing, `docker run --init ... sleep infinity`. The label `miko.spec` holds a hash of the image and every run setting; a stopped container is started, one with another spec is removed and recreated, and the volume is kept.
+- Host paths under `MIKO_HOME/bots` map to `/home/miko/bots` (Windows paths too); other absolute paths are taken as paths inside the computer.
 - Files: `docker exec cat` and `docker exec -i bash -c 'cat > file'`. Commands: `docker exec setsid --wait bash -c` in the bot's folder; the run's process group id goes to `/tmp/miko-runs/<run id>`, and stopping a command kills that group as root inside the container (killing `docker exec` alone would leave it running). Commands stop after 30 minutes; output keeps the newest 1 MB.
 - No Docker, or Docker not running, ends the turn with a message telling the user what to install or start.
 
