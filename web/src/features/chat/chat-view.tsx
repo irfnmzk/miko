@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, Suspense, lazy } from "react";
 
 import { SidebarInset } from "~/components/ui/sidebar-inset";
 import { ChatComposer } from "~/features/chat/chat-composer";
@@ -6,10 +6,17 @@ import { ChatHeader } from "~/features/chat/chat-header";
 import { MessagesTimeline } from "~/features/chat/messages-timeline";
 import { useElementHeight } from "~/features/chat/use-element-height";
 import { useSessionChat } from "~/features/chat/use-session-chat";
+import { DiffToggleButton } from "~/features/diff/diff-toggle-button";
+import { useDiffToggleShortcut } from "~/features/diff/use-diff-toggle-shortcut";
 import { sessionDisplayTitle } from "~/features/sidebar/session-title";
 import { collapsedSidebarTitlebarInsetClassName } from "~/lib/workspace-titlebar";
 import { cn } from "~/lib/utils";
+import { useDiffPanelStore } from "~/state/diff-panel-store";
 import { useProject } from "~/state/projects-store";
+
+const DiffPanel = lazy(() =>
+  import("~/features/diff/diff-panel").then((module) => ({ default: module.DiffPanel })),
+);
 
 const chatColumnStyle: CSSProperties = {
   "--chat-header-height": "var(--workspace-topbar-height)",
@@ -21,6 +28,8 @@ export function ChatView({ sessionId }: { sessionId: string }) {
   const project = useProject(chat.session?.projectId ?? "");
   const running = chat.session?.running ?? false;
   const title = chat.session ? sessionDisplayTitle(chat.session) : "New session";
+  const diffOpen = useDiffPanelStore((state) => state.openBySession[sessionId] ?? false);
+  useDiffToggleShortcut(sessionId);
 
   return (
     <SidebarInset className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
@@ -38,6 +47,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
             )}
           >
             <ChatHeader project={project} title={title} />
+            <DiffToggleButton sessionId={sessionId} />
           </header>
           <div className="relative flex min-h-0 min-w-0 flex-1" data-chat-canvas>
             <div className="relative flex min-h-0 flex-1 flex-col bg-background">
@@ -74,6 +84,11 @@ export function ChatView({ sessionId }: { sessionId: string }) {
             </div>
           </div>
         </div>
+        {diffOpen && chat.session ? (
+          <Suspense fallback={null}>
+            <DiffPanel key={sessionId} session={chat.session} items={chat.items} />
+          </Suspense>
+        ) : null}
       </div>
     </SidebarInset>
   );

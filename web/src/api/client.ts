@@ -5,6 +5,7 @@ import {
   isProject,
   isProjectList,
   isSession,
+  isSessionDiff,
   isSessionList,
 } from "~/api/guards";
 import type {
@@ -16,6 +17,7 @@ import type {
   Project,
   SendMessageRequest,
   Session,
+  SessionDiff,
 } from "~/api/types";
 
 export class ApiError extends Error {
@@ -99,6 +101,13 @@ export function listItems(sessionId: string): Promise<Item[]> {
 export function sendMessage(sessionId: string, text: string): Promise<Item> {
   const body: SendMessageRequest = { text };
   return requestJson(`${sessionPath(sessionId)}/messages`, isItem, jsonBody(body));
+}
+
+export function getSessionDiff(sessionId: string, scope: string): Promise<SessionDiff> {
+  return requestJson(
+    `${sessionPath(sessionId)}/diff?scope=${encodeURIComponent(scope)}`,
+    isSessionDiff,
+  );
 }
 
 export async function cancelTurn(sessionId: string): Promise<void> {

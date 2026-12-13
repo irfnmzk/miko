@@ -17,7 +17,8 @@ browser ── HTTP /api ──▶ internal/server ──▶ internal/session �
 2. `session.Service` saves it, starts a turn in the background and returns the user message.
 3. The harness turns agent updates into `harness.Event`s: text, thoughts, tool calls and plans.
 4. The service saves each one as an item, in order, and publishes `item.added`, `item.updated` and `item.delta` to every browser through the WebSocket hub.
-5. `POST /api/sessions/{id}/cancel` stops the turn. Open tool calls are marked failed and a "Stopped." notice is added.
+5. `GET /api/sessions/{id}/diff?scope=uncommitted|branch` returns a unified git patch of the session folder, untracked files included. `branch` compares against the merge-base with the session's base branch, or the repository's default branch.
+6. `POST /api/sessions/{id}/cancel` stops the turn. Open tool calls are marked failed and a "Stopped." notice is added.
 
 ## State
 
@@ -39,3 +40,4 @@ browser ── HTTP /api ──▶ internal/server ──▶ internal/session �
 - `web/` is a Vite+ React app. `make build` embeds `web/dist` into the binary; `make dev` runs Vite with `/api` and `/ws` proxied to the Go server.
 - `web/src/api/types.ts` is generated from `internal/api` by `tygo` (`make gen`).
 - The look is ported from T3 Code.
+- The diff panel (`web/src/features/diff/`) renders `GET /api/sessions/{id}/diff` with `@pierre/diffs`. It reloads when it opens, when a turn ends and when an edit, delete or move tool call completes. Open/closed and scope are kept per session in `state/diff-panel-store.ts`.

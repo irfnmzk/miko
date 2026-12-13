@@ -1,4 +1,5 @@
 import type { Diff } from "~/api/types";
+import { Button } from "~/components/ui/button";
 import { type DiffLine, diffLineCounts, diffLines } from "~/features/chat/diff-lines";
 import { monoClassName } from "~/features/chat/work-log-classes";
 import { cn } from "~/lib/utils";
@@ -15,7 +16,7 @@ const linePrefixes: Record<DiffLine["kind"], string> = {
   addition: "+",
 };
 
-export function DiffText({ diff }: { diff: Diff }) {
+export function DiffText({ diff, onOpenDiff }: { diff: Diff; onOpenDiff?: () => void }) {
   const lines = diffLines(diff);
   const counts = diffLineCounts(lines);
   return (
@@ -36,6 +37,11 @@ export function DiffText({ diff }: { diff: Diff }) {
             -{counts.deletions}
           </span>
         </span>
+        {onOpenDiff ? (
+          <Button size="xs" variant="outline" className="shrink-0" onClick={onOpenDiff}>
+            Open diff
+          </Button>
+        ) : null}
       </div>
       <pre className={cn("max-h-80 overflow-auto", monoClassName)}>
         {lines.map((line) => (

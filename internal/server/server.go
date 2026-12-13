@@ -41,6 +41,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/sessions/{id}/items", server.listItems)
 	routes.HandleFunc("POST /api/sessions/{id}/messages", server.sendMessage)
 	routes.HandleFunc("POST /api/sessions/{id}/cancel", server.cancelTurn)
+	routes.HandleFunc("GET /api/sessions/{id}/diff", server.sessionDiff)
 	routes.HandleFunc("GET /ws", hub.ServeWebSocket)
 	routes.HandleFunc("GET /", server.serveInterface)
 	return routes
@@ -96,6 +97,16 @@ func (server *Server) sendMessage(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 	writeJSON(writer, http.StatusAccepted, message)
+}
+
+func (server *Server) sessionDiff(writer http.ResponseWriter, request *http.Request) {
+	scope := api.DiffScope(request.URL.Query().Get("scope"))
+	diff, err := server.sessions.Diff(request.Context(), request.PathValue("id"), scope)
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, diff)
 }
 
 func (server *Server) serveInterface(writer http.ResponseWriter, request *http.Request) {
