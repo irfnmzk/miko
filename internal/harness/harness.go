@@ -51,10 +51,64 @@ type Event struct {
 
 type Listener func(Event)
 
+type Choice struct {
+	ID          string
+	Label       string
+	Description string
+	IsDefault   bool
+}
+
+type Option struct {
+	ID      string
+	Label   string
+	Choices []Choice
+}
+
+type Model struct {
+	ID        string
+	Name      string
+	Alias     string
+	IsDefault bool
+	Options   []Option
+}
+
+type SlashCommand struct {
+	Name        string
+	Description string
+}
+
+type Catalog struct {
+	ID            string
+	Name          string
+	Models        []Model
+	SlashCommands []SlashCommand
+	Available     bool
+	Problem       string
+}
+
+type Selection struct {
+	Model   string
+	Options map[string]string
+}
+
+type Image struct {
+	MimeType string
+	Data     []byte
+}
+
+type Prompt struct {
+	Text   string
+	Images []Image
+}
+
 type Harness interface {
+	ID() string
+	Catalog(ctx context.Context) Catalog
 	NewSession(ctx context.Context, cwd string) (string, error)
 	ResumeSession(ctx context.Context, harnessSessionID string, cwd string) error
-	Prompt(ctx context.Context, harnessSessionID string, text string) (StopReason, error)
+	Configure(ctx context.Context, harnessSessionID string, selection Selection) error
+	Prompt(ctx context.Context, harnessSessionID string, prompt Prompt) (StopReason, error)
+	RunCommand(ctx context.Context, harnessSessionID string, command string) error
 	Cancel(harnessSessionID string) error
 	Close(ctx context.Context) error
 }

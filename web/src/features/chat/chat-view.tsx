@@ -78,7 +78,12 @@ export function ChatView({ sessionId }: { sessionId: string }) {
                   data-chat-composer-stack="true"
                 >
                   <div className="relative z-10">
-                    <ChatComposer key={sessionId} sessionId={sessionId} running={running} />
+                    <ChatComposer
+                      key={sessionId}
+                      sessionId={sessionId}
+                      session={chat.session}
+                      items={chat.items}
+                    />
                     <div
                       aria-hidden
                       className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"

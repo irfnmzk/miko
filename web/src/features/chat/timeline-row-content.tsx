@@ -17,7 +17,7 @@ export function TimelineRowContent({
 }) {
   switch (row.kind) {
     case "user":
-      return <UserMessageRow text={row.item.text} />;
+      return <UserMessageRow text={row.item.text} attachments={row.item.attachments ?? []} />;
     case "turn-fold":
       return (
         <TurnFoldRow

@@ -11,6 +11,9 @@ export interface Session {
   projectId: string;
   branch: string;
   baseBranch: string;
+  harness: string;
+  model: string;
+  modelOptions: { [key: string]: string};
   running: boolean;
   createdAt: string;
   updatedAt: string;
@@ -29,6 +32,7 @@ export interface Item {
   role: string;
   text: string;
   toolCall?: ToolCall;
+  attachments?: Attachment[];
   plan?: PlanEntry[];
   createdAt: string;
   updatedAt: string;
@@ -58,6 +62,57 @@ export interface CreateSessionRequest {
   location: string;
   branch: string;
   baseBranch: string;
+  harness: string;
+  model: string;
+  modelOptions: { [key: string]: string};
+}
+export interface SelectionRequest {
+  harness: string;
+  model: string;
+  modelOptions: { [key: string]: string};
+}
+export interface HarnessChoice {
+  id: string;
+  label: string;
+  description: string;
+  isDefault: boolean;
+}
+export interface HarnessOption {
+  id: string;
+  label: string;
+  choices: HarnessChoice[];
+}
+export interface HarnessModel {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  options: HarnessOption[];
+}
+export interface SlashCommand {
+  name: string;
+  description: string;
+}
+export interface HarnessCatalog {
+  id: string;
+  name: string;
+  available: boolean;
+  problem: string;
+  models: HarnessModel[];
+  slashCommands: SlashCommand[];
+}
+export interface RunCommandRequest {
+  name: string;
+}
+export interface Attachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number /* int */;
+}
+export interface NewAttachment {
+  name: string;
+  mimeType: string;
+  data: string;
 }
 export interface Project {
   id: string;
@@ -140,6 +195,7 @@ export interface TerminalControl {
 }
 export interface SendMessageRequest {
   text: string;
+  attachments: NewAttachment[];
 }
 export interface ErrorResponse {
   error: string;

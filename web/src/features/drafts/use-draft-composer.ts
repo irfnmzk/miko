@@ -1,8 +1,12 @@
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, type KeyboardEvent, useState } from "react";
+import { useState } from "react";
 
 import { createSession, describeError, sendMessage } from "~/api/client";
-import { isPlainEnter } from "~/features/chat/composer-key";
+import type { NewAttachment } from "~/api/types";
+import type { HarnessSelection } from "~/features/composer/harness-selection";
+import { readImageAttachment } from "~/features/composer/read-image-attachment";
+import { type ComposerMessage, useComposerInput } from "~/features/composer/use-composer-input";
+import { useDraftModelPicker } from "~/features/composer/use-draft-model-picker";
 import {
   createSessionRequest,
   draftBlocker,
@@ -11,9 +15,9 @@ import {
 import { deleteDraft, type Draft, updateDraft } from "~/state/drafts-store";
 import { setSessionError, upsertItem, upsertSession } from "~/state/sessions-store";
 
-async function sendFirstMessage(sessionId: string, text: string) {
+async function sendFirstMessage(sessionId: string, text: string, attachments: NewAttachment[]) {
   try {
-    upsertItem(await sendMessage(sessionId, text));
+    upsertItem(await sendMessage(sessionId, text, attachments));
   } catch (error) {
     setSessionError(sessionId, describeError(error, "Could not send the message."));
   }
@@ -21,47 +25,49 @@ async function sendFirstMessage(sessionId: string, text: string) {
 
 export function useDraftComposer(draft: Draft, workspace: DraftWorkspace) {
   const navigate = useNavigate();
-  const [sending, setSending] = useState(false);
-  const canSend = !sending && draft.text.trim().length > 0;
+  const [starting, setStarting] = useState(false);
+  const model = useDraftModelPicker(draft);
 
-  async function startSession() {
-    const session = await createSession(createSessionRequest(draft, workspace));
+  async function startSession(message: ComposerMessage, selection: HarnessSelection | null) {
+    const attachments = await Promise.all(message.images.map(readImageAttachment));
+    const session = await createSession(createSessionRequest(draft, workspace, selection));
     upsertSession(session);
-    await sendFirstMessage(session.id, draft.text);
+    await sendFirstMessage(session.id, message.text, attachments);
     deleteDraft(draft.id);
     await navigate({ to: "/sessions/$sessionId", params: { sessionId: session.id } });
   }
 
-  async function submit() {
-    if (!canSend) return;
+  async function submit(message: ComposerMessage): Promise<boolean> {
     const blocker = draftBlocker(draft, workspace);
     if (blocker !== null) {
       updateDraft(draft.id, { error: blocker });
-      return;
+      return false;
     }
-    setSending(true);
+    setStarting(true);
     updateDraft(draft.id, { error: null });
     try {
-      await startSession();
+      await startSession(message, model.selection);
+      return true;
     } catch (error) {
       updateDraft(draft.id, { error: describeError(error, "Could not start the session.") });
+      return false;
     } finally {
-      setSending(false);
+      setStarting(false);
     }
   }
 
-  return {
-    sending,
-    canSend,
-    changeText: (text: string) => updateDraft(draft.id, { text }),
-    handleSubmit: (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      void submit();
-    },
-    handleKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
-      if (!isPlainEnter(event)) return;
-      event.preventDefault();
-      void submit();
-    },
-  };
+  const input = useComposerInput({
+    sessionId: null,
+    initialContent: draft.content,
+    slashCommands: [],
+    historyEntries: [],
+    blocked: starting,
+    onSubmit: submit,
+    onRunCommand: async () => false,
+    onError: (error) => updateDraft(draft.id, { error }),
+    onContentChange: (change) =>
+      updateDraft(draft.id, { content: change.content, text: change.text }),
+  });
+
+  return { input, picker: model.picker };
 }

@@ -18,6 +18,10 @@ import (
 const fakeAgentVariable = "MIKO_FAKE_ACP_AGENT"
 
 func TestMain(m *testing.M) {
+	if os.Getenv(fakeAgentVariable) == "1" && len(os.Args) > 2 && os.Args[1] == "chat" && os.Args[2] == "--list-models" {
+		fmt.Print(`{"models":[{"model_id":"auto","model_name":"Auto"},{"model_id":"claude-opus-5.5","model_name":"Claude Opus 5.5"},{"model_id":"glm-5"}],"default_model":"auto"}`)
+		os.Exit(0)
+	}
 	if os.Getenv(fakeAgentVariable) == "1" {
 		runFakeAgent()
 		os.Exit(0)
@@ -48,6 +52,12 @@ func runFakeAgent() {
 			Result json.RawMessage `json:"result"`
 			Params struct {
 				SessionID string `json:"sessionId"`
+				ConfigID  string `json:"configId"`
+				Value     string `json:"value"`
+				Prompt    []struct {
+					Type     string `json:"type"`
+					MimeType string `json:"mimeType"`
+				} `json:"prompt"`
 			} `json:"params"`
 		}
 		json.Unmarshal(line, &message)
@@ -58,12 +68,27 @@ func runFakeAgent() {
 		case "initialize":
 			reply(map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{"loadSession": true}})
 		case "session/new":
-			reply(map[string]any{"sessionId": "fake-session"})
+			reply(map[string]any{"sessionId": "fake-session", "configOptions": fakeConfig.options()})
+		case "_kiro/config/template":
+			reply(map[string]any{"configOptions": fakeConfig.options()})
+		case "session/set_config_option":
+			fmt.Fprintf(os.Stderr, "set %s=%s\n", message.Params.ConfigID, message.Params.Value)
+			fakeConfig.set(message.Params.ConfigID, message.Params.Value)
+			reply(map[string]any{"configOptions": fakeConfig.options()})
+			if message.Params.ConfigID == "model" {
+				update(message.Params.SessionID, map[string]any{"sessionUpdate": "config_option_update", "configOptions": fakeConfig.options()})
+			}
+		case "_kiro/session/compact":
+			fmt.Fprintf(os.Stderr, "compact %s\n", message.Params.SessionID)
+			reply(map[string]any{"success": true})
 		case "session/load":
 			chunk(message.Params.SessionID, "replayed history")
 			reply(map[string]any{})
 		case "session/prompt":
 			sessionID := message.Params.SessionID
+			for _, block := range message.Params.Prompt {
+				fmt.Fprintf(os.Stderr, "prompt block %s %s\n", block.Type, block.MimeType)
+			}
 			update(sessionID, map[string]any{"sessionUpdate": "agent_thought_chunk", "content": map[string]any{"type": "text", "text": "thinking"}})
 			update(sessionID, map[string]any{
 				"sessionUpdate": "tool_call", "toolCallId": "call-1", "title": "Write File", "kind": "edit", "status": "in_progress",
@@ -92,6 +117,37 @@ func runFakeAgent() {
 			fmt.Fprintf(os.Stderr, "permission answer %s\n", message.Result)
 		}
 	}
+}
+
+type fakeConfigState struct {
+	values map[string]string
+}
+
+var fakeConfig = &fakeConfigState{values: map[string]string{"mode": "vibe", "model": "auto"}}
+
+func (state *fakeConfigState) set(id string, value string) {
+	state.values[id] = value
+}
+
+func (state *fakeConfigState) options() []map[string]any {
+	options := []map[string]any{
+		{"id": "mode", "type": "select", "currentValue": state.values["mode"], "options": []map[string]any{
+			{"value": "vibe", "name": "Default"}, {"value": "plan", "name": "Plan", "description": "Plan only"},
+		}},
+		{"id": "model", "type": "select", "category": "model", "currentValue": state.values["model"], "options": []map[string]any{
+			{"value": "auto", "name": "Auto"}, {"value": "claude-opus-5.5", "name": "Claude Opus 5.5"},
+		}},
+	}
+	if state.values["model"] == "claude-opus-5.5" {
+		effort := state.values["effortLevel"]
+		if effort == "" {
+			effort = "medium"
+		}
+		options = append(options, map[string]any{"id": "effortLevel", "type": "select", "currentValue": effort, "options": []map[string]any{
+			{"value": "low", "name": "Low"}, {"value": "medium", "name": "Medium"}, {"value": "max", "name": "Max"},
+		}})
+	}
+	return options
 }
 
 type collectedEvents struct {
@@ -164,7 +220,7 @@ func TestPromptStreamsTheAgentsReply(t *testing.T) {
 		t.Fatalf("new session: %v", err)
 	}
 
-	stopReason, err := kiro.Prompt(ctx, sessionID, "hi")
+	stopReason, err := kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "hi"})
 	if err != nil {
 		t.Fatalf("prompt: %v", err)
 	}
@@ -182,7 +238,7 @@ func TestToolCallsArriveAsEvents(t *testing.T) {
 	ctx := context.Background()
 	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
 
-	kiro.Prompt(ctx, sessionID, "hi")
+	kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "hi"})
 
 	toolCalls := events.ofKind(harness.EventToolCall)
 	if len(toolCalls) != 3 {
@@ -209,7 +265,7 @@ func TestPermissionRequestsAreAlwaysAllowed(t *testing.T) {
 	ctx := context.Background()
 	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
 
-	kiro.Prompt(ctx, sessionID, "hi")
+	kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "hi"})
 
 	deadline := time.Now().Add(2 * time.Second)
 	for !strings.Contains(logs.String(), "permission answer") && time.Now().Before(deadline) {
@@ -230,4 +286,91 @@ func TestResumingHidesTheReplayedHistory(t *testing.T) {
 	if len(events.ofKind(harness.EventTextDelta)) != 0 {
 		t.Fatalf("expected no streamed text during replay, got %q", events.text(harness.EventTextDelta))
 	}
+}
+
+func waitForLog(t *testing.T, logs *lockedBuffer, fragment string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for !strings.Contains(logs.String(), fragment) {
+		if time.Now().After(deadline) {
+			t.Fatalf("expected %q in the agent log, got %q", fragment, logs.String())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestTheCatalogListsModelsEffortAndAgents(t *testing.T) {
+	kiro, _, _ := startFakeKiro(t)
+
+	catalog := kiro.Catalog(context.Background())
+
+	if !catalog.Available || catalog.ID != "kiro" || len(catalog.Models) != 3 {
+		t.Fatalf("unexpected catalog %+v", catalog)
+	}
+	defaultModel, opus, glm := catalog.Models[0], catalog.Models[1], catalog.Models[2]
+	if defaultModel.ID != "default" || defaultModel.Name != "Auto" || defaultModel.Alias != "auto" || !defaultModel.IsDefault {
+		t.Fatalf("unexpected default model %+v", defaultModel)
+	}
+	if len(opus.Options) != 2 || opus.Options[0].ID != "reasoningEffort" || opus.Options[1].ID != "mode" || len(opus.Options[1].Choices) != 2 {
+		t.Fatalf("expected effort and agent options on opus, got %+v", opus.Options)
+	}
+	if len(glm.Options) != 1 || glm.Options[0].ID != "mode" {
+		t.Fatalf("expected only the agent option on glm, got %+v", glm.Options)
+	}
+}
+
+func TestConfigureSetsTheAgentModelAndEffort(t *testing.T) {
+	kiro, _, logs := startFakeKiro(t)
+	ctx := context.Background()
+	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
+
+	err := kiro.Configure(ctx, sessionID, harness.Selection{Model: "claude-opus-5.5", Options: map[string]string{"mode": "plan", "reasoningEffort": "max"}})
+	if err != nil {
+		t.Fatalf("configure: %v", err)
+	}
+
+	waitForLog(t, logs, "set effortLevel=max")
+	order := []string{"set mode=plan", "set model=claude-opus-5.5", "set effortLevel=max"}
+	position := 0
+	for _, fragment := range order {
+		next := strings.Index(logs.String()[position:], fragment)
+		if next < 0 {
+			t.Fatalf("expected %v in order, got %q", order, logs.String())
+		}
+		position += next
+	}
+}
+
+func TestConfiguringTheDefaultModelOnANewSessionSendsNothing(t *testing.T) {
+	kiro, _, logs := startFakeKiro(t)
+	ctx := context.Background()
+	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
+
+	kiro.Configure(ctx, sessionID, harness.Selection{Model: "default"})
+
+	if strings.Contains(logs.String(), "set model") {
+		t.Fatalf("expected no model write, got %q", logs.String())
+	}
+}
+
+func TestImagesAreSentAsImageBlocks(t *testing.T) {
+	kiro, _, logs := startFakeKiro(t)
+	ctx := context.Background()
+	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
+
+	kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "look", Images: []harness.Image{{MimeType: "image/png", Data: []byte{1, 2, 3}}}})
+
+	waitForLog(t, logs, "prompt block image image/png")
+}
+
+func TestCompactUsesKirosOwnRequest(t *testing.T) {
+	kiro, _, logs := startFakeKiro(t)
+	ctx := context.Background()
+	sessionID, _ := kiro.NewSession(ctx, t.TempDir())
+
+	if err := kiro.RunCommand(ctx, sessionID, "compact"); err != nil {
+		t.Fatalf("compact: %v", err)
+	}
+
+	waitForLog(t, logs, "compact fake-session")
 }

@@ -1,4 +1,7 @@
+import type { JSONContent } from "@tiptap/core";
 import { create } from "zustand";
+
+import type { SelectionRequest } from "~/api/types";
 
 export type DraftMode = "local" | "worktree";
 
@@ -9,6 +12,8 @@ export interface Draft {
   branch: string;
   baseBranch: string | null;
   text: string;
+  content: JSONContent | null;
+  selection: SelectionRequest | null;
   error: string | null;
 }
 
@@ -19,7 +24,17 @@ interface DraftsState {
 export const useDraftsStore = create<DraftsState>(() => ({ drafts: {} }));
 
 export function emptyDraft(id: string, projectId = ""): Draft {
-  return { id, projectId, mode: "local", branch: "", baseBranch: null, text: "", error: null };
+  return {
+    id,
+    projectId,
+    mode: "local",
+    branch: "",
+    baseBranch: null,
+    text: "",
+    content: null,
+    selection: null,
+    error: null,
+  };
 }
 
 export function createDraft(id: string, projectId: string) {

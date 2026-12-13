@@ -1,55 +1,89 @@
-import type { FormEvent, KeyboardEvent, ReactNode } from "react";
+import type { DragEvent, ReactNode } from "react";
 
 import { ComposerHost } from "~/features/chat/composer-host";
 import { ComposerShell } from "~/features/chat/composer-shell";
 import { composerMainSurfaceClassName } from "~/features/chat/composer-surface-classes";
-import { HarnessLabel } from "~/features/chat/harness-label";
 import { SendButton } from "~/features/chat/send-button";
+import { ComposerAttachmentStrip } from "~/features/composer/composer-attachment-strip";
+import { ComposerCommandMenu } from "~/features/composer/composer-command-menu";
+import { ComposerPromptEditor } from "~/features/composer/composer-prompt-editor";
+import { ProviderModelPicker } from "~/features/composer/provider-model-picker";
+import { type ComposerInput, composerPlaceholder } from "~/features/composer/use-composer-input";
+import type { ComposerModelPicker } from "~/features/composer/use-provider-model-picker";
 
 interface ComposerFormProps {
-  text: string;
-  onTextChange: (text: string) => void;
-  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  canSend: boolean;
-  sending: boolean;
+  input: ComposerInput;
+  sessionId: string | null;
+  picker: ComposerModelPicker;
   contextStrip?: ReactNode;
   primaryAction?: ReactNode;
 }
 
+const commandListId = "composer-command-menu";
+
+function draggedFiles(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer.types).includes("Files");
+}
+
 export function ComposerForm({
-  text,
-  onTextChange,
-  onKeyDown,
-  onSubmit,
-  canSend,
-  sending,
+  input,
+  sessionId,
+  picker,
   contextStrip,
   primaryAction,
 }: ComposerFormProps) {
+  const { menu } = input;
+
   return (
     <ComposerShell contextRow={contextStrip !== undefined}>
+      {menu.trigger ? (
+        <div
+          className="pointer-events-auto absolute inset-x-(--chat-composer-drawer-inset) bottom-[calc(100%-1rem-1px)] z-0 flex flex-col"
+          data-composer-drawer-layer="true"
+        >
+          <ComposerCommandMenu
+            listId={commandListId}
+            kind={menu.trigger.kind}
+            items={menu.items}
+            activeItemId={menu.activeItem?.id ?? null}
+            loading={menu.loading}
+            onHighlight={menu.highlight}
+            onSelect={input.selectMenuItem}
+          />
+        </div>
+      ) : null}
       <ComposerHost>
-        <form className="relative z-10" onSubmit={onSubmit}>
+        <form
+          className="relative z-10"
+          data-chat-composer-form="true"
+          onSubmit={(event) => {
+            event.preventDefault();
+            input.submit();
+          }}
+          onDragOver={(event) => {
+            if (draggedFiles(event)) event.preventDefault();
+          }}
+          onDrop={(event) => {
+            if (!draggedFiles(event)) return;
+            event.preventDefault();
+            input.addFiles(Array.from(event.dataTransfer.files));
+          }}
+        >
           <div className={composerMainSurfaceClassName()} data-chat-composer-main-surface="true">
             <div
               className="rounded-2xl transition-[background-color] duration-200"
               data-chat-composer-surface="true"
             >
               <div className="relative px-4 pb-2 pt-3.5 sm:pt-4" data-chat-composer-body="true">
-                <div className="relative grid grid-cols-[minmax(0,1fr)] font-(family-name:--font-composer,var(--font-sans)) text-(length:--font-size-prompt,var(--text-sm)) max-sm:pointer-coarse:text-(length:--font-size-prompt-touch)">
-                  <textarea
-                    autoFocus
-                    dir="auto"
-                    rows={2}
-                    aria-label="Message"
-                    placeholder="Ask anything"
-                    value={text}
-                    onChange={(event) => onTextChange(event.target.value)}
-                    onKeyDown={onKeyDown}
-                    className="-m-1 block field-sizing-content max-h-52 min-h-[round(up,calc(2lh+--spacing(2)),1px)] w-[calc(100%+--spacing(2))] resize-none overflow-y-auto bg-transparent p-1 leading-relaxed whitespace-pre-wrap wrap-break-word text-foreground placeholder:text-placeholder focus:outline-none"
-                  />
-                </div>
+                {input.images.length > 0 ? (
+                  <ComposerAttachmentStrip images={input.images} onRemove={input.removeImage} />
+                ) : null}
+                <ComposerPromptEditor
+                  editor={input.editor}
+                  sessionId={sessionId}
+                  isEmpty={input.isEmpty}
+                  placeholder={composerPlaceholder}
+                />
               </div>
               <div
                 className="flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2"
@@ -60,9 +94,11 @@ export function ComposerForm({
                     className="relative flex min-w-0 flex-1 items-center justify-end gap-0.5"
                     data-chat-composer-footer-controls="true"
                   >
-                    <HarnessLabel />
+                    <ProviderModelPicker picker={picker} />
                   </div>
-                  {primaryAction ?? <SendButton disabled={!canSend} sending={sending} />}
+                  {primaryAction ?? (
+                    <SendButton disabled={!input.canSend} sending={input.sending} />
+                  )}
                 </div>
               </div>
             </div>

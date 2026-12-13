@@ -1,16 +1,19 @@
 package api
 
 type Session struct {
-	ID         string `json:"id"`
-	Title      string `json:"title"`
-	Location   string `json:"location"`
-	Cwd        string `json:"cwd"`
-	ProjectID  string `json:"projectId"`
-	Branch     string `json:"branch"`
-	BaseBranch string `json:"baseBranch"`
-	Running    bool   `json:"running"`
-	CreatedAt  string `json:"createdAt"`
-	UpdatedAt  string `json:"updatedAt"`
+	ID           string            `json:"id"`
+	Title        string            `json:"title"`
+	Location     string            `json:"location"`
+	Cwd          string            `json:"cwd"`
+	ProjectID    string            `json:"projectId"`
+	Branch       string            `json:"branch"`
+	BaseBranch   string            `json:"baseBranch"`
+	Harness      string            `json:"harness"`
+	Model        string            `json:"model"`
+	ModelOptions map[string]string `json:"modelOptions"`
+	Running      bool              `json:"running"`
+	CreatedAt    string            `json:"createdAt"`
+	UpdatedAt    string            `json:"updatedAt"`
 }
 
 type ItemKind string
@@ -25,15 +28,16 @@ const (
 )
 
 type Item struct {
-	ID        string      `json:"id"`
-	SessionID string      `json:"sessionId"`
-	Kind      ItemKind    `json:"kind"`
-	Role      string      `json:"role"`
-	Text      string      `json:"text"`
-	ToolCall  *ToolCall   `json:"toolCall,omitempty"`
-	Plan      []PlanEntry `json:"plan,omitempty"`
-	CreatedAt string      `json:"createdAt"`
-	UpdatedAt string      `json:"updatedAt"`
+	ID          string       `json:"id"`
+	SessionID   string       `json:"sessionId"`
+	Kind        ItemKind     `json:"kind"`
+	Role        string       `json:"role"`
+	Text        string       `json:"text"`
+	ToolCall    *ToolCall    `json:"toolCall,omitempty"`
+	Attachments []Attachment `json:"attachments,omitempty"`
+	Plan        []PlanEntry  `json:"plan,omitempty"`
+	CreatedAt   string       `json:"createdAt"`
+	UpdatedAt   string       `json:"updatedAt"`
 }
 
 type ToolCall struct {
@@ -60,10 +64,70 @@ type PlanEntry struct {
 }
 
 type CreateSessionRequest struct {
-	ProjectID  string `json:"projectId"`
-	Location   string `json:"location"`
-	Branch     string `json:"branch"`
-	BaseBranch string `json:"baseBranch"`
+	ProjectID    string            `json:"projectId"`
+	Location     string            `json:"location"`
+	Branch       string            `json:"branch"`
+	BaseBranch   string            `json:"baseBranch"`
+	Harness      string            `json:"harness"`
+	Model        string            `json:"model"`
+	ModelOptions map[string]string `json:"modelOptions"`
+}
+
+type SelectionRequest struct {
+	Harness      string            `json:"harness"`
+	Model        string            `json:"model"`
+	ModelOptions map[string]string `json:"modelOptions"`
+}
+
+type HarnessChoice struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Description string `json:"description"`
+	IsDefault   bool   `json:"isDefault"`
+}
+
+type HarnessOption struct {
+	ID      string          `json:"id"`
+	Label   string          `json:"label"`
+	Choices []HarnessChoice `json:"choices"`
+}
+
+type HarnessModel struct {
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	IsDefault bool            `json:"isDefault"`
+	Options   []HarnessOption `json:"options"`
+}
+
+type SlashCommand struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+type HarnessCatalog struct {
+	ID            string         `json:"id"`
+	Name          string         `json:"name"`
+	Available     bool           `json:"available"`
+	Problem       string         `json:"problem"`
+	Models        []HarnessModel `json:"models"`
+	SlashCommands []SlashCommand `json:"slashCommands"`
+}
+
+type RunCommandRequest struct {
+	Name string `json:"name"`
+}
+
+type Attachment struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	MimeType string `json:"mimeType"`
+	Size     int    `json:"size"`
+}
+
+type NewAttachment struct {
+	Name     string `json:"name"`
+	MimeType string `json:"mimeType"`
+	Data     string `json:"data"`
 }
 
 type Project struct {
@@ -164,7 +228,8 @@ type TerminalControl struct {
 }
 
 type SendMessageRequest struct {
-	Text string `json:"text"`
+	Text        string          `json:"text"`
+	Attachments []NewAttachment `json:"attachments"`
 }
 
 type ErrorResponse struct {
