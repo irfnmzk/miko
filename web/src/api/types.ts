@@ -43,11 +43,16 @@ export interface Job {
   source: string;
   createdAt: string;
 }
+export interface BotPicture {
+  shape: string;
+  eyes: string;
+  mouth: string;
+  color: string;
+}
 export interface Bot {
   id: string;
   name: string;
-  pictureShape: string;
-  pictureColor: string;
+  picture: BotPicture;
   label: string;
   sessionId: string;
   pinned: boolean;
@@ -60,16 +65,14 @@ export interface Bot {
 }
 export interface CreateBotRequest {
   name: string;
-  pictureShape: string;
-  pictureColor: string;
+  picture?: BotPicture;
   harness: string;
   model: string;
   modelOptions: { [key: string]: string};
 }
 export interface UpdateBotRequest {
   name?: string;
-  pictureShape?: string;
-  pictureColor?: string;
+  picture?: BotPicture;
   label?: string;
   pinned?: boolean;
   hidden?: boolean;

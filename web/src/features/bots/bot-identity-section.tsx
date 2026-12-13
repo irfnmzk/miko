@@ -5,11 +5,10 @@ import { describeError } from "~/api/client";
 import type { Bot, UpdateBotRequest } from "~/api/types";
 import { PopoverPopup } from "~/components/ui/popover-popup";
 import { BotAvatar } from "~/features/bots/bot-avatar";
-import { botPictureColor, botPictureShape } from "~/features/bots/bot-picture-options";
 import { saveBot } from "~/features/bots/bot-updates";
 import { InlineTextField } from "~/features/bots/inline-text-field";
-import { PictureColorPicker } from "~/features/bots/picture-color-picker";
-import { PictureShapePicker } from "~/features/bots/picture-shape-picker";
+import { toMascot } from "~/features/bots/mascot-parts";
+import { MascotPicker } from "~/features/bots/mascot-picker";
 
 export function BotIdentitySection({ bot }: { bot: Bot }) {
   const [error, setError] = useState<string | null>(null);
@@ -35,19 +34,8 @@ export function BotIdentitySection({ bot }: { bot: Bot }) {
         >
           <BotAvatar bot={bot} className="size-16 text-xl" />
         </PopoverPrimitive.Trigger>
-        <PopoverPopup side="bottom" align="center" padding="compact">
-          <div className="flex flex-col gap-2">
-            <PictureShapePicker
-              name={bot.name}
-              shape={botPictureShape(bot.pictureShape)}
-              color={botPictureColor(bot)}
-              onChange={(pictureShape) => save({ pictureShape })}
-            />
-            <PictureColorPicker
-              color={bot.pictureColor}
-              onChange={(pictureColor) => save({ pictureColor })}
-            />
-          </div>
+        <PopoverPopup side="bottom" align="center">
+          <MascotPicker mascot={toMascot(bot.picture)} onChange={(picture) => save({ picture })} />
         </PopoverPopup>
       </PopoverPrimitive.Root>
       <div className="w-full max-w-64 text-base font-medium">

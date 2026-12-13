@@ -1,14 +1,7 @@
 import type { Bot } from "~/api/types";
-import { BotPicture } from "~/features/bots/bot-picture";
-import { botPictureColor } from "~/features/bots/bot-picture-options";
+import { MascotArt } from "~/features/bots/mascot-art";
+import { toMascot } from "~/features/bots/mascot-parts";
 
 export function BotAvatar({ bot, className }: { bot: Bot; className?: string }) {
-  return (
-    <BotPicture
-      name={bot.name}
-      shape={bot.pictureShape}
-      color={botPictureColor(bot)}
-      className={className}
-    />
-  );
+  return <MascotArt mascot={toMascot(bot.picture)} className={className} />;
 }

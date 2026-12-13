@@ -4,8 +4,7 @@ export function botFixture(patch: Partial<Bot> = {}): Bot {
   return {
     id: "bot",
     name: "Scout",
-    pictureShape: "circle",
-    pictureColor: "blue",
+    picture: { shape: "circle", eyes: "dot", mouth: "smile", color: "blue" },
     label: "",
     sessionId: "session",
     pinned: false,

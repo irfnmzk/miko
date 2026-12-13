@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -251,5 +252,35 @@ func TestALostSessionIsRebuiltFromTheChat(t *testing.T) {
 	}
 	if strings.Contains(prompt, "User: are you there?") {
 		t.Fatal("the new message must not be repeated in the handoff")
+	}
+}
+
+func TestANewBotGetsACompleteRandomPicture(t *testing.T) {
+	test := newFixture(t)
+
+	created := createBot(t, test)
+
+	picture := created.Picture
+	if !slices.Contains(pictureShapes, picture.Shape) || !slices.Contains(pictureEyes, picture.Eyes) || !slices.Contains(pictureMouths, picture.Mouth) || !slices.Contains(pictureColors, picture.Color) {
+		t.Fatalf("expected every part to be filled from the lists, got %+v", picture)
+	}
+}
+
+func TestPicturePartsAreCheckedAndKept(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	ctx := context.Background()
+
+	wanted := api.BotPicture{Shape: "hex", Eyes: "specs", Mouth: "cat", Color: "lime"}
+	updated, err := test.bots.Update(ctx, created.ID, api.UpdateBotRequest{Picture: &wanted})
+	if err != nil || updated.Picture != wanted {
+		t.Fatalf("expected the picture to be saved, got %+v, %v", updated.Picture, err)
+	}
+	bots, _ := test.bots.List(ctx)
+	if bots[0].Picture != wanted {
+		t.Fatalf("expected the picture to be stored, got %+v", bots[0].Picture)
+	}
+	if _, err := test.bots.Update(ctx, created.ID, api.UpdateBotRequest{Picture: &api.BotPicture{Shape: "cloud", Eyes: "dot", Mouth: "smile", Color: "blue"}}); err == nil {
+		t.Fatal("expected an unknown shape to be refused")
 	}
 }

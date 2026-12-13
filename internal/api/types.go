@@ -47,38 +47,42 @@ type Job struct {
 	CreatedAt string `json:"createdAt"`
 }
 
+type BotPicture struct {
+	Shape string `json:"shape"`
+	Eyes  string `json:"eyes"`
+	Mouth string `json:"mouth"`
+	Color string `json:"color"`
+}
+
 type Bot struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	PictureShape string `json:"pictureShape"`
-	PictureColor string `json:"pictureColor"`
-	Label        string `json:"label"`
-	SessionID    string `json:"sessionId"`
-	Pinned       bool   `json:"pinned"`
-	Hidden       bool   `json:"hidden"`
-	Job          Job    `json:"job"`
-	Running      bool   `json:"running"`
-	LastReplyAt  string `json:"lastReplyAt"`
-	CreatedAt    string `json:"createdAt"`
-	UpdatedAt    string `json:"updatedAt"`
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	Picture     BotPicture `json:"picture"`
+	Label       string     `json:"label"`
+	SessionID   string     `json:"sessionId"`
+	Pinned      bool       `json:"pinned"`
+	Hidden      bool       `json:"hidden"`
+	Job         Job        `json:"job"`
+	Running     bool       `json:"running"`
+	LastReplyAt string     `json:"lastReplyAt"`
+	CreatedAt   string     `json:"createdAt"`
+	UpdatedAt   string     `json:"updatedAt"`
 }
 
 type CreateBotRequest struct {
 	Name         string            `json:"name"`
-	PictureShape string            `json:"pictureShape"`
-	PictureColor string            `json:"pictureColor"`
+	Picture      *BotPicture       `json:"picture,omitempty"`
 	Harness      string            `json:"harness"`
 	Model        string            `json:"model"`
 	ModelOptions map[string]string `json:"modelOptions"`
 }
 
 type UpdateBotRequest struct {
-	Name         *string `json:"name,omitempty"`
-	PictureShape *string `json:"pictureShape,omitempty"`
-	PictureColor *string `json:"pictureColor,omitempty"`
-	Label        *string `json:"label,omitempty"`
-	Pinned       *bool   `json:"pinned,omitempty"`
-	Hidden       *bool   `json:"hidden,omitempty"`
+	Name    *string     `json:"name,omitempty"`
+	Picture *BotPicture `json:"picture,omitempty"`
+	Label   *string     `json:"label,omitempty"`
+	Pinned  *bool       `json:"pinned,omitempty"`
+	Hidden  *bool       `json:"hidden,omitempty"`
 }
 
 type BotMemory struct {

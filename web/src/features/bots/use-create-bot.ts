@@ -2,27 +2,17 @@ import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 
 import { createBot, describeError } from "~/api/client";
-import {
-  type BotPictureColor,
-  type BotPictureShape,
-  botPictureColors,
-} from "~/features/bots/bot-picture-options";
+import { type Mascot, randomMascot } from "~/features/bots/mascot-parts";
 import { useBotModelPicker } from "~/features/bots/use-bot-model-picker";
 import { closeCreateBotDialog } from "~/state/bot-dialogs-store";
 import { upsertBot } from "~/state/bots-store";
 import { showSidebarView } from "~/state/sidebar-view-store";
 
-function randomColor(): BotPictureColor {
-  const index = Math.floor(Math.random() * botPictureColors.length);
-  return botPictureColors[index] ?? "blue";
-}
-
 export function useCreateBot() {
   const navigate = useNavigate();
   const model = useBotModelPicker();
   const [name, setName] = useState("");
-  const [shape, setShape] = useState<BotPictureShape>("circle");
-  const [color, setColor] = useState<BotPictureColor>(randomColor);
+  const [mascot, setMascot] = useState<Mascot>(() => randomMascot());
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canCreate = name.trim().length > 0 && model.selection !== null && !creating;
@@ -34,8 +24,7 @@ export function useCreateBot() {
     try {
       const bot = await createBot({
         name: name.trim(),
-        pictureShape: shape,
-        pictureColor: color,
+        picture: mascot,
         ...model.selection,
       });
       upsertBot(bot);
@@ -52,10 +41,8 @@ export function useCreateBot() {
   return {
     name,
     setName,
-    shape,
-    setShape,
-    color,
-    setColor,
+    mascot,
+    reroll: () => setMascot(randomMascot()),
     picker: model.picker,
     creating,
     canCreate,
