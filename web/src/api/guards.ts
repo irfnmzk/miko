@@ -1,4 +1,16 @@
-import type { Event, FolderListing, Item, Project, Session, SessionDiff } from "~/api/types";
+import type {
+  Event,
+  FileContent,
+  FileEntry,
+  FileIndex,
+  FileListing,
+  FolderListing,
+  Item,
+  Project,
+  SaveFileConflict,
+  Session,
+  SessionDiff,
+} from "~/api/types";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -83,4 +95,41 @@ export function isSessionDiff(value: unknown): value is SessionDiff {
     hasStrings(value, ["scope", "baseRef", "patch"]) &&
     hasBooleans(value, ["isRepository", "truncated"])
   );
+}
+
+function isFileEntry(value: unknown): value is FileEntry {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["name", "path"]) &&
+    hasBooleans(value, ["isDirectory"]) &&
+    typeof value.size === "number"
+  );
+}
+
+export function isFileListing(value: unknown): value is FileListing {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.path === "string" &&
+    Array.isArray(value.entries) &&
+    value.entries.every(isFileEntry)
+  );
+}
+
+export function isFileContent(value: unknown): value is FileContent {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["path", "content", "revision"]) &&
+    hasBooleans(value, ["editable"]) &&
+    typeof value.size === "number"
+  );
+}
+
+export function isSaveFileConflict(value: unknown): value is SaveFileConflict {
+  if (!isRecord(value)) return false;
+  return typeof value.error === "string" && isFileContent(value.current);
+}
+
+export function isFileIndex(value: unknown): value is FileIndex {
+  if (!isRecord(value)) return false;
+  return Array.isArray(value.paths) && value.paths.every((path) => typeof path === "string");
 }

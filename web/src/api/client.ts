@@ -1,9 +1,13 @@
 import {
+  isFileContent,
+  isFileIndex,
+  isFileListing,
   isFolderListing,
   isItem,
   isItemList,
   isProject,
   isProjectList,
+  isSaveFileConflict,
   isSession,
   isSessionDiff,
   isSessionList,
@@ -12,9 +16,13 @@ import type {
   AddProjectRequest,
   CreateSessionRequest,
   ErrorResponse,
+  FileContent,
+  FileIndex,
+  FileListing,
   FolderListing,
   Item,
   Project,
+  SaveFileRequest,
   SendMessageRequest,
   Session,
   SessionDiff,
@@ -133,4 +141,49 @@ export function initializeProjectGit(projectId: string): Promise<Project> {
 
 export function listFolders(path: string): Promise<FolderListing> {
   return requestJson(`/api/folders?path=${encodeURIComponent(path)}`, isFolderListing);
+}
+
+function sessionFilePath(sessionId: string, route: string, path: string): string {
+  return `${sessionPath(sessionId)}/${route}?path=${encodeURIComponent(path)}`;
+}
+
+export function listFiles(sessionId: string, path: string): Promise<FileListing> {
+  return requestJson(sessionFilePath(sessionId, "files", path), isFileListing);
+}
+
+export function readFile(sessionId: string, path: string): Promise<FileContent> {
+  return requestJson(sessionFilePath(sessionId, "file", path), isFileContent);
+}
+
+export function getFileIndex(sessionId: string): Promise<FileIndex> {
+  return requestJson(`${sessionPath(sessionId)}/file-index`, isFileIndex);
+}
+
+export type SaveFileResult =
+  | { kind: "saved"; file: FileContent }
+  | { kind: "conflict"; current: FileContent };
+
+async function readConflict(response: Response): Promise<SaveFileResult> {
+  const body: unknown = await response.json();
+  if (!isSaveFileConflict(body)) {
+    throw new ApiError(response.status, "Unexpected conflict response");
+  }
+  return { kind: "conflict", current: body.current };
+}
+
+export async function saveFile(
+  sessionId: string,
+  path: string,
+  request: SaveFileRequest,
+): Promise<SaveFileResult> {
+  const response = await fetch(sessionFilePath(sessionId, "file", path), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  if (response.status === 409) return readConflict(response);
+  if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
+  const body: unknown = await response.json();
+  if (!isFileContent(body)) throw new ApiError(response.status, "Unexpected save response");
+  return { kind: "saved", file: body };
 }

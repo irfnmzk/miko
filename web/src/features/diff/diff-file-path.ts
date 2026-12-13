@@ -8,6 +8,11 @@ function relativeToFolder(path: string, folder: string): string | null {
   return path.slice(prefix.length);
 }
 
+export function sessionRelativePath(path: string, sessionFolder: string): string | null {
+  if (!path.startsWith("/")) return path.replace(/^\.\//, "");
+  return relativeToFolder(path, sessionFolder);
+}
+
 function endsWithPathSegments(path: string, segments: string): boolean {
   return path === segments || path.endsWith(`/${segments}`);
 }

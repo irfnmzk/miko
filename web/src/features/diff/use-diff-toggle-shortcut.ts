@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 
-import { isDiffToggleShortcut, platformIsMac } from "~/features/diff/diff-toggle-shortcut";
-import { toggleDiffPanel } from "~/state/diff-panel-store";
+import { isDiffToggleShortcut } from "~/features/diff/diff-toggle-shortcut";
+import { platformIsMac } from "~/lib/mod-shortcut";
+import { toggleRightPanelTab } from "~/state/right-panel-store";
 
 export function useDiffToggleShortcut(sessionId: string) {
   useEffect(() => {
@@ -9,7 +10,7 @@ export function useDiffToggleShortcut(sessionId: string) {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!isDiffToggleShortcut(event, mac)) return;
       event.preventDefault();
-      toggleDiffPanel(sessionId);
+      toggleRightPanelTab(sessionId, "diff");
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);

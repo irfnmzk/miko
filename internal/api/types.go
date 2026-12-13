@@ -108,6 +108,40 @@ type SessionDiff struct {
 	Truncated    bool      `json:"truncated"`
 }
 
+type FileEntry struct {
+	Name        string `json:"name"`
+	Path        string `json:"path"`
+	IsDirectory bool   `json:"isDirectory"`
+	Size        int64  `json:"size"`
+}
+
+type FileListing struct {
+	Path    string      `json:"path"`
+	Entries []FileEntry `json:"entries"`
+}
+
+type FileContent struct {
+	Path     string `json:"path"`
+	Content  string `json:"content"`
+	Revision string `json:"revision"`
+	Size     int64  `json:"size"`
+	Editable bool   `json:"editable"`
+}
+
+type SaveFileRequest struct {
+	Content      string `json:"content"`
+	BaseRevision string `json:"baseRevision"`
+}
+
+type SaveFileConflict struct {
+	Error   string      `json:"error"`
+	Current FileContent `json:"current"`
+}
+
+type FileIndex struct {
+	Paths []string `json:"paths"`
+}
+
 type SendMessageRequest struct {
 	Text string `json:"text"`
 }

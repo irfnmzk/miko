@@ -42,6 +42,10 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/sessions/{id}/messages", server.sendMessage)
 	routes.HandleFunc("POST /api/sessions/{id}/cancel", server.cancelTurn)
 	routes.HandleFunc("GET /api/sessions/{id}/diff", server.sessionDiff)
+	routes.HandleFunc("GET /api/sessions/{id}/files", server.listFiles)
+	routes.HandleFunc("GET /api/sessions/{id}/file", server.readFile)
+	routes.HandleFunc("PUT /api/sessions/{id}/file", server.saveFile)
+	routes.HandleFunc("GET /api/sessions/{id}/file-index", server.fileIndex)
 	routes.HandleFunc("GET /ws", hub.ServeWebSocket)
 	routes.HandleFunc("GET /", server.serveInterface)
 	return routes
@@ -128,7 +132,11 @@ func fileExists(files fs.FS, path string) bool {
 }
 
 func readJSON(writer http.ResponseWriter, request *http.Request, destination any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 1<<20)).Decode(destination); err != nil {
+	return readJSONLimit(writer, request, destination, 1<<20)
+}
+
+func readJSONLimit(writer http.ResponseWriter, request *http.Request, destination any, limit int64) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, limit)).Decode(destination); err != nil {
 		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: "invalid request body"})
 		return false
 	}
@@ -142,6 +150,7 @@ func writeJSON(writer http.ResponseWriter, status int, body any) {
 }
 
 func writeError(writer http.ResponseWriter, err error) {
+	var conflict *session.FileConflictError
 	if message, isProblem := problem.Message(err); isProblem {
 		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: message})
 		return
@@ -149,6 +158,8 @@ func writeError(writer http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeJSON(writer, http.StatusNotFound, api.ErrorResponse{Error: "not found"})
+	case errors.As(err, &conflict):
+		writeJSON(writer, http.StatusConflict, api.SaveFileConflict{Error: err.Error(), Current: conflict.Current})
 	case errors.Is(err, session.ErrTurnRunning):
 		writeJSON(writer, http.StatusConflict, api.ErrorResponse{Error: err.Error()})
 	case errors.Is(err, session.ErrEmptyText):

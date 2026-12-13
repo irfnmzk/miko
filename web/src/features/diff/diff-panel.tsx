@@ -10,6 +10,7 @@ import { DiffRawPatch } from "~/features/diff/diff-raw-patch";
 import { diffScopeLoadingLabel } from "~/features/diff/diff-scope";
 import { useDiffPanel } from "~/features/diff/use-diff-panel";
 import { selectDiffScope, useDiffPanelStore } from "~/state/diff-panel-store";
+import { openFileInPanel } from "~/state/right-panel-store";
 
 export function DiffPanel({ session, items }: { session: Session; items: readonly Item[] }) {
   const panel = useDiffPanel(session, items);
@@ -73,6 +74,7 @@ export function DiffPanel({ session, items }: { session: Session; items: readonl
             loadingLabel={loadingLabel}
             fileReveal={panel.fileReveal}
             onToggleFile={panel.collapse.toggle}
+            onOpenFile={(filePath) => openFileInPanel(session.id, filePath)}
             onFileCollapsedChange={panel.collapse.setCollapsed}
           />
         ) : null}

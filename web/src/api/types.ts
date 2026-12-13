@@ -92,6 +92,34 @@ export interface SessionDiff {
   patch: string;
   truncated: boolean;
 }
+export interface FileEntry {
+  name: string;
+  path: string;
+  isDirectory: boolean;
+  size: number /* int64 */;
+}
+export interface FileListing {
+  path: string;
+  entries: FileEntry[];
+}
+export interface FileContent {
+  path: string;
+  content: string;
+  revision: string;
+  size: number /* int64 */;
+  editable: boolean;
+}
+export interface SaveFileRequest {
+  content: string;
+  baseRevision: string;
+}
+export interface SaveFileConflict {
+  error: string;
+  current: FileContent;
+}
+export interface FileIndex {
+  paths: string[];
+}
 export interface SendMessageRequest {
   text: string;
 }
