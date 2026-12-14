@@ -9,7 +9,10 @@ import (
 	"strings"
 )
 
-const specLabel = "miko.spec"
+const (
+	specLabel   = "miko.spec"
+	gatewayPort = "6080"
+)
 
 type containerState struct {
 	exists  bool
@@ -60,7 +63,7 @@ func (computer *Computer) create(ctx context.Context) error {
 		return err
 	}
 	arguments := append([]string{"run", "--detach", "--name", computer.options.Name, "--label", specLabel + "=" + computer.spec()}, computer.settings()...)
-	arguments = append(arguments, computer.options.Image, "sleep", "infinity")
+	arguments = append(arguments, computer.options.Image)
 	if _, err := computer.docker(ctx, nil, arguments...); err != nil {
 		return fmt.Errorf("create computer: %w", err)
 	}
@@ -76,6 +79,7 @@ func (computer *Computer) settings() []string {
 		"--memory", computer.options.Memory,
 		"--shm-size", computer.options.SharedMemory,
 		"--pids-limit", strconv.Itoa(computer.options.Processes),
+		"--publish", "127.0.0.1::" + gatewayPort,
 	}
 }
 

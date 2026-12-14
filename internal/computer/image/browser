@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+if [[ -z "${MIKO_BOT_ID:-}" ]]; then
+  echo "browser: MIKO_BOT_ID is not set; run this from a bot's own shell" >&2
+  exit 2
+fi
+export AGENT_BROWSER_NO_VERSION_CHECK=1
+read -r _ debug_port < <(miko-desktop ensure "$MIKO_BOT_ID")
+for _ in $(seq 1 50); do
+  curl -fs "http://127.0.0.1:$debug_port/json/version" >/dev/null && break
+  sleep 0.2
+done
+exec agent-browser --cdp "$debug_port" --session "$MIKO_BOT_ID" "$@"

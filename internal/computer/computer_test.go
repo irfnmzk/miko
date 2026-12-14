@@ -58,6 +58,9 @@ func runFakeDocker(state string, arguments []string) int {
 	case arguments[0] == "start":
 		content, _ := os.ReadFile(containerFile)
 		os.WriteFile(containerFile, []byte(strings.Replace(string(content), "false", "true", 1)), 0o600)
+	case arguments[0] == "port":
+		fmt.Println("0.0.0.0:41000")
+		fmt.Println("127.0.0.1:41001")
 	case arguments[0] == "exec":
 		return fakeExec(state, arguments)
 	}
@@ -79,6 +82,8 @@ func fakeExec(state string, arguments []string) int {
 		os.MkdirAll(filepath.Dir(target), 0o700)
 		content, _ := io.ReadAll(os.Stdin)
 		os.WriteFile(target, content, 0o600)
+	case slices.Contains(arguments, "miko-desktop"):
+		fmt.Println("2 9223")
 	case slices.Contains(arguments, "miko-run"):
 		line := arguments[slices.Index(arguments, "miko-run")+1]
 		if line == "wait forever" {
@@ -153,13 +158,13 @@ func TestTheComputerIsBuiltAndCreatedWithItsLimitsAndNetwork(t *testing.T) {
 	}
 
 	built, _ := os.ReadFile(filepath.Join(fake.state, "built"))
-	if !fake.calledWith("build --tag miko-computer:test -") || !strings.HasPrefix(string(built), "FROM debian") {
+	if !fake.calledWith("build --tag miko-computer:test -") || !strings.Contains(string(built), "FROM debian") || !strings.Contains(string(built), "miko-desktop") {
 		t.Fatalf("expected the image built from the embedded Dockerfile, got %v and %q", fake.calls(), built)
 	}
 	if !fake.calledWith("network create miko-computer-test-network") {
 		t.Fatalf("expected the computer's own network, got %v", fake.calls())
 	}
-	expected := "--hostname miko-computer --init --network miko-computer-test-network --volume miko-computer-test-home:/home/miko --memory 4g --shm-size 1g --pids-limit 2048 miko-computer:test sleep infinity"
+	expected := "--hostname miko-computer --init --network miko-computer-test-network --volume miko-computer-test-home:/home/miko --memory 4g --shm-size 1g --pids-limit 2048 --publish 127.0.0.1::6080 miko-computer:test"
 	if !fake.calledWith("run --detach --name miko-computer-test --label miko.spec=" + fake.computer.spec() + " " + expected) {
 		t.Fatalf("expected %q in %v", expected, fake.calls())
 	}
@@ -205,7 +210,43 @@ func TestChangingALimitReplacesTheComputerButKeepsItsVolume(t *testing.T) {
 	}
 }
 
-func TestTheBuiltInImageIsNamedAfterItsDockerfile(t *testing.T) {
+func TestABotsScreenIsReachedThroughTheLoopbackGateway(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.running()
+
+	url, err := fake.computer.ScreenURL(context.Background(), "bot1", "token1")
+
+	if err != nil || url != "ws://127.0.0.1:41001/websockify?token=token1" {
+		t.Fatalf("expected the loopback gateway with the bot's token, got %q (%v)", url, err)
+	}
+	if !fake.calledWith("exec miko-computer-test miko-desktop ensure bot1 token1") {
+		t.Fatalf("expected the bot's desktop to be started, got %v", fake.calls())
+	}
+}
+
+func TestADesktopReportsItsDisplayAndBrowserPort(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.running()
+
+	desktop, err := fake.computer.Desktop(context.Background(), "bot1", "token1")
+
+	if err != nil || desktop != (Desktop{Display: 2, DebugPort: 9223}) {
+		t.Fatalf("unexpected desktop %+v (%v)", desktop, err)
+	}
+}
+
+func TestOddBotIDsNeverReachTheComputer(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.running()
+
+	_, err := fake.computer.Desktop(context.Background(), "../etc", "token1")
+
+	if err == nil || fake.calledWith("exec") {
+		t.Fatalf("expected the id refused before any exec, got %v and %v", err, fake.calls())
+	}
+}
+
+func TestTheBuiltInImageIsNamedAfterItsFiles(t *testing.T) {
 	image := BuiltInImage()
 
 	if !strings.HasPrefix(image, "miko-computer:") || len(image) != len("miko-computer:")+12 || New(Options{}).options.Image != image {
@@ -257,8 +298,28 @@ func TestACommandRunsInItsFolderWithItsEnvironment(t *testing.T) {
 		t.Fatalf("expected output and exit code 3, got %q and %d", process.Output(), process.ExitCode())
 	}
 	call := fake.calls()[len(fake.calls())-1]
-	if !strings.HasPrefix(call, "exec --env KIRO_SESSION_ID=s1 miko-computer-test setsid --wait bash -c") || !strings.Contains(call, "miko-run make test /home/miko/bots/abc/home ") {
+	if !strings.HasPrefix(call, "exec --env KIRO_SESSION_ID=s1 --env MIKO_BOT_ID=abc miko-computer-test setsid --wait bash -c") || !strings.Contains(call, "miko-run make test /home/miko/bots/abc/home ") {
 		t.Fatalf("unexpected exec call %q", call)
+	}
+}
+
+func TestOnlyCommandsInABotsFolderAreToldWhichBotTheyBelongTo(t *testing.T) {
+	cases := map[string]string{
+		"/home/miko/bots/abc/home":         "abc",
+		"/home/miko/bots/abc/home/repos/x": "abc",
+		"/home/miko/bots/../bots/def/home": "def",
+		"/home/miko":                       "",
+		"/tmp":                             "",
+		"/home/miko/bots/bad id/home":      "",
+	}
+	for boxPath, expected := range cases {
+		botID, found := botOfBoxPath(boxPath)
+		if botID != expected && found {
+			t.Errorf("%s: expected %q, got %q", boxPath, expected, botID)
+		}
+		if found != (expected != "") {
+			t.Errorf("%s: expected found=%v", boxPath, expected != "")
+		}
 	}
 }
 

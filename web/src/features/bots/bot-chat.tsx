@@ -5,9 +5,12 @@ import { SidebarInset } from "~/components/ui/sidebar-inset";
 import { BotChatHeader } from "~/features/bots/bot-chat-header";
 import { BotDetailsPanel } from "~/features/bots/bot-details-panel";
 import { useBotChat } from "~/features/bots/use-bot-chat";
+import { BotComputerOverlay } from "~/features/computer/bot-computer-overlay";
+import { useCloseComputerOnLeave } from "~/features/computer/use-close-computer-on-leave";
 import { ChatCanvas } from "~/features/chat/chat-canvas";
 import { useElementHeight } from "~/features/chat/use-element-height";
 import { useBotActivityStore } from "~/state/bot-activity-store";
+import { useBotComputerStore } from "~/state/bot-computer-store";
 import { useBotDetailsStore } from "~/state/bot-details-store";
 
 const chatColumnStyle: CSSProperties = {
@@ -19,6 +22,9 @@ export function BotChat({ bot }: { bot: Bot }) {
   const composerOverlay = useElementHeight();
   const detailsOpen = useBotDetailsStore((state) => state.open);
   const showActivity = useBotActivityStore((state) => state.show);
+  const computerOpen = useBotComputerStore((state) => state.openBotId === bot.id);
+
+  useCloseComputerOnLeave(bot.id);
 
   return (
     <SidebarInset className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
@@ -40,6 +46,7 @@ export function BotChat({ bot }: { bot: Bot }) {
           />
         </div>
         {detailsOpen ? <BotDetailsPanel bot={bot} /> : null}
+        {computerOpen ? <BotComputerOverlay bot={bot} /> : null}
       </div>
     </SidebarInset>
   );

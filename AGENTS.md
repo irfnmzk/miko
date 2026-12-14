@@ -39,7 +39,7 @@ miko builds itself. Once the session loop works, all work on miko happens inside
 | Agent CLIs | Our own ACP client (JSON-RPC over stdio) in `internal/acp` |
 | Bot tools | MCP server through `github.com/modelcontextprotocol/go-sdk` |
 | Bots' computer | One container per workspace, driven only through the `docker` command (`--container podman` allowed); image built locally from `internal/computer/Dockerfile`, embedded in the binary |
-| Browser | Headed Chrome driven over CDP (`github.com/chromedp/chromedp`), one Xvnc display and Chrome per bot inside the computer |
+| Browser | Headed Chromium per bot inside the computer (own Xvnc display, openbox, own profile, CDP on container loopback), driven by `agent-browser` through the `browser` command; live view through websockify in the computer and noVNC (`@novnc/novnc`) in the web UI |
 | Terminal | `github.com/creack/pty` |
 | Web UI | The T3 Code stack: React 19, Vite (Vite+ `vp` for lint, format and tests), TypeScript, Tailwind 4, Base UI, TanStack Router, Zustand, `@pierre/diffs`, xterm.js, lucide-react |
 | Wire types | Go structs in `internal/api`, generated to TypeScript with `tygo` |
@@ -77,7 +77,7 @@ miko builds itself. Once the session loop works, all work on miko happens inside
 | `internal/harness/` | Harness interface and capability flags; `kiro/` holds everything Kiro-specific |
 | `internal/acp/` | ACP client, independent of any CLI |
 | `internal/tools/` | MCP server with the bot's tools |
-| `internal/computer/` | The bots' container: start, files, commands; later displays, Chrome, screen streaming, control lease |
+| `internal/computer/` | The bots' container: image (`image/`: Dockerfile and scripts), start, files, commands, per-bot desktops and the screen gateway |
 | `internal/terminal/` | PTY sessions |
 | `internal/selfupdate/` | Build from `main`, swap binary, health check, rollback |
 | `web/` | React app: routes in `src/routes/`, features in `src/features/<feature>/`, shared UI in `src/components/ui/`, generated types in `src/api/` |

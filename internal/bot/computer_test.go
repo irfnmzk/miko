@@ -114,3 +114,19 @@ func TestABotsPagesAreReadFromItsComputer(t *testing.T) {
 		t.Fatal("expected a path climbing out of the bot folder to stay inside it")
 	}
 }
+
+func TestABotKeepsOneScreenTokenAndUnknownBotsGetNone(t *testing.T) {
+	test := newComputerFixture(t)
+	created := createBot(t, test.fixture)
+
+	first, err := test.bots.ScreenToken(context.Background(), created.ID)
+	second, _ := test.bots.ScreenToken(context.Background(), created.ID)
+	_, unknownErr := test.bots.ScreenToken(context.Background(), "nobody")
+
+	if err != nil || first == "" || first != second {
+		t.Fatalf("expected one stable token, got %q and %q (%v)", first, second, err)
+	}
+	if unknownErr == nil {
+		t.Fatal("expected an unknown bot to get no screen")
+	}
+}

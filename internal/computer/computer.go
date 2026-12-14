@@ -38,6 +38,7 @@ type Computer struct {
 	ready    bool
 	runs     sync.Mutex
 	running  map[string]*process
+	gateway  gatewayAddress
 }
 
 func New(options Options) *Computer {
@@ -72,6 +73,7 @@ func (computer *Computer) Ensure(ctx context.Context) error {
 	if err := computer.bringUp(ctx, state); err != nil {
 		return err
 	}
+	computer.forgetGateway()
 	computer.ready = true
 	return nil
 }

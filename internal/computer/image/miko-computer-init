@@ -1,0 +1,6 @@
+#!/bin/bash
+set -u
+state=/tmp/miko-desktops
+mkdir -p "$state"
+touch "$state/tokens"
+exec websockify --token-plugin TokenFile --token-source "$state/tokens" 6080

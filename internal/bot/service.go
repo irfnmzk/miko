@@ -38,17 +38,18 @@ type Options struct {
 }
 
 type Service struct {
-	options  Options
-	mutex    sync.Mutex
-	tokens   map[string]string
-	injected map[string]int
+	options      Options
+	mutex        sync.Mutex
+	tokens       map[string]string
+	screenTokens map[string]string
+	injected     map[string]int
 }
 
 func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, tokens: map[string]string{}, injected: map[string]int{}}
+	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, injected: map[string]int{}}
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {
@@ -302,4 +303,18 @@ func newID() string {
 	bytes := make([]byte, 12)
 	rand.Read(bytes)
 	return hex.EncodeToString(bytes)
+}
+
+func (service *Service) ScreenToken(ctx context.Context, id string) (string, error) {
+	if _, err := service.options.Store.Bot(ctx, id); err != nil {
+		return "", err
+	}
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	token, found := service.screenTokens[id]
+	if !found {
+		token = newID() + newID()
+		service.screenTokens[id] = token
+	}
+	return token, nil
 }

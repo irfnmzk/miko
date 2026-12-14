@@ -254,6 +254,11 @@ function botPath(botId: string): string {
   return `/api/bots/${encodeURIComponent(botId)}`;
 }
 
+export function botScreenUrl(botId: string): string {
+  const protocol = location.protocol === "https:" ? "wss" : "ws";
+  return `${protocol}://${location.host}${botPath(botId)}/screen`;
+}
+
 export function listBots(): Promise<Bot[]> {
   return requestJson("/api/bots", isBotList);
 }

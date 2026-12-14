@@ -156,6 +156,13 @@ func run(settings configuration) error {
 		Terminals:     terminals,
 		Projects:      projects,
 		Hub:           hub,
+		Screens: func(ctx context.Context, botID string) (string, error) {
+			token, err := bots.ScreenToken(ctx, botID)
+			if err != nil {
+				return "", err
+			}
+			return botComputer.ScreenURL(ctx, botID, token)
+		},
 		UserInterface: web.Files(),
 	})}
 	stopped := make(chan error, 1)

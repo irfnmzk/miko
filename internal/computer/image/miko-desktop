@@ -1,0 +1,118 @@
+#!/bin/bash
+set -euo pipefail
+
+state=/tmp/miko-desktops
+width=1280
+height=800
+
+usage() {
+  echo "usage: miko-desktop ensure <bot id> [token] | stop <bot id>" >&2
+  exit 2
+}
+
+display_of() {
+  local bot=$1
+  if [[ -f "$state/$bot.display" ]]; then
+    cat "$state/$bot.display"
+    return
+  fi
+  local number=1
+  while compgen -G "$state/*.display" >/dev/null && grep -qx "$number" "$state"/*.display; do
+    number=$((number + 1))
+  done
+  echo "$number" > "$state/$bot.display"
+  echo "$number"
+}
+
+alive() {
+  [[ -f "$1" ]] && kill -0 "$(cat "$1")" 2>/dev/null
+}
+
+start_detached() {
+  local pid_file=$1
+  shift
+  setsid "$@" >/dev/null 2>&1 </dev/null 9>&- &
+  echo $! > "$pid_file"
+}
+
+start_screen() {
+  local bot=$1 number=$2
+  if alive "$state/$bot.xvnc"; then
+    return
+  fi
+  rm -f "/tmp/.X11-unix/X$number" "/tmp/.X$number-lock"
+  start_detached "$state/$bot.xvnc" Xvnc ":$number" -geometry "${width}x$height" -depth 24 \
+    -SecurityTypes None -localhost -rfbport "$((5900 + number))" -AlwaysShared -AcceptSetDesktopSize=0
+  for _ in $(seq 1 50); do
+    [[ -S "/tmp/.X11-unix/X$number" ]] && break
+    sleep 0.1
+  done
+  DISPLAY=":$number" start_detached "$state/$bot.openbox" openbox
+}
+
+start_chrome() {
+  local bot=$1 number=$2
+  if alive "$state/$bot.chrome"; then
+    return
+  fi
+  local profile="/home/miko/bots/$bot/chrome"
+  mkdir -p "$profile"
+  rm -f "$profile/SingletonLock" "$profile/SingletonSocket" "$profile/SingletonCookie"
+  DISPLAY=":$number" start_detached "$state/$bot.chrome" chromium \
+    --user-data-dir="$profile" \
+    --remote-debugging-address=127.0.0.1 \
+    --remote-debugging-port="$((9221 + number))" \
+    --no-sandbox --test-type \
+    --no-first-run --no-default-browser-check \
+    --disable-session-crashed-bubble --hide-crash-restore-bubble \
+    --disable-backgrounding-occluded-windows --disable-renderer-backgrounding \
+    --password-store=basic \
+    --window-position=0,0 --window-size="$width,$height" --start-maximized \
+    about:blank
+}
+
+register_token() {
+  local bot=$1 number=$2 token=$3
+  echo "$token" > "$state/$bot.token"
+  local tokens="$state/tokens.next"
+  : > "$tokens"
+  for file in "$state"/*.token; do
+    local owner
+    owner=$(basename "$file" .token)
+    echo "$(cat "$file"): localhost:$((5900 + $(cat "$state/$owner.display")))" >> "$tokens"
+  done
+  mv "$tokens" "$state/tokens"
+}
+
+ensure() {
+  local bot=$1 token=${2:-}
+  local number
+  number=$(display_of "$bot")
+  start_screen "$bot" "$number"
+  start_chrome "$bot" "$number"
+  if [[ -n "$token" ]]; then
+    register_token "$bot" "$number" "$token"
+  fi
+  touch "$state/$bot.used"
+  echo "$number $((9221 + number))"
+}
+
+stop() {
+  local bot=$1
+  for part in chrome openbox xvnc; do
+    if alive "$state/$bot.$part"; then
+      kill -- "-$(cat "$state/$bot.$part")" 2>/dev/null || kill "$(cat "$state/$bot.$part")" 2>/dev/null || true
+    fi
+    rm -f "$state/$bot.$part"
+  done
+}
+
+[[ $# -ge 2 ]] || usage
+mkdir -p "$state"
+exec 9>"$state/lock"
+flock 9
+case $1 in
+  ensure) [[ $# -le 3 ]] || usage; ensure "$2" "${3:-}" ;;
+  stop) stop "$2" ;;
+  *) usage ;;
+esac
