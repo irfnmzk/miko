@@ -27,3 +27,12 @@ func relativeTo(root string, target string) (string, bool) {
 	}
 	return relative, true
 }
+
+func botOfBoxPath(boxPath string) (string, bool) {
+	relative, inside := strings.CutPrefix(path.Clean(boxPath), BoxBotsRoot+"/")
+	if !inside {
+		return "", false
+	}
+	botID, _, _ := strings.Cut(relative, "/")
+	return botID, botIDPattern.MatchString(botID)
+}

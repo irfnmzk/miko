@@ -14,3 +14,12 @@ func TestSessionBlockTellsTheBotHowToShowAPage(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionBlockTellsTheBotHowToUseItsBrowserAndLogins(t *testing.T) {
+	block := sessionBlock(promptInput{Name: "Miko", Now: time.Now(), Trigger: "user"})
+	for _, rule := range []string{"browser open <url>", "browser snapshot -i", "@e1", "new snapshot after every navigation", "take control", "gh auth login --web", "Never ask for passwords"} {
+		if !strings.Contains(block, rule) {
+			t.Fatalf("expected the bot rules to mention %q", rule)
+		}
+	}
+}

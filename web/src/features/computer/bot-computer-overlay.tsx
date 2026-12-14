@@ -1,0 +1,54 @@
+import { MousePointerClickIcon, XIcon } from "lucide-react";
+
+import type { Bot } from "~/api/types";
+import { Button } from "~/components/ui/button";
+import { BotAvatar } from "~/features/bots/bot-avatar";
+import { BotScreenView } from "~/features/computer/bot-screen-view";
+import { useEscapeToClose } from "~/features/computer/use-escape-to-close";
+import {
+  closeBotComputer,
+  setBotComputerControl,
+  useBotComputerStore,
+} from "~/state/bot-computer-store";
+
+export function BotComputerOverlay({ bot }: { bot: Bot }) {
+  const control = useBotComputerStore((state) => state.control);
+  useEscapeToClose(closeBotComputer, !control);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${bot.name}'s computer`}
+      className="fixed inset-0 z-60 flex flex-col bg-background"
+    >
+      <header className="flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 border-b border-border px-3">
+        <BotAvatar bot={bot} className="size-6" />
+        <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+          {bot.name}
+          <span className="text-muted-foreground"> · Computer</span>
+        </h2>
+        <Button
+          size="compact"
+          variant={control ? "default" : "outline"}
+          aria-pressed={control}
+          onClick={() => setBotComputerControl(!control)}
+        >
+          <MousePointerClickIcon />
+          {control ? "Give back control" : "Take control"}
+        </Button>
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          aria-label="Close computer"
+          onClick={closeBotComputer}
+        >
+          <XIcon />
+        </Button>
+      </header>
+      <div className="relative min-h-0 flex-1 bg-muted">
+        <BotScreenView botId={bot.id} control={control} />
+      </div>
+    </div>
+  );
+}

@@ -4,6 +4,12 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-13 | The bot drives its browser with `agent-browser` inside the computer, attached to its own Chrome over CDP through a `browser` wrapper; miko has no browser tools and no `chromedp` | kiro's shell already runs in the computer; agent-browser's text snapshot with element refs is what Rakazo uses; nothing to build or maintain in Go |
+| 2026-12-13 | The bot's screen lives in the Details panel as a small live preview that opens a full-window view with Take control, not a separate panel toggled from the chat header | Same as Grok Bot and Rakazo; a second header toggle and side panel felt odd |
+| 2026-12-13 | Per-bot desktop in the computer: Xvnc display, openbox and Chromium with the bot's own profile, started by `miko-desktop ensure` on first use. One websockify gateway per container routes a random per-bot token to that bot's VNC port; it is published on 127.0.0.1 only and miko proxies `/api/bots/{id}/screen` to it, so the token never reaches the browser | Same shape as Rakazo; one published port however many bots; Python in the image is fine, the no-Python rule is for miko itself |
+| 2026-12-13 | Chromium runs with `--no-sandbox --test-type` | Docker's default seccomp profile blocks the namespaces Chrome's sandbox needs; the container is the boundary (Rakazo does the same); `--test-type` hides the warning bar |
+| 2026-12-13 | Web dependency `@novnc/novnc` for the live view | The standard browser VNC client; Rakazo uses it too |
+| 2026-12-13 | The image is built from a tar of `internal/computer/image/` sent to `docker build -`; its tag hashes every file there | Lets the Dockerfile copy scripts without any files on disk |
 | 2026-12-13 | `harness.Machine` is an interface (ensure, read, write, start a command) though only the computer implements it | It is part of the harness boundary, like `Harness`, and every later harness routes its tools through it; tests fake the container behind it |
 | 2026-12-13 | miko is a personal tool first, never published or sold; it exists to use the developer's Kiro credits. Teammates may get access later | Crowded space and no incentive to ship; drops hosted, relay, accounts and publishing work |
 | 2026-12-13 | The target machine is a Windows PC: native kiro-cli, Docker Desktop for the computer | It is the machine miko will run on |

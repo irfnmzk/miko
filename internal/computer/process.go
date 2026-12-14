@@ -64,6 +64,9 @@ func (computer *Computer) execArguments(request harness.MachineCommand, director
 	for _, variable := range request.Environment {
 		arguments = append(arguments, "--env", variable)
 	}
+	if botID, found := botOfBoxPath(directory); found {
+		arguments = append(arguments, "--env", "MIKO_BOT_ID="+botID)
+	}
 	return append(arguments, computer.options.Name, "setsid", "--wait", "bash", "-c", runScript, "miko-run", request.Line, directory, runID)
 }
 

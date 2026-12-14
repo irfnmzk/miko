@@ -21,6 +21,7 @@ type Server struct {
 	sessions      *session.Service
 	terminals     *terminal.Manager
 	projects      *project.Service
+	screens       ScreenFinder
 	userInterface fs.FS
 }
 
@@ -32,11 +33,12 @@ type Dependencies struct {
 	Terminals     *terminal.Manager
 	Projects      *project.Service
 	Hub           *Hub
+	Screens       ScreenFinder
 	UserInterface fs.FS
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{bots: dependencies.Bots, sessions: dependencies.Sessions, terminals: dependencies.Terminals, projects: dependencies.Projects, userInterface: dependencies.UserInterface}
+	server := &Server{bots: dependencies.Bots, sessions: dependencies.Sessions, terminals: dependencies.Terminals, projects: dependencies.Projects, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/projects", server.listProjects)
@@ -57,6 +59,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/sessions/{id}/raw/{path...}", server.rawFile)
 	routes.HandleFunc("GET /api/harnesses", server.listHarnesses)
 	routes.HandleFunc("GET /api/bots", server.listBots)
+	routes.HandleFunc("GET /api/bots/{id}/screen", server.streamScreen)
 	routes.HandleFunc("POST /api/bots", server.createBot)
 	routes.HandleFunc("PATCH /api/bots/{id}", server.updateBot)
 	routes.HandleFunc("DELETE /api/bots/{id}", server.archiveBot)
