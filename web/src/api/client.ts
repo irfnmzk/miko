@@ -1,4 +1,5 @@
 import {
+  isAttachment,
   isBot,
   isBotList,
   isFileContent,
@@ -21,6 +22,7 @@ import {
 import type {
   AddProjectRequest,
   AnswerTakeoverRequest,
+  Attachment,
   Bot,
   CreateBotRequest,
   CreateSessionRequest,
@@ -32,7 +34,6 @@ import type {
   HarnessCatalog,
   HoldScreenRequest,
   Item,
-  NewAttachment,
   Project,
   SaveFileRequest,
   RunCommandRequest,
@@ -129,10 +130,57 @@ export function listItems(sessionId: string): Promise<Item[]> {
 export function sendMessage(
   sessionId: string,
   text: string,
-  attachments: NewAttachment[] = [],
+  attachmentIds: string[] = [],
 ): Promise<Item> {
-  const body: SendMessageRequest = { text, attachments };
+  const body: SendMessageRequest = { text, attachmentIds };
   return requestJson(`${sessionPath(sessionId)}/messages`, isItem, jsonBody(body));
+}
+
+export interface AttachmentUploadOptions {
+  signal: AbortSignal;
+  onProgress: (fraction: number) => void;
+}
+
+function readUploadResponse(request: XMLHttpRequest): Attachment {
+  let body: unknown = null;
+  try {
+    body = JSON.parse(request.responseText);
+  } catch {
+    body = null;
+  }
+  if (request.status < 200 || request.status >= 300) {
+    const message = isErrorResponse(body) && typeof body.error === "string" ? body.error : null;
+    throw new ApiError(request.status, message ?? `${request.status} ${request.statusText}`);
+  }
+  if (!isAttachment(body)) throw new ApiError(request.status, "Unexpected upload response");
+  return body;
+}
+
+export function uploadAttachment(
+  file: File,
+  options: AttachmentUploadOptions,
+): Promise<Attachment> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `/api/attachments?name=${encodeURIComponent(file.name)}`);
+    request.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) options.onProgress(event.loaded / event.total);
+    });
+    request.addEventListener("load", () => {
+      try {
+        resolve(readUploadResponse(request));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    request.addEventListener("error", () => reject(new Error(`Could not upload ${file.name}.`)));
+    request.addEventListener("abort", () =>
+      reject(new DOMException("Upload cancelled", "AbortError")),
+    );
+    options.signal.addEventListener("abort", () => request.abort(), { once: true });
+    request.send(file);
+  });
 }
 
 export function listHarnesses(): Promise<HarnessCatalog[]> {

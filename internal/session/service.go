@@ -92,10 +92,10 @@ func (service *Service) Items(ctx context.Context, sessionID string) ([]api.Item
 
 func (service *Service) SendMessage(ctx context.Context, sessionID string, request api.SendMessageRequest) (api.Item, error) {
 	text := strings.TrimSpace(request.Text)
-	if text == "" && len(request.Attachments) == 0 {
+	if text == "" && len(request.AttachmentIDs) == 0 {
 		return api.Item{}, ErrEmptyText
 	}
-	attachments, images, err := service.saveAttachments(request.Attachments)
+	attachments, err := service.uploadedAttachments(request.AttachmentIDs)
 	if err != nil {
 		return api.Item{}, err
 	}
@@ -121,7 +121,7 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 		service.options.Store.SetSessionTitle(ctx, sessionID, titleFrom(text))
 	}
 	service.publishSession(ctx, sessionID)
-	go service.runTurn(record, current, harness.Prompt{Text: text, Images: images}, TriggerUser, userMessage.ID)
+	go service.runTurn(record, current, turnMessage{Text: text, Attachments: attachments}, TriggerUser, userMessage.ID)
 	return toAPIItem(userMessage), nil
 }
 
@@ -135,7 +135,7 @@ func (service *Service) StartHiddenTurn(ctx context.Context, sessionID string, t
 		return err
 	}
 	service.publishSession(ctx, sessionID)
-	go service.runTurn(record, current, harness.Prompt{Text: text}, trigger, "")
+	go service.runTurn(record, current, turnMessage{Text: text}, trigger, "")
 	return nil
 }
 

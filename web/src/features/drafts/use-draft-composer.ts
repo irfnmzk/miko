@@ -2,9 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { createSession, describeError, sendMessage } from "~/api/client";
-import type { NewAttachment } from "~/api/types";
 import type { HarnessSelection } from "~/features/composer/harness-selection";
-import { readImageAttachment } from "~/features/composer/read-image-attachment";
 import { type ComposerMessage, useComposerInput } from "~/features/composer/use-composer-input";
 import { useDraftModelPicker } from "~/features/composer/use-draft-model-picker";
 import {
@@ -15,9 +13,9 @@ import {
 import { deleteDraft, type Draft, updateDraft } from "~/state/drafts-store";
 import { setSessionError, upsertItem, upsertSession } from "~/state/sessions-store";
 
-async function sendFirstMessage(sessionId: string, text: string, attachments: NewAttachment[]) {
+async function sendFirstMessage(sessionId: string, text: string, attachmentIds: string[]) {
   try {
-    upsertItem(await sendMessage(sessionId, text, attachments));
+    upsertItem(await sendMessage(sessionId, text, attachmentIds));
   } catch (error) {
     setSessionError(sessionId, describeError(error, "Could not send the message."));
   }
@@ -29,10 +27,9 @@ export function useDraftComposer(draft: Draft, workspace: DraftWorkspace) {
   const model = useDraftModelPicker(draft);
 
   async function startSession(message: ComposerMessage, selection: HarnessSelection | null) {
-    const attachments = await Promise.all(message.images.map(readImageAttachment));
     const session = await createSession(createSessionRequest(draft, workspace, selection));
     upsertSession(session);
-    await sendFirstMessage(session.id, message.text, attachments);
+    await sendFirstMessage(session.id, message.text, message.attachmentIds);
     deleteDraft(draft.id);
     await navigate({ to: "/sessions/$sessionId", params: { sessionId: session.id } });
   }

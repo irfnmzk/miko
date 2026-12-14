@@ -56,14 +56,15 @@ func (service *Service) handoff(ctx context.Context, sessionID string, skipItemI
 	var lines []string
 	for index := len(records) - 1; index >= 0 && len(lines) < handoffMessages; index-- {
 		record := records[index]
-		if record.Kind != store.ItemMessage || record.ID == skipItemID || strings.TrimSpace(record.Text) == "" {
+		text := strings.TrimSpace(strings.TrimSpace(record.Text) + "\n" + attachmentNote(record.Payload))
+		if record.Kind != store.ItemMessage || record.ID == skipItemID || text == "" {
 			continue
 		}
 		speaker := "User"
 		if record.Role == store.RoleAssistant {
 			speaker = "You"
 		}
-		lines = append(lines, speaker+": "+record.Text)
+		lines = append(lines, speaker+": "+text)
 	}
 	var builder strings.Builder
 	for index := len(lines) - 1; index >= 0; index-- {

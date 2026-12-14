@@ -3,7 +3,6 @@ import type { Item, Session } from "~/api/types";
 import { ItemMessage } from "~/api/types";
 import { findHarness } from "~/features/composer/harness-selection";
 import { buildPromptHistoryEntries } from "~/features/composer/composer-prompt-history";
-import { readImageAttachment } from "~/features/composer/read-image-attachment";
 import { type ComposerMessage, useComposerInput } from "~/features/composer/use-composer-input";
 import { useSessionModelPicker } from "~/features/composer/use-session-model-picker";
 import { clearSessionError, setSessionError, upsertItem } from "~/state/sessions-store";
@@ -31,8 +30,7 @@ export function useChatComposer(session: Session | null, sessionId: string, item
   async function submit(message: ComposerMessage): Promise<boolean> {
     clearSessionError(sessionId);
     try {
-      const attachments = await Promise.all(message.images.map(readImageAttachment));
-      upsertItem(await sendMessage(sessionId, message.text, attachments));
+      upsertItem(await sendMessage(sessionId, message.text, message.attachmentIds));
       return true;
     } catch (error) {
       setSessionError(sessionId, describeSendFailure(error));

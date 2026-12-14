@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"strings"
 	"sync"
@@ -39,10 +40,14 @@ func (machine *fakeMachine) ReadFile(_ context.Context, path string) ([]byte, er
 	return []byte(content), nil
 }
 
-func (machine *fakeMachine) WriteFile(_ context.Context, path string, content []byte) error {
+func (machine *fakeMachine) WriteFile(_ context.Context, path string, content io.Reader) error {
+	data, err := io.ReadAll(content)
+	if err != nil {
+		return err
+	}
 	machine.mutex.Lock()
 	defer machine.mutex.Unlock()
-	machine.files[path] = string(content)
+	machine.files[path] = string(data)
 	return nil
 }
 

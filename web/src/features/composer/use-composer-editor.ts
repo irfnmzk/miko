@@ -65,7 +65,7 @@ function editorOf(view: EditorView): Editor | null {
   return (view.dom as TiptapEditorHTMLElement).editor ?? null;
 }
 
-function imageFiles(data: DataTransfer | null): File[] {
+function transferredFiles(data: DataTransfer | null): File[] {
   return Array.from(data?.files ?? []);
 }
 
@@ -137,14 +137,14 @@ export function useComposerEditor(input: {
         return splitLine(viewEditor);
       },
       handlePaste: (_view, event) => {
-        const files = imageFiles(event.clipboardData);
+        const files = transferredFiles(event.clipboardData);
         if (files.length === 0) return false;
         event.preventDefault();
         callbacksRef.current.onFiles(files);
         return true;
       },
       handleDrop: (_view, event, _slice, moved) => {
-        const files = imageFiles(event.dataTransfer);
+        const files = transferredFiles(event.dataTransfer);
         if (moved || files.length === 0) return false;
         event.preventDefault();
         callbacksRef.current.onFiles(files);

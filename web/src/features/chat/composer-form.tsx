@@ -4,6 +4,7 @@ import { ComposerHost } from "~/features/chat/composer-host";
 import { ComposerShell } from "~/features/chat/composer-shell";
 import { composerMainSurfaceClassName } from "~/features/chat/composer-surface-classes";
 import { SendButton } from "~/features/chat/send-button";
+import { ComposerAttachButton } from "~/features/composer/composer-attach-button";
 import { ComposerAttachmentStrip } from "~/features/composer/composer-attachment-strip";
 import { ComposerCommandMenu } from "~/features/composer/composer-command-menu";
 import { ComposerPromptEditor } from "~/features/composer/composer-prompt-editor";
@@ -75,8 +76,12 @@ export function ComposerForm({
               data-chat-composer-surface="true"
             >
               <div className="relative px-4 pb-2 pt-3.5 sm:pt-4" data-chat-composer-body="true">
-                {input.images.length > 0 ? (
-                  <ComposerAttachmentStrip images={input.images} onRemove={input.removeImage} />
+                {input.attachments.length > 0 ? (
+                  <ComposerAttachmentStrip
+                    attachments={input.attachments}
+                    onRemove={input.removeAttachment}
+                    onRetry={input.retryAttachment}
+                  />
                 ) : null}
                 <ComposerPromptEditor
                   editor={input.editor}
@@ -89,6 +94,7 @@ export function ComposerForm({
                 className="flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2"
                 data-chat-composer-footer="true"
               >
+                <ComposerAttachButton onPickFiles={input.addFiles} />
                 <div className="relative flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2">
                   <div
                     className="relative flex min-w-0 flex-1 items-center justify-end gap-0.5"
