@@ -1,0 +1,187 @@
+package bot
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/irfnmzk/miko/internal/mcp"
+	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/store"
+)
+
+const (
+	maxCardText    = 120
+	maxCardChoices = 4
+	maxChoiceText  = 40
+	cardEndTurn    = "The user sees your card. End your turn now without another message; you get a new message when they answer. The card does not expire."
+)
+
+var addTaskSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "title": {"type": "string", "description": "What needs doing, in a few words."},
+    "notes": {"type": "string", "description": "Optional details: who asked, where you are, what is next."}
+  },
+  "required": ["title"]
+}`)
+
+var updateTaskSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "id": {"type": "string", "description": "The task id from your task list."},
+    "status": {"type": "string", "enum": ["open", "blocked", "done", "dropped"]},
+    "notes": {"type": "string", "description": "Replaces the notes: progress, or what it is blocked on."},
+    "until": {"type": "string", "description": "Only for blocked: when to check again, like 2026-12-20T10:00 in the user's local time. You are woken then."}
+  },
+  "required": ["id"]
+}`)
+
+var listTasksSchema = json.RawMessage(`{"type": "object", "properties": {}}`)
+
+var requestApprovalSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "action": {"type": "string", "description": "One line, starting with a verb, naming the exact thing and target, under 15 words. Example: Send invoice INV-12 to ana@example.com"}
+  },
+  "required": ["action"]
+}`)
+
+var askUserSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "question": {"type": "string", "description": "One short question, under 15 words. Example: Which plan for the team?"},
+    "choices": {"type": "array", "items": {"type": "string"}, "description": "Optional 2 to 4 answers to tap, each 1 to 4 words. The user can always write their own."}
+  },
+  "required": ["question"]
+}`)
+
+func taskTools() []mcp.Tool {
+	return []mcp.Tool{
+		{Name: "add_task", Description: "Add a task to your private task list: work you have taken on and not finished. Only you see the list; it is shown to you at the start of every turn.", InputSchema: addTaskSchema},
+		{Name: "update_task", Description: "Change one of your tasks: mark it done or dropped, update its notes, or set it blocked on something other than the user, optionally with a time to check again.", InputSchema: updateTaskSchema},
+		{Name: "list_tasks", Description: "List your recent tasks, including finished ones.", InputSchema: listTasksSchema},
+		{Name: "request_approval", Description: "Ask the user to allow one action before you do it. Shows Allow and Deny on a card. Use it for payments, sending anything outside (emails, posts, messages to people, pushing to a shared repository), deleting things, and anything the user asked to check first.", InputSchema: requestApprovalSchema},
+		{Name: "ask_user", Description: "Ask the user a question you cannot answer yourself, with optional choices. Shows a card; use it when you need a decision, not for small talk.", InputSchema: askUserSchema},
+	}
+}
+
+func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json.RawMessage) (string, error) {
+	var input struct {
+		ID       string   `json:"id"`
+		Title    string   `json:"title"`
+		Notes    *string  `json:"notes"`
+		Status   string   `json:"status"`
+		Until    string   `json:"until"`
+		Action   string   `json:"action"`
+		Question string   `json:"question"`
+		Choices  []string `json:"choices"`
+	}
+	if err := json.Unmarshal(arguments, &input); err != nil {
+		return "", errors.New("arguments must be an object")
+	}
+	switch name {
+	case "add_task":
+		task, err := box.service.AddTask(ctx, box.botID, input.Title, valueOf(input.Notes))
+		return "Added task " + task.ID + ".", err
+	case "update_task":
+		task, err := box.service.UpdateTask(ctx, box.botID, taskChange{ID: input.ID, Status: input.Status, Notes: input.Notes, Until: input.Until})
+		return fmt.Sprintf("Task %s is %s.", task.ID, task.Status), err
+	case "list_tasks":
+		return box.listTasks(ctx)
+	case "request_approval":
+		return cardEndTurn, box.service.postCard(ctx, box.botID, store.ItemApproval, input.Action, nil)
+	}
+	return cardEndTurn, box.service.postCard(ctx, box.botID, store.ItemQuestion, input.Question, input.Choices)
+}
+
+func valueOf(text *string) string {
+	if text == nil {
+		return ""
+	}
+	return *text
+}
+
+func (box toolbox) listTasks(ctx context.Context) (string, error) {
+	tasks, err := box.service.options.Store.BotTasks(ctx, box.botID, listedTaskLimit)
+	if err != nil {
+		return "", err
+	}
+	if len(tasks) == 0 {
+		return "You have no tasks.", nil
+	}
+	var builder strings.Builder
+	for _, task := range tasks {
+		builder.WriteString(taskLine(task))
+	}
+	return builder.String(), nil
+}
+
+func (service *Service) postCard(ctx context.Context, botID string, kind store.ItemKind, text string, choices []string) error {
+	text = strings.TrimSpace(text)
+	if err := checkCard(text, choices); err != nil {
+		return err
+	}
+	bot, err := service.options.Store.Bot(ctx, botID)
+	if err != nil {
+		return err
+	}
+	chatSessionID := service.cardChat(ctx, bot)
+	request := session.CardRequest{ChatSessionID: chatSessionID, BotSessionID: bot.SessionID, BotID: botID, Text: text, Choices: cleanChoices(choices)}
+	if kind == store.ItemApproval {
+		_, err = service.options.Sessions.RequestApproval(ctx, request)
+	} else {
+		_, err = service.options.Sessions.AskUser(ctx, request)
+	}
+	if err != nil {
+		return err
+	}
+	service.publish(ctx, bot)
+	service.publishGroupOfChat(ctx, chatSessionID)
+	return nil
+}
+
+func (service *Service) cardChat(ctx context.Context, bot store.Bot) string {
+	origin := service.options.Sessions.RunningOrigin(bot.SessionID)
+	if !origin.IsGroup() {
+		return bot.SessionID
+	}
+	record, err := service.options.Store.Group(ctx, origin.GroupID)
+	if err != nil {
+		return bot.SessionID
+	}
+	return record.SessionID
+}
+
+func (service *Service) publishGroupOfChat(ctx context.Context, chatSessionID string) {
+	if service.options.Groups != nil {
+		service.options.Groups.PublishOfSession(ctx, chatSessionID)
+	}
+}
+
+func checkCard(text string, choices []string) error {
+	if text == "" || len([]rune(text)) > maxCardText {
+		return errors.New("keep the card to one line under 120 characters; the user reads it at a glance")
+	}
+	if len(choices) > maxCardChoices {
+		return errors.New("give at most 4 choices")
+	}
+	for _, choice := range choices {
+		if len([]rune(strings.TrimSpace(choice))) > maxChoiceText {
+			return errors.New("keep each choice to a few words, under 40 characters")
+		}
+	}
+	return nil
+}
+
+func cleanChoices(choices []string) []string {
+	cleaned := []string{}
+	for _, choice := range choices {
+		if trimmed := strings.TrimSpace(choice); trimmed != "" {
+			cleaned = append(cleaned, trimmed)
+		}
+	}
+	return cleaned
+}

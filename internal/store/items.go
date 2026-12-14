@@ -18,6 +18,10 @@ const (
 	ItemNotice   ItemKind = "notice"
 	ItemError    ItemKind = "error"
 	ItemTakeover ItemKind = "takeover"
+	ItemOrigin   ItemKind = "origin"
+	ItemHandoff  ItemKind = "handoff"
+	ItemApproval ItemKind = "approval"
+	ItemQuestion ItemKind = "question"
 )
 
 type Role string
@@ -52,8 +56,8 @@ func (store *Store) AddItem(ctx context.Context, item Item) error {
 
 func (store *Store) UpdateItem(ctx context.Context, item Item) error {
 	result, err := store.database.ExecContext(ctx,
-		`UPDATE items SET text = ?, payload = ?, updated_at = ? WHERE id = ?`,
-		item.Text, item.Payload, formatTime(item.UpdatedAt), item.ID,
+		`UPDATE items SET kind = ?, role = ?, text = ?, payload = ?, updated_at = ? WHERE id = ?`,
+		string(item.Kind), string(item.Role), item.Text, item.Payload, formatTime(item.UpdatedAt), item.ID,
 	)
 	if err != nil {
 		return fmt.Errorf("update item %s: %w", item.ID, err)

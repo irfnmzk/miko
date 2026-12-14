@@ -6,6 +6,9 @@ import { CreateBotDialog } from "~/features/bots/create-bot-dialog";
 import { DeleteBotDialog } from "~/features/bots/delete-bot-dialog";
 import { BotSettingsDialog } from "~/features/bots/bot-settings-dialog";
 import { RenameBotDialog } from "~/features/bots/rename-bot-dialog";
+import { CreateGroupDialog } from "~/features/groups/create-group-dialog";
+import { DeleteGroupDialog } from "~/features/groups/delete-group-dialog";
+import { RenameGroupDialog } from "~/features/groups/rename-group-dialog";
 import { useNewBotShortcut } from "~/features/bots/use-new-bot-shortcut";
 import { PageDialog } from "~/features/pages/page-dialog";
 import { AddProjectDialog } from "~/features/projects/add-project-dialog";
@@ -24,6 +27,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <SidebarControl />
       <AddProjectDialog />
       <CreateBotDialog />
+      <CreateGroupDialog />
+      <RenameGroupDialog />
+      <DeleteGroupDialog />
       <RenameBotDialog />
       <DeleteBotDialog />
       <BotSettingsDialog />

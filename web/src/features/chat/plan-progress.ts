@@ -24,3 +24,10 @@ export function planSteps(plan: PlanEntry[]): PlanStep[] {
     status: entry.status,
   }));
 }
+
+export function currentStepLabel(plan: PlanEntry[]): string {
+  const progress = planProgress(plan);
+  if (progress.total === 0) return "";
+  const step = Math.min(progress.done + 1, progress.total);
+  return `Step ${step} of ${progress.total}`;
+}

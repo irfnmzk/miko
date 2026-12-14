@@ -15,7 +15,8 @@ import type { ComposerModelPicker } from "~/features/composer/use-provider-model
 interface ComposerFormProps {
   input: ComposerInput;
   sessionId: string | null;
-  picker: ComposerModelPicker;
+  picker?: ComposerModelPicker;
+  placeholder?: string;
   contextStrip?: ReactNode;
   primaryAction?: ReactNode;
 }
@@ -30,6 +31,7 @@ export function ComposerForm({
   input,
   sessionId,
   picker,
+  placeholder = composerPlaceholder,
   contextStrip,
   primaryAction,
 }: ComposerFormProps) {
@@ -87,7 +89,7 @@ export function ComposerForm({
                   editor={input.editor}
                   sessionId={sessionId}
                   isEmpty={input.isEmpty}
-                  placeholder={composerPlaceholder}
+                  placeholder={placeholder}
                 />
               </div>
               <div
@@ -100,7 +102,7 @@ export function ComposerForm({
                     className="relative flex min-w-0 flex-1 items-center justify-end gap-0.5"
                     data-chat-composer-footer-controls="true"
                   >
-                    <ProviderModelPicker picker={picker} />
+                    {picker ? <ProviderModelPicker picker={picker} /> : null}
                   </div>
                   {primaryAction ?? (
                     <SendButton disabled={!input.canSend} sending={input.sending} />

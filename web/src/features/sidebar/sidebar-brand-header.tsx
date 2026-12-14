@@ -1,6 +1,18 @@
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
-export function SidebarBrandHeader() {
+import { useSidebar } from "~/components/ui/sidebar-context";
+
+export function SidebarBrandHeader({ title, action }: { title: string; action?: ReactNode }) {
+  const { isMobile } = useSidebar();
+  if (isMobile) {
+    return (
+      <div className="flex shrink-0 items-center justify-between gap-2 pt-3 pr-2 pb-2 pl-4">
+        <h1 className="text-2xl font-semibold tracking-tight text-sidebar-foreground">{title}</h1>
+        {action}
+      </div>
+    );
+  }
   return (
     <div className="relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-3">
       <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">

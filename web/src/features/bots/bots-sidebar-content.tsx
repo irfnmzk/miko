@@ -6,6 +6,7 @@ import { SidebarContent } from "~/components/ui/sidebar-content";
 import { SidebarGroup } from "~/components/ui/sidebar-group";
 import { BotList } from "~/features/bots/bot-list";
 import { BotsSidebarMenuItems } from "~/features/bots/bots-sidebar-menu-items";
+import { GroupList } from "~/features/groups/group-list";
 import { useSidebarBots } from "~/features/bots/use-sidebar-bots";
 import { SidebarHeaderIconButton } from "~/features/sidebar/sidebar-header-icon-button";
 import { SidebarSearchHeader } from "~/features/sidebar/sidebar-search-header";
@@ -30,7 +31,11 @@ export function BotsSidebarContent({ hidden }: { hidden: boolean }) {
             onQueryChange={sidebarBots.setQuery}
             searchLabel={hidden ? "Search hidden bots" : "Search bots"}
           >
-            <SidebarHeaderIconButton label="New bot" onClick={openCreateBotDialog}>
+            <SidebarHeaderIconButton
+              label="New bot"
+              onClick={openCreateBotDialog}
+              className="max-md:hidden"
+            >
               <PlusIcon />
             </SidebarHeaderIconButton>
           </SidebarSearchHeader>
@@ -50,6 +55,7 @@ export function BotsSidebarContent({ hidden }: { hidden: boolean }) {
             isUnread={sidebarBots.isUnread}
             emptyLabel={hidden ? "No hidden bots" : emptyLabel(searching, sidebarBots.botsLoaded)}
           />
+          {hidden ? null : <GroupList query={sidebarBots.query} />}
         </ContextMenu.Trigger>
         <ContextMenuPopup>
           <BotsSidebarMenuItems hidden={hidden} hiddenCount={sidebarBots.hiddenCount} />

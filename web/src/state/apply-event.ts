@@ -2,6 +2,8 @@ import type { Event } from "~/api/types";
 import {
   EventBotChanged,
   EventBotRemoved,
+  EventGroupChanged,
+  EventGroupRemoved,
   EventItemAdded,
   EventItemDelta,
   EventItemUpdated,
@@ -13,6 +15,7 @@ import {
   EventTerminalRemoved,
 } from "~/api/types";
 import { removeBotFromStore, upsertBot } from "~/state/bots-store";
+import { removeGroupFromStore, upsertGroup } from "~/state/groups-store";
 import { removeProjectFromStore, upsertProject } from "~/state/projects-store";
 import { replaceRoutines } from "~/state/routines-store";
 import {
@@ -69,6 +72,16 @@ function applyBotEvent(event: Event) {
   }
 }
 
+function applyGroupEvent(event: Event) {
+  if (event.type === EventGroupChanged && event.group) {
+    upsertGroup(event.group);
+    return;
+  }
+  if (event.type === EventGroupRemoved && event.groupId) {
+    removeGroupFromStore(event.groupId);
+  }
+}
+
 function applyRoutinesEvent(event: Event) {
   if (event.type === EventRoutinesChanged && event.botId) {
     replaceRoutines(event.botId, event.routines ?? []);
@@ -84,5 +97,6 @@ export function applyEvent(event: Event) {
   applyProjectEvent(event);
   applyTerminalEvent(event);
   applyBotEvent(event);
+  applyGroupEvent(event);
   applyRoutinesEvent(event);
 }

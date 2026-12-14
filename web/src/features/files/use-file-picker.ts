@@ -9,7 +9,7 @@ import { openFileInPanel } from "~/state/right-panel-store";
 function emptyStateMessage(query: string, error: string | null, pending: boolean): string {
   if (error) return error;
   const searching = query.trim().length > 0;
-  if (pending) return searching ? "Searching session files…" : "Indexing session files…";
+  if (pending) return searching ? "Searching files…" : "Indexing files…";
   return searching ? "No matching files." : "No files found.";
 }
 

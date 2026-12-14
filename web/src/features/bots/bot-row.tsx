@@ -10,6 +10,7 @@ import { BotRowIndicator } from "~/features/bots/bot-row-indicator";
 import { BotRowMenu } from "~/features/bots/bot-row-menu";
 import { replyPreview } from "~/features/bots/reply-preview";
 import { sidebarRowSurfaceClassName } from "~/features/sidebar/sidebar-row-classes";
+import { chatTime } from "~/lib/chat-time";
 import { cn } from "~/lib/utils";
 
 function nameClassName(isActive: boolean, unread: boolean): string {
@@ -33,6 +34,7 @@ export function BotRow({
   unread: boolean;
 }) {
   const preview = replyPreview(bot.lastReply);
+  const time = chatTime(bot.lastReplyAt);
   return (
     <ContextMenu.Root>
       <ContextMenu.Trigger render={<li className="group/bot-row relative list-none" />}>
@@ -46,27 +48,40 @@ export function BotRow({
             className={cn(
               "flex min-w-0 items-center gap-2.5 px-(--sidebar-row-content-inset)",
               preview === "" ? "h-9" : "h-13",
+              "max-md:h-18 max-md:gap-3",
             )}
           >
-            <BotAvatar bot={bot} className={preview === "" ? "size-6" : "size-8"} />
+            <BotAvatar
+              bot={bot}
+              className={cn(preview === "" ? "size-6" : "size-8", "max-md:size-12")}
+            />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span
-                  className={cn("truncate text-sm", nameClassName(isActive, unread))}
+                  className={cn(
+                    "truncate text-sm max-md:text-base",
+                    nameClassName(isActive, unread),
+                  )}
                   dir="auto"
                 >
                   {bot.name}
                 </span>
                 {bot.pinned ? <BotPinIndicator bot={bot} /> : null}
+                <span className="ms-auto shrink-0 text-xs text-sidebar-muted-foreground md:hidden">
+                  {time}
+                </span>
               </span>
               {preview === "" ? null : (
-                <span className={cn("truncate text-xs", previewClassName(unread))} dir="auto">
+                <span
+                  className={cn("truncate text-xs max-md:text-sm", previewClassName(unread))}
+                  dir="auto"
+                >
                   {preview}
                 </span>
               )}
             </span>
-            <span className="flex shrink-0 items-center transition-opacity group-hover/bot-row:opacity-0 pointer-coarse:opacity-0">
-              <BotRowIndicator running={bot.running} unread={unread} />
+            <span className="flex shrink-0 items-center transition-opacity md:group-hover/bot-row:opacity-0 md:pointer-coarse:opacity-0">
+              <BotRowIndicator running={bot.running} unread={unread} needsYou={bot.needsYou} />
             </span>
           </div>
         </Link>

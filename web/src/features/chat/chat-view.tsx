@@ -27,7 +27,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
   const chat = useSessionChat(sessionId);
   const composerOverlay = useElementHeight();
   const project = useProject(chat.session?.projectId ?? "");
-  const title = chat.session ? sessionDisplayTitle(chat.session) : "New session";
+  const title = chat.session ? sessionDisplayTitle(chat.session) : "New build";
   const panelOpen = useRightPanelStore((state) => state.openBySession[sessionId] ?? false);
   useDiffToggleShortcut(sessionId);
   useFilePickerShortcut();

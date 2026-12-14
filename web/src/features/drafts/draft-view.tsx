@@ -21,7 +21,7 @@ export function DraftView({ draftId }: { draftId: string }) {
               collapsedSidebarTitlebarInsetClassName,
             )}
           >
-            <ChatHeader project={workspace.project} title="New session" />
+            <ChatHeader project={workspace.project} title="New build" />
           </header>
           <div className="relative flex min-h-0 min-w-0 flex-1" data-chat-canvas>
             <div

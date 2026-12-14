@@ -44,6 +44,17 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Handoff:     turn.Handoff,
 		Routines:    service.routinesText(ctx, botID),
 		Notes:       turn.Notes,
+		Groups:      service.groupsLine(ctx, botID),
+		Tasks:       service.tasksText(ctx, botID),
+	}
+	if turn.Fresh {
+		input.GroupRecap = service.groupRecap(ctx, botID)
+	}
+	if turn.Fresh && turn.Session.ID == record.SessionID {
+		service.forgetGroupContext(ctx, botID)
+	}
+	if turn.Origin.IsGroup() {
+		prompt.Text = service.groupContext(ctx, botID) + prompt.Text
 	}
 	if turn.Session.ID == record.SessionID {
 		input.Updates = service.routineUpdates(ctx, botID)
@@ -67,4 +78,31 @@ func (service *Service) AfterTurn(ctx context.Context, record store.Session) {
 	if record.BotID != "" {
 		service.PublishBotOfSession(ctx, record.ID)
 	}
+}
+
+func (service *Service) groupsLine(ctx context.Context, botID string) string {
+	if service.options.Groups == nil {
+		return ""
+	}
+	return service.options.Groups.GroupsLine(ctx, botID)
+}
+
+func (service *Service) forgetGroupContext(ctx context.Context, botID string) {
+	if service.options.Groups != nil {
+		service.options.Groups.ForgetDelivered(ctx, botID)
+	}
+}
+
+func (service *Service) groupContext(ctx context.Context, botID string) string {
+	if service.options.Groups == nil {
+		return ""
+	}
+	return service.options.Groups.Context(ctx, botID)
+}
+
+func (service *Service) groupRecap(ctx context.Context, botID string) string {
+	if service.options.Groups == nil {
+		return ""
+	}
+	return service.options.Groups.Recap(ctx, botID)
 }

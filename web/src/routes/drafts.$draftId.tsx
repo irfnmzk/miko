@@ -1,12 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
-
-import { DraftView } from "~/features/drafts/draft-view";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/drafts/$draftId")({
-  component: DraftRoute,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/build/new/$draftId",
+      params: { draftId: params.draftId },
+      replace: true,
+    });
+  },
 });
-
-function DraftRoute() {
-  const { draftId } = Route.useParams();
-  return <DraftView key={draftId} draftId={draftId} />;
-}

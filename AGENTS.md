@@ -7,7 +7,7 @@ miko runs AI teammates on your own machines. One Go binary, `miko`, is the **wor
 Three things live in a workspace:
 
 - **Project**: a folder the user added. Git is optional; worktrees, diffs and pull requests need it.
-- **Session**: a chat with a coding agent, started and driven only by the user. It runs in one of four places:
+- **Session**: a chat with a coding agent, started and driven only by the user. The UI calls this mode **Build** (pages under `/build/`); the code keeps the name session, because bot chats, group chats and routine runs use the same session engine. It runs in one of four places:
   - **scratch**: no project; a fresh folder at `~/.miko/scratch/<id>/`
   - **folder**: directly in the project folder
   - **worktree**: its own branch and worktree at `~/.miko/worktrees/<repo>/<branch>/`

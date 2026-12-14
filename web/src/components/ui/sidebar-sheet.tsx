@@ -19,12 +19,12 @@ export function SidebarSheet({
           data-slot="sheet-viewport"
         >
           <SheetPrimitive.Popup
-            className="relative flex h-full w-[calc(100vw-0.75rem)] max-w-none flex-col border-e bg-sidebar text-sidebar-foreground shadow-lg/5 surface-grain transition-[opacity,translate] duration-200 ease-in-out will-change-transform data-ending-style:-translate-x-8 data-ending-style:opacity-0 data-starting-style:-translate-x-8 data-starting-style:opacity-0"
+            initialFocus={false}
+            className="relative flex h-full w-full max-w-none flex-col bg-background text-sidebar-foreground transition-[opacity,translate] duration-200 ease-in-out will-change-transform data-ending-style:-translate-x-8 data-ending-style:opacity-0 data-starting-style:-translate-x-8 data-starting-style:opacity-0"
             data-mobile="true"
             data-slot="sidebar"
             style={{
-              "--workspace-titlebar-content-left":
-                "calc(var(--workspace-controls-left) + var(--workspace-titlebar-control-size) + var(--workspace-titlebar-control-gap))",
+              "--workspace-titlebar-content-left": "0.75rem",
             }}
           >
             <SheetPrimitive.Title className="sr-only">Sidebar</SheetPrimitive.Title>
