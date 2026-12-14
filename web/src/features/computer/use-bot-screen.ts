@@ -2,7 +2,9 @@ import RFB from "@novnc/novnc";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { botScreenUrl } from "~/api/client";
+import { copiedText } from "~/features/computer/remote-clipboard";
 import { nextRetryDelay, type ScreenStatus } from "~/features/computer/screen-status";
+import { useScreenClipboard } from "~/features/computer/use-screen-clipboard";
 
 const firstRetryDelayMs = 1_000;
 
@@ -18,6 +20,8 @@ export function useBotScreen(botId: string, control: boolean, zoomed = false) {
   const controlRef = useRef(control);
   const zoomedRef = useRef(zoomed);
   const [status, setStatus] = useState<ScreenStatus>("connecting");
+  const clipboard = useScreenClipboard(screenRef, containerRef, control);
+  const { receiveCopy } = clipboard;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -33,6 +37,10 @@ export function useBotScreen(botId: string, control: boolean, zoomed = false) {
       screen.resizeSession = false;
       screen.background = "transparent";
       screen.viewOnly = !controlRef.current;
+      screen.addEventListener("clipboard", (event) => {
+        const text = copiedText(event);
+        if (text !== null) receiveCopy(text);
+      });
       screen.addEventListener("connect", () => {
         retryDelay = firstRetryDelayMs;
         setStatus("connected");
@@ -54,7 +62,7 @@ export function useBotScreen(botId: string, control: boolean, zoomed = false) {
       screenRef.current?.disconnect();
       screenRef.current = null;
     };
-  }, [botId]);
+  }, [botId, receiveCopy]);
 
   useEffect(() => {
     controlRef.current = control;
@@ -73,5 +81,11 @@ export function useBotScreen(botId: string, control: boolean, zoomed = false) {
     screenRef.current?.sendKey(keysym, null);
   }, []);
 
-  return { containerRef, status, sendKeysym };
+  return {
+    containerRef,
+    status,
+    sendKeysym,
+    clipboardNotice: clipboard.notice,
+    pasteFromDevice: clipboard.pasteFromDevice,
+  };
 }
