@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	maxHandoffChain    = 5
 	maxPostCharacters  = 8000
 	maxFiles           = 10
 	readAroundMessages = 10
@@ -79,77 +78,14 @@ func (service *Service) SendToChat(ctx context.Context, botID string, chat strin
 	if len(files) > maxFiles {
 		return "", problem.New("Attach at most 10 files.")
 	}
-	if _, err := service.options.Sessions.PostBotMessage(ctx, record.SessionID, botID, text, files); err != nil {
+	message, err := service.options.Sessions.PostBotMessage(ctx, record.SessionID, botID, text, files)
+	if err != nil {
 		return "", err
 	}
 	service.markActive(botID, record.ID, func(current *activeDelivery) { current.posted = true })
+	woken := service.wakeMentioned(ctx, record, botID, message)
 	service.publish(ctx, record.ID)
-	return "Posted in " + record.Name + ".", nil
-}
-
-func (service *Service) Handoff(ctx context.Context, botID string, target string, message string, files []string) (string, error) {
-	current, found := service.activeOf(botID)
-	if !found {
-		return "", problem.New("You can hand off only while working on a message from a group chat.")
-	}
-	record, err := service.options.Store.Group(ctx, current.groupID)
-	if err != nil {
-		return "", err
-	}
-	member, err := service.findMember(ctx, record, target)
-	if err != nil {
-		return "", err
-	}
-	if member.ID == botID {
-		return "", problem.New("You cannot hand off to yourself.")
-	}
-	message = strings.TrimSpace(message)
-	if message == "" {
-		return "", problem.New("Say what " + member.Name + " should do.")
-	}
-	if service.handoffsSinceUser(ctx, record) >= maxHandoffChain {
-		return "", problem.New("The hand-off limit for this request is reached. Finish here and report to the user in the group instead.")
-	}
-	if len(files) > 0 {
-		message += "\nFiles: " + strings.Join(files, ", ")
-	}
-	handoff, err := service.options.Sessions.AddHandoff(ctx, record.SessionID, api.Handoff{FromBotID: botID, ToBotID: member.ID}, message)
-	if err != nil {
-		return "", err
-	}
-	service.markActive(botID, record.ID, func(current *activeDelivery) { current.handedOff = true })
-	service.enqueue(member.ID, delivery{groupID: record.ID, reason: reasonHandoff, triggerItemID: handoff.ID, fromBotID: botID, request: message})
-	service.pump(ctx, member.ID)
-	service.publish(ctx, record.ID)
-	return "Handed off to " + member.Name + ". They start when free; you need not reply in the group.", nil
-}
-
-func (service *Service) findMember(ctx context.Context, record store.Group, target string) (store.Bot, error) {
-	wanted := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(target), "@"))
-	for _, member := range service.liveMembers(ctx, record) {
-		if member.ID == wanted || strings.ToLower(member.Name) == wanted {
-			return member, nil
-		}
-	}
-	return store.Bot{}, problem.New(target + " is not a member of this group.")
-}
-
-func (service *Service) handoffsSinceUser(ctx context.Context, record store.Group) int {
-	items, err := service.options.Store.Items(ctx, record.SessionID)
-	if err != nil {
-		return 0
-	}
-	count := 0
-	for index := len(items) - 1; index >= 0; index-- {
-		item := items[index]
-		if item.Kind == store.ItemMessage && item.Role == store.RoleUser {
-			break
-		}
-		if item.Kind == store.ItemHandoff {
-			count++
-		}
-	}
-	return count
+	return strings.TrimSpace("Posted in " + record.Name + ". " + woken.summary()), nil
 }
 
 func (service *Service) ReadChat(ctx context.Context, botID string, chat string, around string, query string) (string, error) {

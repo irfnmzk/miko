@@ -97,7 +97,7 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.callRoutineTool(ctx, name, arguments))
 	case "add_task", "update_task", "list_tasks", "request_approval", "ask_user":
 		return textOrError(box.callTaskTool(ctx, name, arguments))
-	case "send_to_chat", "handoff_to_bot", "read_chat":
+	case "send_to_chat", "read_chat":
 		return textOrError(box.callGroupTool(ctx, name, arguments))
 	}
 	return mcp.Result{}, mcp.ErrUnknownTool

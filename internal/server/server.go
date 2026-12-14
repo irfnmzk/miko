@@ -49,6 +49,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/sessions/{id}/takeovers/{itemId}", server.answerTakeover)
 	routes.HandleFunc("POST /api/sessions/{id}/cards/{itemId}", server.answerCard)
 	routes.HandleFunc("GET /api/sessions/{id}/raw/{path...}", server.rawFile)
+	routes.HandleFunc("GET /api/sessions/{id}/items/{itemId}/files/{index}", server.messageFile)
 	routes.HandleFunc("GET /api/harnesses", server.listHarnesses)
 	routes.HandleFunc("GET /api/groups", server.listGroups)
 	routes.HandleFunc("POST /api/groups", server.createGroup)

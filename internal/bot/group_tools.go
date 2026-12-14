@@ -18,16 +18,6 @@ var sendToChatSchema = json.RawMessage(`{
   "required": ["chat", "text"]
 }`)
 
-var handoffSchema = json.RawMessage(`{
-  "type": "object",
-  "properties": {
-    "bot": {"type": "string", "description": "Name of the group member who takes the next stage."},
-    "message": {"type": "string", "description": "What they should do next, as a complete brief."},
-    "files": {"type": "array", "items": {"type": "string"}, "description": "Optional paths of files on your computer they should use."}
-  },
-  "required": ["bot", "message"]
-}`)
-
 var readChatSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
@@ -40,8 +30,7 @@ var readChatSchema = json.RawMessage(`{
 
 func groupTools() []mcp.Tool {
 	return []mcp.Tool{
-		{Name: "send_to_chat", Description: "Post a message as yourself in one of your group chats. It wakes nobody. Use it to answer in a group, to say you are starting longer work, to ask a question there, or to post a result.", InputSchema: sendToChatSchema},
-		{Name: "handoff_to_bot", Description: "Pass the next stage of the current group request to another member of that group. It shows as a hand-off line in the group and starts that bot. Only while working on a message from a group chat.", InputSchema: handoffSchema},
+		{Name: "send_to_chat", Description: "Post a message as yourself in one of your group chats. It wakes only the members you mention with @ and their name. Use it to answer in a group, to say you are starting longer work, to ask a question there, to ask another member for something, or to post a result.", InputSchema: sendToChatSchema},
 		{Name: "read_chat", Description: "Read older messages of one of your group chats, or search it.", InputSchema: readChatSchema},
 	}
 }
@@ -58,13 +47,11 @@ func (box toolbox) callGroupTool(ctx context.Context, name string, arguments jso
 		return "", errors.New("group chats are not available")
 	}
 	var input struct {
-		Chat    string   `json:"chat"`
-		Text    string   `json:"text"`
-		Files   []string `json:"files"`
-		Bot     string   `json:"bot"`
-		Message string   `json:"message"`
-		Around  string   `json:"around"`
-		Query   string   `json:"query"`
+		Chat   string   `json:"chat"`
+		Text   string   `json:"text"`
+		Files  []string `json:"files"`
+		Around string   `json:"around"`
+		Query  string   `json:"query"`
 	}
 	if err := json.Unmarshal(arguments, &input); err != nil {
 		return "", errors.New("arguments must be an object")
@@ -73,8 +60,6 @@ func (box toolbox) callGroupTool(ctx context.Context, name string, arguments jso
 	switch name {
 	case "send_to_chat":
 		return groups.SendToChat(ctx, box.botID, input.Chat, input.Text, input.Files)
-	case "handoff_to_bot":
-		return groups.Handoff(ctx, box.botID, input.Bot, input.Message, input.Files)
 	default:
 		return groups.ReadChat(ctx, box.botID, input.Chat, input.Around, input.Query)
 	}

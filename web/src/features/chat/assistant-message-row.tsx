@@ -2,13 +2,14 @@ import { useMemo } from "react";
 
 import type { Item } from "~/api/types";
 import { botBubbleClassName, botBubbleTextClassName } from "~/features/chat/bot-bubble-classes";
-import { MessageFilePaths } from "~/features/chat/message-file-paths";
+import { BotMessageFiles } from "~/features/chat/bot-message-files";
 import { MessageSpeaker } from "~/features/chat/message-speaker";
 import { RoutineLabel } from "~/features/chat/routine-label";
 import { ChatMarkdown } from "~/features/markdown/chat-markdown";
 import { PageCard } from "~/features/pages/page-card";
 import { splitPageDirectives } from "~/features/pages/page-directives";
 import { cn } from "~/lib/utils";
+import { useMentionTargets } from "~/features/groups/use-mention-targets";
 import { useBot } from "~/state/bots-store";
 
 export function AssistantMessageRow({
@@ -23,6 +24,7 @@ export function AssistantMessageRow({
   const parts = useMemo(() => splitPageDirectives(item.text), [item.text]);
   const speaker = useBot(item.botId ?? "");
   const pageSessionId = speaker?.sessionId ?? item.sessionId;
+  const mentionTargets = useMentionTargets(item.sessionId);
 
   return (
     <div className="relative flex min-w-0 flex-col items-start gap-1">
@@ -41,7 +43,7 @@ export function AssistantMessageRow({
               className={cn("chat-markdown", botBubbleTextClassName)}
               data-streaming={streaming ? "" : undefined}
             >
-              <ChatMarkdown text={part.text} />
+              <ChatMarkdown text={part.text} mentions={mentionTargets} />
             </div>
           </div>
         ) : (
@@ -50,7 +52,7 @@ export function AssistantMessageRow({
           </div>
         ),
       )}
-      {item.files && item.files.length > 0 ? <MessageFilePaths paths={item.files} /> : null}
+      {item.files && item.files.length > 0 ? <BotMessageFiles item={item} /> : null}
     </div>
   );
 }

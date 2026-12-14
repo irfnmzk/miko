@@ -179,6 +179,10 @@ export async function runSessionCommand(sessionId: string, name: string): Promis
   await send(`${sessionPath(sessionId)}/commands`, jsonBody(body));
 }
 
+export function messageFileUrl(sessionId: string, itemId: string, index: number): string {
+  return `${sessionPath(sessionId)}/items/${encodeURIComponent(itemId)}/files/${index}`;
+}
+
 export function attachmentUrl(attachmentId: string): string {
   return `/api/attachments/${encodeURIComponent(attachmentId)}`;
 }

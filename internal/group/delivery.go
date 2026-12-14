@@ -24,8 +24,7 @@ type delivery struct {
 
 type activeDelivery struct {
 	delivery
-	posted    bool
-	handedOff bool
+	posted bool
 }
 
 type messageFields struct {
@@ -163,10 +162,10 @@ func (service *Service) start(ctx context.Context, botID string, next delivery) 
 }
 
 func (service *Service) requestLabel(ctx context.Context, next delivery) string {
-	if next.reason != reasonHandoff {
+	if next.reason != reasonBotMention {
 		return next.request
 	}
-	return service.botName(ctx, next.fromBotID) + " handed off: " + next.request
+	return service.botName(ctx, next.fromBotID) + ": " + next.request
 }
 
 func (service *Service) setActive(botID string, current *activeDelivery) {
@@ -238,17 +237,15 @@ func (service *Service) completeDelivery(ctx context.Context, botID string, fini
 	if reply == nil || strings.TrimSpace(reply.Text) == "" || finished.Stopped {
 		return
 	}
-	if current.handedOff {
-		service.options.Sessions.ReplaceWithNotice(ctx, *reply, "Handed off in "+record.Name+".")
-		return
-	}
 	if current.posted {
 		service.options.Sessions.ReplaceWithNotice(ctx, *reply, "Replied in "+record.Name+".")
 		return
 	}
-	if _, err := service.options.Sessions.PostBotMessage(ctx, record.SessionID, botID, reply.Text, nil); err != nil {
+	message, err := service.options.Sessions.PostBotMessage(ctx, record.SessionID, botID, reply.Text, nil)
+	if err != nil {
 		return
 	}
+	service.wakeMentioned(ctx, record, botID, message)
 	service.publish(ctx, record.ID)
 	service.options.Sessions.ReplaceWithNotice(ctx, *reply, "Replied in "+record.Name+".")
 }

@@ -151,8 +151,8 @@ func attachmentNames(fields messageFields) string {
 
 func (service *Service) taskLine(ctx context.Context, current activeDelivery) string {
 	switch current.reason {
-	case reasonHandoff:
-		return fmt.Sprintf("\n%s handed the next stage to you: %s\n", service.botName(ctx, current.fromBotID), current.request)
+	case reasonBotMention:
+		return fmt.Sprintf("\n%s mentioned you in the group: %s\nAnswer it in the group.\n", service.botName(ctx, current.fromBotID), current.request)
 	case reasonFollowUp:
 		return "\nThe user wrote to the group without naming anyone; you spoke last, so they are continuing with you. Answer it.\n"
 	case reasonFirst:
@@ -169,7 +169,7 @@ func groupRules(groupID string) string {
 How to work in a group:
 - Post in the group with send_to_chat. When the work takes more than a moment, first post one short line (for example "On it: comparing the pricing"), work quietly, then post the result. No step-by-step narration.
 - If you end the turn without posting to this group, your final reply is posted for you.
-- To pass the next stage to another member, call handoff_to_bot with what they should do. They start right away; you then need not reply.
+- To ask another member to do something, mention them with @ and their name in your message (several are fine); they wake up and answer in the group. Write a name without @ when you only talk about them. Only the user can wake @everyone.
 - Long output (tables, reports, code) goes in a file; post a short summary and the file path. The group's shared folder is %s/%s/ (create it if missing).
 - Read older messages with read_chat.
 - Do not repeat things from your private chat with the user unless they ask.
