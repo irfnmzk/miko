@@ -25,6 +25,7 @@ const (
 	ItemPlan     ItemKind = "plan"
 	ItemNotice   ItemKind = "notice"
 	ItemError    ItemKind = "error"
+	ItemTakeover ItemKind = "takeover"
 )
 
 type Item struct {
@@ -36,8 +37,29 @@ type Item struct {
 	ToolCall    *ToolCall    `json:"toolCall,omitempty"`
 	Attachments []Attachment `json:"attachments,omitempty"`
 	Plan        []PlanEntry  `json:"plan,omitempty"`
+	Takeover    *Takeover    `json:"takeover,omitempty"`
 	CreatedAt   string       `json:"createdAt"`
 	UpdatedAt   string       `json:"updatedAt"`
+}
+
+type TakeoverState string
+
+const (
+	TakeoverPending TakeoverState = "pending"
+	TakeoverDone    TakeoverState = "done"
+	TakeoverSkipped TakeoverState = "skipped"
+)
+
+type Takeover struct {
+	State TakeoverState `json:"state"`
+}
+
+type HoldScreenRequest struct {
+	Held bool `json:"held"`
+}
+
+type AnswerTakeoverRequest struct {
+	Answer TakeoverState `json:"answer"`
 }
 
 type Job struct {

@@ -128,6 +128,7 @@ func run(settings configuration) error {
 		Root:      filepath.Join(home, "bots"),
 		ToolsURL:  "http://" + loopbackAddress(settings.listen) + "/mcp",
 		Machine:   botComputer,
+		Screen:    bot.ScreenControl{Look: botComputer.LookAtScreen, Act: botComputer.ActOnScreen},
 	})
 	sessions.SetHooks(bots)
 	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {

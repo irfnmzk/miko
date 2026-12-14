@@ -16,14 +16,16 @@ func (echoToolbox) Tools() []Tool {
 	return []Tool{{Name: "echo", Description: "Echo text", InputSchema: json.RawMessage(`{"type":"object"}`)}}
 }
 
-func (echoToolbox) Call(ctx context.Context, name string, arguments json.RawMessage) (string, error) {
-	if name == "fail" {
-		return "", errors.New("it broke")
+func (echoToolbox) Call(ctx context.Context, name string, arguments json.RawMessage) (Result, error) {
+	switch name {
+	case "fail":
+		return Result{}, errors.New("it broke")
+	case "look":
+		return Result{Text: "the screen", Image: []byte("png bytes"), ImageType: "image/png"}, nil
+	case "echo":
+		return TextResult(string(arguments)), nil
 	}
-	if name != "echo" {
-		return "", ErrUnknownTool
-	}
-	return string(arguments), nil
+	return Result{}, ErrUnknownTool
 }
 
 func call(t *testing.T, server *Server, token string, body string) (int, map[string]any) {
@@ -77,5 +79,18 @@ func TestInitializeListAndCall(t *testing.T) {
 	}
 	if failed["result"].(map[string]any)["isError"] != true {
 		t.Fatalf("expected an error result, got %v", failed)
+	}
+}
+
+func TestAToolCanAnswerWithAnImage(t *testing.T) {
+	_, called := call(t, newTestServer(), "secret", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"look"}}`)
+
+	content := called["result"].(map[string]any)["content"].([]any)
+	if len(content) != 2 {
+		t.Fatalf("expected text and image content, got %v", content)
+	}
+	image := content[1].(map[string]any)
+	if image["type"] != "image" || image["mimeType"] != "image/png" || image["data"] != "cG5nIGJ5dGVz" {
+		t.Fatalf("unexpected image content %v", image)
 	}
 }

@@ -1,4 +1,5 @@
 import { AssistantMessageRow } from "~/features/chat/assistant-message-row";
+import { TakeoverCard } from "~/features/computer/takeover-card";
 import { NoticeRow } from "~/features/chat/notice-row";
 import { PlanRow } from "~/features/chat/plan-row";
 import { ReplyingRow } from "~/features/chat/replying-row";
@@ -43,6 +44,8 @@ export function TimelineRowContent({
       return <PlanRow plan={row.item.plan ?? []} />;
     case "notice":
       return <NoticeRow text={row.item.text} />;
+    case "takeover":
+      return <TakeoverCard item={row.item} />;
   }
   return <TurnErrorRow error={row.error} />;
 }

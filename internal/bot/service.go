@@ -34,6 +34,7 @@ type Options struct {
 	Root      string
 	ToolsURL  string
 	Machine   harness.Machine
+	Screen    ScreenControl
 	Now       func() time.Time
 }
 
@@ -42,6 +43,7 @@ type Service struct {
 	mutex        sync.Mutex
 	tokens       map[string]string
 	screenTokens map[string]string
+	screenHolds  map[string]time.Time
 	injected     map[string]int
 }
 
@@ -49,7 +51,7 @@ func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, injected: map[string]int{}}
+	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, injected: map[string]int{}}
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {

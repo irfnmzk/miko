@@ -55,6 +55,7 @@ func (service *Service) runTurn(record store.Session, current *turn, prompt harn
 	service.endTurn(ctx, record.ID)
 	service.hooks().AfterTurn(ctx, record)
 	service.publishSession(ctx, record.ID)
+	service.startQueuedContinuation(ctx, record.ID)
 }
 
 func (service *Service) promptHarness(ctx context.Context, record store.Session, current *turn, prompt harness.Prompt, trigger string, userItemID string) (harness.StopReason, error) {

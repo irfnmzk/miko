@@ -50,6 +50,7 @@ type Service struct {
 	options Options
 	turns   sync.Mutex
 	running map[string]*turn
+	queued  map[string]continuation
 	closing bool
 }
 
@@ -57,7 +58,7 @@ func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, running: map[string]*turn{}}
+	return &Service{options: options, running: map[string]*turn{}, queued: map[string]continuation{}}
 }
 
 func (service *Service) Sessions(ctx context.Context) ([]api.Session, error) {

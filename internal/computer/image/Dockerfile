@@ -5,7 +5,7 @@ LABEL org.opencontainers.image.description="The computer miko bots work in"
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends \
     bash ca-certificates curl git less nano openssh-client procps sudo unzip xz-utils \
-    tigervnc-standalone-server openbox chromium websockify \
+    tigervnc-standalone-server openbox chromium websockify xdotool scrot \
     fonts-liberation fonts-noto-core fonts-noto-color-emoji dbus-x11 xdg-utils \
  && rm -rf /var/lib/apt/lists/*
 
@@ -23,7 +23,7 @@ RUN case "$TARGETARCH" in \
  && echo "$sum  /usr/local/bin/agent-browser" | sha256sum --check - \
  && chmod 0755 /usr/local/bin/agent-browser
 
-COPY --chmod=0755 miko-computer-init miko-desktop browser /usr/local/bin/
+COPY --chmod=0755 miko-computer-init miko-desktop miko-screen browser /usr/local/bin/
 
 ENV PATH=/home/miko/.local/bin:$PATH
 USER miko

@@ -4,7 +4,10 @@ import type { Bot } from "~/api/types";
 import { Button } from "~/components/ui/button";
 import { BotAvatar } from "~/features/bots/bot-avatar";
 import { BotScreenView } from "~/features/computer/bot-screen-view";
+import { TakeoverAnswerButtons } from "~/features/computer/takeover-answer-buttons";
 import { useEscapeToClose } from "~/features/computer/use-escape-to-close";
+import { useHoldScreen } from "~/features/computer/use-hold-screen";
+import { usePendingTakeover } from "~/features/computer/use-pending-takeover";
 import {
   closeBotComputer,
   setBotComputerControl,
@@ -13,7 +16,9 @@ import {
 
 export function BotComputerOverlay({ bot }: { bot: Bot }) {
   const control = useBotComputerStore((state) => state.control);
+  const pendingTakeover = usePendingTakeover(bot.sessionId);
   useEscapeToClose(closeBotComputer, !control);
+  useHoldScreen(bot.id, control);
 
   return (
     <div
@@ -28,6 +33,9 @@ export function BotComputerOverlay({ bot }: { bot: Bot }) {
           {bot.name}
           <span className="text-muted-foreground"> · Computer</span>
         </h2>
+        {pendingTakeover ? (
+          <TakeoverAnswerButtons key={pendingTakeover.id} request={pendingTakeover} />
+        ) : null}
         <Button
           size="compact"
           variant={control ? "default" : "outline"}

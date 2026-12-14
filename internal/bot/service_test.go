@@ -14,6 +14,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -282,5 +283,47 @@ func TestPicturePartsAreCheckedAndKept(t *testing.T) {
 	}
 	if _, err := test.bots.Update(ctx, created.ID, api.UpdateBotRequest{Picture: &api.BotPicture{Shape: "cloud", Eyes: "dot", Mouth: "smile", Color: "blue"}}); err == nil {
 		t.Fatal("expected an unknown shape to be refused")
+	}
+}
+
+func callTool(t *testing.T, test fixture, botID string, name string, arguments map[string]any) (mcp.Result, error) {
+	t.Helper()
+	token := strings.TrimPrefix(test.bots.toolServer(botID).Headers[0].Value, "Bearer ")
+	tools, found := test.bots.ResolveTools(token)
+	if !found {
+		t.Fatal("token did not resolve")
+	}
+	encoded, _ := json.Marshal(arguments)
+	return tools.Call(context.Background(), name, encoded)
+}
+
+func TestRequestTakeoverPutsAPendingCardInTheBotChat(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+
+	reply, err := callTool(t, test, created.ID, "request_takeover", map[string]any{"reason": "Solve the captcha on example.com"})
+
+	if err != nil || !strings.Contains(reply.Text, "end your turn") {
+		t.Fatalf("unexpected tool reply %q, %v", reply, err)
+	}
+	var requests []api.Item
+	for _, item := range items(t, test, created.SessionID) {
+		if item.Kind == api.ItemTakeover {
+			requests = append(requests, item)
+		}
+	}
+	if len(requests) != 1 || requests[0].Text != "Solve the captcha on example.com" || requests[0].Takeover.State != api.TakeoverPending {
+		t.Fatalf("expected one pending takeover card, got %+v", requests)
+	}
+}
+
+func TestRequestTakeoverNeedsAReason(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+
+	_, err := callTool(t, test, created.ID, "request_takeover", map[string]any{"reason": "  "})
+
+	if err == nil {
+		t.Fatal("an empty reason must be refused")
 	}
 }

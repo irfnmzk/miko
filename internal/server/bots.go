@@ -81,3 +81,15 @@ func (server *Server) botMemory(writer http.ResponseWriter, request *http.Reques
 	}
 	writeJSON(writer, http.StatusOK, memory)
 }
+
+func (server *Server) holdScreen(writer http.ResponseWriter, request *http.Request) {
+	var body api.HoldScreenRequest
+	if !readJSON(writer, request, &body) {
+		return
+	}
+	if err := server.bots.HoldScreen(request.Context(), request.PathValue("id"), body.Held); err != nil {
+		writeError(writer, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}

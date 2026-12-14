@@ -51,6 +51,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/sessions/{id}/items", server.listItems)
 	routes.HandleFunc("POST /api/sessions/{id}/messages", server.sendMessage)
 	routes.HandleFunc("POST /api/sessions/{id}/cancel", server.cancelTurn)
+	routes.HandleFunc("POST /api/sessions/{id}/takeovers/{itemId}", server.answerTakeover)
 	routes.HandleFunc("GET /api/sessions/{id}/diff", server.sessionDiff)
 	routes.HandleFunc("GET /api/sessions/{id}/files", server.listFiles)
 	routes.HandleFunc("GET /api/sessions/{id}/file", server.readFile)
@@ -60,6 +61,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/harnesses", server.listHarnesses)
 	routes.HandleFunc("GET /api/bots", server.listBots)
 	routes.HandleFunc("GET /api/bots/{id}/screen", server.streamScreen)
+	routes.HandleFunc("PUT /api/bots/{id}/screen-control", server.holdScreen)
 	routes.HandleFunc("POST /api/bots", server.createBot)
 	routes.HandleFunc("PATCH /api/bots/{id}", server.updateBot)
 	routes.HandleFunc("DELETE /api/bots/{id}", server.archiveBot)
@@ -115,6 +117,18 @@ func (server *Server) listItems(writer http.ResponseWriter, request *http.Reques
 
 func (server *Server) cancelTurn(writer http.ResponseWriter, request *http.Request) {
 	if err := server.sessions.Cancel(request.Context(), request.PathValue("id")); err != nil {
+		writeError(writer, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}
+
+func (server *Server) answerTakeover(writer http.ResponseWriter, request *http.Request) {
+	var body api.AnswerTakeoverRequest
+	if !readJSON(writer, request, &body) {
+		return
+	}
+	if err := server.sessions.AnswerTakeover(request.Context(), request.PathValue("id"), request.PathValue("itemId"), body.Answer); err != nil {
 		writeError(writer, err)
 		return
 	}

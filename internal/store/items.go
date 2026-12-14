@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -15,6 +17,7 @@ const (
 	ItemPlan     ItemKind = "plan"
 	ItemNotice   ItemKind = "notice"
 	ItemError    ItemKind = "error"
+	ItemTakeover ItemKind = "takeover"
 )
 
 type Role string
@@ -88,4 +91,23 @@ func (store *Store) Items(ctx context.Context, sessionID string) ([]Item, error)
 		items = append(items, item)
 	}
 	return items, rows.Err()
+}
+
+func (store *Store) Item(ctx context.Context, id string) (Item, error) {
+	var item Item
+	var kind, role, createdAt, updatedAt string
+	err := store.database.QueryRowContext(ctx,
+		`SELECT id, session_id, kind, role, text, payload, created_at, updated_at FROM items WHERE id = ?`, id,
+	).Scan(&item.ID, &item.SessionID, &kind, &role, &item.Text, &item.Payload, &createdAt, &updatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Item{}, ErrNotFound
+	}
+	if err != nil {
+		return Item{}, fmt.Errorf("read item %s: %w", id, err)
+	}
+	item.Kind = ItemKind(kind)
+	item.Role = Role(role)
+	item.CreatedAt = parseTime(createdAt)
+	item.UpdatedAt = parseTime(updatedAt)
+	return item, nil
 }
