@@ -130,7 +130,7 @@ func (connection *Connection) answer(request envelope) {
 	if err != nil {
 		response.Error = &RemoteError{Code: -32603, Message: err.Error()}
 	} else {
-		response.Result = mustMarshal(result)
+		response.Result = resultOrEmptyObject(result)
 	}
 	connection.write(response)
 }
@@ -181,6 +181,13 @@ func (connection *Connection) shutDown() {
 	default:
 		close(connection.closed)
 	}
+}
+
+func resultOrEmptyObject(result any) json.RawMessage {
+	if result == nil {
+		return json.RawMessage("{}")
+	}
+	return mustMarshal(result)
 }
 
 func mustMarshal(value any) json.RawMessage {
