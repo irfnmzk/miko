@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -94,4 +95,48 @@ func waitForComputer(t *testing.T, test fixture, botID string, want api.Computer
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("computer never became %s", want)
+}
+
+func takeoverCards(t *testing.T, test fixture, sessionID string) int {
+	t.Helper()
+	count := 0
+	for _, item := range items(t, test, sessionID) {
+		if item.Kind == api.ItemTakeover {
+			count++
+		}
+	}
+	return count
+}
+
+func TestATakeoverRequestWakesTheComputerBeforeTheCardAppears(t *testing.T) {
+	test := newFixture(t)
+	desktops := withFakeDesktops(test, nil)
+	created := createBot(t, test)
+	cardsWhileWaking := -1
+	test.bots.options.Screen.Wake = func(ctx context.Context, botID string, token string) error {
+		cardsWhileWaking = takeoverCards(t, test, created.SessionID)
+		return desktops.wake(ctx, botID, token)
+	}
+
+	_, err := callTool(t, test, created.ID, "request_takeover", map[string]any{"reason": "Sign in to GitHub"})
+
+	if err != nil || cardsWhileWaking != 0 || takeoverCards(t, test, created.SessionID) != 1 {
+		t.Fatalf("expected the wake before the card, got %v, %d cards while waking", err, cardsWhileWaking)
+	}
+	if computerOf(t, test, created.ID) != api.ComputerAwake {
+		t.Fatal("expected the computer awake under the card")
+	}
+}
+
+func TestATakeoverCardStillAppearsWhenTheComputerCannotWake(t *testing.T) {
+	test := newFixture(t)
+	withFakeDesktops(test, nil)
+	test.bots.options.Screen.Wake = func(context.Context, string, string) error { return errors.New("docker is not running") }
+	created := createBot(t, test)
+
+	_, err := callTool(t, test, created.ID, "request_takeover", map[string]any{"reason": "Sign in to GitHub"})
+
+	if err != nil || takeoverCards(t, test, created.SessionID) != 1 {
+		t.Fatalf("expected the card anyway, got %v", err)
+	}
 }

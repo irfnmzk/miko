@@ -6,7 +6,7 @@ width=1280
 height=800
 
 usage() {
-  echo "usage: miko-desktop ensure <bot id> [token] | attach <bot id> <token> | sleep <bot id> | tick <idle minutes>" >&2
+  echo "usage: miko-desktop ensure <bot id> [token] | attach <bot id> <token> | sleep <bot id> | tick <idle minutes> [bot ids to keep awake]" >&2
   exit 2
 }
 
@@ -138,7 +138,13 @@ sleep_desktop() {
 
 tick() {
   local minutes=$1
+  shift
   local file bot
+  for bot in "$@"; do
+    if is_awake "$bot"; then
+      touch "$state/$bot.used"
+    fi
+  done
   for file in "$state"/*.xvnc; do
     [[ -e "$file" ]] || continue
     bot=$(basename "$file" .xvnc)
@@ -162,6 +168,6 @@ case $1 in
   ensure) [[ $# -le 3 ]] || usage; ensure "$2" "${3:-}" ;;
   attach) [[ $# -eq 3 ]] || usage; attach "$2" "$3" ;;
   sleep) sleep_desktop "$2" ;;
-  tick) [[ "$2" =~ ^[0-9]+$ ]] || usage; tick "$2" ;;
+  tick) [[ "$2" =~ ^[0-9]+$ ]] || usage; shift; tick "$@" ;;
   *) usage ;;
 esac

@@ -56,3 +56,24 @@ func (service *Service) takeNotes(sessionID string) []string {
 	delete(service.notes, sessionID)
 	return notes
 }
+
+func (service *Service) BotsWithOpenTakeover(ctx context.Context) []string {
+	requests, err := service.options.Store.ItemsOfKind(ctx, store.ItemTakeover)
+	if err != nil {
+		return nil
+	}
+	bots := []string{}
+	seen := map[string]bool{}
+	for _, request := range requests {
+		if decodeTakeover(request.Payload).State != api.TakeoverPending {
+			continue
+		}
+		record, err := service.options.Store.Session(ctx, request.SessionID)
+		if err != nil || record.BotID == "" || seen[record.BotID] {
+			continue
+		}
+		seen[record.BotID] = true
+		bots = append(bots, record.BotID)
+	}
+	return bots
+}

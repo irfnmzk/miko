@@ -151,6 +151,7 @@ func run(settings configuration) error {
 	}
 	go routines.Run(watchContext)
 	go sessions.WatchTakeovers(watchContext)
+	botComputer.SetKeepAwake(sessions.BotsWithOpenTakeover)
 	userHome, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("find user home: %w", err)

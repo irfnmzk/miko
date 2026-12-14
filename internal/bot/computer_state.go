@@ -61,3 +61,10 @@ func (service *Service) ComputerChanged(ctx context.Context, botID string) {
 	}
 	service.publish(ctx, record)
 }
+
+func (service *Service) wakeForTakeover(ctx context.Context, botID string) {
+	if service.options.Screen.Wake == nil || service.computerState(botID) == api.ComputerAwake {
+		return
+	}
+	service.WakeComputer(ctx, botID)
+}
