@@ -27,7 +27,7 @@ export type TimelineRow =
   | { kind: "user"; id: string; item: Item }
   | { kind: "turn-fold"; id: string; durationMs: number; expanded: boolean }
   | { kind: "working"; id: string; startedAt: string }
-  | { kind: "replying"; id: string; step: string }
+  | { kind: "replying"; id: string; step: string; place: string }
   | { kind: "assistant"; id: string; item: Item; streaming: boolean }
   | WorkTimelineRow
   | { kind: "plan"; id: string; item: Item }
@@ -36,6 +36,7 @@ export type TimelineRow =
   | { kind: "origin"; id: string; item: Item }
   | { kind: "handoff"; id: string; item: Item }
   | { kind: "card"; id: string; item: Item }
+  | { kind: "time"; id: string; date: string }
   | { kind: "error"; id: string; error: string };
 
 interface TimelineInput {
@@ -229,14 +230,25 @@ function latestPlanStep(items: Item[]): string {
   return currentStepLabel(plan);
 }
 
+function workPlace(prompt: Item | null): string {
+  if (prompt?.kind !== ItemOrigin) return "";
+  return prompt.origin?.groupName ?? "a group";
+}
+
 function messageTurnRows(turn: Turn, context: TurnContext): TimelineRow[] {
-  const rows: TimelineRow[] = turn.prompt ? [promptRow(turn.prompt)] : [];
+  const showsPrompt = turn.prompt !== null && turn.prompt.kind !== ItemOrigin;
+  const rows: TimelineRow[] = showsPrompt && turn.prompt ? [promptRow(turn.prompt)] : [];
   for (const item of turn.items.filter(isShownWithoutActivity)) {
     const row = itemRow(item, context);
     if (row !== null) rows.push(row);
   }
   if (context.live) {
-    rows.push({ kind: "replying", id: "replying-indicator-row", step: latestPlanStep(turn.items) });
+    rows.push({
+      kind: "replying",
+      id: "replying-indicator-row",
+      step: latestPlanStep(turn.items),
+      place: workPlace(turn.prompt),
+    });
   }
   return rows;
 }
@@ -262,7 +274,9 @@ export function timelineRowSpacing(row: TimelineRow): string {
   if (row.kind === "turn-fold" || row.kind === "working" || row.kind === "replying") {
     return "pb-1.5";
   }
-  if (row.kind === "assistant") return "pb-2";
+  if (row.kind === "time") return "pt-2 pb-2";
+  if (row.kind === "assistant" || row.kind === "card") return "pb-2";
+  if (row.kind === "user") return "pt-2 pb-4";
   if (row.kind === "work" || row.kind === "plan" || row.kind === "notice") return "pb-2";
   return "pb-4";
 }

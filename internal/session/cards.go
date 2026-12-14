@@ -115,7 +115,7 @@ func settleCard(payload *cardPayload, kind store.ItemKind, answer string) error 
 func (service *Service) cardContinuation(ctx context.Context, card store.Item, payload cardPayload) continuation {
 	text := cardAnswerNote(card.Text, payload)
 	if card.SessionID != payload.BotSessionID {
-		text += service.groupNote(ctx, card.SessionID)
+		text += service.groupNote(ctx, card.SessionID, "card")
 	}
 	return continuation{trigger: TriggerCardAnswered, text: text}
 }
@@ -130,12 +130,12 @@ func cardAnswerNote(text string, payload cardPayload) string {
 	return fmt.Sprintf("You asked the user: %s\nThey answered: %s", text, payload.Answer)
 }
 
-func (service *Service) groupNote(ctx context.Context, chatSessionID string) string {
+func (service *Service) groupNote(ctx context.Context, chatSessionID string, thing string) string {
 	chat, err := service.options.Store.Session(ctx, chatSessionID)
 	if err != nil {
 		return ""
 	}
-	return fmt.Sprintf("\nThe card was in the group %s; post your answer there with send_to_chat.", chat.Title)
+	return fmt.Sprintf("\nThe %s was in the group %s; post your reply there with send_to_chat.", thing, chat.Title)
 }
 
 func (service *Service) HasPendingCard(ctx context.Context, sessionID string) bool {

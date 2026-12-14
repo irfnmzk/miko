@@ -33,14 +33,14 @@ export function UserMessageRow({
       {hasText ? (
         <div
           className={cn(
-            "relative min-w-0 max-w-[80%] rounded-2xl bg-message p-3 text-message-foreground",
+            "relative min-w-0 max-w-[80%] rounded-2xl bg-message px-3.5 py-2 text-message-foreground",
             mediaAboveText && "rounded-tr-md",
           )}
           data-user-message-bubble=""
         >
           {mediaAboveText ? null : <h3 className="sr-only select-none">You</h3>}
           <div dir="auto" className="relative" data-user-message-body="true">
-            <div className="chat-markdown user-message-markdown w-full min-w-0 text-sm leading-relaxed whitespace-pre-wrap text-message-foreground [overflow-wrap:anywhere] [word-break:break-word]">
+            <div className="chat-markdown user-message-markdown w-full min-w-0 text-[15px] leading-normal whitespace-pre-wrap text-message-foreground [overflow-wrap:anywhere] [word-break:break-word]">
               <MentionedText text={text} members={mentionTargets} />
             </div>
           </div>

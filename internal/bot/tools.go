@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/mcp"
+	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/store"
 )
 
 const (
@@ -176,11 +178,26 @@ func (service *Service) RequestTakeover(ctx context.Context, botID string, reaso
 		return err
 	}
 	service.wakeForTakeover(ctx, botID)
-	if err := service.options.Sessions.RequestTakeover(ctx, record.SessionID, reason); err != nil {
+	chatSessionID := service.cardChat(ctx, record)
+	replaced, err := service.options.Sessions.RequestTakeover(ctx, session.TakeoverRequest{
+		ChatSessionID: chatSessionID,
+		BotSessionID:  record.SessionID,
+		BotID:         botID,
+		Reason:        reason,
+	})
+	service.publishGroupsOfItems(ctx, replaced)
+	if err != nil {
 		return err
 	}
 	service.publish(ctx, record)
+	service.publishGroupOfChat(ctx, chatSessionID)
 	return nil
+}
+
+func (service *Service) publishGroupsOfItems(ctx context.Context, items []store.Item) {
+	for _, item := range items {
+		service.publishGroupOfChat(ctx, item.SessionID)
+	}
 }
 
 func (box toolbox) cancelTakeover(ctx context.Context) (string, error) {
@@ -188,8 +205,11 @@ func (box toolbox) cancelTakeover(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := box.service.options.Sessions.CancelTakeovers(ctx, record.SessionID); err != nil {
+	cancelled, err := box.service.options.Sessions.CancelTakeovers(ctx, record.SessionID)
+	if err != nil {
 		return "", err
 	}
+	box.service.publish(ctx, record)
+	box.service.publishGroupsOfItems(ctx, cancelled)
 	return "Withdrawn. The card is closed.", nil
 }

@@ -1,12 +1,14 @@
 import { useMemo } from "react";
 
 import type { Item } from "~/api/types";
+import { botBubbleClassName, botBubbleTextClassName } from "~/features/chat/bot-bubble-classes";
 import { MessageFilePaths } from "~/features/chat/message-file-paths";
 import { MessageSpeaker } from "~/features/chat/message-speaker";
 import { RoutineLabel } from "~/features/chat/routine-label";
 import { ChatMarkdown } from "~/features/markdown/chat-markdown";
 import { PageCard } from "~/features/pages/page-card";
 import { splitPageDirectives } from "~/features/pages/page-directives";
+import { cn } from "~/lib/utils";
 import { useBot } from "~/state/bots-store";
 
 export function AssistantMessageRow({
@@ -23,7 +25,7 @@ export function AssistantMessageRow({
   const pageSessionId = speaker?.sessionId ?? item.sessionId;
 
   return (
-    <div className="relative flex min-w-0 flex-col gap-3 px-1 py-0.5">
+    <div className="relative flex min-w-0 flex-col items-start gap-1">
       <h3 className="sr-only select-none">Assistant</h3>
       {item.botId ? <MessageSpeaker botId={item.botId} /> : null}
       {item.routine ? <RoutineLabel name={item.routine} /> : null}
@@ -31,19 +33,21 @@ export function AssistantMessageRow({
         part.kind === "markdown" ? (
           <div
             key={`markdown:${part.line}`}
-            dir="auto"
-            className="chat-markdown w-full min-w-0 text-sm leading-relaxed text-foreground/[calc(90%+var(--appearance-contrast-boost)/10)] [overflow-wrap:anywhere] [word-break:break-word]"
-            data-streaming={streaming ? "" : undefined}
+            className={botBubbleClassName}
+            data-assistant-message-bubble=""
           >
-            <ChatMarkdown text={part.text} />
+            <div
+              dir="auto"
+              className={cn("chat-markdown", botBubbleTextClassName)}
+              data-streaming={streaming ? "" : undefined}
+            >
+              <ChatMarkdown text={part.text} />
+            </div>
           </div>
         ) : (
-          <PageCard
-            key={`page:${part.line}`}
-            sessionId={pageSessionId}
-            page={part.page}
-            version={pageVersion}
-          />
+          <div key={`page:${part.line}`} className="w-full min-w-0">
+            <PageCard sessionId={pageSessionId} page={part.page} version={pageVersion} />
+          </div>
         ),
       )}
       {item.files && item.files.length > 0 ? <MessageFilePaths paths={item.files} /> : null}

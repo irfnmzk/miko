@@ -77,6 +77,7 @@ export const TakeoverReplaced: TakeoverState = "replaced";
 export const TakeoverExpired: TakeoverState = "expired";
 export interface Takeover {
   state: TakeoverState;
+  botId: string;
 }
 export interface HoldScreenRequest {
   held: boolean;

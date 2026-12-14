@@ -92,6 +92,7 @@ const (
 
 type Takeover struct {
 	State TakeoverState `json:"state"`
+	BotID string        `json:"botId"`
 }
 
 type HoldScreenRequest struct {
