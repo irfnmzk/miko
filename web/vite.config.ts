@@ -4,6 +4,10 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 
 const workspaceAddress = process.env.MIKO_ADDRESS ?? "127.0.0.1:7420";
+const allowedHosts = (process.env.MIKO_ALLOW_HOST ?? "")
+  .split(",")
+  .map((host) => host.trim())
+  .filter((host) => host !== "");
 
 export default defineConfig({
   assetsInclude: ["**/*.wasm"],
@@ -14,6 +18,7 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     port: 5173,
+    allowedHosts,
     proxy: {
       "/api": { target: `http://${workspaceAddress}`, ws: true },
       "/ws": { target: `ws://${workspaceAddress}`, ws: true },

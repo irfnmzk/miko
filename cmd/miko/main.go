@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -34,6 +35,7 @@ import (
 type configuration struct {
 	home             string
 	listen           string
+	allowHosts       string
 	kiroCommand      string
 	containerCommand string
 }
@@ -48,6 +50,7 @@ func readConfiguration() configuration {
 	var settings configuration
 	flag.StringVar(&settings.home, "home", defaultHome(), "folder where miko keeps its state")
 	flag.StringVar(&settings.listen, "listen", "127.0.0.1:7420", "address the web interface listens on")
+	flag.StringVar(&settings.allowHosts, "allow-host", "", "extra host names the web interface answers, comma separated, such as the name tailscale serve gives this machine")
 	flag.StringVar(&settings.kiroCommand, "kiro", "kiro-cli", "kiro-cli executable")
 	flag.StringVar(&settings.containerCommand, "container", "docker", "container command that runs the bots' computer (docker or podman)")
 	flag.Parse()
@@ -160,6 +163,7 @@ func run(settings configuration) error {
 
 	httpServer := &http.Server{Addr: settings.listen, Handler: server.New(server.Dependencies{
 		ListenAddress: settings.listen,
+		AllowedHosts:  strings.Split(settings.allowHosts, ","),
 		Bots:          bots,
 		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,

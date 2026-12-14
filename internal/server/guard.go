@@ -14,10 +14,15 @@ type guard struct {
 	next         http.Handler
 }
 
-func newGuard(listenAddress string, next http.Handler) http.Handler {
+func newGuard(listenAddress string, extraHosts []string, next http.Handler) http.Handler {
 	allowed := map[string]bool{}
 	for _, host := range loopbackHosts {
 		allowed[host] = true
+	}
+	for _, host := range extraHosts {
+		if name := hostname(strings.TrimSpace(host)); name != "" {
+			allowed[name] = true
+		}
 	}
 	if host, _, err := net.SplitHostPort(listenAddress); err == nil && host != "" && host != "0.0.0.0" && host != "::" {
 		allowed[strings.ToLower(host)] = true
