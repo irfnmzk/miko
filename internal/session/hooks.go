@@ -18,6 +18,7 @@ type Turn struct {
 	Fresh   bool
 	Handoff string
 	Trigger string
+	Notes   []string
 }
 
 type Hooks interface {

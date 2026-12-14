@@ -28,8 +28,11 @@ describe("lastPendingTakeover", () => {
 });
 
 describe("settledTakeoverLabel", () => {
-  it("names a skipped request Skipped and an answered one Done", () => {
+  it("names each way a request can end", () => {
     expect(settledTakeoverLabel(takeover("a", "skipped"))).toBe("Skipped");
     expect(settledTakeoverLabel(takeover("b", "done"))).toBe("Done");
+    expect(settledTakeoverLabel(takeover("c", "cancelled"))).toBe("Cancelled");
+    expect(settledTakeoverLabel(takeover("d", "replaced"))).toBe("Replaced");
+    expect(settledTakeoverLabel(takeover("e", "expired"))).toBe("Expired");
   });
 });

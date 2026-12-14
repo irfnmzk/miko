@@ -78,3 +78,7 @@ func (store *Store) queryItems(ctx context.Context, query string, arguments ...a
 	}
 	return items, rows.Err()
 }
+
+func (store *Store) ItemsOfKind(ctx context.Context, kind ItemKind) ([]Item, error) {
+	return store.queryItems(ctx, itemSelect+` WHERE kind = ? ORDER BY rowid`, string(kind))
+}

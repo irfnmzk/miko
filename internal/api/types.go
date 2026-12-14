@@ -46,9 +46,12 @@ type Item struct {
 type TakeoverState string
 
 const (
-	TakeoverPending TakeoverState = "pending"
-	TakeoverDone    TakeoverState = "done"
-	TakeoverSkipped TakeoverState = "skipped"
+	TakeoverPending   TakeoverState = "pending"
+	TakeoverDone      TakeoverState = "done"
+	TakeoverSkipped   TakeoverState = "skipped"
+	TakeoverCancelled TakeoverState = "cancelled"
+	TakeoverReplaced  TakeoverState = "replaced"
+	TakeoverExpired   TakeoverState = "expired"
 )
 
 type Takeover struct {

@@ -21,6 +21,7 @@ type promptInput struct {
 	Routines        string
 	Updates         string
 	RoutinesChanged bool
+	Notes           []string
 }
 
 func sessionBlock(input promptInput) string {
@@ -51,7 +52,7 @@ Browser:
 - Take a new snapshot after every navigation or page change; refs from an old snapshot are stale.
 - To see what is really on the screen, call computer_observe (a screenshot). Use it when a snapshot is not enough: to check how a page looks, to find dialogs, permission bubbles or banners outside the page, or on canvas apps. When the browser command cannot do a step, use computer_act with coordinates from the latest screenshot. Prefer the browser command; screenshots cost more and clicks by coordinates miss more often.
 - For plain reading, your web search and fetch tools are faster. Use the browser for sites that need clicking, forms, JavaScript or a signed-in account.
-- The browser keeps its logins. When a site needs the user (sign-in, password, captcha, 2FA, passkey, payment), call request_takeover with what they should do, then end your turn. Never ask for passwords or codes in the chat.
+- The browser keeps its logins. When a site needs the user (sign-in, password, captcha, 2FA, passkey, payment), call request_takeover with what they should do, then end your turn. Never ask for passwords or codes in the chat. If you no longer need them before they answer, call cancel_takeover.
 
 Pages:
 - When a chart, table, diagram or report is clearer than text, show it as a page in the chat.
@@ -77,6 +78,7 @@ Routines:
 	}
 	builder.WriteString("\n" + turnLine(input.Now, input.Trigger))
 	builder.WriteString(input.Updates)
+	builder.WriteString(notesSection(input.Notes))
 	builder.WriteString("</miko_bot>\n\n")
 	return builder.String()
 }
@@ -96,6 +98,7 @@ func turnBlock(input promptInput, jobChanged bool) string {
 		builder.WriteString("Your routines changed. Now:\n" + routinesOrNone(input.Routines))
 	}
 	builder.WriteString(input.Updates)
+	builder.WriteString(notesSection(input.Notes))
 	builder.WriteString("</miko_turn>\n\n")
 	return builder.String()
 }
@@ -116,4 +119,11 @@ func routinesOrNone(routines string) string {
 		return "(none)\n"
 	}
 	return routines
+}
+
+func notesSection(notes []string) string {
+	if len(notes) == 0 {
+		return ""
+	}
+	return "Since your last turn:\n- " + strings.Join(notes, "\n- ") + "\n"
 }

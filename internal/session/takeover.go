@@ -21,7 +21,10 @@ const (
 	takeoverSkippedNote = "The user skipped this step on your computer: %s\nContinue without assuming it was done. Look at the screen again before acting on it. Do not ask for a takeover again for this same step unless you still cannot go on."
 )
 
-var ErrTakeoverAnswered = problem.New("This request was already answered.")
+var (
+	ErrTakeoverAnswered = problem.New("This request is no longer open.")
+	ErrNoOpenTakeover   = errors.New("you have no open takeover request")
+)
 
 type takeoverPayload struct {
 	State api.TakeoverState `json:"state"`
@@ -29,6 +32,9 @@ type takeoverPayload struct {
 
 func (service *Service) RequestTakeover(ctx context.Context, sessionID string, reason string) error {
 	if _, err := service.options.Store.Session(ctx, sessionID); err != nil {
+		return err
+	}
+	if _, err := service.settleOpenTakeovers(ctx, sessionID, api.TakeoverReplaced); err != nil {
 		return err
 	}
 	request := service.newItem(sessionID, store.ItemTakeover)
@@ -59,6 +65,41 @@ func (service *Service) AnswerTakeover(ctx context.Context, sessionID string, it
 	}
 	service.continueAfterTakeover(ctx, sessionID, takeoverContinuation(request.Text, answer))
 	return nil
+}
+
+func (service *Service) CancelTakeovers(ctx context.Context, sessionID string) error {
+	settled, err := service.settleOpenTakeovers(ctx, sessionID, api.TakeoverCancelled)
+	if err != nil {
+		return err
+	}
+	if len(settled) == 0 {
+		return ErrNoOpenTakeover
+	}
+	return nil
+}
+
+func (service *Service) settleOpenTakeovers(ctx context.Context, sessionID string, state api.TakeoverState) ([]store.Item, error) {
+	items, err := service.options.Store.Items(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	settled := []store.Item{}
+	for _, item := range items {
+		if item.Kind != store.ItemTakeover || decodeTakeover(item.Payload).State != api.TakeoverPending {
+			continue
+		}
+		if err := service.settleTakeover(ctx, item, state); err != nil {
+			return settled, err
+		}
+		settled = append(settled, item)
+	}
+	return settled, nil
+}
+
+func (service *Service) settleTakeover(ctx context.Context, request store.Item, state api.TakeoverState) error {
+	request.Payload = encode(takeoverPayload{State: state})
+	request.UpdatedAt = service.options.Now()
+	return service.updateItem(ctx, request)
 }
 
 type continuation struct {

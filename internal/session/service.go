@@ -52,6 +52,7 @@ type Service struct {
 	running   map[string]*turn
 	queued    map[string]continuation
 	compacted map[string]bool
+	notes     map[string][]string
 	closing   bool
 }
 
@@ -59,7 +60,7 @@ func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, running: map[string]*turn{}, queued: map[string]continuation{}, compacted: map[string]bool{}}
+	return &Service{options: options, running: map[string]*turn{}, queued: map[string]continuation{}, compacted: map[string]bool{}, notes: map[string][]string{}}
 }
 
 func (service *Service) Sessions(ctx context.Context) ([]api.Session, error) {
