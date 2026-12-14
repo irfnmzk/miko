@@ -10,9 +10,10 @@ import (
 )
 
 const (
-	maxJobCharacters = 8000
-	sourceBot        = "bot"
-	sourceRestored   = "restored"
+	maxJobCharacters    = 8000
+	maxReasonCharacters = 500
+	sourceBot           = "bot"
+	sourceRestored      = "restored"
 )
 
 var setJobSchema = json.RawMessage(`{
@@ -22,6 +23,16 @@ var setJobSchema = json.RawMessage(`{
   },
   "required": ["job"]
 }`)
+
+var requestTakeoverSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "reason": {"type": "string", "description": "What the user should do on your screen, in one short sentence, for example: Sign in to GitHub."}
+  },
+  "required": ["reason"]
+}`)
+
+const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person should do: signing in, a password, a captcha, 2FA, a passkey or a payment. Shows a card in the chat. Never ask the user to type passwords or codes in the chat. After calling it, stop and end your turn; you get a new message when the user is done or skips."
 
 type toolbox struct {
 	service *Service
@@ -37,17 +48,50 @@ func (service *Service) ResolveTools(token string) (mcp.Toolbox, bool) {
 }
 
 func (box toolbox) Tools() []mcp.Tool {
-	return []mcp.Tool{{
+	tools := []mcp.Tool{{
 		Name:        "set_job",
 		Description: "Save your job: what the user wants you to do for them, in plain words. Call it when the user first tells you your job and whenever they change how you should work from now on. Pass the complete job each time. It takes effect immediately.",
 		InputSchema: setJobSchema,
+	}, {
+		Name:        "request_takeover",
+		Description: requestTakeoverDescription,
+		InputSchema: requestTakeoverSchema,
 	}}
+	return append(tools, screenTools()...)
 }
 
-func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMessage) (string, error) {
-	if name != "set_job" {
-		return "", mcp.ErrUnknownTool
+func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMessage) (mcp.Result, error) {
+	switch name {
+	case "set_job":
+		return textOrError(box.setJob(ctx, arguments))
+	case "request_takeover":
+		return textOrError(box.requestTakeover(ctx, arguments))
+	case "computer_observe":
+		return box.observeScreen(ctx)
+	case "computer_act":
+		return box.actOnScreen(ctx, arguments)
 	}
+	return mcp.Result{}, mcp.ErrUnknownTool
+}
+
+func textOrError(text string, err error) (mcp.Result, error) {
+	return mcp.TextResult(text), err
+}
+
+func (box toolbox) requestTakeover(ctx context.Context, arguments json.RawMessage) (string, error) {
+	var input struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal(arguments, &input); err != nil {
+		return "", errors.New("arguments must be an object with a reason string")
+	}
+	if err := box.service.RequestTakeover(ctx, box.botID, input.Reason); err != nil {
+		return "", err
+	}
+	return "The user sees your request. Stop now and end your turn without another message; you get a new message when they are done or skip.", nil
+}
+
+func (box toolbox) setJob(ctx context.Context, arguments json.RawMessage) (string, error) {
 	var input struct {
 		Job string `json:"job"`
 	}
@@ -90,4 +134,19 @@ func (service *Service) SetJob(ctx context.Context, botID string, job string) er
 	service.mutex.Unlock()
 	service.publish(ctx, record)
 	return nil
+}
+
+func (service *Service) RequestTakeover(ctx context.Context, botID string, reason string) error {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return errors.New("the reason is empty")
+	}
+	if len(reason) > maxReasonCharacters {
+		return errors.New("the reason is too long; keep it under 500 characters")
+	}
+	record, err := service.options.Store.Bot(ctx, botID)
+	if err != nil {
+		return err
+	}
+	return service.options.Sessions.RequestTakeover(ctx, record.SessionID, reason)
 }

@@ -1,0 +1,51 @@
+#!/bin/bash
+set -euo pipefail
+
+state=/tmp/miko-desktops
+
+usage() {
+  echo "usage: miko-screen look <bot id> | act <bot id> <action> [arguments]" >&2
+  exit 2
+}
+
+look() {
+  local shot
+  shot=$(mktemp --suffix=.jpg)
+  if scrot --overwrite --pointer --quality 80 "$shot"; then
+    cat "$shot"
+    rm -f "$shot"
+    return
+  fi
+  rm -f "$shot"
+  return 1
+}
+
+act() {
+  local action=${1:-}
+  shift || usage
+  case "$action" in
+    click) xdotool mousemove "$1" "$2" click --repeat "$4" --delay 80 "$3" ;;
+    move) xdotool mousemove "$1" "$2" ;;
+    drag) xdotool mousemove "$1" "$2" mousedown 1 sleep 0.1 mousemove "$3" "$4" sleep 0.1 mouseup 1 ;;
+    type) xdotool type --delay 25 -- "$1" ;;
+    key) xdotool key -- "$1" ;;
+    scroll) xdotool mousemove "$1" "$2" click --repeat "$4" --delay 40 "$3" ;;
+    *) usage ;;
+  esac
+}
+
+[[ $# -ge 2 ]] || usage
+command=$1
+bot=$2
+shift 2
+if [[ ! -f "$state/$bot.display" ]]; then
+  echo "the desktop of $bot is not running" >&2
+  exit 1
+fi
+export DISPLAY=":$(cat "$state/$bot.display")"
+
+case "$command" in
+  look) look ;;
+  act) act "$@" ;;
+  *) usage ;;
+esac

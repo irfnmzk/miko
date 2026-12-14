@@ -171,4 +171,23 @@ describe("buildTimelineRows with bot activity shown", () => {
     ];
     expect(botRowKinds(items, true, true)).toEqual(["user", "working", "work"]);
   });
+
+  it("shows a takeover request in a bot chat even with activity hidden", () => {
+    const items = [
+      item("message", { role: "user", text: "book the table" }),
+      item("tool_call", { toolCall: toolCall("completed") }),
+      item("takeover", { text: "Sign in", takeover: { state: "pending" } }),
+    ];
+    expect(botRowKinds(items, false, false)).toEqual(["user", "takeover"]);
+  });
+
+  it("keeps a takeover request outside the fold of a finished turn", () => {
+    const items = [
+      item("message", { role: "user", text: "book the table" }),
+      item("tool_call", { toolCall: toolCall("completed") }),
+      item("takeover", { text: "Sign in", takeover: { state: "done" } }),
+      item("message", { role: "assistant", text: "booked" }),
+    ];
+    expect(botRowKinds(items, false, true)).toEqual(["user", "turn-fold", "takeover", "assistant"]);
+  });
 });

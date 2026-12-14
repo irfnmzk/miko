@@ -4,6 +4,7 @@ import {
   ItemMessage,
   ItemNotice,
   ItemPlan,
+  ItemTakeover,
   ItemThought,
   ItemToolCall,
 } from "~/api/types";
@@ -26,6 +27,7 @@ export type TimelineRow =
   | WorkTimelineRow
   | { kind: "plan"; id: string; item: Item }
   | { kind: "notice"; id: string; item: Item }
+  | { kind: "takeover"; id: string; item: Item }
   | { kind: "error"; id: string; error: string };
 
 interface TimelineInput {
@@ -74,7 +76,7 @@ export function splitTurns(items: Item[]): Turn[] {
   return turns;
 }
 
-const unfoldedKinds = new Set([ItemError, ItemNotice]);
+const unfoldedKinds = new Set([ItemError, ItemNotice, ItemTakeover]);
 
 function staysOutsideFold(item: Item): boolean {
   if (unfoldedKinds.has(item.kind)) return true;
@@ -130,6 +132,8 @@ function itemRow(item: Item, context: TurnContext): TimelineRow | null {
       return { kind: "plan", id: item.id, item };
     case ItemNotice:
       return { kind: "notice", id: item.id, item };
+    case ItemTakeover:
+      return { kind: "takeover", id: item.id, item };
     case ItemError:
       return { kind: "error", id: item.id, error: item.text };
   }
@@ -179,15 +183,15 @@ function turnRows(turn: Turn, context: TurnContext): TimelineRow[] {
   return [userRow, workingRow, ...itemRows(turn.items, context)];
 }
 
-function isMessageOrError(item: Item): boolean {
-  return isAssistantMessage(item) || item.kind === ItemError;
+function isShownWithoutActivity(item: Item): boolean {
+  return isAssistantMessage(item) || item.kind === ItemError || item.kind === ItemTakeover;
 }
 
 function messageTurnRows(turn: Turn, context: TurnContext): TimelineRow[] {
   const rows: TimelineRow[] = turn.prompt
     ? [{ kind: "user", id: turn.prompt.id, item: turn.prompt }]
     : [];
-  for (const item of turn.items.filter(isMessageOrError)) {
+  for (const item of turn.items.filter(isShownWithoutActivity)) {
     const row = itemRow(item, context);
     if (row !== null) rows.push(row);
   }

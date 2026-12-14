@@ -25,6 +25,7 @@ export const ItemToolCall: ItemKind = "tool_call";
 export const ItemPlan: ItemKind = "plan";
 export const ItemNotice: ItemKind = "notice";
 export const ItemError: ItemKind = "error";
+export const ItemTakeover: ItemKind = "takeover";
 export interface Item {
   id: string;
   sessionId: string;
@@ -34,8 +35,22 @@ export interface Item {
   toolCall?: ToolCall;
   attachments?: Attachment[];
   plan?: PlanEntry[];
+  takeover?: Takeover;
   createdAt: string;
   updatedAt: string;
+}
+export type TakeoverState = string;
+export const TakeoverPending: TakeoverState = "pending";
+export const TakeoverDone: TakeoverState = "done";
+export const TakeoverSkipped: TakeoverState = "skipped";
+export interface Takeover {
+  state: TakeoverState;
+}
+export interface HoldScreenRequest {
+  held: boolean;
+}
+export interface AnswerTakeoverRequest {
+  answer: TakeoverState;
 }
 export interface Job {
   version: number /* int */;

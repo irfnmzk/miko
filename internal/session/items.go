@@ -72,6 +72,8 @@ func toAPIItem(record store.Item) api.Item {
 		if item.Plan == nil {
 			item.Plan = []api.PlanEntry{}
 		}
+	case store.ItemTakeover:
+		item.Takeover = toAPITakeover(record.Payload)
 	}
 	return item
 }

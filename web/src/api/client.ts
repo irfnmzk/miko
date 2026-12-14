@@ -19,6 +19,7 @@ import {
 } from "~/api/guards";
 import type {
   AddProjectRequest,
+  AnswerTakeoverRequest,
   Bot,
   CreateBotRequest,
   CreateSessionRequest,
@@ -28,6 +29,7 @@ import type {
   FileListing,
   FolderListing,
   HarnessCatalog,
+  HoldScreenRequest,
   Item,
   NewAttachment,
   Project,
@@ -38,6 +40,7 @@ import type {
   Session,
   OpenTerminalRequest,
   SessionDiff,
+  TakeoverState,
   Terminal,
   UpdateBotRequest,
 } from "~/api/types";
@@ -157,6 +160,25 @@ export function getSessionDiff(sessionId: string, scope: string): Promise<Sessio
     `${sessionPath(sessionId)}/diff?scope=${encodeURIComponent(scope)}`,
     isSessionDiff,
   );
+}
+
+export async function answerTakeover(
+  sessionId: string,
+  itemId: string,
+  answer: TakeoverState,
+): Promise<void> {
+  const body: AnswerTakeoverRequest = { answer };
+  await send(`${sessionPath(sessionId)}/takeovers/${encodeURIComponent(itemId)}`, jsonBody(body));
+}
+
+export async function holdBotScreen(botId: string, held: boolean): Promise<void> {
+  const body: HoldScreenRequest = { held };
+  await send(`/api/bots/${encodeURIComponent(botId)}/screen-control`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    keepalive: true,
+  });
 }
 
 export async function cancelTurn(sessionId: string): Promise<void> {

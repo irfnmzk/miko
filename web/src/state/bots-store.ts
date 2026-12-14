@@ -28,6 +28,10 @@ export function removeBotFromStore(botId: string) {
   useBotsStore.setState((state) => ({ bots: state.bots.filter((bot) => bot.id !== botId) }));
 }
 
+export function useBotOfSession(sessionId: string): Bot | null {
+  return useBotsStore((state) => state.bots.find((bot) => bot.sessionId === sessionId) ?? null);
+}
+
 export function useBot(botId: string): Bot | null {
   return useBotsStore((state) => state.bots.find((bot) => bot.id === botId) ?? null);
 }

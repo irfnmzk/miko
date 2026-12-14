@@ -5,8 +5,8 @@ export const useBotComputerStore = create<{ openBotId: string | null; control: b
   control: false,
 }));
 
-export function openBotComputer(botId: string) {
-  useBotComputerStore.setState({ openBotId: botId, control: false });
+export function openBotComputer(botId: string, control = false) {
+  useBotComputerStore.setState({ openBotId: botId, control });
 }
 
 export function closeBotComputer() {

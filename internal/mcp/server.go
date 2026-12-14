@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -24,9 +25,19 @@ type Tool struct {
 	InputSchema json.RawMessage `json:"inputSchema"`
 }
 
+type Result struct {
+	Text      string
+	Image     []byte
+	ImageType string
+}
+
+func TextResult(text string) Result {
+	return Result{Text: text}
+}
+
 type Toolbox interface {
 	Tools() []Tool
-	Call(ctx context.Context, name string, arguments json.RawMessage) (string, error)
+	Call(ctx context.Context, name string, arguments json.RawMessage) (Result, error)
 }
 
 type Resolver func(token string) (Toolbox, bool)
@@ -111,20 +122,28 @@ func (server *Server) handle(ctx context.Context, toolbox Toolbox, incoming requ
 		if err := json.Unmarshal(incoming.Params, &params); err != nil {
 			return nil, &responseError{Code: -32602, Message: "invalid params"}
 		}
-		text, err := toolbox.Call(ctx, params.Name, params.Arguments)
+		result, err := toolbox.Call(ctx, params.Name, params.Arguments)
 		if errors.Is(err, ErrUnknownTool) {
 			return nil, &responseError{Code: -32602, Message: "unknown tool " + params.Name}
 		}
 		if err != nil {
-			return toolResult(err.Error(), true), nil
+			return toolResult(TextResult(err.Error()), true), nil
 		}
-		return toolResult(text, false), nil
+		return toolResult(result, false), nil
 	}
 	return nil, &responseError{Code: -32601, Message: "method not found: " + incoming.Method}
 }
 
-func toolResult(text string, isError bool) map[string]any {
-	return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": isError}
+func toolResult(result Result, isError bool) map[string]any {
+	content := []map[string]any{{"type": "text", "text": result.Text}}
+	if len(result.Image) > 0 {
+		content = append(content, map[string]any{
+			"type":     "image",
+			"data":     base64.StdEncoding.EncodeToString(result.Image),
+			"mimeType": result.ImageType,
+		})
+	}
+	return map[string]any{"content": content, "isError": isError}
 }
 
 func writeResponse(writer http.ResponseWriter, outgoing response) {
