@@ -44,10 +44,10 @@ func (current *turn) belongsTo(harnessSessionID string) bool {
 	return current.harnessSessionID == harnessSessionID
 }
 
-func (service *Service) runTurn(record store.Session, current *turn, prompt harness.Prompt, trigger string, userItemID string) {
+func (service *Service) runTurn(record store.Session, current *turn, message turnMessage, trigger string, userItemID string) {
 	ctx := context.Background()
 	service.hooks().BeforeTurn(ctx, record)
-	stopReason, err := service.promptHarness(ctx, record, current, prompt, trigger, userItemID)
+	stopReason, err := service.promptHarness(ctx, record, current, message, trigger, userItemID)
 	if service.isClosing() {
 		return
 	}
@@ -58,7 +58,11 @@ func (service *Service) runTurn(record store.Session, current *turn, prompt harn
 	service.startQueuedContinuation(ctx, record.ID)
 }
 
-func (service *Service) promptHarness(ctx context.Context, record store.Session, current *turn, prompt harness.Prompt, trigger string, userItemID string) (harness.StopReason, error) {
+func (service *Service) promptHarness(ctx context.Context, record store.Session, current *turn, message turnMessage, trigger string, userItemID string) (harness.StopReason, error) {
+	prompt, err := service.promptFor(ctx, record, message)
+	if err != nil {
+		return "", err
+	}
 	harnessSessionID, fresh, handoff, err := service.prepareHarnessSession(ctx, record, userItemID)
 	if err != nil {
 		return "", err

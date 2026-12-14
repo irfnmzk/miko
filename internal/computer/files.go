@@ -3,6 +3,7 @@ package computer
 import (
 	"context"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/harness"
@@ -29,16 +30,13 @@ func (computer *Computer) ReadFile(ctx context.Context, hostPath string) ([]byte
 	return content, nil
 }
 
-func (computer *Computer) WriteFile(ctx context.Context, hostPath string, content []byte) error {
+func (computer *Computer) WriteFile(ctx context.Context, hostPath string, content io.Reader) error {
 	boxPath, err := computer.BoxPath(hostPath)
 	if err != nil {
 		return err
 	}
 	if err := computer.Ensure(ctx); err != nil {
 		return err
-	}
-	if content == nil {
-		content = []byte{}
 	}
 	_, err = computer.docker(ctx, content, "exec", "--interactive", computer.options.Name, "bash", "-c", writeFileScript, "miko-write", boxPath)
 	if err != nil {

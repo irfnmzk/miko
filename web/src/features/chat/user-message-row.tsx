@@ -1,11 +1,14 @@
 import type { Attachment } from "~/api/types";
+import { UserMessageFiles } from "~/features/chat/user-message-files";
 import { UserMessageImages } from "~/features/chat/user-message-images";
+import { isPreviewableImage } from "~/features/composer/composer-attachments";
 import { cn } from "~/lib/utils";
 
 export function UserMessageRow({ text, attachments }: { text: string; attachments: Attachment[] }) {
-  const images = attachments.filter((attachment) => attachment.mimeType.startsWith("image/"));
+  const images = attachments.filter((attachment) => isPreviewableImage(attachment.mimeType));
+  const files = attachments.filter((attachment) => !isPreviewableImage(attachment.mimeType));
   const hasText = text.trim().length > 0;
-  const mediaAboveText = images.length > 0 && hasText;
+  const mediaAboveText = (images.length > 0 || files.length > 0) && hasText;
 
   return (
     <div className="group @container flex flex-col items-end gap-1">
@@ -15,6 +18,7 @@ export function UserMessageRow({ text, attachments }: { text: string; attachment
           <UserMessageImages images={images} />
         </div>
       ) : null}
+      {files.length > 0 ? <UserMessageFiles files={files} /> : null}
       {hasText ? (
         <div
           className={cn(

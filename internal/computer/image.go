@@ -80,7 +80,7 @@ func (computer *Computer) ensureImage(ctx context.Context) error {
 	}
 	buildCtx, cancel := context.WithTimeout(ctx, buildTimeout)
 	defer cancel()
-	if _, err := computer.docker(buildCtx, archive, "build", "--tag", computer.options.Image, "-"); err != nil {
+	if _, err := computer.docker(buildCtx, bytes.NewReader(archive), "build", "--tag", computer.options.Image, "-"); err != nil {
 		return fmt.Errorf("build computer image %s: %w", computer.options.Image, err)
 	}
 	return nil

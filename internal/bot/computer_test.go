@@ -2,8 +2,10 @@ package bot
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -30,10 +32,14 @@ func (machine *memoryMachine) ReadFile(_ context.Context, path string) ([]byte, 
 	return []byte(content), nil
 }
 
-func (machine *memoryMachine) WriteFile(_ context.Context, path string, content []byte) error {
+func (machine *memoryMachine) WriteFile(_ context.Context, path string, content io.Reader) error {
+	data, err := io.ReadAll(content)
+	if err != nil {
+		return err
+	}
 	machine.mutex.Lock()
 	defer machine.mutex.Unlock()
-	machine.files[path] = string(content)
+	machine.files[path] = string(data)
 	return nil
 }
 
@@ -83,7 +89,7 @@ func TestABotOnAComputerKeepsItsMemoryThere(t *testing.T) {
 	test := newComputerFixture(t)
 	created := createBot(t, test.fixture)
 	memoryPath := filepath.Join(test.bots.homeOf(created.ID), "MEMORY.md")
-	test.machine.WriteFile(context.Background(), memoryPath, []byte("- likes tea\n"))
+	test.machine.WriteFile(context.Background(), memoryPath, strings.NewReader("- likes tea\n"))
 
 	test.sessions.SendMessage(context.Background(), created.SessionID, api.SendMessageRequest{Text: "hello again"})
 	waitIdle(t, test.fixture, created.SessionID)
@@ -101,8 +107,8 @@ func TestABotsPagesAreReadFromItsComputer(t *testing.T) {
 	test := newComputerFixture(t)
 	created := createBot(t, test.fixture)
 	pagePath := filepath.Join(test.bots.homeOf(created.ID), "charts", "sales.html")
-	test.machine.WriteFile(context.Background(), pagePath, []byte("<h1>Sales</h1>"))
-	test.machine.WriteFile(context.Background(), "/etc/passwd", []byte("root:x:0:0"))
+	test.machine.WriteFile(context.Background(), pagePath, strings.NewReader("<h1>Sales</h1>"))
+	test.machine.WriteFile(context.Background(), "/etc/passwd", strings.NewReader("root:x:0:0"))
 
 	page, isBot, err := test.sessions.ReadBotFile(context.Background(), created.SessionID, "charts/sales.html")
 	_, _, escapeErr := test.sessions.ReadBotFile(context.Background(), created.SessionID, "../../../etc/passwd")

@@ -138,7 +138,7 @@ func writeTextFile(ctx context.Context, machine harness.Machine, params json.Raw
 	if err := json.Unmarshal(params, &request); err != nil {
 		return nil, fmt.Errorf("decode write request: %w", err)
 	}
-	if err := machine.WriteFile(ctx, request.Path, []byte(request.Content)); err != nil {
+	if err := machine.WriteFile(ctx, request.Path, strings.NewReader(request.Content)); err != nil {
 		return nil, err
 	}
 	return nil, nil

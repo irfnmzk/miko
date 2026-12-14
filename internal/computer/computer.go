@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 	"sync"
@@ -91,7 +92,7 @@ func (computer *Computer) Close() {
 	}
 }
 
-func (computer *Computer) docker(ctx context.Context, input []byte, arguments ...string) ([]byte, error) {
+func (computer *Computer) docker(ctx context.Context, input io.Reader, arguments ...string) ([]byte, error) {
 	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, dockerTimeout)
@@ -99,7 +100,7 @@ func (computer *Computer) docker(ctx context.Context, input []byte, arguments ..
 	}
 	command := exec.CommandContext(ctx, computer.options.Command, arguments...)
 	if input != nil {
-		command.Stdin = bytes.NewReader(input)
+		command.Stdin = input
 	}
 	var output, errorOutput bytes.Buffer
 	command.Stdout = &output

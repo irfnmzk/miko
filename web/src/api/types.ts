@@ -190,11 +190,6 @@ export interface Attachment {
   mimeType: string;
   size: number /* int */;
 }
-export interface NewAttachment {
-  name: string;
-  mimeType: string;
-  data: string;
-}
 export interface Project {
   id: string;
   name: string;
@@ -276,7 +271,7 @@ export interface TerminalControl {
 }
 export interface SendMessageRequest {
   text: string;
-  attachments: NewAttachment[];
+  attachmentIds: string[];
 }
 export interface ErrorResponse {
   error: string;

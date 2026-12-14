@@ -279,7 +279,7 @@ func TestFilesAreWrittenAndReadInsideTheComputer(t *testing.T) {
 	fake.running()
 	ctx := context.Background()
 
-	if err := fake.computer.WriteFile(ctx, "/home/user/.miko/bots/abc/home/MEMORY.md", []byte("- likes tea\n")); err != nil {
+	if err := fake.computer.WriteFile(ctx, "/home/user/.miko/bots/abc/home/MEMORY.md", strings.NewReader("- likes tea\n")); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	content, err := fake.computer.ReadFile(ctx, "/home/user/.miko/bots/abc/home/MEMORY.md")
