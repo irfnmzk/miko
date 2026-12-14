@@ -4,7 +4,6 @@ import { Button } from "~/components/ui/button";
 import { PageBody } from "~/features/pages/page-body";
 import type { PageDirective } from "~/features/pages/page-directives";
 import { PageNotFound } from "~/features/pages/page-not-found";
-import { PageOpenLink } from "~/features/pages/page-open-link";
 import { pageSource, pageTitle } from "~/features/pages/page-source";
 import { openPageDialog } from "~/state/page-dialog-store";
 
@@ -37,7 +36,6 @@ export function PageCard({
           <Maximize2Icon />
           Expand
         </Button>
-        <PageOpenLink sessionId={sessionId} source={source} version={version} />
       </figcaption>
       <PageBody
         sessionId={sessionId}

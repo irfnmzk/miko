@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 
 import { SidebarProvider } from "~/components/ui/sidebar-provider";
+import { DesktopWindowFrame } from "~/features/desktop/desktop-window-frame";
 import { CreateBotDialog } from "~/features/bots/create-bot-dialog";
 import { DeleteBotDialog } from "~/features/bots/delete-bot-dialog";
+import { BotSettingsDialog } from "~/features/bots/bot-settings-dialog";
 import { RenameBotDialog } from "~/features/bots/rename-bot-dialog";
 import { useNewBotShortcut } from "~/features/bots/use-new-bot-shortcut";
 import { PageDialog } from "~/features/pages/page-dialog";
@@ -24,7 +26,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <CreateBotDialog />
       <RenameBotDialog />
       <DeleteBotDialog />
+      <BotSettingsDialog />
       <PageDialog />
+      <DesktopWindowFrame />
     </SidebarProvider>
   );
 }

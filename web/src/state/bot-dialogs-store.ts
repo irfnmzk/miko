@@ -7,6 +7,7 @@ interface BotDialogsState {
   createSession: number;
   renaming: Bot | null;
   deleting: Bot | null;
+  settingsBotId: string | null;
 }
 
 export const useBotDialogsStore = create<BotDialogsState>(() => ({
@@ -14,6 +15,7 @@ export const useBotDialogsStore = create<BotDialogsState>(() => ({
   createSession: 0,
   renaming: null,
   deleting: null,
+  settingsBotId: null,
 }));
 
 export function openCreateBotDialog() {
@@ -41,4 +43,12 @@ export function openDeleteBotDialog(bot: Bot) {
 
 export function closeDeleteBotDialog() {
   useBotDialogsStore.setState({ deleting: null });
+}
+
+export function openBotSettingsDialog(botId: string) {
+  useBotDialogsStore.setState({ settingsBotId: botId });
+}
+
+export function closeBotSettingsDialog() {
+  useBotDialogsStore.setState({ settingsBotId: null });
 }

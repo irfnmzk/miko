@@ -1,20 +1,13 @@
 import { create } from "zustand";
 
-export type BotDetailsView = "main" | "settings";
-
-export const useBotDetailsStore = create<{ open: boolean; view: BotDetailsView }>(() => ({
+export const useBotDetailsStore = create<{ open: boolean }>(() => ({
   open: false,
-  view: "main",
 }));
 
 export function toggleBotDetails() {
-  useBotDetailsStore.setState((state) => ({ open: !state.open, view: "main" }));
+  useBotDetailsStore.setState((state) => ({ open: !state.open }));
 }
 
 export function closeBotDetails() {
-  useBotDetailsStore.setState({ open: false, view: "main" });
-}
-
-export function showBotDetailsView(view: BotDetailsView) {
-  useBotDetailsStore.setState({ view });
+  useBotDetailsStore.setState({ open: false });
 }

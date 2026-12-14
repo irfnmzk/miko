@@ -43,7 +43,7 @@ miko builds itself. Once the session loop works, all work on miko happens inside
 | Terminal | `github.com/creack/pty` |
 | Web UI | The T3 Code stack: React 19, Vite (Vite+ `vp` for lint, format and tests), TypeScript, Tailwind 4, Base UI, TanStack Router, Zustand, `@pierre/diffs`, xterm.js, lucide-react |
 | Wire types | Go structs in `internal/api`, generated to TypeScript with `tygo` |
-| Desktop | Wails v3 wrapping the same web UI (later) |
+| Desktop | Wails v3 (`purego` backend, no CGO) running the workspace and its window in one process; no background mode |
 | Tasks | `make` |
 
 **No Node or Python at runtime.** Node and pnpm are build tools for `web/`; the built UI is embedded in the Go binary.
@@ -61,12 +61,17 @@ miko builds itself. Once the session loop works, all work on miko happens inside
 | `make test` | Go tests and web tests. No test spends model credits |
 | `make gen` | Regenerates `web/src/api/` from `internal/api` |
 | `make build` | Builds the web UI, embeds it, builds `bin/miko` |
+| `make desktop` | Builds the web UI and `bin/miko-desktop` (workspace and window in one process) |
+| `make desktop-dev` | Runs the desktop app on `./.dev` |
 
 ## Repository map
 
 | Folder | Holds |
 |---|---|
-| `cmd/miko/` | `main`: flags and wiring only |
+| `cmd/miko/` | Headless `main`: flags only |
+| `cmd/miko-desktop/` | Desktop `main`: flags only (build tag `desktop`) |
+| `internal/workspace/` | Wires every package into a running workspace: start and stop |
+| `internal/desktop/` | The desktop window, quit handling and saved port |
 | `internal/server/` | HTTP, WebSocket, pairing and auth |
 | `internal/api/` | Wire types, the source for `tygo` |
 | `internal/store/` | SQLite access and `migrations/` |

@@ -69,6 +69,7 @@ export function RightPanel({
         aria-label="Panel"
         className="flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pr-3 pl-2"
         data-right-panel-tabbar
+        data-window-controls-clearance
       >
         <RightPanelTabButton
           title="Diff"

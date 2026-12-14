@@ -22,10 +22,9 @@ export function InlineTextField({
   }
 
   return (
-    <InputGroup variant="ghost" className="w-full">
+    <InputGroup className="w-full">
       <InputGroupInput
         aria-label={label}
-        className="text-center"
         placeholder={placeholder}
         maxLength={60}
         value={draft}
