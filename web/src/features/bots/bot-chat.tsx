@@ -4,6 +4,7 @@ import type { Bot } from "~/api/types";
 import { SidebarInset } from "~/components/ui/sidebar-inset";
 import { BotChatHeader } from "~/features/bots/bot-chat-header";
 import { BotDetailsPanel } from "~/features/bots/bot-details-panel";
+import { BotTitlebarControls } from "~/features/bots/bot-titlebar-controls";
 import { useBotChat } from "~/features/bots/use-bot-chat";
 import { BotComputerOverlay } from "~/features/computer/bot-computer-overlay";
 import { useCloseComputerOnLeave } from "~/features/computer/use-close-computer-on-leave";
@@ -29,12 +30,13 @@ export function BotChat({ bot }: { bot: Bot }) {
   return (
     <SidebarInset className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
       <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background">
+        <BotTitlebarControls />
         <div
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden"
           data-chat-column
           style={chatColumnStyle}
         >
-          <BotChatHeader bot={bot} detailsOpen={detailsOpen} />
+          <BotChatHeader bot={bot} />
           <ChatCanvas
             sessionId={bot.sessionId}
             session={chat.session}

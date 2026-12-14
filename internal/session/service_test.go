@@ -397,3 +397,22 @@ func TestTurnsRunningAtShutdownAreLeftForRecovery(t *testing.T) {
 		return len(running) == 1 && len(items) == 1
 	})
 }
+
+func TestRunningTurnsCountsOnlyTurnsStillWorking(t *testing.T) {
+	fake := &fakeHarness{reply: []string{"done"}, release: make(chan struct{})}
+	test := newFixture(t, fake)
+	ctx := context.Background()
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "work"})
+
+	runningWhileWorking := test.service.RunningTurns()
+	test.service.Cancel(ctx, created.ID)
+	turnFinishes(t, test, created.ID)
+
+	if runningWhileWorking != 1 {
+		t.Fatalf("expected 1 running turn while working, got %d", runningWhileWorking)
+	}
+	if test.service.RunningTurns() != 0 {
+		t.Fatalf("expected no running turns after the turn ended, got %d", test.service.RunningTurns())
+	}
+}

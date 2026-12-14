@@ -5,6 +5,7 @@ import type { Bot } from "~/api/types";
 import { ContextMenuPopup } from "~/components/ui/context-menu-popup";
 import { BotAvatar } from "~/features/bots/bot-avatar";
 import { BotMenuItems } from "~/features/bots/bot-menu-items";
+import { BotPinIndicator } from "~/features/bots/bot-pin-indicator";
 import { BotRowIndicator } from "~/features/bots/bot-row-indicator";
 import { BotRowMenu } from "~/features/bots/bot-row-menu";
 import { replyPreview } from "~/features/bots/reply-preview";
@@ -49,8 +50,14 @@ export function BotRow({
           >
             <BotAvatar bot={bot} className={preview === "" ? "size-6" : "size-8"} />
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className={cn("truncate text-sm", nameClassName(isActive, unread))} dir="auto">
-                {bot.name}
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className={cn("truncate text-sm", nameClassName(isActive, unread))}
+                  dir="auto"
+                >
+                  {bot.name}
+                </span>
+                {bot.pinned ? <BotPinIndicator bot={bot} /> : null}
               </span>
               {preview === "" ? null : (
                 <span className={cn("truncate text-xs", previewClassName(unread))} dir="auto">

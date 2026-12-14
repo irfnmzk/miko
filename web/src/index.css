@@ -115,6 +115,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(miko-mob
   --glass-saturation: 1.14;
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
+  --window-controls-width: 0px;
   --workspace-controls-top: 0px;
   --workspace-titlebar-control-size: 2rem;
   --workspace-titlebar-control-gap: 0.75rem;
@@ -149,6 +150,22 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(miko-mob
     --glass-blur: 16px;
     --glass-saturation: 1.08;
   }
+}
+
+html[data-desktop-window] {
+  --window-controls-width: 6.75rem;
+}
+
+html[data-desktop-window] [data-chat-column]:last-child [data-chat-header] {
+  padding-right: calc(var(--workspace-gutter-end) + var(--window-controls-width));
+}
+
+html[data-desktop-window] [data-chat-column]:last-child [data-workspace-titlebar-controls] {
+  right: calc(env(safe-area-inset-right) + 0.75rem + var(--window-controls-width));
+}
+
+html[data-desktop-window] [data-window-controls-clearance] {
+  padding-right: calc(0.75rem + var(--window-controls-width));
 }
 
 .wco {

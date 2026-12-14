@@ -52,7 +52,7 @@ export function ProviderModelPicker({ picker }: { picker: ComposerModelPicker })
       <PopoverPopup
         ref={popup.popupRef}
         initialFocus={popup.searchInputRef}
-        align="start"
+        align="end"
         side="top"
         collisionAvoidance={{ side: "shift", align: "shift" }}
         className="before:hidden"

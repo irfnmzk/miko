@@ -278,6 +278,12 @@ func (service *Service) endTurn(ctx context.Context, sessionID string) {
 	service.options.Store.SetTurnRunning(ctx, sessionID, false)
 }
 
+func (service *Service) RunningTurns() int {
+	service.turns.Lock()
+	defer service.turns.Unlock()
+	return len(service.running)
+}
+
 func (service *Service) SetHooks(hooks Hooks) {
 	service.options.Hooks = hooks
 }

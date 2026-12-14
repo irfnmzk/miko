@@ -29,7 +29,11 @@ export function BotComputerOverlay({ bot }: { bot: Bot }) {
       aria-label={`${bot.name}'s computer`}
       className="fixed inset-0 z-60 flex flex-col bg-background"
     >
-      <header className="flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 border-b border-border px-3">
+      <header
+        className="flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 border-b border-border px-3"
+        data-window-drag
+        data-window-controls-clearance
+      >
         <BotAvatar bot={bot} className="size-6" />
         <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
           {bot.name}
