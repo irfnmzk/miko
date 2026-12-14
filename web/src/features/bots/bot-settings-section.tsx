@@ -3,6 +3,7 @@ import { Trash2Icon } from "lucide-react";
 import type { Bot } from "~/api/types";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
+import { BotIdentitySection } from "~/features/bots/bot-identity-section";
 import { BotJobSection } from "~/features/bots/bot-job-section";
 import { DetailsSection } from "~/features/bots/details-section";
 import { setShowBotActivity, useBotActivityStore } from "~/state/bot-activity-store";
@@ -13,6 +14,7 @@ export function BotSettingsView({ bot }: { bot: Bot }) {
 
   return (
     <>
+      <BotIdentitySection bot={bot} />
       <BotJobSection bot={bot} />
       <DetailsSection title="Chat">
         <label className="flex min-h-7 min-w-0 cursor-pointer items-center gap-3">
