@@ -5,7 +5,7 @@ LABEL org.opencontainers.image.description="The computer miko bots work in"
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends \
     bash ca-certificates curl git less nano openssh-client procps sudo unzip xz-utils \
-    tigervnc-standalone-server openbox chromium websockify xdotool scrot \
+    tigervnc-standalone-server fluxbox x11-xserver-utils xterm chromium websockify xdotool scrot \
     fonts-liberation fonts-noto-core fonts-noto-color-emoji dbus-x11 xdg-utils \
  && rm -rf /var/lib/apt/lists/*
 
@@ -24,6 +24,13 @@ RUN case "$TARGETARCH" in \
  && chmod 0755 /usr/local/bin/agent-browser
 
 COPY --chmod=0755 miko-computer-init miko-desktop miko-screen browser /usr/local/bin/
+COPY --chmod=0755 fbsetbg /usr/bin/fbsetbg
+COPY --chmod=0644 fluxbox-init /etc/miko/fluxbox/init
+COPY --chmod=0644 fluxbox-apps /etc/miko/fluxbox/apps
+COPY --chmod=0644 fluxbox-menu /etc/miko/fluxbox/menu
+COPY --chmod=0644 fluxbox-keys /etc/miko/fluxbox/keys
+COPY --chmod=0644 fluxbox-overlay /etc/miko/fluxbox/overlay
+RUN chmod 0755 /etc/miko /etc/miko/fluxbox
 
 ENV PATH=/home/miko/.local/bin:$PATH
 USER miko

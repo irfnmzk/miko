@@ -1,0 +1,24 @@
+session.configVersion: 13
+session.menuFile: ~/.fluxbox/menu
+session.appsFile: ~/.fluxbox/apps
+session.keyFile: ~/.fluxbox/keys
+session.styleOverlay: ~/.fluxbox/overlay
+session.styleFile: /usr/share/fluxbox/styles/bora_black
+session.screen0.rootCommand: xsetroot -solid #111113
+session.screen0.workspaces: 1
+session.screen0.workspaceNames: Desktop
+session.screen0.toolbar.visible: true
+session.screen0.toolbar.autoHide: false
+session.screen0.toolbar.maxOver: false
+session.screen0.toolbar.height: 28
+session.screen0.toolbar.placement: BottomCenter
+session.screen0.toolbar.widthPercent: 100
+session.screen0.toolbar.tools: iconbar, clock
+session.screen0.iconbar.mode: {static groups} (workspace)
+session.screen0.iconbar.usePixmap: true
+session.screen0.strftimeFormat: %H:%M
+session.screen0.fullMaximization: false
+session.screen0.focusModel: ClickFocus
+session.screen0.slit.autoHide: true
+session.screen0.defaultDeco: NORMAL
+session.overlay.menuDelay: 0

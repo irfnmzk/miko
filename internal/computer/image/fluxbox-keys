@@ -1,0 +1,9 @@
+OnDesktop Mouse3 :RootMenu
+OnDesktop Mouse1 :HideMenus
+OnTitlebar Double Mouse1 :Maximize
+OnTitlebar Mouse1 :StartMoving
+OnWindowBorder Move1 :StartMoving
+OnLeftGrip Move1 :StartResizing bottomleft
+OnRightGrip Move1 :StartResizing bottomright
+Mod1 Tab :NextWindow {groups} (workspace=[current])
+Mod1 Shift Tab :PrevWindow {groups} (workspace=[current])

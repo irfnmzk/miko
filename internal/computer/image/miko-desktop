@@ -47,7 +47,18 @@ start_screen() {
     [[ -S "/tmp/.X11-unix/X$number" ]] && break
     sleep 0.1
   done
-  DISPLAY=":$number" start_detached "$state/$bot.openbox" openbox
+}
+
+start_window_manager() {
+  local bot=$1 number=$2
+  if alive "$state/$bot.fluxbox"; then
+    return
+  fi
+  local home="$state/$bot.fluxbox-home"
+  mkdir -p "$home/.fluxbox"
+  cp /etc/miko/fluxbox/init /etc/miko/fluxbox/apps /etc/miko/fluxbox/keys /etc/miko/fluxbox/overlay "$home/.fluxbox/"
+  sed "s/@BOT@/$bot/g" /etc/miko/fluxbox/menu > "$home/.fluxbox/menu"
+  HOME="$home" DISPLAY=":$number" start_detached "$state/$bot.fluxbox" fluxbox -rc "$home/.fluxbox/init"
 }
 
 start_chrome() {
@@ -89,6 +100,7 @@ ensure() {
   local number
   number=$(display_of "$bot")
   start_screen "$bot" "$number"
+  start_window_manager "$bot" "$number"
   start_chrome "$bot" "$number"
   if [[ -n "$token" ]]; then
     register_token "$bot" "$number" "$token"
@@ -99,7 +111,7 @@ ensure() {
 
 stop() {
   local bot=$1
-  for part in chrome openbox xvnc; do
+  for part in chrome fluxbox xvnc; do
     if alive "$state/$bot.$part"; then
       kill -- "-$(cat "$state/$bot.$part")" 2>/dev/null || kill "$(cat "$state/$bot.$part")" 2>/dev/null || true
     fi

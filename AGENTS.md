@@ -39,7 +39,7 @@ miko builds itself. Once the session loop works, all work on miko happens inside
 | Agent CLIs | Our own ACP client (JSON-RPC over stdio) in `internal/acp` |
 | Bot tools | MCP server through `github.com/modelcontextprotocol/go-sdk` |
 | Bots' computer | One container per workspace, driven only through the `docker` command (`--container podman` allowed); image built locally from `internal/computer/Dockerfile`, embedded in the binary |
-| Browser | Headed Chromium per bot inside the computer (own Xvnc display, openbox, own profile, CDP on container loopback), driven by `agent-browser` through the `browser` command; live view through websockify in the computer and noVNC (`@novnc/novnc`) in the web UI |
+| Browser | Headed Chromium per bot inside the computer (own Xvnc display, fluxbox with a taskbar, own profile, CDP on container loopback), driven by `agent-browser` through the `browser` command; live view through websockify in the computer and noVNC (`@novnc/novnc`) in the web UI |
 | Terminal | `github.com/creack/pty` |
 | Web UI | The T3 Code stack: React 19, Vite (Vite+ `vp` for lint, format and tests), TypeScript, Tailwind 4, Base UI, TanStack Router, Zustand, `@pierre/diffs`, xterm.js, lucide-react |
 | Wire types | Go structs in `internal/api`, generated to TypeScript with `tygo` |
