@@ -22,3 +22,7 @@ export function sidebarBots(bots: readonly Bot[], query: string): Bot[] {
 export function hiddenBots(bots: readonly Bot[], query: string): Bot[] {
   return bots.filter((bot) => bot.hidden && matchesQuery(bot, query)).toSorted(newestFirst);
 }
+
+export function firstBot(bots: readonly Bot[]): Bot | null {
+  return sidebarBots(bots, "")[0] ?? null;
+}
