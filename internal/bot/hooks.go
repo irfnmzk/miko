@@ -43,6 +43,7 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Trigger:     turn.Trigger,
 		Handoff:     turn.Handoff,
 		Routines:    service.routinesText(ctx, botID),
+		Notes:       turn.Notes,
 	}
 	if turn.Session.ID == record.SessionID {
 		input.Updates = service.routineUpdates(ctx, botID)

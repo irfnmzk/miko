@@ -44,6 +44,9 @@ export type TakeoverState = string;
 export const TakeoverPending: TakeoverState = "pending";
 export const TakeoverDone: TakeoverState = "done";
 export const TakeoverSkipped: TakeoverState = "skipped";
+export const TakeoverCancelled: TakeoverState = "cancelled";
+export const TakeoverReplaced: TakeoverState = "replaced";
+export const TakeoverExpired: TakeoverState = "expired";
 export interface Takeover {
   state: TakeoverState;
 }

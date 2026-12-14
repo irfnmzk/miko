@@ -72,7 +72,7 @@ func (service *Service) promptHarness(ctx context.Context, record store.Session,
 		return "", err
 	}
 	fresh = fresh || service.takeCompacted(harnessSessionID)
-	prompt = service.hooks().PreparePrompt(ctx, Turn{Session: record, Fresh: fresh, Handoff: handoff, Trigger: trigger}, prompt)
+	prompt = service.hooks().PreparePrompt(ctx, Turn{Session: record, Fresh: fresh, Handoff: handoff, Trigger: trigger, Notes: service.takeNotes(record.ID)}, prompt)
 	return agent.Prompt(ctx, harnessSessionID, prompt)
 }
 

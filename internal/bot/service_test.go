@@ -388,3 +388,16 @@ func TestListRoutinesShowsTheLastFiveRunsNewestFirst(t *testing.T) {
 		t.Fatalf("expected newest first with quiet and failed runs, got %q", reply.Text)
 	}
 }
+
+func TestTheBotCanWithdrawItsOpenTakeoverRequest(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	callTool(t, test, created.ID, "request_takeover", map[string]any{"reason": "Sign in to GitHub"})
+
+	reply, err := callTool(t, test, created.ID, "cancel_takeover", map[string]any{})
+	_, again := callTool(t, test, created.ID, "cancel_takeover", map[string]any{})
+
+	if err != nil || !strings.Contains(reply.Text, "Withdrawn") || again == nil {
+		t.Fatalf("expected one withdrawal then an error, got %q %v %v", reply.Text, err, again)
+	}
+}

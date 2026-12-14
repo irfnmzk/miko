@@ -150,6 +150,7 @@ func run(settings configuration) error {
 		return fmt.Errorf("recover interrupted turns: %w", err)
 	}
 	go routines.Run(watchContext)
+	go sessions.WatchTakeovers(watchContext)
 	userHome, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("find user home: %w", err)

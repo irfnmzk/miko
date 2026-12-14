@@ -32,7 +32,7 @@ var requestTakeoverSchema = json.RawMessage(`{
   "required": ["reason"]
 }`)
 
-const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person should do: signing in, a password, a captcha, 2FA, a passkey or a payment. Shows a card in the chat. Never ask the user to type passwords or codes in the chat. After calling it, stop and end your turn; you get a new message when the user is done or skips."
+const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person should do: signing in, a password, a captcha, 2FA, a passkey or a payment. Shows a card in the chat. Never ask the user to type passwords or codes in the chat. After calling it, stop and end your turn; you get a new message when the user is done or skips. Only one request is open at a time: asking again replaces the open one. A request expires unanswered after 30 minutes."
 
 type toolbox struct {
 	service *Service
@@ -56,6 +56,10 @@ func (box toolbox) Tools() []mcp.Tool {
 		Name:        "request_takeover",
 		Description: requestTakeoverDescription,
 		InputSchema: requestTakeoverSchema,
+	}, {
+		Name:        "cancel_takeover",
+		Description: "Withdraw your open request for the user to take over your screen, when you no longer need them: you found another way, or the user said never mind. The card closes as cancelled.",
+		InputSchema: json.RawMessage(`{"type": "object", "properties": {}}`),
 	}}
 	tools = append(tools, screenTools()...)
 	tools = append(tools, routineTools()...)
@@ -68,6 +72,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.setJob(ctx, arguments))
 	case "request_takeover":
 		return textOrError(box.requestTakeover(ctx, arguments))
+	case "cancel_takeover":
+		return textOrError(box.cancelTakeover(ctx))
 	case "computer_observe":
 		return box.observeScreen(ctx)
 	case "computer_act":
@@ -157,4 +163,15 @@ func (service *Service) RequestTakeover(ctx context.Context, botID string, reaso
 		return err
 	}
 	return service.options.Sessions.RequestTakeover(ctx, record.SessionID, reason)
+}
+
+func (box toolbox) cancelTakeover(ctx context.Context) (string, error) {
+	record, err := box.service.options.Store.Bot(ctx, box.botID)
+	if err != nil {
+		return "", err
+	}
+	if err := box.service.options.Sessions.CancelTakeovers(ctx, record.SessionID); err != nil {
+		return "", err
+	}
+	return "Withdrawn. The card is closed.", nil
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
 )
@@ -131,5 +132,75 @@ func TestOnlyTakeoverItemsOfThisSessionCanBeAnswered(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("answering from another session must fail")
+	}
+}
+
+func takeoverStates(t *testing.T, test fixture, sessionID string) []api.TakeoverState {
+	t.Helper()
+	states := []api.TakeoverState{}
+	for _, item := range itemsOfKind(turnFinishes(t, test, sessionID), api.ItemTakeover) {
+		states = append(states, item.Takeover.State)
+	}
+	return states
+}
+
+func TestANewTakeoverRequestReplacesTheOpenOne(t *testing.T) {
+	test := newFixture(t, &fakeHarness{})
+	ctx := context.Background()
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	test.service.RequestTakeover(ctx, created.ID, "Sign in to GitHub")
+
+	test.service.RequestTakeover(ctx, created.ID, "Solve the captcha")
+
+	states := takeoverStates(t, test, created.ID)
+	if len(states) != 2 || states[0] != api.TakeoverReplaced || states[1] != api.TakeoverPending {
+		t.Fatalf("expected the first replaced and the second open, got %v", states)
+	}
+}
+
+func TestCancellingClosesTheRequestWithoutWakingTheBot(t *testing.T) {
+	test := newFixture(t, &fakeHarness{})
+	ctx := context.Background()
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	request := pendingTakeover(t, test, created.ID)
+
+	err := test.service.CancelTakeovers(ctx, created.ID)
+
+	if err != nil || takeoverStates(t, test, created.ID)[0] != api.TakeoverCancelled || promptCount(test.harness) != 0 {
+		t.Fatalf("expected a cancelled card and no turn, got %v and %d prompts", err, promptCount(test.harness))
+	}
+	if err := test.service.AnswerTakeover(ctx, created.ID, request.ID, api.TakeoverDone); !errors.Is(err, ErrTakeoverAnswered) {
+		t.Fatalf("a cancelled request cannot be answered, got %v", err)
+	}
+	if err := test.service.CancelTakeovers(ctx, created.ID); !errors.Is(err, ErrNoOpenTakeover) {
+		t.Fatalf("expected no open request left, got %v", err)
+	}
+}
+
+func TestAnUnansweredRequestExpiresAfterThirtyMinutesAndTheBotHearsOfIt(t *testing.T) {
+	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
+	hooks := &recordingHooks{}
+	test.service.SetHooks(hooks)
+	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	test.service.options.Now = func() time.Time { return now }
+	ctx := context.Background()
+	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	pendingTakeover(t, test, created.ID)
+
+	now = now.Add(29 * time.Minute)
+	test.service.ExpireTakeovers(ctx)
+	stillOpen := takeoverStates(t, test, created.ID)[0]
+	now = now.Add(2 * time.Minute)
+	test.service.ExpireTakeovers(ctx)
+
+	if stillOpen != api.TakeoverPending || takeoverStates(t, test, created.ID)[0] != api.TakeoverExpired {
+		t.Fatalf("expected open at 29 min and expired at 31 min, got %v then %v", stillOpen, takeoverStates(t, test, created.ID))
+	}
+	if promptCount(test.harness) != 0 {
+		t.Fatal("an expired request must not start a turn")
+	}
+	sendAndWait(t, test, created.ID, "hello")
+	if notes := hooks.last().Notes; len(notes) != 1 || !strings.Contains(notes[0], "expired unanswered") || !strings.Contains(notes[0], "Sign in to GitHub") {
+		t.Fatalf("expected the expiry note on the next turn, got %v", notes)
 	}
 }
