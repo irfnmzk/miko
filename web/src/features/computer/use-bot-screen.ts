@@ -31,7 +31,7 @@ export function useBotScreen(botId: string, control: boolean) {
         setStatus("connected");
       });
       screen.addEventListener("disconnect", () => {
-        screenRef.current = null;
+        if (screenRef.current === screen) screenRef.current = null;
         if (stopped) return;
         setStatus("disconnected");
         retryTimer = setTimeout(connect, retryDelay);
