@@ -21,18 +21,19 @@ type Session struct {
 	Model            string
 	ModelOptions     string
 	BotID            string
+	ContextPercent   float64
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
 
-const sessionColumns = `id, title, location, cwd, harness_session_id, project_id, branch, base_branch, harness, model, model_options, bot_id, created_at, updated_at`
+const sessionColumns = `id, title, location, cwd, harness_session_id, project_id, branch, base_branch, harness, model, model_options, bot_id, created_at, updated_at, context_percent`
 
 func (store *Store) CreateSession(ctx context.Context, session Session) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO sessions (`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO sessions (`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		session.ID, session.Title, session.Location, session.Cwd, session.HarnessSessionID,
 		session.ProjectID, session.Branch, session.BaseBranch, session.Harness, session.Model, session.ModelOptions, session.BotID,
-		formatTime(session.CreatedAt), formatTime(session.UpdatedAt),
+		formatTime(session.CreatedAt), formatTime(session.UpdatedAt), session.ContextPercent,
 	)
 	if err != nil {
 		return fmt.Errorf("create session: %w", err)
@@ -74,7 +75,15 @@ func (store *Store) SetSessionTitle(ctx context.Context, id string, title string
 }
 
 func (store *Store) SetHarnessSessionID(ctx context.Context, id string, harnessSessionID string) error {
-	return store.updateSession(ctx, `UPDATE sessions SET harness_session_id = ? WHERE id = ?`, harnessSessionID, id)
+	return store.updateSession(ctx, `UPDATE sessions SET harness_session_id = ?, context_percent = 0 WHERE id = ?`, harnessSessionID, id)
+}
+
+func (store *Store) SetContextPercent(ctx context.Context, harnessSessionID string, percent float64) error {
+	_, err := store.database.ExecContext(ctx, `UPDATE sessions SET context_percent = ? WHERE harness_session_id = ?`, percent, harnessSessionID)
+	if err != nil {
+		return fmt.Errorf("save context usage: %w", err)
+	}
+	return nil
 }
 
 func (store *Store) TouchSession(ctx context.Context, id string, moment time.Time) error {
@@ -138,7 +147,7 @@ func scanSession(row rowScanner) (Session, error) {
 	err := row.Scan(
 		&session.ID, &session.Title, &session.Location, &session.Cwd, &session.HarnessSessionID,
 		&session.ProjectID, &session.Branch, &session.BaseBranch, &session.Harness, &session.Model, &session.ModelOptions,
-		&session.BotID, &createdAt, &updatedAt,
+		&session.BotID, &createdAt, &updatedAt, &session.ContextPercent,
 	)
 	if err != nil {
 		return Session{}, err

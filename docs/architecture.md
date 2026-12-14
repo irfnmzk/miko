@@ -75,6 +75,8 @@ Every request passes a guard first: the `Host` must be loopback, the `--listen` 
 - `sessions.turn_running` is set while a turn runs. On start, miko marks turns it was running when it stopped as "Interrupted" and fails their open tool calls.
 - `miko.lock` in the home allows one miko per home, so two processes never share a database.
 - Each session stores the agent's own session id. After a restart, the next message resumes it with ACP `session/load`; the replayed history is not streamed to the UI.
+- kiro compacts a session on its own when its context is 80% full. It announces this with `_kiro.dev/compaction/status`; miko then treats the next turn as a fresh session, so a bot gets its whole `<miko_bot>` block again instead of a summarized copy. kiro reports context use in `_kiro.dev/metadata`; miko saves the percentage on the session (`context_percent`, reset when a new agent session starts). Both notices are written to `kiro.log`.
+- A bot chat (never a coding session) that has been idle for 6 hours with its context 40% full or more starts a new agent session on the next message instead of resuming, with the usual handoff (the `<miko_bot>` block and the last 30 messages); older messages stay reachable through `search_history`.
 
 ## Agent process
 
