@@ -171,6 +171,10 @@ export async function answerTakeover(
   await send(`${sessionPath(sessionId)}/takeovers/${encodeURIComponent(itemId)}`, jsonBody(body));
 }
 
+export async function wakeBotComputer(botId: string): Promise<void> {
+  await send(`/api/bots/${encodeURIComponent(botId)}/computer/wake`, { method: "POST" });
+}
+
 export async function holdBotScreen(botId: string, held: boolean): Promise<void> {
   const body: HoldScreenRequest = { held };
   await send(`/api/bots/${encodeURIComponent(botId)}/screen-control`, {

@@ -11,6 +11,7 @@ export function botFixture(patch: Partial<Bot> = {}): Bot {
     hidden: false,
     job: { version: 0, text: "", source: "", createdAt: "" },
     running: false,
+    computer: "sleeping",
     lastReplyAt: "",
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z",

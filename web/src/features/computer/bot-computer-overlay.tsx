@@ -1,9 +1,11 @@
 import { MousePointerClickIcon, XIcon } from "lucide-react";
 
 import type { Bot } from "~/api/types";
+import { ComputerAwake } from "~/api/types";
 import { Button } from "~/components/ui/button";
 import { BotAvatar } from "~/features/bots/bot-avatar";
 import { BotScreenView } from "~/features/computer/bot-screen-view";
+import { ComputerSleeping } from "~/features/computer/computer-sleeping";
 import { TakeoverAnswerButtons } from "~/features/computer/takeover-answer-buttons";
 import { useEscapeToClose } from "~/features/computer/use-escape-to-close";
 import { useHoldScreen } from "~/features/computer/use-hold-screen";
@@ -55,7 +57,11 @@ export function BotComputerOverlay({ bot }: { bot: Bot }) {
         </Button>
       </header>
       <div className="relative min-h-0 flex-1 bg-muted">
-        <BotScreenView botId={bot.id} control={control} />
+        {bot.computer === ComputerAwake ? (
+          <BotScreenView botId={bot.id} control={control} />
+        ) : (
+          <ComputerSleeping bot={bot} className="absolute inset-0 rounded-none border-0" />
+        )}
       </div>
     </div>
   );

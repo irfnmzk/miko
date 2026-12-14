@@ -34,7 +34,12 @@ func (computer *Computer) Desktop(ctx context.Context, botID string, token strin
 		computer.forgetIfStopped(err)
 		return Desktop{}, fmt.Errorf("start desktop: %w", err)
 	}
-	return parseDesktop(string(output))
+	desktop, err := parseDesktop(string(output))
+	if err != nil {
+		return Desktop{}, err
+	}
+	computer.markAwake(botID)
+	return desktop, nil
 }
 
 func parseDesktop(output string) (Desktop, error) {
@@ -51,7 +56,7 @@ func parseDesktop(output string) (Desktop, error) {
 }
 
 func (computer *Computer) ScreenURL(ctx context.Context, botID string, token string) (string, error) {
-	if _, err := computer.Desktop(ctx, botID, token); err != nil {
+	if err := computer.Attach(ctx, botID, token); err != nil {
 		return "", err
 	}
 	address, err := computer.gatewayAddress(ctx)

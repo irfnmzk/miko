@@ -76,19 +76,28 @@ type BotPicture struct {
 	Color string `json:"color"`
 }
 
+type ComputerState string
+
+const (
+	ComputerSleeping ComputerState = "sleeping"
+	ComputerWaking   ComputerState = "waking"
+	ComputerAwake    ComputerState = "awake"
+)
+
 type Bot struct {
-	ID          string     `json:"id"`
-	Name        string     `json:"name"`
-	Picture     BotPicture `json:"picture"`
-	Label       string     `json:"label"`
-	SessionID   string     `json:"sessionId"`
-	Pinned      bool       `json:"pinned"`
-	Hidden      bool       `json:"hidden"`
-	Job         Job        `json:"job"`
-	Running     bool       `json:"running"`
-	LastReplyAt string     `json:"lastReplyAt"`
-	CreatedAt   string     `json:"createdAt"`
-	UpdatedAt   string     `json:"updatedAt"`
+	ID          string        `json:"id"`
+	Name        string        `json:"name"`
+	Picture     BotPicture    `json:"picture"`
+	Label       string        `json:"label"`
+	SessionID   string        `json:"sessionId"`
+	Pinned      bool          `json:"pinned"`
+	Hidden      bool          `json:"hidden"`
+	Job         Job           `json:"job"`
+	Running     bool          `json:"running"`
+	Computer    ComputerState `json:"computer"`
+	LastReplyAt string        `json:"lastReplyAt"`
+	CreatedAt   string        `json:"createdAt"`
+	UpdatedAt   string        `json:"updatedAt"`
 }
 
 type CreateBotRequest struct {

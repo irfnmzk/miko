@@ -4,13 +4,17 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/coder/websocket"
 )
 
 type ScreenFinder func(ctx context.Context, botID string) (string, error)
 
-const screenSubprotocol = "binary"
+const (
+	screenSubprotocol       = "binary"
+	screenKeepAwakeInterval = time.Minute
+)
 
 func (server *Server) streamScreen(writer http.ResponseWriter, request *http.Request) {
 	if server.screens == nil {
@@ -40,9 +44,23 @@ func (server *Server) streamScreen(writer http.ResponseWriter, request *http.Req
 	defer viewer.CloseNow()
 	upstream.SetReadLimit(-1)
 	viewer.SetReadLimit(1 << 20)
+	go server.keepScreenAwake(ctx, request.PathValue("id"))
 	go relayScreen(ctx, cancel, viewer, upstream)
 	relayScreen(ctx, cancel, upstream, viewer)
 	viewer.Close(websocket.StatusNormalClosure, "screen closed")
+}
+
+func (server *Server) keepScreenAwake(ctx context.Context, botID string) {
+	ticker := time.NewTicker(screenKeepAwakeInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			server.screens(ctx, botID)
+		}
+	}
 }
 
 func relayScreen(ctx context.Context, cancel context.CancelFunc, from *websocket.Conn, to *websocket.Conn) {

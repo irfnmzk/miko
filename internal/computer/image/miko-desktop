@@ -6,7 +6,7 @@ width=1280
 height=800
 
 usage() {
-  echo "usage: miko-desktop ensure <bot id> [token] | stop <bot id>" >&2
+  echo "usage: miko-desktop ensure <bot id> [token] | attach <bot id> <token> | sleep <bot id> | tick <idle minutes>" >&2
   exit 2
 }
 
@@ -109,7 +109,24 @@ ensure() {
   echo "$number $((9221 + number))"
 }
 
-stop() {
+is_awake() {
+  alive "$state/$1.xvnc"
+}
+
+attach() {
+  local bot=$1 token=$2
+  if ! is_awake "$bot"; then
+    echo "the computer of $bot is sleeping" >&2
+    exit 3
+  fi
+  local number
+  number=$(display_of "$bot")
+  register_token "$bot" "$number" "$token"
+  touch "$state/$bot.used"
+  echo "$number $((9221 + number))"
+}
+
+sleep_desktop() {
   local bot=$1
   for part in chrome fluxbox xvnc; do
     if alive "$state/$bot.$part"; then
@@ -119,12 +136,32 @@ stop() {
   done
 }
 
+tick() {
+  local minutes=$1
+  local file bot
+  for file in "$state"/*.xvnc; do
+    [[ -e "$file" ]] || continue
+    bot=$(basename "$file" .xvnc)
+    if ! is_awake "$bot"; then
+      rm -f "$file"
+      continue
+    fi
+    if [[ -z $(find "$state" -maxdepth 1 -name "$bot.used" -mmin "-$minutes") ]]; then
+      sleep_desktop "$bot"
+      continue
+    fi
+    echo "$bot"
+  done
+}
+
 [[ $# -ge 2 ]] || usage
 mkdir -p "$state"
 exec 9>"$state/lock"
 flock 9
 case $1 in
   ensure) [[ $# -le 3 ]] || usage; ensure "$2" "${3:-}" ;;
-  stop) stop "$2" ;;
+  attach) [[ $# -eq 3 ]] || usage; attach "$2" "$3" ;;
+  sleep) sleep_desktop "$2" ;;
+  tick) [[ "$2" =~ ^[0-9]+$ ]] || usage; tick "$2" ;;
   *) usage ;;
 esac
