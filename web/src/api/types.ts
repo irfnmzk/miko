@@ -95,6 +95,7 @@ export interface Bot {
   job: Job;
   running: boolean;
   computer: ComputerState;
+  lastReply: string;
   lastReplyAt: string;
   createdAt: string;
   updatedAt: string;

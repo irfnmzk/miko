@@ -113,6 +113,7 @@ type Bot struct {
 	Job         Job           `json:"job"`
 	Running     bool          `json:"running"`
 	Computer    ComputerState `json:"computer"`
+	LastReply   string        `json:"lastReply"`
 	LastReplyAt string        `json:"lastReplyAt"`
 	CreatedAt   string        `json:"createdAt"`
 	UpdatedAt   string        `json:"updatedAt"`
