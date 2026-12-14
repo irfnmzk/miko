@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { botFixture } from "~/features/bots/bot-fixture";
-import { hiddenBots, sidebarBots } from "~/features/bots/bot-sidebar-list";
+import { firstBot, hiddenBots, sidebarBots } from "~/features/bots/bot-sidebar-list";
 
 const older = botFixture({ id: "older", name: "Archivist", createdAt: "2026-01-01T00:00:00Z" });
 const newer = botFixture({ id: "newer", name: "Reviewer", createdAt: "2026-02-01T00:00:00Z" });
@@ -39,5 +39,17 @@ describe("hiddenBots", () => {
   it("lists only hidden bots that match the query", () => {
     const quiet = botFixture({ id: "quiet", name: "Quiet", hidden: true });
     expect(ids(hiddenBots([older, hidden, quiet], "gho"))).toEqual(["hidden"]);
+  });
+});
+
+describe("firstBot", () => {
+  it("is the top of the sidebar: pinned first, then newest", () => {
+    expect(firstBot([older, newer, pinned, hidden])?.id).toBe("pinned");
+    expect(firstBot([older, newer])?.id).toBe("newer");
+  });
+
+  it("is nothing when every bot is hidden or there are none", () => {
+    expect(firstBot([hidden])).toBeNull();
+    expect(firstBot([])).toBeNull();
   });
 });
