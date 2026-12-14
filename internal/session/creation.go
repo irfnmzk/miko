@@ -165,3 +165,23 @@ func (service *Service) CreateBotChat(ctx context.Context, cwd string, title str
 	}
 	return record, nil
 }
+
+func (service *Service) CreateRunSession(ctx context.Context, chat store.Session, title string) (store.Session, error) {
+	now := service.options.Now()
+	record := store.Session{
+		ID:           newID(),
+		Title:        title,
+		Location:     LocationBot,
+		Cwd:          chat.Cwd,
+		Harness:      chat.Harness,
+		Model:        chat.Model,
+		ModelOptions: chat.ModelOptions,
+		BotID:        chat.BotID,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}
+	if err := service.options.Store.CreateSession(ctx, record); err != nil {
+		return store.Session{}, err
+	}
+	return record, nil
+}

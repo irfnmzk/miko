@@ -25,6 +25,7 @@ import (
 	"github.com/irfnmzk/miko/internal/instance"
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/project"
+	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/server"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
@@ -124,6 +125,7 @@ func run(settings configuration) error {
 		ScratchRoot:     filepath.Join(home, "scratch"),
 		WorktreesRoot:   filepath.Join(home, "worktrees"),
 	})
+	routines := routine.NewService(routine.Options{Store: database, Sessions: sessions, Publisher: hub})
 	bots := bot.NewService(bot.Options{
 		Store:     database,
 		Sessions:  sessions,
@@ -131,6 +133,7 @@ func run(settings configuration) error {
 		Root:      filepath.Join(home, "bots"),
 		ToolsURL:  "http://" + loopbackAddress(settings.listen) + "/mcp",
 		Machine:   botComputer,
+		Routines:  routines,
 		Screen: bot.ScreenControl{
 			Look:  botComputer.LookAtScreen,
 			Act:   botComputer.ActOnScreen,
@@ -146,6 +149,7 @@ func run(settings configuration) error {
 	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {
 		return fmt.Errorf("recover interrupted turns: %w", err)
 	}
+	go routines.Run(watchContext)
 	userHome, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("find user home: %w", err)
@@ -165,6 +169,7 @@ func run(settings configuration) error {
 		ListenAddress: settings.listen,
 		AllowedHosts:  strings.Split(settings.allowHosts, ","),
 		Bots:          bots,
+		Routines:      routines,
 		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,
 		Terminals:     terminals,

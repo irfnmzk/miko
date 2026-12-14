@@ -13,6 +13,7 @@ import type {
   Item,
   Job,
   Project,
+  Routine,
   SaveFileConflict,
   Session,
   SessionDiff,
@@ -236,4 +237,14 @@ export function isBot(value: unknown): value is Bot {
 
 export function isBotList(value: unknown): value is Bot[] {
   return Array.isArray(value) && value.every(isBot);
+}
+
+export function isRoutine(value: unknown): value is Routine {
+  if (!isRecord(value)) return false;
+  const stringKeys = ["id", "botId", "name", "instructions", "schedule", "nextRunAt"];
+  return hasStrings(value, stringKeys) && hasBooleans(value, ["paused"]);
+}
+
+export function isRoutineList(value: unknown): value is Routine[] {
+  return Array.isArray(value) && value.every(isRoutine);
 }

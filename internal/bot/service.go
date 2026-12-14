@@ -13,6 +13,7 @@ import (
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/problem"
+	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -35,24 +36,26 @@ type Options struct {
 	ToolsURL  string
 	Machine   harness.Machine
 	Screen    ScreenControl
+	Routines  *routine.Service
 	Now       func() time.Time
 }
 
 type Service struct {
-	options      Options
-	mutex        sync.Mutex
-	tokens       map[string]string
-	screenTokens map[string]string
-	screenHolds  map[string]time.Time
-	waking       map[string]bool
-	injected     map[string]int
+	options          Options
+	mutex            sync.Mutex
+	tokens           map[string]string
+	screenTokens     map[string]string
+	screenHolds      map[string]time.Time
+	waking           map[string]bool
+	injectedRoutines map[string]string
+	injected         map[string]int
 }
 
 func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injected: map[string]int{}}
+	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injectedRoutines: map[string]string{}, injected: map[string]int{}}
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {

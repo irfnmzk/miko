@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import type { Item } from "~/api/types";
+import { RoutineLabel } from "~/features/chat/routine-label";
 import { ChatMarkdown } from "~/features/markdown/chat-markdown";
 import { PageCard } from "~/features/pages/page-card";
 import { splitPageDirectives } from "~/features/pages/page-directives";
@@ -19,6 +20,7 @@ export function AssistantMessageRow({
   return (
     <div className="relative flex min-w-0 flex-col gap-3 px-1 py-0.5">
       <h3 className="sr-only select-none">Assistant</h3>
+      {item.routine ? <RoutineLabel name={item.routine} /> : null}
       {parts.map((part) =>
         part.kind === "markdown" ? (
           <div

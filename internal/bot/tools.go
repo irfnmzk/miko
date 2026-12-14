@@ -57,7 +57,8 @@ func (box toolbox) Tools() []mcp.Tool {
 		Description: requestTakeoverDescription,
 		InputSchema: requestTakeoverSchema,
 	}}
-	return append(tools, screenTools()...)
+	tools = append(tools, screenTools()...)
+	return append(tools, routineTools()...)
 }
 
 func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMessage) (mcp.Result, error) {
@@ -70,6 +71,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return box.observeScreen(ctx)
 	case "computer_act":
 		return box.actOnScreen(ctx, arguments)
+	case "create_routine", "update_routine", "delete_routine", "list_routines":
+		return textOrError(box.callRoutineTool(ctx, name, arguments))
 	}
 	return mcp.Result{}, mcp.ErrUnknownTool
 }

@@ -42,15 +42,22 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Now:         service.options.Now(),
 		Trigger:     turn.Trigger,
 		Handoff:     turn.Handoff,
+		Routines:    service.routinesText(ctx, botID),
+	}
+	if turn.Session.ID == record.SessionID {
+		input.Updates = service.routineUpdates(ctx, botID)
 	}
 	service.mutex.Lock()
 	lastInjected, known := service.injected[botID]
 	service.injected[botID] = job.Version
+	lastRoutines, routinesKnown := service.injectedRoutines[turn.Session.ID]
+	service.injectedRoutines[turn.Session.ID] = input.Routines
 	service.mutex.Unlock()
 	if turn.Fresh || !known {
 		prompt.Text = sessionBlock(input) + prompt.Text
 		return prompt
 	}
+	input.RoutinesChanged = routinesKnown && lastRoutines != input.Routines
 	prompt.Text = turnBlock(input, job.Version != lastInjected) + prompt.Text
 	return prompt
 }

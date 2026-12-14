@@ -36,6 +36,7 @@ export interface Item {
   attachments?: Attachment[];
   plan?: PlanEntry[];
   takeover?: Takeover;
+  routine?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -51,6 +52,18 @@ export interface HoldScreenRequest {
 }
 export interface AnswerTakeoverRequest {
   answer: TakeoverState;
+}
+export interface Routine {
+  id: string;
+  botId: string;
+  name: string;
+  instructions: string;
+  schedule: string;
+  paused: boolean;
+  nextRunAt: string;
+}
+export interface UpdateRoutineRequest {
+  paused: boolean;
 }
 export interface Job {
   version: number /* int */;
@@ -276,6 +289,7 @@ export const EventTerminalChanged: EventType = "terminal.changed";
 export const EventTerminalRemoved: EventType = "terminal.removed";
 export const EventBotChanged: EventType = "bot.changed";
 export const EventBotRemoved: EventType = "bot.removed";
+export const EventRoutinesChanged: EventType = "routines.changed";
 export interface Event {
   type: EventType;
   sessionId?: string;
@@ -285,6 +299,8 @@ export interface Event {
   item?: Item;
   terminal?: Terminal;
   bot?: Bot;
+  botId?: string;
+  routines?: Routine[];
   itemId?: string;
   text?: string;
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/mcp"
+	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -325,5 +327,64 @@ func TestRequestTakeoverNeedsAReason(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("an empty reason must be refused")
+	}
+}
+
+func TestTheBotCreatesARoutineAndSeesItInItsNextPrompt(t *testing.T) {
+	test := newFixture(t)
+	test.bots.options.Routines = routine.NewService(routine.Options{Store: test.store, Sessions: test.sessions, Publisher: nopPublisher{}})
+	created := createBot(t, test)
+
+	reply, err := callTool(t, test, created.ID, "create_routine", map[string]any{
+		"name":         "GitHub check",
+		"instructions": "Tell me which pull requests need my review.",
+		"schedule":     map[string]any{"weekdays": []string{"mon", "tue", "wed", "thu", "fri"}, "at": "08:00"},
+	})
+	test.sessions.SendMessage(context.Background(), created.SessionID, api.SendMessageRequest{Text: "hi"})
+	waitIdle(t, test, created.SessionID)
+
+	if err != nil || !strings.Contains(reply.Text, "Weekdays 08:00") {
+		t.Fatalf("unexpected tool reply %q, %v", reply.Text, err)
+	}
+	if prompt := test.harness.lastPrompt(); !strings.Contains(prompt, "- GitHub check (Weekdays 08:00): Tell me which pull requests need my review.") {
+		t.Fatalf("expected the routine listed in the prompt, got %q", prompt)
+	}
+}
+
+func TestABadScheduleIsExplainedToTheBot(t *testing.T) {
+	test := newFixture(t)
+	test.bots.options.Routines = routine.NewService(routine.Options{Store: test.store, Sessions: test.sessions, Publisher: nopPublisher{}})
+	created := createBot(t, test)
+
+	_, err := callTool(t, test, created.ID, "create_routine", map[string]any{
+		"name": "Soon", "instructions": "Do it.", "schedule": map[string]any{"every": "10s"},
+	})
+
+	if err == nil || !strings.Contains(err.Error(), "at least 1 minute") {
+		t.Fatalf("expected the schedule error, got %v", err)
+	}
+}
+
+func TestListRoutinesShowsTheLastFiveRunsNewestFirst(t *testing.T) {
+	test := newFixture(t)
+	test.bots.options.Routines = routine.NewService(routine.Options{Store: test.store, Sessions: test.sessions, Publisher: nopPublisher{}})
+	created := createBot(t, test)
+	callTool(t, test, created.ID, "create_routine", map[string]any{
+		"name": "Disk check", "instructions": "Check the disks.", "schedule": map[string]any{"every": "1h"},
+	})
+	routines, _ := test.bots.options.Routines.Routines(context.Background(), created.ID)
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for index, status := range []store.RunStatus{store.RunPosted, store.RunQuiet, store.RunFailed, store.RunQuiet, store.RunPosted, store.RunPosted} {
+		run := store.RoutineRun{ID: newID(), RoutineID: routines[0].ID, BotID: created.ID, RoutineName: "Disk check", Status: status, Result: fmt.Sprintf("result %d", index), StartedAt: start.Add(time.Duration(index) * time.Hour)}
+		test.store.CreateRun(context.Background(), run)
+	}
+
+	reply, _ := callTool(t, test, created.ID, "list_routines", map[string]any{})
+
+	if strings.Count(reply.Text, "\n  - ") != 5 || strings.Contains(reply.Text, "result 0") {
+		t.Fatalf("expected the 5 newest runs, got %q", reply.Text)
+	}
+	if strings.Index(reply.Text, "result 5") > strings.Index(reply.Text, "result 4") || !strings.Contains(reply.Text, "nothing new") || !strings.Contains(reply.Text, "failed: result 2") {
+		t.Fatalf("expected newest first with quiet and failed runs, got %q", reply.Text)
 	}
 }

@@ -22,6 +22,7 @@ var attachmentIDPattern = regexp.MustCompile(`^[0-9a-f]{24}$`)
 
 type messagePayload struct {
 	Attachments []api.Attachment `json:"attachments,omitempty"`
+	Routine     string           `json:"routine,omitempty"`
 }
 
 func (service *Service) saveAttachments(incoming []api.NewAttachment) ([]api.Attachment, []harness.Image, error) {

@@ -64,6 +64,7 @@ func toAPIItem(record store.Item) api.Item {
 		var payload messagePayload
 		json.Unmarshal([]byte(record.Payload), &payload)
 		item.Attachments = payload.Attachments
+		item.Routine = payload.Routine
 	case store.ItemToolCall:
 		toolCall := decodeToolCall(record.Payload)
 		item.ToolCall = &toolCall

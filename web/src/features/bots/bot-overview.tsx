@@ -1,8 +1,8 @@
 import type { Bot } from "~/api/types";
 import { BotPagesSection } from "~/features/bots/bot-pages-section";
-import { DetailsPlaceholder } from "~/features/bots/details-placeholder";
 import { DetailsSection } from "~/features/bots/details-section";
 import { BotComputerPreview } from "~/features/computer/bot-computer-preview";
+import { BotRoutinesSection } from "~/features/routines/bot-routines-section";
 
 export function BotOverview({ bot }: { bot: Bot }) {
   return (
@@ -10,9 +10,7 @@ export function BotOverview({ bot }: { bot: Bot }) {
       <DetailsSection title="Computer">
         <BotComputerPreview bot={bot} />
       </DetailsSection>
-      <DetailsSection title="Routines">
-        <DetailsPlaceholder>{`No routines yet. Ask ${bot.name} in chat to do something on a schedule.`}</DetailsPlaceholder>
-      </DetailsSection>
+      <BotRoutinesSection bot={bot} />
       <BotPagesSection bot={bot} />
     </>
   );

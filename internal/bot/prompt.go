@@ -9,15 +9,18 @@ import (
 const greetingPrompt = `You were just created. Greet the user in one or two short sentences, introduce yourself by name, and ask what job they want you to do. Do not do anything else yet.`
 
 type promptInput struct {
-	Name        string
-	JobVersion  int
-	Job         string
-	Memory      string
-	MemoryBytes int
-	Now         time.Time
-	Trigger     string
-	Handoff     string
-	MemoryFull  bool
+	Name            string
+	JobVersion      int
+	Job             string
+	Memory          string
+	MemoryBytes     int
+	Now             time.Time
+	Trigger         string
+	Handoff         string
+	MemoryFull      bool
+	Routines        string
+	Updates         string
+	RoutinesChanged bool
 }
 
 func sessionBlock(input promptInput) string {
@@ -58,15 +61,21 @@ Pages:
 - Never set a fixed 100vh height; let the page grow with its content.
 - Libraries from a CDN may be loaded.
 - When asked to change a page, update the same file and show it again with the same line.
+
+Routines:
+- A routine is a task you run on your own on a schedule, outside this chat; what it finds is posted here. When the user wants something done regularly or later ("every morning", "remind me at 5"), call create_routine with a short name, instructions written as the standing request (what to do each time, not today's answer) and a schedule: {"daily": "08:00"}, {"weekdays": ["mon", "fri"], "at": "09:30"}, {"every": "2h"} or {"once": "2026-12-20T10:00"}. Times are the user's local time.
+- Change, pause or remove routines with update_routine and delete_routine when the user asks. Confirm in plain words; never mention tool names.
 `)
 	if input.MemoryFull {
 		builder.WriteString("- MEMORY.md is over the limit. Shorten it now.\n")
 	}
+	builder.WriteString("\nYour routines:\n" + routinesOrNone(input.Routines))
 	if input.Handoff != "" {
 		builder.WriteString("\nRecent conversation (your earlier session ended; continue from here):\n")
 		builder.WriteString(input.Handoff + "\n")
 	}
 	builder.WriteString("\n" + turnLine(input.Now, input.Trigger))
+	builder.WriteString(input.Updates)
 	builder.WriteString("</miko_bot>\n\n")
 	return builder.String()
 }
@@ -82,6 +91,10 @@ func turnBlock(input promptInput, jobChanged bool) string {
 	if input.MemoryFull {
 		fmt.Fprintf(&builder, "MEMORY.md is over the limit (%d of %d bytes). Shorten it.\n", input.MemoryBytes, memoryLimit)
 	}
+	if input.RoutinesChanged {
+		builder.WriteString("Your routines changed. Now:\n" + routinesOrNone(input.Routines))
+	}
+	builder.WriteString(input.Updates)
 	builder.WriteString("</miko_turn>\n\n")
 	return builder.String()
 }
@@ -95,4 +108,11 @@ func jobSection(version int, job string) string {
 
 func turnLine(now time.Time, trigger string) string {
 	return fmt.Sprintf("Now: %s. Trigger: %s.\n", now.Format("Monday 2006-01-02 15:04 MST"), trigger)
+}
+
+func routinesOrNone(routines string) string {
+	if strings.TrimSpace(routines) == "" {
+		return "(none)\n"
+	}
+	return routines
 }
