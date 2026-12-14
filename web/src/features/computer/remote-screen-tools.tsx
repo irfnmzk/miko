@@ -1,4 +1,4 @@
-import { KeyboardIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
+import { ClipboardPasteIcon, KeyboardIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { useRemoteKeyboard } from "~/features/computer/use-remote-keyboard";
@@ -7,10 +7,12 @@ export function RemoteScreenTools({
   zoomed,
   onToggleZoom,
   sendKeysym,
+  onPaste,
 }: {
   zoomed: boolean;
   onToggleZoom: () => void;
   sendKeysym: (keysym: number) => void;
+  onPaste: () => void;
 }) {
   const keyboard = useRemoteKeyboard(sendKeysym);
 
@@ -34,6 +36,15 @@ export function RemoteScreenTools({
         onClick={onToggleZoom}
       >
         {zoomed ? <ZoomOutIcon /> : <ZoomInIcon />}
+      </Button>
+      <Button
+        size="icon"
+        variant="outline"
+        aria-label="Paste from your clipboard"
+        className="shadow-sm"
+        onClick={onPaste}
+      >
+        <ClipboardPasteIcon />
       </Button>
       <Button
         size="icon"

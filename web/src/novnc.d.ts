@@ -20,5 +20,6 @@ declare module "@novnc/novnc" {
     disconnect(): void;
     focus(): void;
     sendKey(keysym: number, code: string | null, down?: boolean): void;
+    clipboardPasteFrom(text: string): void;
   }
 }

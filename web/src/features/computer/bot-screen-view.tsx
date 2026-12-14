@@ -1,3 +1,4 @@
+import { ClipboardNotice } from "~/features/computer/clipboard-notice";
 import { RemoteScreenTools } from "~/features/computer/remote-screen-tools";
 import { screenStatusLabel } from "~/features/computer/screen-status";
 import { useBotScreen } from "~/features/computer/use-bot-screen";
@@ -21,8 +22,10 @@ export function BotScreenView({ botId, control }: { botId: string; control: bool
           zoomed={tools.zoomed}
           onToggleZoom={tools.toggleZoom}
           sendKeysym={screen.sendKeysym}
+          onPaste={() => void screen.pasteFromDevice()}
         />
       ) : null}
+      {screen.clipboardNotice ? <ClipboardNotice text={screen.clipboardNotice} /> : null}
     </>
   );
 }
