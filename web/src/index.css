@@ -1116,6 +1116,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(miko-mob
   }
 }
 
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: 16px;
+  }
+}
+
 @utility pt-safe {
   padding-top: max(env(safe-area-inset-top), 0px);
 }

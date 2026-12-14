@@ -1,14 +1,18 @@
-import { FileDiffIcon, FilesIcon } from "lucide-react";
+import { FileDiffIcon, FilesIcon, XIcon } from "lucide-react";
 import { Suspense, lazy, useState } from "react";
 
 import type { Item, Session } from "~/api/types";
+import { Button } from "~/components/ui/button";
 import { ResizeHandle } from "~/components/ui/resize-handle";
 import { RightPanelContent } from "~/features/panel/right-panel-content";
 import { RightPanelTabButton } from "~/features/panel/right-panel-tab-button";
 import { useOpenFilePending } from "~/features/panel/use-open-file-pending";
 import { useRightPanelWidth } from "~/features/panel/use-right-panel-width";
+import { mobileFullScreenPanelClassName } from "~/lib/mobile-panel";
 import { resizableWidthProperty } from "~/lib/use-resizable-width";
+import { cn } from "~/lib/utils";
 import {
+  closeRightPanel,
   rightPanelTab,
   showRightPanelTab,
   useRightPanelStore,
@@ -41,7 +45,10 @@ export function RightPanel({
   return (
     <div
       ref={panelWidth.observeRow}
-      className="relative flex h-full min-h-0 min-w-0 max-w-full shrink-0 flex-col self-stretch border-l border-border bg-background"
+      className={cn(
+        "relative flex h-full min-h-0 min-w-0 max-w-full shrink-0 flex-col self-stretch border-l border-border bg-background",
+        mobileFullScreenPanelClassName,
+      )}
       style={{
         [resizableWidthProperty]: `${panelWidth.width}px`,
         width: `var(${resizableWidthProperty})`,
@@ -50,6 +57,7 @@ export function RightPanel({
       data-right-panel
     >
       <ResizeHandle
+        className="max-md:hidden"
         handlers={panelWidth.handlers}
         label="Resize panel"
         aria-valuenow={panelWidth.width}
@@ -76,6 +84,15 @@ export function RightPanel({
           pending={filesPending}
           onSelect={() => showRightPanelTab(session.id, "files")}
         />
+        <Button
+          className="ml-auto md:hidden"
+          size="icon-xs"
+          variant="ghost-muted"
+          aria-label="Close panel"
+          onClick={() => closeRightPanel(session.id)}
+        >
+          <XIcon />
+        </Button>
       </div>
       <Suspense fallback={null}>
         {visitedTabs.has("diff") ? (

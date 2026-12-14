@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { useIsMobile } from "~/lib/use-is-mobile";
+
 const storageKey = "miko:sidebar-open";
 
 function readStoredOpen(): boolean {
@@ -18,15 +20,25 @@ function writeStoredOpen(open: boolean) {
   }
 }
 
+function startsOnHome(): boolean {
+  return window.location.pathname === "/";
+}
+
 export function useSidebarOpenState() {
   const [open, setOpen] = useState(readStoredOpen);
+  const [openMobile, setOpenMobile] = useState(startsOnHome);
+  const isMobile = useIsMobile();
 
   function toggleSidebar() {
+    if (isMobile) {
+      setOpenMobile(!openMobile);
+      return;
+    }
     setOpen((current) => {
       writeStoredOpen(!current);
       return !current;
     });
   }
 
-  return { open, toggleSidebar };
+  return { open, isMobile, openMobile, setOpenMobile, toggleSidebar };
 }

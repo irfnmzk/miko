@@ -6,7 +6,8 @@ import { useSidebar } from "~/components/ui/sidebar-context";
 import { cn } from "~/lib/utils";
 
 function SidebarTrigger({ className, ...props }: React.ComponentProps<typeof Button>) {
-  const { open, toggleSidebar } = useSidebar();
+  const { open: openOnDesktop, isMobile, openMobile, toggleSidebar } = useSidebar();
+  const open = isMobile ? openMobile : openOnDesktop;
 
   return (
     <Button

@@ -33,7 +33,7 @@ export function BotComputerOverlay({ bot }: { bot: Bot }) {
         <BotAvatar bot={bot} className="size-6" />
         <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
           {bot.name}
-          <span className="text-muted-foreground"> · Computer</span>
+          <span className="text-muted-foreground max-sm:hidden"> · Computer</span>
         </h2>
         {pendingTakeover ? (
           <TakeoverAnswerButtons key={pendingTakeover.id} request={pendingTakeover} />
@@ -45,7 +45,8 @@ export function BotComputerOverlay({ bot }: { bot: Bot }) {
           onClick={() => setBotComputerControl(!control)}
         >
           <MousePointerClickIcon />
-          {control ? "Give back control" : "Take control"}
+          <span className="max-sm:hidden">{control ? "Give back control" : "Take control"}</span>
+          <span className="sm:hidden">{control ? "Give back" : "Control"}</span>
         </Button>
         <Button
           size="icon-xs"

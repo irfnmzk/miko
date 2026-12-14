@@ -12,10 +12,13 @@ declare module "@novnc/novnc" {
     constructor(target: HTMLElement, url: string, options?: RfbOptions);
     viewOnly: boolean;
     scaleViewport: boolean;
+    clipViewport: boolean;
+    dragViewport: boolean;
     resizeSession: boolean;
     focusOnClick: boolean;
     background: string;
     disconnect(): void;
     focus(): void;
+    sendKey(keysym: number, code: string | null, down?: boolean): void;
   }
 }

@@ -1,15 +1,22 @@
 import RFB from "@novnc/novnc";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { botScreenUrl } from "~/api/client";
 import { nextRetryDelay, type ScreenStatus } from "~/features/computer/screen-status";
 
 const firstRetryDelayMs = 1_000;
 
-export function useBotScreen(botId: string, control: boolean) {
+function applyZoom(screen: RFB, zoomed: boolean) {
+  screen.scaleViewport = !zoomed;
+  screen.clipViewport = zoomed;
+  screen.dragViewport = zoomed;
+}
+
+export function useBotScreen(botId: string, control: boolean, zoomed = false) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const screenRef = useRef<RFB | null>(null);
   const controlRef = useRef(control);
+  const zoomedRef = useRef(zoomed);
   const [status, setStatus] = useState<ScreenStatus>("connecting");
 
   useEffect(() => {
@@ -22,7 +29,7 @@ export function useBotScreen(botId: string, control: boolean) {
     const connect = () => {
       setStatus("connecting");
       const screen = new RFB(container, botScreenUrl(botId), { wsProtocols: ["binary"] });
-      screen.scaleViewport = true;
+      applyZoom(screen, zoomedRef.current);
       screen.resizeSession = false;
       screen.background = "transparent";
       screen.viewOnly = !controlRef.current;
@@ -57,5 +64,14 @@ export function useBotScreen(botId: string, control: boolean) {
     if (control) screen.focus();
   }, [control]);
 
-  return { containerRef, status };
+  useEffect(() => {
+    zoomedRef.current = zoomed;
+    if (screenRef.current !== null) applyZoom(screenRef.current, zoomed);
+  }, [zoomed]);
+
+  const sendKeysym = useCallback((keysym: number) => {
+    screenRef.current?.sendKey(keysym, null);
+  }, []);
+
+  return { containerRef, status, sendKeysym };
 }

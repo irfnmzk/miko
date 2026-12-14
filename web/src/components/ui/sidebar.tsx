@@ -1,11 +1,19 @@
 import type * as React from "react";
 
 import { useSidebar } from "~/components/ui/sidebar-context";
+import { SidebarSheet } from "~/components/ui/sidebar-sheet";
 import { cn } from "~/lib/utils";
 
 function Sidebar({ className, children, ...props }: React.ComponentProps<"div">) {
-  const { open } = useSidebar();
+  const { open, isMobile, openMobile, setOpenMobile } = useSidebar();
   const state = open ? "expanded" : "collapsed";
+  if (isMobile) {
+    return (
+      <SidebarSheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
+        {children}
+      </SidebarSheet>
+    );
+  }
 
   return (
     <div
