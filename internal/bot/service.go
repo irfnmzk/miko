@@ -19,9 +19,10 @@ import (
 )
 
 const (
-	memoryLimit    = 4 << 10
-	memoryFileName = "MEMORY.md"
-	toolServerName = "miko"
+	memoryLimit     = 4 << 10
+	memoryFileName  = "MEMORY.md"
+	toolServerName  = "miko"
+	lastReplyLength = 300
 )
 
 type Publisher interface {
@@ -227,6 +228,7 @@ func (service *Service) PublishBotOfSession(ctx context.Context, sessionID strin
 
 func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 	job, _ := service.options.Store.CurrentJob(ctx, record.ID)
+	reply := service.lastReply(ctx, record)
 	return api.Bot{
 		ID:          record.ID,
 		Name:        record.Name,
@@ -238,24 +240,39 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		Job:         toAPIJob(job),
 		Running:     service.options.Sessions.IsRunning(record.SessionID),
 		Computer:    service.computerState(record.ID),
-		LastReplyAt: service.lastReplyAt(ctx, record),
+		LastReply:   reply.text,
+		LastReplyAt: reply.at,
 		CreatedAt:   record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:   record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 
-func (service *Service) lastReplyAt(ctx context.Context, record store.Bot) string {
+type reply struct {
+	text string
+	at   string
+}
+
+func (service *Service) lastReply(ctx context.Context, record store.Bot) reply {
 	items, err := service.options.Store.Items(ctx, record.SessionID)
 	if err != nil {
-		return ""
+		return reply{}
 	}
 	for index := len(items) - 1; index >= 0; index-- {
 		item := items[index]
-		if item.Kind == store.ItemMessage && item.Role == store.RoleAssistant && strings.TrimSpace(item.Text) != "" {
-			return item.CreatedAt.UTC().Format(time.RFC3339Nano)
+		text := strings.TrimSpace(item.Text)
+		if item.Kind == store.ItemMessage && item.Role == store.RoleAssistant && text != "" {
+			return reply{text: firstRunes(text, lastReplyLength), at: item.CreatedAt.UTC().Format(time.RFC3339Nano)}
 		}
 	}
-	return ""
+	return reply{}
+}
+
+func firstRunes(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return string(runes[:limit])
 }
 
 func toAPIJob(job store.Job) api.Job {

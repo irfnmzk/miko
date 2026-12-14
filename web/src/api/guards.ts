@@ -228,6 +228,7 @@ export function isBot(value: unknown): value is Bot {
     "label",
     "sessionId",
     "computer",
+    "lastReply",
     "lastReplyAt",
     "createdAt",
     "updatedAt",

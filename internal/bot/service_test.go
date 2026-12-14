@@ -401,3 +401,25 @@ func TestTheBotCanWithdrawItsOpenTakeoverRequest(t *testing.T) {
 		t.Fatalf("expected one withdrawal then an error, got %q %v %v", reply.Text, err, again)
 	}
 }
+
+func TestTheBotListCarriesTheLastReply(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+
+	listed, err := test.bots.List(context.Background())
+
+	if err != nil || len(listed) != 1 || listed[0].ID != created.ID {
+		t.Fatalf("expected the bot listed, got %+v (%v)", listed, err)
+	}
+	if listed[0].LastReply != "Hi! What should I do?" || listed[0].LastReplyAt == "" {
+		t.Fatalf("expected the greeting as the last reply, got %q at %q", listed[0].LastReply, listed[0].LastReplyAt)
+	}
+}
+
+func TestALongReplyIsCutForTheList(t *testing.T) {
+	long := strings.Repeat("é", lastReplyLength+50)
+
+	if got := firstRunes(long, lastReplyLength); len([]rune(got)) != lastReplyLength {
+		t.Fatalf("expected %d characters, got %d", lastReplyLength, len([]rune(got)))
+	}
+}
