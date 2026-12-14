@@ -27,6 +27,7 @@ const interruptedNotice = "Interrupted: miko stopped while this turn was running
 var (
 	ErrTurnRunning = errors.New("a turn is already running in this session")
 	ErrEmptyText   = errors.New("message text is empty")
+	errCompacting  = errors.New("the session is being compacted")
 )
 
 type Publisher interface {
@@ -47,20 +48,30 @@ type Options struct {
 }
 
 type Service struct {
-	options   Options
-	turns     sync.Mutex
-	running   map[string]*turn
-	queued    map[string]continuation
-	compacted map[string]bool
-	notes     map[string][]string
-	closing   bool
+	options         Options
+	turns           sync.Mutex
+	running         map[string]*turn
+	queued          map[string]continuation
+	compacted       map[string]bool
+	compacting      map[string]chan struct{}
+	idleCompactions map[string]time.Time
+	notes           map[string][]string
+	closing         bool
 }
 
 func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, running: map[string]*turn{}, queued: map[string]continuation{}, compacted: map[string]bool{}, notes: map[string][]string{}}
+	return &Service{
+		options:         options,
+		running:         map[string]*turn{},
+		queued:          map[string]continuation{},
+		compacted:       map[string]bool{},
+		compacting:      map[string]chan struct{}{},
+		idleCompactions: map[string]time.Time{},
+		notes:           map[string][]string{},
+	}
 }
 
 func (service *Service) Sessions(ctx context.Context) ([]api.Session, error) {
@@ -258,10 +269,25 @@ func (service *Service) publishSession(ctx context.Context, sessionID string) {
 }
 
 func (service *Service) beginTurn(ctx context.Context, sessionID string) (*turn, error) {
+	for {
+		if err := service.waitForCompaction(ctx, sessionID); err != nil {
+			return nil, err
+		}
+		current, err := service.claimTurn(ctx, sessionID)
+		if !errors.Is(err, errCompacting) {
+			return current, err
+		}
+	}
+}
+
+func (service *Service) claimTurn(ctx context.Context, sessionID string) (*turn, error) {
 	service.turns.Lock()
 	defer service.turns.Unlock()
 	if _, busy := service.running[sessionID]; busy {
 		return nil, ErrTurnRunning
+	}
+	if _, compacting := service.compacting[sessionID]; compacting {
+		return nil, errCompacting
 	}
 	if err := service.options.Store.SetTurnRunning(ctx, sessionID, true); err != nil {
 		return nil, err
