@@ -180,6 +180,7 @@ func (service *Service) toAPI(ctx context.Context, record store.Group) api.Group
 		LastMessage:   last.text,
 		LastSpeakerID: last.speakerID,
 		LastMessageAt: last.at,
+		NeedsYou:      service.options.Sessions.HasPendingCard(ctx, record.SessionID),
 		ID:            record.ID,
 		Name:          record.Name,
 		SessionID:     record.SessionID,
@@ -256,4 +257,12 @@ func (service *Service) lastMessage(ctx context.Context, record store.Group) las
 		speakerID: speakerID,
 		at:        item.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}
+}
+
+func (service *Service) PublishOfSession(ctx context.Context, sessionID string) {
+	record, err := service.options.Store.GroupOfSession(ctx, sessionID)
+	if err != nil {
+		return
+	}
+	service.publish(ctx, record.ID)
 }

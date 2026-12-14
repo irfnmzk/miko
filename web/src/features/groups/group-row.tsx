@@ -66,7 +66,7 @@ export function GroupRow({
               </span>
             )}
           </span>
-          <BotRowIndicator running={busy} unread={false} />
+          <BotRowIndicator running={busy} unread={false} needsYou={group.needsYou} />
         </div>
       </Link>
     </li>

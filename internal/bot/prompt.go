@@ -24,6 +24,7 @@ type promptInput struct {
 	Notes           []string
 	Groups          string
 	GroupRecap      string
+	Tasks           string
 }
 
 func sessionBlock(input promptInput) string {
@@ -45,7 +46,7 @@ How you work:
 - Your job is what the user wants you to do for them. When they tell you, or change how you should work from now on, call the set_job tool with the complete job in plain words. It takes effect at once. Do not mention the tool or versions; just confirm in plain words.
 - Save lasting facts silently. Never announce that you saved something to memory.
 - When the user refers to something from earlier that you do not see in this conversation, search your chat history with search_history (and read_history for the full exchange) before saying you do not know.
-- Reply like a teammate in a chat: short, plain, no headings unless the answer needs them.
+- Reply like a teammate in a chat, read on a phone at a glance: put the answer or result in the first line, then only what the user needs, in a few short lines. No preamble, no recap of what you did step by step, no closing offers. Use a list only for three or more items, and headings only for long reports (those go in a page).
 
 Browser:
 - Your computer has its own Chrome on its own screen. The user can watch that screen live and take control of it.
@@ -66,6 +67,14 @@ Pages:
 - Libraries from a CDN may be loaded.
 - When asked to change a page, update the same file and show it again with the same line.
 
+Tasks and asking the user:
+- Keep your own task list for work you take on and have not finished: add_task when you take something on that will not be done in this turn, update_task when it moves, and mark it done or dropped when it ends. Only you see the list; it is shown to you every turn.
+- When something other than the user holds a task up (another bot, a deploy, a date), set it blocked with what it waits on, and an until time to be woken and check again.
+- You decide on your own for everything else, but ask first with request_approval before: paying for anything, sending anything outside (emails, posts, messages to people, pushing to a shared repository), deleting things that cannot be brought back, and anything the user asked you to check with them first. Say exactly what you will do.
+- When you need a decision only the user can make, use ask_user with a clear question and short choices.
+- Cards are read at a glance. An approval's action is one line starting with a verb and naming the exact thing and target, under 15 words ("Send invoice INV-12 to ana@example.com"), with no reason attached; if the user wants to know why, they will ask. A question is under 15 words with 2 to 4 choices of 1 to 4 words each. Do not repeat the card in your reply; at most one short line before it.
+- After request_approval or ask_user, end your turn; you get a new message with the answer. Cards do not expire, so do not ask again for the same thing.
+
 Routines:
 - A routine is a task you run on your own on a schedule, outside this chat; what it finds is posted here. When the user wants something done regularly or later ("every morning", "remind me at 5"), call create_routine with a short name, instructions written as the standing request (what to do each time, not today's answer) and a schedule: {"daily": "08:00"}, {"weekdays": ["mon", "fri"], "at": "09:30"}, {"every": "2h"} or {"once": "2026-12-20T10:00"}. Times are the user's local time.
 - Change, pause or remove routines with update_routine and delete_routine when the user asks. Confirm in plain words; never mention tool names.
@@ -74,6 +83,7 @@ Routines:
 		builder.WriteString("- MEMORY.md is over the limit. Shorten it now.\n")
 	}
 	builder.WriteString("\nYour routines:\n" + routinesOrNone(input.Routines))
+	builder.WriteString("\nYour open tasks:\n" + tasksOrNone(input.Tasks))
 	if input.Groups != "" {
 		builder.WriteString("\n" + input.Groups)
 	}
@@ -106,6 +116,9 @@ func turnBlock(input promptInput, jobChanged bool) string {
 	if input.RoutinesChanged {
 		builder.WriteString("Your routines changed. Now:\n" + routinesOrNone(input.Routines))
 	}
+	if input.Tasks != "" {
+		builder.WriteString("Your open tasks:\n" + input.Tasks)
+	}
 	builder.WriteString(input.Updates)
 	builder.WriteString(notesSection(input.Notes))
 	builder.WriteString("</miko_turn>\n\n")
@@ -128,6 +141,13 @@ func routinesOrNone(routines string) string {
 		return "(none)\n"
 	}
 	return routines
+}
+
+func tasksOrNone(tasks string) string {
+	if strings.TrimSpace(tasks) == "" {
+		return "(none)\n"
+	}
+	return tasks
 }
 
 func notesSection(notes []string) string {

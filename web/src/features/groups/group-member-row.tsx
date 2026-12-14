@@ -23,7 +23,7 @@ export function GroupMemberRow({
         </span>
         <span className="truncate text-xs text-muted-foreground">{status}</span>
       </span>
-      <BotRowIndicator running={bot.running} unread={false} />
+      <BotRowIndicator running={bot.running} unread={false} needsYou={bot.needsYou} />
       <GroupMemberMenu bot={bot} canRemove={canRemove} onRemove={onRemove} />
     </li>
   );

@@ -81,7 +81,7 @@ export function BotRow({
               )}
             </span>
             <span className="flex shrink-0 items-center transition-opacity md:group-hover/bot-row:opacity-0 md:pointer-coarse:opacity-0">
-              <BotRowIndicator running={bot.running} unread={unread} />
+              <BotRowIndicator running={bot.running} unread={unread} needsYou={bot.needsYou} />
             </span>
           </div>
         </Link>

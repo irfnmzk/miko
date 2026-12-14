@@ -63,7 +63,7 @@ func (service *Service) AnswerTakeover(ctx context.Context, sessionID string, it
 	if err := service.updateItem(ctx, request); err != nil {
 		return err
 	}
-	service.continueAfterTakeover(ctx, sessionID, takeoverContinuation(request.Text, answer))
+	service.continueWith(ctx, sessionID, takeoverContinuation(request.Text, answer))
 	return nil
 }
 
@@ -102,47 +102,11 @@ func (service *Service) settleTakeover(ctx context.Context, request store.Item, 
 	return service.updateItem(ctx, request)
 }
 
-type continuation struct {
-	trigger string
-	text    string
-}
-
 func takeoverContinuation(reason string, answer api.TakeoverState) continuation {
 	if answer == api.TakeoverSkipped {
 		return continuation{trigger: TriggerTakeoverSkipped, text: formatNote(takeoverSkippedNote, reason)}
 	}
 	return continuation{trigger: TriggerTakeoverDone, text: formatNote(takeoverDoneNote, reason)}
-}
-
-func (service *Service) continueAfterTakeover(ctx context.Context, sessionID string, next continuation) {
-	service.queueContinuation(sessionID, next)
-	if !service.isRunning(sessionID) {
-		service.startQueuedContinuation(ctx, sessionID)
-	}
-}
-
-func (service *Service) queueContinuation(sessionID string, next continuation) {
-	service.turns.Lock()
-	defer service.turns.Unlock()
-	service.queued[sessionID] = next
-}
-
-func (service *Service) takeQueuedContinuation(sessionID string) (continuation, bool) {
-	service.turns.Lock()
-	defer service.turns.Unlock()
-	next, found := service.queued[sessionID]
-	delete(service.queued, sessionID)
-	return next, found
-}
-
-func (service *Service) startQueuedContinuation(ctx context.Context, sessionID string) {
-	next, found := service.takeQueuedContinuation(sessionID)
-	if !found {
-		return
-	}
-	if err := service.StartHiddenTurn(ctx, sessionID, next.trigger, next.text); errors.Is(err, ErrTurnRunning) {
-		service.queueContinuation(sessionID, next)
-	}
 }
 
 func formatNote(note string, reason string) string {

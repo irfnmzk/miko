@@ -71,6 +71,7 @@ func (box toolbox) ownTools() []mcp.Tool {
 	}}
 	tools = append(tools, screenTools()...)
 	tools = append(tools, routineTools()...)
+	tools = append(tools, taskTools()...)
 	return append(tools, historyTools()...)
 }
 
@@ -92,6 +93,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.readHistory(ctx, arguments))
 	case "create_routine", "update_routine", "delete_routine", "list_routines":
 		return textOrError(box.callRoutineTool(ctx, name, arguments))
+	case "add_task", "update_task", "list_tasks", "request_approval", "ask_user":
+		return textOrError(box.callTaskTool(ctx, name, arguments))
 	case "send_to_chat", "handoff_to_bot", "read_chat":
 		return textOrError(box.callGroupTool(ctx, name, arguments))
 	}
@@ -173,7 +176,11 @@ func (service *Service) RequestTakeover(ctx context.Context, botID string, reaso
 		return err
 	}
 	service.wakeForTakeover(ctx, botID)
-	return service.options.Sessions.RequestTakeover(ctx, record.SessionID, reason)
+	if err := service.options.Sessions.RequestTakeover(ctx, record.SessionID, reason); err != nil {
+		return err
+	}
+	service.publish(ctx, record)
+	return nil
 }
 
 func (box toolbox) cancelTakeover(ctx context.Context) (string, error) {

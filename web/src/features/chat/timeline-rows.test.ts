@@ -225,3 +225,43 @@ describe("buildTimelineRows for group work", () => {
     expect(botRowKinds(items, false, false)).toEqual(["user", "assistant", "handoff", "assistant"]);
   });
 });
+
+describe("buildTimelineRows with cards", () => {
+  it("keeps a bot's card outside the fold and shows it with activity hidden", () => {
+    const items = [
+      item("message", { role: "user", text: "send the invoice" }),
+      item("tool_call", { toolCall: toolCall("completed") }),
+      item("approval", { role: "assistant", text: "Send the invoice" }),
+      item("message", { role: "assistant", text: "Waiting for you" }),
+    ];
+    expect(rowKinds(items)).toEqual(["user", "turn-fold", "card", "assistant"]);
+    expect(botRowKinds(items, false, false)).toEqual(["user", "card", "assistant"]);
+  });
+});
+
+describe("buildTimelineRows plan step", () => {
+  it("shows the current plan step on the working line while activity is hidden", () => {
+    const items = [
+      item("message", { role: "user", text: "do it" }),
+      item("plan", {
+        plan: [
+          { content: "a", status: "completed", priority: "" },
+          { content: "b", status: "in_progress", priority: "" },
+          { content: "c", status: "pending", priority: "" },
+        ],
+      }),
+    ];
+    const rows = buildTimelineRows({
+      items,
+      running: true,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: false,
+    });
+    expect(rows.at(-1)).toEqual({
+      kind: "replying",
+      id: "replying-indicator-row",
+      step: "Step 2 of 3",
+    });
+  });
+});

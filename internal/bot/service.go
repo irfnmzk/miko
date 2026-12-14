@@ -218,6 +218,12 @@ func (service *Service) publish(ctx context.Context, record store.Bot) api.Bot {
 	return converted
 }
 
+func (service *Service) PublishBot(ctx context.Context, id string) {
+	if bot, err := service.options.Store.Bot(ctx, id); err == nil && bot.ArchivedAt.IsZero() {
+		service.publish(ctx, bot)
+	}
+}
+
 func (service *Service) PublishBotOfSession(ctx context.Context, sessionID string) {
 	record, err := service.options.Store.Session(ctx, sessionID)
 	if err != nil || record.BotID == "" {
@@ -245,6 +251,7 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		LastReply:   reply.text,
 		LastReplyAt: reply.at,
 		WorkingIn:   service.workingIn(record.ID),
+		NeedsYou:    service.options.Sessions.HasPendingCard(ctx, record.SessionID),
 		CreatedAt:   record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:   record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}

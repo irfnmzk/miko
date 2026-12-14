@@ -194,6 +194,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	go routines.Run(watchContext)
 	go sessions.WatchTakeovers(watchContext)
 	go sessions.WatchIdleBotChats(watchContext)
+	go bots.WatchTasks(watchContext)
 	botComputer.SetKeepAwake(sessions.BotsWithOpenTakeover)
 	userHome, err := os.UserHomeDir()
 	if err != nil {

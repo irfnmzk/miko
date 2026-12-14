@@ -1,15 +1,18 @@
 import type { Item } from "~/api/types";
 import {
+  ItemApproval,
   ItemError,
   ItemHandoff,
   ItemMessage,
   ItemOrigin,
   ItemNotice,
   ItemPlan,
+  ItemQuestion,
   ItemTakeover,
   ItemThought,
   ItemToolCall,
 } from "~/api/types";
+import { currentStepLabel } from "~/features/chat/plan-progress";
 import { toolCallFailed, toolCallIsRunning } from "~/features/chat/tool-call-status";
 
 export interface WorkTimelineRow {
@@ -24,7 +27,7 @@ export type TimelineRow =
   | { kind: "user"; id: string; item: Item }
   | { kind: "turn-fold"; id: string; durationMs: number; expanded: boolean }
   | { kind: "working"; id: string; startedAt: string }
-  | { kind: "replying"; id: string }
+  | { kind: "replying"; id: string; step: string }
   | { kind: "assistant"; id: string; item: Item; streaming: boolean }
   | WorkTimelineRow
   | { kind: "plan"; id: string; item: Item }
@@ -32,6 +35,7 @@ export type TimelineRow =
   | { kind: "takeover"; id: string; item: Item }
   | { kind: "origin"; id: string; item: Item }
   | { kind: "handoff"; id: string; item: Item }
+  | { kind: "card"; id: string; item: Item }
   | { kind: "error"; id: string; error: string };
 
 interface TimelineInput {
@@ -92,7 +96,7 @@ export function splitTurns(items: Item[]): Turn[] {
   return turns;
 }
 
-const unfoldedKinds = new Set([ItemError, ItemNotice, ItemTakeover]);
+const unfoldedKinds = new Set([ItemError, ItemNotice, ItemTakeover, ItemApproval, ItemQuestion]);
 
 function staysOutsideFold(item: Item): boolean {
   if (unfoldedKinds.has(item.kind) || isRoutineResult(item)) return true;
@@ -152,6 +156,9 @@ function itemRow(item: Item, context: TurnContext): TimelineRow | null {
       return { kind: "takeover", id: item.id, item };
     case ItemHandoff:
       return { kind: "handoff", id: item.id, item };
+    case ItemApproval:
+    case ItemQuestion:
+      return { kind: "card", id: item.id, item };
     case ItemError:
       return { kind: "error", id: item.id, error: item.text };
   }
@@ -211,8 +218,15 @@ function isShownWithoutActivity(item: Item): boolean {
     isAssistantMessage(item) ||
     item.kind === ItemError ||
     item.kind === ItemTakeover ||
-    item.kind === ItemHandoff
+    item.kind === ItemHandoff ||
+    item.kind === ItemApproval ||
+    item.kind === ItemQuestion
   );
+}
+
+function latestPlanStep(items: Item[]): string {
+  const plan = items.findLast((item) => item.kind === ItemPlan)?.plan ?? [];
+  return currentStepLabel(plan);
 }
 
 function messageTurnRows(turn: Turn, context: TurnContext): TimelineRow[] {
@@ -221,7 +235,9 @@ function messageTurnRows(turn: Turn, context: TurnContext): TimelineRow[] {
     const row = itemRow(item, context);
     if (row !== null) rows.push(row);
   }
-  if (context.live) rows.push({ kind: "replying", id: "replying-indicator-row" });
+  if (context.live) {
+    rows.push({ kind: "replying", id: "replying-indicator-row", step: latestPlanStep(turn.items) });
+  }
   return rows;
 }
 

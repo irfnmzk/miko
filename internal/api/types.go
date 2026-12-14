@@ -28,6 +28,8 @@ const (
 	ItemTakeover ItemKind = "takeover"
 	ItemOrigin   ItemKind = "origin"
 	ItemHandoff  ItemKind = "handoff"
+	ItemApproval ItemKind = "approval"
+	ItemQuestion ItemKind = "question"
 )
 
 type Item struct {
@@ -45,6 +47,7 @@ type Item struct {
 	Files       []string     `json:"files,omitempty"`
 	Origin      *TurnOrigin  `json:"origin,omitempty"`
 	Handoff     *Handoff     `json:"handoff,omitempty"`
+	Card        *Card        `json:"card,omitempty"`
 	CreatedAt   string       `json:"createdAt"`
 	UpdatedAt   string       `json:"updatedAt"`
 }
@@ -57,6 +60,26 @@ type TurnOrigin struct {
 type Handoff struct {
 	FromBotID string `json:"fromBotId"`
 	ToBotID   string `json:"toBotId"`
+}
+
+type CardState string
+
+const (
+	CardPending  CardState = "pending"
+	CardAllowed  CardState = "allowed"
+	CardDenied   CardState = "denied"
+	CardAnswered CardState = "answered"
+)
+
+type Card struct {
+	State   CardState `json:"state"`
+	Choices []string  `json:"choices"`
+	Answer  string    `json:"answer"`
+	BotID   string    `json:"botId"`
+}
+
+type AnswerCardRequest struct {
+	Answer string `json:"answer"`
 }
 
 type TakeoverState string
@@ -132,6 +155,7 @@ type Bot struct {
 	LastReply   string        `json:"lastReply"`
 	LastReplyAt string        `json:"lastReplyAt"`
 	WorkingIn   string        `json:"workingIn"`
+	NeedsYou    bool          `json:"needsYou"`
 	CreatedAt   string        `json:"createdAt"`
 	UpdatedAt   string        `json:"updatedAt"`
 }
@@ -353,6 +377,7 @@ type Group struct {
 	LastMessage   string   `json:"lastMessage"`
 	LastSpeakerID string   `json:"lastSpeakerId"`
 	LastMessageAt string   `json:"lastMessageAt"`
+	NeedsYou      bool     `json:"needsYou"`
 	CreatedAt     string   `json:"createdAt"`
 	UpdatedAt     string   `json:"updatedAt"`
 }

@@ -23,6 +23,7 @@ import {
 } from "~/api/guards";
 import type {
   AddProjectRequest,
+  AnswerCardRequest,
   AnswerTakeoverRequest,
   Attachment,
   Bot,
@@ -215,6 +216,15 @@ export function getSessionDiff(sessionId: string, scope: string): Promise<Sessio
   return requestJson(
     `${sessionPath(sessionId)}/diff?scope=${encodeURIComponent(scope)}`,
     isSessionDiff,
+  );
+}
+
+export function answerCard(sessionId: string, itemId: string, answer: string): Promise<Item> {
+  const body: AnswerCardRequest = { answer };
+  return requestJson(
+    `${sessionPath(sessionId)}/cards/${encodeURIComponent(itemId)}`,
+    isItem,
+    jsonBody(body),
   );
 }
 

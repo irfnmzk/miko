@@ -28,6 +28,8 @@ export const ItemError: ItemKind = "error";
 export const ItemTakeover: ItemKind = "takeover";
 export const ItemOrigin: ItemKind = "origin";
 export const ItemHandoff: ItemKind = "handoff";
+export const ItemApproval: ItemKind = "approval";
+export const ItemQuestion: ItemKind = "question";
 export interface Item {
   id: string;
   sessionId: string;
@@ -43,6 +45,7 @@ export interface Item {
   files?: string[];
   origin?: TurnOrigin;
   handoff?: Handoff;
+  card?: Card;
   createdAt: string;
   updatedAt: string;
 }
@@ -53,6 +56,20 @@ export interface TurnOrigin {
 export interface Handoff {
   fromBotId: string;
   toBotId: string;
+}
+export type CardState = string;
+export const CardPending: CardState = "pending";
+export const CardAllowed: CardState = "allowed";
+export const CardDenied: CardState = "denied";
+export const CardAnswered: CardState = "answered";
+export interface Card {
+  state: CardState;
+  choices: string[];
+  answer: string;
+  botId: string;
+}
+export interface AnswerCardRequest {
+  answer: string;
 }
 export type TakeoverState = string;
 export const TakeoverPending: TakeoverState = "pending";
@@ -112,6 +129,7 @@ export interface Bot {
   lastReply: string;
   lastReplyAt: string;
   workingIn: string;
+  needsYou: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -298,6 +316,7 @@ export interface Group {
   lastMessage: string;
   lastSpeakerId: string;
   lastMessageAt: string;
+  needsYou: boolean;
   createdAt: string;
   updatedAt: string;
 }

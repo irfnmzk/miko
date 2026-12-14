@@ -45,6 +45,7 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Routines:    service.routinesText(ctx, botID),
 		Notes:       turn.Notes,
 		Groups:      service.groupsLine(ctx, botID),
+		Tasks:       service.tasksText(ctx, botID),
 	}
 	if turn.Fresh {
 		input.GroupRecap = service.groupRecap(ctx, botID)

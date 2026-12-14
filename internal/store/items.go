@@ -20,6 +20,8 @@ const (
 	ItemTakeover ItemKind = "takeover"
 	ItemOrigin   ItemKind = "origin"
 	ItemHandoff  ItemKind = "handoff"
+	ItemApproval ItemKind = "approval"
+	ItemQuestion ItemKind = "question"
 )
 
 type Role string
