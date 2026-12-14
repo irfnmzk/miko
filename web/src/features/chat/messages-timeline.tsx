@@ -35,7 +35,7 @@ export function MessagesTimeline({
     <div
       ref={scrollRef}
       onScroll={handleScroll}
-      className="messages-timeline-scroll topbar-scroll-fade min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain [overflow-anchor:none]"
+      className="messages-timeline-scroll topbar-scroll-fade relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain [overflow-anchor:none]"
       style={{ paddingBottom: bottomInset }}
     >
       <div className="h-[var(--workspace-titlebar-scroll-fade-height)]" />
@@ -44,6 +44,7 @@ export function MessagesTimeline({
           <TimelineRowContent row={row} pageVersion={version} onToggle={toggle} />
         </TimelineRowFrame>
       ))}
+      <div aria-hidden className="h-6" />
     </div>
   );
 }

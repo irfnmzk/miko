@@ -55,6 +55,9 @@ func runFakeDocker(state string, arguments []string) int {
 		os.WriteFile(containerFile, []byte("true "+spec), 0o600)
 	case arguments[0] == "rm":
 		os.Remove(containerFile)
+	case arguments[0] == "stop":
+		content, _ := os.ReadFile(containerFile)
+		os.WriteFile(containerFile, []byte(strings.Replace(string(content), "true", "false", 1)), 0o600)
 	case arguments[0] == "start":
 		content, _ := os.ReadFile(containerFile)
 		os.WriteFile(containerFile, []byte(strings.Replace(string(content), "false", "true", 1)), 0o600)
@@ -209,6 +212,46 @@ func TestAStoppedComputerIsStarted(t *testing.T) {
 
 	if !fake.calledWith("start miko-computer-test") || fake.calledWith("run") {
 		t.Fatalf("expected a start and no new computer, got %v", fake.calls())
+	}
+}
+
+func TestStoppingARunningComputerStopsItsContainer(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.running()
+
+	err := fake.computer.Stop(context.Background())
+
+	if err != nil || !fake.calledWith("stop --time 5 miko-computer-test") {
+		t.Fatalf("expected the container stopped, got %v and %v", err, fake.calls())
+	}
+}
+
+func TestStoppingLeavesAStoppedOrMissingComputerAlone(t *testing.T) {
+	for _, prepare := range []func(fake *fakeDocker){
+		func(fake *fakeDocker) { fake.existing(false, fake.computer.spec()) },
+		func(fake *fakeDocker) {},
+	} {
+		fake := newFakeDocker(t)
+		prepare(fake)
+
+		err := fake.computer.Stop(context.Background())
+
+		if err != nil || fake.calledWith("stop") {
+			t.Fatalf("expected nothing stopped, got %v and %v", err, fake.calls())
+		}
+	}
+}
+
+func TestAComputerStartsAgainAfterItWasStopped(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.running()
+	fake.computer.Ensure(context.Background())
+
+	fake.computer.Stop(context.Background())
+	fake.computer.Ensure(context.Background())
+
+	if !fake.calledWith("start miko-computer-test") {
+		t.Fatalf("expected the stopped computer started again, got %v", fake.calls())
 	}
 }
 

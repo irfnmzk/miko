@@ -1,6 +1,8 @@
 DEV_HOME := $(CURDIR)/.dev
 
-.PHONY: dev check test gen build web-install
+DESKTOP_TAGS := desktop,purego
+
+.PHONY: dev check test gen build desktop desktop-dev web-install
 
 web-install:
 	cd web && pnpm install --frozen-lockfile
@@ -14,7 +16,9 @@ dev:
 check:
 	test -z "$$(gofmt -l cmd internal tools web)"
 	go vet ./...
+	go vet -tags $(DESKTOP_TAGS) ./...
 	go tool staticcheck ./...
+	go tool staticcheck -tags $(DESKTOP_TAGS) ./...
 	go run ./tools/nocomment cmd internal tools web/src
 	go tool tygo generate
 	git diff --exit-code -- web/src/api
@@ -30,3 +34,12 @@ gen:
 build:
 	cd web && pnpm run build
 	CGO_ENABLED=0 go build -o bin/miko ./cmd/miko
+
+desktop:
+	cd web && pnpm run build
+	CGO_ENABLED=0 go build -tags $(DESKTOP_TAGS) -o bin/miko-desktop ./cmd/miko-desktop
+
+desktop-dev:
+	@mkdir -p $(DEV_HOME)
+	cd web && pnpm run build
+	CGO_ENABLED=0 go run -tags $(DESKTOP_TAGS) ./cmd/miko-desktop --home $(DEV_HOME)

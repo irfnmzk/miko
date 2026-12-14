@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"os/exec"
 	"strconv"
 	"strings"
 )
@@ -95,6 +96,28 @@ func (computer *Computer) ensureNetwork(ctx context.Context) error {
 	}
 	if _, err := computer.docker(ctx, nil, "network", "create", computer.options.Network); err != nil {
 		return fmt.Errorf("create computer network: %w", err)
+	}
+	return nil
+}
+
+func (computer *Computer) Stop(ctx context.Context) error {
+	computer.Close()
+	computer.ensuring.Lock()
+	defer computer.ensuring.Unlock()
+	computer.ready = false
+	computer.forgetGateway()
+	if _, err := exec.LookPath(computer.options.Command); err != nil {
+		return nil
+	}
+	state, err := computer.containerState(ctx)
+	if err != nil {
+		return fmt.Errorf("check computer before stopping: %w", err)
+	}
+	if !state.running {
+		return nil
+	}
+	if _, err := computer.docker(ctx, nil, "stop", "--time", "5", computer.options.Name); err != nil {
+		return fmt.Errorf("stop computer: %w", err)
 	}
 	return nil
 }
