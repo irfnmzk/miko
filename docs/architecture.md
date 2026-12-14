@@ -78,6 +78,7 @@ Every request passes a guard first: the `Host` must be loopback, the `--listen` 
 - `miko.lock` in the home allows one miko per home, so two processes never share a database.
 - Each session stores the agent's own session id. After a restart, the next message resumes it with ACP `session/load`; the replayed history is not streamed to the UI.
 - kiro compacts a session on its own when its context is 80% full. It announces this with `_kiro.dev/compaction/status`; miko then treats the next turn as a fresh session, so a bot gets its whole `<miko_bot>` block again instead of a summarized copy. kiro reports context use in `_kiro.dev/metadata`; miko saves the percentage on the session (`context_percent`, reset when a new agent session starts). Both notices are written to `kiro.log`.
+- A bot chat (never a coding session) that has been idle for 30 minutes with its context 20% full or more is compacted with kiro's `/compact`, once per idle stretch (miko checks every minute and asks the harness whether it offers `compact`). Nothing is added to the chat. A message sent while it runs waits for it to finish; the next turn is fresh, as after kiro's own compaction.
 - A bot chat (never a coding session) that has been idle for 6 hours with its context 40% full or more starts a new agent session on the next message instead of resuming, with the usual handoff (the `<miko_bot>` block and the last 30 messages); older messages stay reachable through `search_history`.
 
 ## Agent process
