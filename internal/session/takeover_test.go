@@ -204,3 +204,21 @@ func TestAnUnansweredRequestExpiresAfterThirtyMinutesAndTheBotHearsOfIt(t *testi
 		t.Fatalf("expected the expiry note on the next turn, got %v", notes)
 	}
 }
+
+func TestOnlyBotsWithAnOpenTakeoverAreKeptAwake(t *testing.T) {
+	test := newFixture(t, &fakeHarness{})
+	ctx := context.Background()
+	open := botChat(t, test)
+	closed := botChat(t, test)
+	test.store.LinkSessionToBot(ctx, open.ID, "bot-open")
+	test.store.LinkSessionToBot(ctx, closed.ID, "bot-closed")
+	test.service.RequestTakeover(ctx, open.ID, "Sign in")
+	test.service.RequestTakeover(ctx, closed.ID, "Sign in")
+	test.service.CancelTakeovers(ctx, closed.ID)
+
+	bots := test.service.BotsWithOpenTakeover(ctx)
+
+	if len(bots) != 1 || bots[0] != "bot-open" {
+		t.Fatalf("expected only bot-open, got %v", bots)
+	}
+}

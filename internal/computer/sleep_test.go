@@ -130,3 +130,15 @@ func TestADesktopWokenDuringATickIsNotPutBackToSleep(t *testing.T) {
 		t.Fatal("a desktop woken after the tick began must stay awake")
 	}
 }
+
+func TestATickKeepsTheListedBotsAwake(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.running()
+	fake.computer.SetKeepAwake(func(context.Context) []string { return []string{"bot1", "bad id; rm", "bot2"} })
+
+	fake.computer.tickDesktops(context.Background())
+
+	if !fake.calledWith("exec miko-computer-test miko-desktop tick 15 bot1 bot2") {
+		t.Fatalf("expected the valid bots passed to the tick, got %v", fake.calls())
+	}
+}

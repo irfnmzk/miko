@@ -162,6 +162,7 @@ func (service *Service) RequestTakeover(ctx context.Context, botID string, reaso
 	if err != nil {
 		return err
 	}
+	service.wakeForTakeover(ctx, botID)
 	return service.options.Sessions.RequestTakeover(ctx, record.SessionID, reason)
 }
 

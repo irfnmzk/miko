@@ -23,10 +23,35 @@ var ErrComputerSleeping = problem.New("The computer is sleeping. Wake it up firs
 
 type DesktopListener func(botID string)
 
+type KeepAwake func(ctx context.Context) []string
+
 type desktopStates struct {
-	mutex    sync.Mutex
-	awake    map[string]time.Time
-	listener DesktopListener
+	mutex     sync.Mutex
+	awake     map[string]time.Time
+	listener  DesktopListener
+	keepAwake KeepAwake
+}
+
+func (computer *Computer) SetKeepAwake(keepAwake KeepAwake) {
+	computer.desktops.mutex.Lock()
+	defer computer.desktops.mutex.Unlock()
+	computer.desktops.keepAwake = keepAwake
+}
+
+func (computer *Computer) botsToKeepAwake(ctx context.Context) []string {
+	computer.desktops.mutex.Lock()
+	keepAwake := computer.desktops.keepAwake
+	computer.desktops.mutex.Unlock()
+	if keepAwake == nil {
+		return nil
+	}
+	valid := []string{}
+	for _, botID := range keepAwake(ctx) {
+		if botIDPattern.MatchString(botID) {
+			valid = append(valid, botID)
+		}
+	}
+	return valid
 }
 
 func (computer *Computer) SetDesktopListener(listener DesktopListener) {
@@ -95,7 +120,9 @@ func (computer *Computer) tickDesktops(ctx context.Context) {
 		computer.replaceAwake(nil, startedAt)
 		return
 	}
-	output, err := computer.docker(ctx, nil, "exec", computer.options.Name, "miko-desktop", "tick", strconv.Itoa(DesktopIdleMinutes))
+	arguments := []string{"exec", computer.options.Name, "miko-desktop", "tick", strconv.Itoa(DesktopIdleMinutes)}
+	arguments = append(arguments, computer.botsToKeepAwake(ctx)...)
+	output, err := computer.docker(ctx, nil, arguments...)
 	if err != nil {
 		return
 	}
