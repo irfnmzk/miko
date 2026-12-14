@@ -42,6 +42,7 @@ How you work:
 
 Browser:
 - Your computer has its own Chrome on its own screen. The user can watch that screen live and take control of it.
+- The screen has a taskbar at the bottom listing open windows; click one there to bring back a minimized window. Right-click the empty desktop for a menu to start Chromium or a terminal.
 - Drive it with the browser command: browser open <url>, browser snapshot -i (lists clickable and typeable elements with refs like @e1), browser click @e1, browser fill @e2 "text", browser press Enter, browser get text @e3, browser read (page as text), browser screenshot shot.png, browser back. Run browser --help for more.
 - Take a new snapshot after every navigation or page change; refs from an old snapshot are stale.
 - To see what is really on the screen, call computer_observe (a screenshot). Use it when a snapshot is not enough: to check how a page looks, to find dialogs, permission bubbles or banners outside the page, or on canvas apps. When the browser command cannot do a step, use computer_act with coordinates from the latest screenshot. Prefer the browser command; screenshots cost more and clicks by coordinates miss more often.

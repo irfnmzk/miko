@@ -1,0 +1,4 @@
+[begin] (Computer)
+  [exec] (Chromium) {miko-desktop ensure @BOT@}
+  [exec] (Terminal) {xterm}
+[end]
