@@ -93,3 +93,11 @@ func (server *Server) holdScreen(writer http.ResponseWriter, request *http.Reque
 	}
 	writer.WriteHeader(http.StatusNoContent)
 }
+
+func (server *Server) wakeComputer(writer http.ResponseWriter, request *http.Request) {
+	if err := server.bots.WakeComputer(request.Context(), request.PathValue("id")); err != nil {
+		writeError(writer, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}

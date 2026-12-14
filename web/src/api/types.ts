@@ -64,6 +64,10 @@ export interface BotPicture {
   mouth: string;
   color: string;
 }
+export type ComputerState = string;
+export const ComputerSleeping: ComputerState = "sleeping";
+export const ComputerWaking: ComputerState = "waking";
+export const ComputerAwake: ComputerState = "awake";
 export interface Bot {
   id: string;
   name: string;
@@ -74,6 +78,7 @@ export interface Bot {
   hidden: boolean;
   job: Job;
   running: boolean;
+  computer: ComputerState;
   lastReplyAt: string;
   createdAt: string;
   updatedAt: string;

@@ -62,6 +62,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/bots", server.listBots)
 	routes.HandleFunc("GET /api/bots/{id}/screen", server.streamScreen)
 	routes.HandleFunc("PUT /api/bots/{id}/screen-control", server.holdScreen)
+	routes.HandleFunc("POST /api/bots/{id}/computer/wake", server.wakeComputer)
 	routes.HandleFunc("POST /api/bots", server.createBot)
 	routes.HandleFunc("PATCH /api/bots/{id}", server.updateBot)
 	routes.HandleFunc("DELETE /api/bots/{id}", server.archiveBot)

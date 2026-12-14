@@ -19,8 +19,10 @@ const (
 var errUserHasScreen = errors.New("the user has your screen right now; wait until they give it back. Your shell, files and browser command still work")
 
 type ScreenControl struct {
-	Look func(ctx context.Context, botID string, token string) ([]byte, error)
-	Act  func(ctx context.Context, botID string, token string, action []string) error
+	Look  func(ctx context.Context, botID string, token string) ([]byte, error)
+	Act   func(ctx context.Context, botID string, token string, action []string) error
+	Wake  func(ctx context.Context, botID string, token string) error
+	Awake func(botID string) bool
 }
 
 const computerObserveDescription = "Take a screenshot of your computer screen (1280x800) to see what is actually on it, including the mouse pointer. Use it when the browser command cannot tell you enough: to check how a page looks, to find a dialog, popup or banner outside the page, or when a page has no usable elements. Prefer browser snapshot for normal page work; it is cheaper and more exact."

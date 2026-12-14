@@ -128,8 +128,17 @@ func run(settings configuration) error {
 		Root:      filepath.Join(home, "bots"),
 		ToolsURL:  "http://" + loopbackAddress(settings.listen) + "/mcp",
 		Machine:   botComputer,
-		Screen:    bot.ScreenControl{Look: botComputer.LookAtScreen, Act: botComputer.ActOnScreen},
+		Screen: bot.ScreenControl{
+			Look:  botComputer.LookAtScreen,
+			Act:   botComputer.ActOnScreen,
+			Wake:  wakeDesktop(botComputer),
+			Awake: botComputer.IsAwake,
+		},
 	})
+	botComputer.SetDesktopListener(func(botID string) { bots.ComputerChanged(context.Background(), botID) })
+	watchContext, stopWatching := context.WithCancel(context.Background())
+	defer stopWatching()
+	go botComputer.WatchDesktops(watchContext)
 	sessions.SetHooks(bots)
 	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {
 		return fmt.Errorf("recover interrupted turns: %w", err)
@@ -194,6 +203,13 @@ func shutDown(httpServer *http.Server, sessions *session.Service, terminals *ter
 	}
 	botComputer.Close()
 	return errors.Join(closeErrors...)
+}
+
+func wakeDesktop(botComputer *computer.Computer) func(ctx context.Context, botID string, token string) error {
+	return func(ctx context.Context, botID string, token string) error {
+		_, err := botComputer.Desktop(ctx, botID, token)
+		return err
+	}
 }
 
 func computerName(home string) string {

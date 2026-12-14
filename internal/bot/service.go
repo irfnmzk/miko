@@ -44,6 +44,7 @@ type Service struct {
 	tokens       map[string]string
 	screenTokens map[string]string
 	screenHolds  map[string]time.Time
+	waking       map[string]bool
 	injected     map[string]int
 }
 
@@ -51,7 +52,7 @@ func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, injected: map[string]int{}}
+	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injected: map[string]int{}}
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {
@@ -233,6 +234,7 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		Hidden:      record.Hidden,
 		Job:         toAPIJob(job),
 		Running:     service.options.Sessions.IsRunning(record.SessionID),
+		Computer:    service.computerState(record.ID),
 		LastReplyAt: service.lastReplyAt(ctx, record),
 		CreatedAt:   record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:   record.UpdatedAt.UTC().Format(time.RFC3339Nano),

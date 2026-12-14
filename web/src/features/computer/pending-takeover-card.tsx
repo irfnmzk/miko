@@ -1,6 +1,7 @@
 import { MonitorIcon, MousePointerClickIcon } from "lucide-react";
 
 import type { Item } from "~/api/types";
+import { ComputerAwake } from "~/api/types";
 import { Button } from "~/components/ui/button";
 import { BotComputerPreview } from "~/features/computer/bot-computer-preview";
 import { TakeoverAnswerButtons } from "~/features/computer/takeover-answer-buttons";
@@ -31,7 +32,7 @@ export function PendingTakeoverCard({ request }: { request: Item }) {
       ) : null}
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         <TakeoverAnswerButtons request={request} />
-        {bot ? (
+        {bot?.computer === ComputerAwake ? (
           <Button size="compact" onClick={() => openBotComputer(bot.id, true)}>
             <MousePointerClickIcon />
             Take control

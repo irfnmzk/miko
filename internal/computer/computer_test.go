@@ -83,7 +83,7 @@ func fakeExec(state string, arguments []string) int {
 		content, _ := io.ReadAll(os.Stdin)
 		os.WriteFile(target, content, 0o600)
 	case slices.Contains(arguments, "miko-desktop"):
-		fmt.Println("2 9223")
+		return fakeDesktop(state, arguments[slices.Index(arguments, "miko-desktop")+1:])
 	case slices.Contains(arguments, "miko-run"):
 		line := arguments[slices.Index(arguments, "miko-run")+1]
 		if line == "wait forever" {
@@ -92,6 +92,25 @@ func fakeExec(state string, arguments []string) int {
 		fmt.Println("ran " + line)
 		return 3
 	}
+	return 0
+}
+
+func fakeDesktop(state string, arguments []string) int {
+	awakeFile := func(botID string) string { return filepath.Join(state, "awake-"+botID) }
+	switch arguments[0] {
+	case "ensure":
+		os.WriteFile(awakeFile(arguments[1]), nil, 0o600)
+	case "attach":
+		if _, err := os.Stat(awakeFile(arguments[1])); err != nil {
+			fmt.Fprintln(os.Stderr, "the computer is sleeping")
+			return sleepingExitCode
+		}
+	case "tick":
+		content, _ := os.ReadFile(filepath.Join(state, "tick"))
+		os.Stdout.Write(content)
+		return 0
+	}
+	fmt.Println("2 9223")
 	return 0
 }
 
@@ -210,17 +229,18 @@ func TestChangingALimitReplacesTheComputerButKeepsItsVolume(t *testing.T) {
 	}
 }
 
-func TestABotsScreenIsReachedThroughTheLoopbackGateway(t *testing.T) {
+func TestAnAwakeBotsScreenIsReachedThroughTheLoopbackGateway(t *testing.T) {
 	fake := newFakeDocker(t)
 	fake.running()
+	fake.computer.Desktop(context.Background(), "bot1", "token1")
 
 	url, err := fake.computer.ScreenURL(context.Background(), "bot1", "token1")
 
 	if err != nil || url != "ws://127.0.0.1:41001/websockify?token=token1" {
 		t.Fatalf("expected the loopback gateway with the bot's token, got %q (%v)", url, err)
 	}
-	if !fake.calledWith("exec miko-computer-test miko-desktop ensure bot1 token1") {
-		t.Fatalf("expected the bot's desktop to be started, got %v", fake.calls())
+	if !fake.calledWith("exec miko-computer-test miko-desktop attach bot1 token1") {
+		t.Fatalf("expected the screen to attach to the bot's desktop, got %v", fake.calls())
 	}
 }
 

@@ -39,6 +39,7 @@ type Computer struct {
 	runs     sync.Mutex
 	running  map[string]*process
 	gateway  gatewayAddress
+	desktops desktopStates
 }
 
 func New(options Options) *Computer {
@@ -57,7 +58,7 @@ func New(options Options) *Computer {
 	if options.Processes == 0 {
 		options.Processes = 2048
 	}
-	return &Computer{options: options, running: map[string]*process{}}
+	return &Computer{options: options, running: map[string]*process{}, desktops: desktopStates{awake: map[string]time.Time{}}}
 }
 
 func (computer *Computer) Ensure(ctx context.Context) error {
