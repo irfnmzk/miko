@@ -27,6 +27,7 @@ type fakeHarness struct {
 	selections  []harness.Selection
 	commands    []string
 	prompts     []harness.Prompt
+	commandGate chan struct{}
 }
 
 func (fake *fakeHarness) NewSession(ctx context.Context, setup harness.Setup) (string, error) {
@@ -46,7 +47,13 @@ func (fake *fakeHarness) ResumeSession(ctx context.Context, harnessSessionID str
 func (fake *fakeHarness) ID() string { return "kiro" }
 
 func (fake *fakeHarness) Catalog(ctx context.Context) harness.Catalog {
-	return harness.Catalog{ID: "kiro", Name: "Kiro", Available: true, Models: []harness.Model{{ID: "default", Name: "Auto", IsDefault: true}}}
+	return harness.Catalog{
+		ID:            "kiro",
+		Name:          "Kiro",
+		Available:     true,
+		Models:        []harness.Model{{ID: "default", Name: "Auto", IsDefault: true}},
+		SlashCommands: []harness.SlashCommand{{Name: "compact", Description: "Summarize the conversation"}},
+	}
 }
 
 func (fake *fakeHarness) Configure(ctx context.Context, harnessSessionID string, selection harness.Selection) error {
@@ -58,9 +65,19 @@ func (fake *fakeHarness) Configure(ctx context.Context, harnessSessionID string,
 
 func (fake *fakeHarness) RunCommand(ctx context.Context, harnessSessionID string, command string) error {
 	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
 	fake.commands = append(fake.commands, command)
+	gate := fake.commandGate
+	fake.mutex.Unlock()
+	if gate != nil {
+		<-gate
+	}
 	return nil
+}
+
+func (fake *fakeHarness) commandCount() int {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	return len(fake.commands)
 }
 
 func (fake *fakeHarness) Prompt(ctx context.Context, harnessSessionID string, prompt harness.Prompt) (harness.StopReason, error) {
