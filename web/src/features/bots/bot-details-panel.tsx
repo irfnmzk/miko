@@ -7,7 +7,9 @@ import { ScrollArea } from "~/components/ui/scroll-area";
 import { BotOverview } from "~/features/bots/bot-overview";
 import { BotSettingsView } from "~/features/bots/bot-settings-section";
 import { useRightPanelWidth } from "~/features/panel/use-right-panel-width";
+import { mobileFullScreenPanelClassName } from "~/lib/mobile-panel";
 import { resizableWidthProperty } from "~/lib/use-resizable-width";
+import { cn } from "~/lib/utils";
 import { closeBotDetails, showBotDetailsView, useBotDetailsStore } from "~/state/bot-details-store";
 
 const detailsPanelWidth = { storageKey: "miko.botDetailsWidth", defaultWidth: 380 };
@@ -20,7 +22,10 @@ export function BotDetailsPanel({ bot }: { bot: Bot }) {
     <aside
       ref={panelWidth.observeRow}
       aria-label="Bot details"
-      className="relative flex h-full min-h-0 min-w-0 max-w-full shrink-0 flex-col self-stretch border-l border-border bg-background"
+      className={cn(
+        "relative flex h-full min-h-0 min-w-0 max-w-full shrink-0 flex-col self-stretch border-l border-border bg-background",
+        mobileFullScreenPanelClassName,
+      )}
       style={{
         [resizableWidthProperty]: `${panelWidth.width}px`,
         width: `var(${resizableWidthProperty})`,
@@ -28,6 +33,7 @@ export function BotDetailsPanel({ bot }: { bot: Bot }) {
       data-right-panel
     >
       <ResizeHandle
+        className="max-md:hidden"
         handlers={panelWidth.handlers}
         label="Resize panel"
         aria-valuenow={panelWidth.width}

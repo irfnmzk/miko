@@ -1,8 +1,11 @@
+import { RemoteScreenTools } from "~/features/computer/remote-screen-tools";
 import { screenStatusLabel } from "~/features/computer/screen-status";
 import { useBotScreen } from "~/features/computer/use-bot-screen";
+import { useTouchScreenTools } from "~/features/computer/use-touch-screen-tools";
 
 export function BotScreenView({ botId, control }: { botId: string; control: boolean }) {
-  const screen = useBotScreen(botId, control);
+  const tools = useTouchScreenTools();
+  const screen = useBotScreen(botId, control, control && tools.zoomed);
   const statusLabel = screenStatusLabel(screen.status);
 
   return (
@@ -13,6 +16,13 @@ export function BotScreenView({ botId, control }: { botId: string; control: bool
           {statusLabel}
         </p>
       )}
+      {control && tools.touch ? (
+        <RemoteScreenTools
+          zoomed={tools.zoomed}
+          onToggleZoom={tools.toggleZoom}
+          sendKeysym={screen.sendKeysym}
+        />
+      ) : null}
     </>
   );
 }

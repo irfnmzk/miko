@@ -2,6 +2,9 @@ import { createContext, use } from "react";
 
 export interface SidebarContextValue {
   open: boolean;
+  isMobile: boolean;
+  openMobile: boolean;
+  setOpenMobile: (open: boolean) => void;
   toggleSidebar: () => void;
 }
 
