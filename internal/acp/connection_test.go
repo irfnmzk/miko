@@ -128,6 +128,17 @@ func TestAgentRequestsAreAnsweredWithTheHandlersResult(t *testing.T) {
 	}
 }
 
+func TestARequestWithNothingToReturnIsStillAnsweredWithAResult(t *testing.T) {
+	_, agent := connectToFakeAgent(t, &recordingHandler{answer: nil})
+
+	agent.send(t, `{"jsonrpc":"2.0","id":8,"method":"fs/write_text_file","params":{}}`)
+	response := agent.readMessage(t)
+
+	if string(response.ID) != "8" || string(response.Result) != "{}" || response.Error != nil {
+		t.Fatalf("expected an empty object result, got %+v", response)
+	}
+}
+
 func TestCallFailsWhenTheAgentGoesAway(t *testing.T) {
 	connection, agent := connectToFakeAgent(t, &recordingHandler{})
 	go func() {
