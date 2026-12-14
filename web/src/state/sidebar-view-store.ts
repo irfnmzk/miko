@@ -1,10 +1,11 @@
 import { create } from "zustand";
 
-export type SidebarView = "bots" | "sessions" | "hidden-bots";
+export type SidebarView = "bots" | "build" | "hidden-bots";
 
 function initialView(): SidebarView {
   const path = window.location.pathname;
-  if (path.startsWith("/sessions/") || path.startsWith("/drafts/")) return "sessions";
+  const buildPaths = ["/build/", "/sessions/", "/drafts/"];
+  if (buildPaths.some((prefix) => path.startsWith(prefix))) return "build";
   return "bots";
 }
 

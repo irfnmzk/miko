@@ -32,6 +32,8 @@ var inlineImageTypes = map[string]bool{
 type messagePayload struct {
 	Attachments []api.Attachment `json:"attachments,omitempty"`
 	Routine     string           `json:"routine,omitempty"`
+	BotID       string           `json:"botId,omitempty"`
+	Files       []string         `json:"files,omitempty"`
 }
 
 type AttachmentFile struct {

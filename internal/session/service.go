@@ -51,11 +51,12 @@ type Service struct {
 	options         Options
 	turns           sync.Mutex
 	running         map[string]*turn
-	queued          map[string]continuation
+	queued          map[string][]continuation
 	compacted       map[string]bool
 	compacting      map[string]chan struct{}
 	idleCompactions map[string]time.Time
 	notes           map[string][]string
+	turnListener    TurnListener
 	closing         bool
 }
 
@@ -66,7 +67,7 @@ func NewService(options Options) *Service {
 	return &Service{
 		options:         options,
 		running:         map[string]*turn{},
-		queued:          map[string]continuation{},
+		queued:          map[string][]continuation{},
 		compacted:       map[string]bool{},
 		compacting:      map[string]chan struct{}{},
 		idleCompactions: map[string]time.Time{},

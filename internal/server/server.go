@@ -9,6 +9,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/bot"
+	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/project"
 	"github.com/irfnmzk/miko/internal/routine"
@@ -19,6 +20,7 @@ import (
 
 type Server struct {
 	bots          *bot.Service
+	groups        *group.Service
 	routines      *routine.Service
 	sessions      *session.Service
 	terminals     *terminal.Manager
@@ -32,6 +34,7 @@ type Dependencies struct {
 	AllowedHosts  []string
 	Routines      *routine.Service
 	Bots          *bot.Service
+	Groups        *group.Service
 	Tools         http.Handler
 	Sessions      *session.Service
 	Terminals     *terminal.Manager
@@ -42,7 +45,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, sessions: dependencies.Sessions, terminals: dependencies.Terminals, projects: dependencies.Projects, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sessions: dependencies.Sessions, terminals: dependencies.Terminals, projects: dependencies.Projects, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/projects", server.listProjects)
@@ -56,6 +59,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/sessions/{id}/messages", server.sendMessage)
 	routes.HandleFunc("POST /api/sessions/{id}/cancel", server.cancelTurn)
 	routes.HandleFunc("POST /api/sessions/{id}/takeovers/{itemId}", server.answerTakeover)
+	routes.HandleFunc("POST /api/sessions/{id}/cards/{itemId}", server.answerCard)
 	routes.HandleFunc("GET /api/sessions/{id}/diff", server.sessionDiff)
 	routes.HandleFunc("GET /api/sessions/{id}/files", server.listFiles)
 	routes.HandleFunc("GET /api/sessions/{id}/file", server.readFile)
@@ -63,6 +67,11 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/sessions/{id}/file-index", server.fileIndex)
 	routes.HandleFunc("GET /api/sessions/{id}/raw/{path...}", server.rawFile)
 	routes.HandleFunc("GET /api/harnesses", server.listHarnesses)
+	routes.HandleFunc("GET /api/groups", server.listGroups)
+	routes.HandleFunc("POST /api/groups", server.createGroup)
+	routes.HandleFunc("PATCH /api/groups/{id}", server.updateGroup)
+	routes.HandleFunc("DELETE /api/groups/{id}", server.deleteGroup)
+	routes.HandleFunc("POST /api/groups/{id}/messages", server.sendGroupMessage)
 	routes.HandleFunc("GET /api/bots", server.listBots)
 	routes.HandleFunc("GET /api/bots/{id}/screen", server.streamScreen)
 	routes.HandleFunc("PUT /api/bots/{id}/screen-control", server.holdScreen)

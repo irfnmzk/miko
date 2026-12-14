@@ -31,7 +31,7 @@ export function useDraftComposer(draft: Draft, workspace: DraftWorkspace) {
     upsertSession(session);
     await sendFirstMessage(session.id, message.text, message.attachmentIds);
     deleteDraft(draft.id);
-    await navigate({ to: "/sessions/$sessionId", params: { sessionId: session.id } });
+    await navigate({ to: "/build/$sessionId", params: { sessionId: session.id } });
   }
 
   async function submit(message: ComposerMessage): Promise<boolean> {
@@ -46,7 +46,7 @@ export function useDraftComposer(draft: Draft, workspace: DraftWorkspace) {
       await startSession(message, model.selection);
       return true;
     } catch (error) {
-      updateDraft(draft.id, { error: describeError(error, "Could not start the session.") });
+      updateDraft(draft.id, { error: describeError(error, "Could not start the build.") });
       return false;
     } finally {
       setStarting(false);

@@ -1,10 +1,21 @@
 import type { Attachment } from "~/api/types";
+import { MentionedText } from "~/features/chat/mentioned-text";
 import { UserMessageFiles } from "~/features/chat/user-message-files";
 import { UserMessageImages } from "~/features/chat/user-message-images";
 import { isPreviewableImage } from "~/features/composer/composer-attachments";
+import { useMentionTargets } from "~/features/groups/use-mention-targets";
 import { cn } from "~/lib/utils";
 
-export function UserMessageRow({ text, attachments }: { text: string; attachments: Attachment[] }) {
+export function UserMessageRow({
+  sessionId,
+  text,
+  attachments,
+}: {
+  sessionId: string;
+  text: string;
+  attachments: Attachment[];
+}) {
+  const mentionTargets = useMentionTargets(sessionId);
   const images = attachments.filter((attachment) => isPreviewableImage(attachment.mimeType));
   const files = attachments.filter((attachment) => !isPreviewableImage(attachment.mimeType));
   const hasText = text.trim().length > 0;
@@ -30,7 +41,7 @@ export function UserMessageRow({ text, attachments }: { text: string; attachment
           {mediaAboveText ? null : <h3 className="sr-only select-none">You</h3>}
           <div dir="auto" className="relative" data-user-message-body="true">
             <div className="chat-markdown user-message-markdown w-full min-w-0 text-sm leading-relaxed whitespace-pre-wrap text-message-foreground [overflow-wrap:anywhere] [word-break:break-word]">
-              {text}
+              <MentionedText text={text} members={mentionTargets} />
             </div>
           </div>
         </div>

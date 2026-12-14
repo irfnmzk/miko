@@ -23,3 +23,12 @@ func TestSessionBlockTellsTheBotHowToUseItsBrowserAndLogins(t *testing.T) {
 		}
 	}
 }
+
+func TestAFreshSessionHearsWhatTheBotSaidInItsGroups(t *testing.T) {
+	recap := "In Broo (id g1):\n[i1] User: compare pricing\n[i2] Writer: Linear is cheaper\n"
+	block := sessionBlock(promptInput{Name: "Writer", Now: time.Now(), Trigger: "user", GroupRecap: recap})
+
+	if !strings.Contains(block, "Recent messages in your group chats") || !strings.Contains(block, "Writer: Linear is cheaper") {
+		t.Fatalf("expected the group recap in the session block:\n%s", block)
+	}
+}

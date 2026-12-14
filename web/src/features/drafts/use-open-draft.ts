@@ -14,6 +14,6 @@ export function useOpenDraft() {
   return function openDraft() {
     const draftId = crypto.randomUUID();
     createDraft(draftId, activeProjectId);
-    void navigate({ to: "/drafts/$draftId", params: { draftId } });
+    void navigate({ to: "/build/new/$draftId", params: { draftId } });
   };
 }

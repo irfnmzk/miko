@@ -38,6 +38,7 @@ function inlineAtom(node: JSONContent): string {
   if (node.type === "hardBreak") return "\n";
   if (node.type === "composerMention")
     return serializeComposerFileLink(String(node.attrs?.path ?? ""));
+  if (node.type === "composerBotMention") return `@${String(node.attrs?.name ?? "")}`;
   return "";
 }
 

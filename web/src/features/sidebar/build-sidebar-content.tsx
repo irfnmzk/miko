@@ -10,7 +10,7 @@ import { SidebarSearchHeader } from "~/features/sidebar/sidebar-search-header";
 import { useSidebarSessions } from "~/features/sidebar/use-sidebar-sessions";
 import { useNow } from "~/lib/use-now";
 
-export function SessionsSidebarContent() {
+export function BuildSidebarContent() {
   const sidebarSessions = useSidebarSessions();
   const nowMs = useNow(60_000);
   const openDraft = useOpenDraft();
@@ -23,12 +23,12 @@ export function SessionsSidebarContent() {
           <SidebarSearchHeader
             query={sidebarSessions.query}
             onQueryChange={sidebarSessions.setQuery}
-            searchLabel="Search sessions"
+            searchLabel="Search builds"
           >
             <SidebarHeaderIconButton label="Add project" onClick={openAddProjectDialog}>
               <FolderPlusIcon />
             </SidebarHeaderIconButton>
-            <SidebarHeaderIconButton label="New session" onClick={openDraft}>
+            <SidebarHeaderIconButton label="New build" onClick={openDraft}>
               <SquarePenIcon />
             </SidebarHeaderIconButton>
           </SidebarSearchHeader>

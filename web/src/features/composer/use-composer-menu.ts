@@ -3,7 +3,9 @@ import { useState } from "react";
 
 import type { SlashCommand } from "~/api/types";
 import {
+  botCommandItems,
   type ComposerCommandItem,
+  type MentionTarget,
   pathCommandItems,
   slashCommandItems,
 } from "~/features/composer/composer-command-items";
@@ -33,10 +35,13 @@ function triggerKey(trigger: ActiveTrigger): string {
 function menuItems(
   trigger: ActiveTrigger | null,
   paths: readonly string[],
+  mentionTargets: readonly MentionTarget[] | undefined,
   slashCommands: readonly SlashCommand[],
   atPromptStart: boolean,
 ): ComposerCommandItem[] {
   if (trigger === null) return [];
+  if (trigger.kind === "path" && mentionTargets)
+    return botCommandItems(mentionTargets, trigger.query);
   if (trigger.kind === "path") return pathCommandItems(paths, trigger.query);
   return atPromptStart ? slashCommandItems(slashCommands, trigger.query) : [];
 }
@@ -44,15 +49,26 @@ function menuItems(
 export function useComposerMenu(input: {
   sessionId: string | null;
   slashCommands: readonly SlashCommand[];
+  mentionTargets?: readonly MentionTarget[];
 }): ComposerMenu {
   const [trigger, setTrigger] = useState<ActiveTrigger | null>(null);
   const [atPromptStart, setAtPromptStart] = useState(false);
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  const mentionsEnabled = input.sessionId !== null;
+  const mentionsBots = input.mentionTargets !== undefined;
+  const mentionsEnabled = input.sessionId !== null || mentionsBots;
   const activeTrigger = trigger?.kind === "path" && !mentionsEnabled ? null : trigger;
-  const mentionPaths = useMentionPaths(input.sessionId, activeTrigger?.kind === "path");
-  const items = menuItems(activeTrigger, mentionPaths.paths, input.slashCommands, atPromptStart);
+  const mentionPaths = useMentionPaths(
+    input.sessionId,
+    activeTrigger?.kind === "path" && !mentionsBots,
+  );
+  const items = menuItems(
+    activeTrigger,
+    mentionPaths.paths,
+    input.mentionTargets,
+    input.slashCommands,
+    atPromptStart,
+  );
   const activeItem = items.find((item) => item.id === highlightedId) ?? items[0] ?? null;
   const open = activeTrigger !== null && triggerKey(activeTrigger) !== dismissedKey;
 

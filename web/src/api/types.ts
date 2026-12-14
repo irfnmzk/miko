@@ -26,6 +26,10 @@ export const ItemPlan: ItemKind = "plan";
 export const ItemNotice: ItemKind = "notice";
 export const ItemError: ItemKind = "error";
 export const ItemTakeover: ItemKind = "takeover";
+export const ItemOrigin: ItemKind = "origin";
+export const ItemHandoff: ItemKind = "handoff";
+export const ItemApproval: ItemKind = "approval";
+export const ItemQuestion: ItemKind = "question";
 export interface Item {
   id: string;
   sessionId: string;
@@ -37,8 +41,35 @@ export interface Item {
   plan?: PlanEntry[];
   takeover?: Takeover;
   routine?: string;
+  botId?: string;
+  files?: string[];
+  origin?: TurnOrigin;
+  handoff?: Handoff;
+  card?: Card;
   createdAt: string;
   updatedAt: string;
+}
+export interface TurnOrigin {
+  groupId: string;
+  groupName: string;
+}
+export interface Handoff {
+  fromBotId: string;
+  toBotId: string;
+}
+export type CardState = string;
+export const CardPending: CardState = "pending";
+export const CardAllowed: CardState = "allowed";
+export const CardDenied: CardState = "denied";
+export const CardAnswered: CardState = "answered";
+export interface Card {
+  state: CardState;
+  choices: string[];
+  answer: string;
+  botId: string;
+}
+export interface AnswerCardRequest {
+  answer: string;
 }
 export type TakeoverState = string;
 export const TakeoverPending: TakeoverState = "pending";
@@ -97,6 +128,8 @@ export interface Bot {
   computer: ComputerState;
   lastReply: string;
   lastReplyAt: string;
+  workingIn: string;
+  needsYou: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -274,6 +307,27 @@ export interface SendMessageRequest {
   text: string;
   attachmentIds: string[];
 }
+export interface Group {
+  id: string;
+  name: string;
+  sessionId: string;
+  botIds: string[];
+  waitingBotIds: string[];
+  lastMessage: string;
+  lastSpeakerId: string;
+  lastMessageAt: string;
+  needsYou: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CreateGroupRequest {
+  name: string;
+  botIds: string[];
+}
+export interface UpdateGroupRequest {
+  name?: string;
+  botIds?: string[];
+}
 export interface ErrorResponse {
   error: string;
 }
@@ -289,6 +343,8 @@ export const EventTerminalRemoved: EventType = "terminal.removed";
 export const EventBotChanged: EventType = "bot.changed";
 export const EventBotRemoved: EventType = "bot.removed";
 export const EventRoutinesChanged: EventType = "routines.changed";
+export const EventGroupChanged: EventType = "group.changed";
+export const EventGroupRemoved: EventType = "group.removed";
 export interface Event {
   type: EventType;
   sessionId?: string;
@@ -300,6 +356,8 @@ export interface Event {
   bot?: Bot;
   botId?: string;
   routines?: Routine[];
+  group?: Group;
+  groupId?: string;
   itemId?: string;
   text?: string;
 }

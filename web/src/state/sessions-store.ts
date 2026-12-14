@@ -26,7 +26,7 @@ function withoutKey<Value>(record: Record<string, Value>, key: string): Record<s
 }
 
 export function isBotSession(session: Session): boolean {
-  return session.location === "bot";
+  return session.location === "bot" || session.location === "group";
 }
 
 export function replaceSessions(sessions: Session[]) {

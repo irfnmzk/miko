@@ -18,6 +18,8 @@ type turn struct {
 	streaming        *store.Item
 	toolCalls        map[string]*store.Item
 	plan             *store.Item
+	origin           Origin
+	lastReply        *store.Item
 }
 
 func newTurn(sessionID string) *turn {
@@ -38,6 +40,12 @@ func (current *turn) markCancelled() (harnessSessionID string) {
 	return current.harnessSessionID
 }
 
+func (current *turn) originOf() Origin {
+	current.mutex.Lock()
+	defer current.mutex.Unlock()
+	return current.origin
+}
+
 func (current *turn) belongsTo(harnessSessionID string) bool {
 	current.mutex.Lock()
 	defer current.mutex.Unlock()
@@ -51,11 +59,13 @@ func (service *Service) runTurn(record store.Session, current *turn, message tur
 	if service.isClosing() {
 		return
 	}
-	service.finishTurn(ctx, current, stopReason, err)
+	finished := service.finishTurn(ctx, current, stopReason, err)
+	finished.Session = record
 	service.endTurn(ctx, record.ID)
 	service.hooks().AfterTurn(ctx, record)
 	service.publishSession(ctx, record.ID)
 	service.startQueuedContinuation(ctx, record.ID)
+	service.notifyTurnFinished(ctx, finished)
 }
 
 func (service *Service) promptHarness(ctx context.Context, record store.Session, current *turn, message turnMessage, trigger string, userItemID string) (harness.StopReason, error) {
@@ -76,7 +86,8 @@ func (service *Service) promptHarness(ctx context.Context, record store.Session,
 		return "", err
 	}
 	fresh = fresh || service.takeCompacted(harnessSessionID)
-	prompt = service.hooks().PreparePrompt(ctx, Turn{Session: record, Fresh: fresh, Handoff: handoff, Trigger: trigger, Notes: service.takeNotes(record.ID)}, prompt)
+	turnContext := Turn{Session: record, Fresh: fresh, Handoff: handoff, Trigger: trigger, Notes: service.takeNotes(record.ID), Origin: current.originOf()}
+	prompt = service.hooks().PreparePrompt(ctx, turnContext, prompt)
 	return agent.Prompt(ctx, harnessSessionID, prompt)
 }
 
@@ -131,6 +142,10 @@ func (service *Service) closeStreaming(ctx context.Context, current *turn) {
 	}
 	current.streaming.UpdatedAt = service.options.Now()
 	service.updateItem(ctx, *current.streaming)
+	if current.streaming.Kind == store.ItemMessage {
+		reply := *current.streaming
+		current.lastReply = &reply
+	}
 	current.streaming = nil
 }
 
@@ -166,11 +181,16 @@ func (service *Service) recordPlan(ctx context.Context, current *turn, entries [
 	service.updateItem(ctx, *current.plan)
 }
 
-func (service *Service) finishTurn(ctx context.Context, current *turn, stopReason harness.StopReason, err error) {
+func (service *Service) finishTurn(ctx context.Context, current *turn, stopReason harness.StopReason, err error) FinishedTurn {
 	current.mutex.Lock()
 	defer current.mutex.Unlock()
 	service.closeStreaming(ctx, current)
 	stopped := current.cancelled || stopReason == harness.StopCancelled
+	defer service.reportNotices(ctx, current, stopped, stopReason, err)
+	return FinishedTurn{Origin: current.origin, LastReply: current.lastReply, Stopped: stopped, Failed: err != nil}
+}
+
+func (service *Service) reportNotices(ctx context.Context, current *turn, stopped bool, stopReason harness.StopReason, err error) {
 	if stopped || err != nil {
 		for _, item := range current.toolCalls {
 			service.failUnfinishedToolCall(ctx, *item)

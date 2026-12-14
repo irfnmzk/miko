@@ -1,0 +1,228 @@
+package group
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/irfnmzk/miko/internal/store"
+)
+
+const (
+	recapMessages      = 10
+	recapBytes         = 4 << 10
+	packetMessages     = 20
+	packetBytes        = 8 << 10
+	jobSummaryLength   = 120
+	computerGroupsRoot = "/home/miko/groups"
+)
+
+func (service *Service) ForgetDelivered(ctx context.Context, botID string) {
+	service.options.Store.ResetGroupCursors(ctx, botID)
+}
+
+func (service *Service) Context(ctx context.Context, botID string) string {
+	current, found := service.activeOf(botID)
+	if !found {
+		return ""
+	}
+	record, err := service.options.Store.Group(ctx, current.groupID)
+	if err != nil {
+		return ""
+	}
+	items, err := service.options.Store.Items(ctx, record.SessionID)
+	if err != nil {
+		return ""
+	}
+	cursor, _ := service.options.Store.GroupCursor(ctx, record.ID, botID)
+	unseen := conversation(itemsAfter(items, cursor))
+	if len(items) > 0 {
+		service.options.Store.SetGroupCursor(ctx, record.ID, botID, items[len(items)-1].ID)
+	}
+	var builder strings.Builder
+	fmt.Fprintf(&builder, "<miko_chat id=%q name=%q kind=\"group\">\n", record.ID, record.Name)
+	builder.WriteString("Members:\n" + service.memberLines(ctx, record, botID))
+	builder.WriteString(service.unseenSection(ctx, unseen))
+	builder.WriteString(service.taskLine(ctx, current))
+	builder.WriteString(groupRules(record.ID))
+	builder.WriteString("</miko_chat>\n\n")
+	return builder.String()
+}
+
+func itemsAfter(items []store.Item, cursor string) []store.Item {
+	if cursor == "" {
+		return items
+	}
+	for index, item := range items {
+		if item.ID == cursor {
+			return items[index+1:]
+		}
+	}
+	return items
+}
+
+func conversation(items []store.Item) []store.Item {
+	kept := []store.Item{}
+	for _, item := range items {
+		if item.Kind == store.ItemMessage || item.Kind == store.ItemHandoff {
+			kept = append(kept, item)
+		}
+	}
+	return kept
+}
+
+func (service *Service) memberLines(ctx context.Context, record store.Group, botID string) string {
+	var builder strings.Builder
+	builder.WriteString("- the user\n")
+	for _, member := range service.liveMembers(ctx, record) {
+		line := "- " + member.Name
+		if member.ID == botID {
+			line += " (you)"
+		}
+		if job := service.jobSummary(ctx, member.ID); job != "" {
+			line += ": " + job
+		}
+		builder.WriteString(line + "\n")
+	}
+	return builder.String()
+}
+
+func (service *Service) jobSummary(ctx context.Context, botID string) string {
+	job, err := service.options.Store.CurrentJob(ctx, botID)
+	if err != nil {
+		return ""
+	}
+	firstLine := strings.TrimSpace(strings.SplitN(strings.TrimSpace(job.Text), "\n", 2)[0])
+	return shorten(firstLine, jobSummaryLength)
+}
+
+func (service *Service) unseenSection(ctx context.Context, unseen []store.Item) string {
+	lines := []string{}
+	used := 0
+	for index := len(unseen) - 1; index >= 0 && len(lines) < packetMessages; index-- {
+		line := service.chatLine(ctx, unseen[index])
+		if used+len(line) > packetBytes && len(lines) > 0 {
+			break
+		}
+		used += len(line)
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		return "No new messages since you last looked.\n"
+	}
+	var builder strings.Builder
+	fmt.Fprintf(&builder, "New since you last looked (%d):\n", len(lines))
+	if earlier := len(unseen) - len(lines); earlier > 0 {
+		fmt.Fprintf(&builder, "(+%d earlier; read them with read_chat)\n", earlier)
+	}
+	for index := len(lines) - 1; index >= 0; index-- {
+		builder.WriteString(lines[index])
+	}
+	return builder.String()
+}
+
+func (service *Service) chatLine(ctx context.Context, item store.Item) string {
+	if item.Kind == store.ItemHandoff {
+		handoff := decodeHandoff(item)
+		return fmt.Sprintf("[%s] %s handed off to %s: %s\n", item.ID, service.botName(ctx, handoff.FromBotID), service.botName(ctx, handoff.ToBotID), item.Text)
+	}
+	fields := decodeMessage(item)
+	speaker := "User"
+	if item.Role == store.RoleAssistant {
+		speaker = service.botName(ctx, fields.BotID)
+	}
+	text := item.Text
+	if names := attachmentNames(fields); names != "" {
+		text = strings.TrimSpace(text + " [attached: " + names + "]")
+	}
+	if files := decodeFiles(item); len(files) > 0 {
+		text = strings.TrimSpace(text + " [files: " + strings.Join(files, ", ") + "]")
+	}
+	return fmt.Sprintf("[%s] %s: %s\n", item.ID, speaker, text)
+}
+
+func attachmentNames(fields messageFields) string {
+	names := []string{}
+	for _, attachment := range fields.Attachments {
+		names = append(names, attachment.Name)
+	}
+	return strings.Join(names, ", ")
+}
+
+func (service *Service) taskLine(ctx context.Context, current activeDelivery) string {
+	switch current.reason {
+	case reasonHandoff:
+		return fmt.Sprintf("\n%s handed the next stage to you: %s\n", service.botName(ctx, current.fromBotID), current.request)
+	case reasonFollowUp:
+		return "\nThe user wrote to the group without naming anyone; you spoke last, so they are continuing with you. Answer it.\n"
+	case reasonFirst:
+		return "\nThe user wrote to the group without naming anyone and no bot has spoken yet; you are listed first, so answer it.\n"
+	case reasonEveryone:
+		return "\nThe user addressed every member with @everyone. Answer from your own job.\n"
+	default:
+		return "\nThe user addressed you in the group. Answer it.\n"
+	}
+}
+
+func groupRules(groupID string) string {
+	return fmt.Sprintf(`
+How to work in a group:
+- Post in the group with send_to_chat. When the work takes more than a moment, first post one short line (for example "On it: comparing the pricing"), work quietly, then post the result. No step-by-step narration.
+- If you end the turn without posting to this group, your final reply is posted for you.
+- To pass the next stage to another member, call handoff_to_bot with what they should do. They start right away; you then need not reply.
+- Long output (tables, reports, code) goes in a file; post a short summary and the file path. The group's shared folder is %s/%s/ (create it if missing).
+- Read older messages with read_chat.
+- Do not repeat things from your private chat with the user unless they ask.
+`, computerGroupsRoot, groupID)
+}
+
+func (service *Service) botName(ctx context.Context, botID string) string {
+	bot, err := service.options.Store.Bot(ctx, botID)
+	if err != nil {
+		return "a bot"
+	}
+	return bot.Name
+}
+
+func shorten(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return string(runes[:limit-1]) + "…"
+}
+
+func (service *Service) Recap(ctx context.Context, botID string) string {
+	var builder strings.Builder
+	for _, record := range service.GroupsOf(ctx, botID) {
+		lines := service.recentLines(ctx, record)
+		if lines == "" {
+			continue
+		}
+		fmt.Fprintf(&builder, "In %s (id %s):\n%s", record.Name, record.ID, lines)
+	}
+	return builder.String()
+}
+
+func (service *Service) recentLines(ctx context.Context, record store.Group) string {
+	items, err := service.options.Store.Items(ctx, record.SessionID)
+	if err != nil {
+		return ""
+	}
+	messages := conversation(items)
+	lines := []string{}
+	used := 0
+	for index := len(messages) - 1; index >= 0 && len(lines) < recapMessages; index-- {
+		line := service.chatLine(ctx, messages[index])
+		if used+len(line) > recapBytes && len(lines) > 0 {
+			break
+		}
+		used += len(line)
+		lines = append(lines, line)
+	}
+	var builder strings.Builder
+	for index := len(lines) - 1; index >= 0; index-- {
+		builder.WriteString(lines[index])
+	}
+	return builder.String()
+}

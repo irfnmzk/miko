@@ -1,3 +1,4 @@
+import { LoadingState } from "~/components/ui/loading-state";
 import { SidebarInset } from "~/components/ui/sidebar-inset";
 import { Empty } from "~/components/ui/empty";
 import { EmptyDescription } from "~/components/ui/empty-description";
@@ -7,7 +8,9 @@ import { EmptyTitle } from "~/components/ui/empty-title";
 export function BotMissingState({ loading }: { loading: boolean }) {
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden">
-      {loading ? null : (
+      {loading ? (
+        <LoadingState label="Loading bot" />
+      ) : (
         <Empty className="flex-1">
           <EmptyHeader>
             <EmptyTitle>Bot not found</EmptyTitle>

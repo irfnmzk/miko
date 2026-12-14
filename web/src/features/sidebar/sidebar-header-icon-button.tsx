@@ -1,15 +1,18 @@
 import type { ReactNode } from "react";
 
 import { SidebarMenuButton } from "~/components/ui/sidebar-menu-button";
+import { cn } from "~/lib/utils";
 
 export function SidebarHeaderIconButton({
   label,
   disabled,
   onClick,
+  className,
   children,
 }: {
   label: string;
   disabled?: boolean;
+  className?: string;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -21,7 +24,7 @@ export function SidebarHeaderIconButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="relative size-7 shrink-0 not-pointer-fine:overflow-visible"
+      className={cn("relative size-7 shrink-0 not-pointer-fine:overflow-visible", className)}
     >
       {children}
       <span

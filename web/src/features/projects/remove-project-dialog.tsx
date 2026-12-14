@@ -9,7 +9,7 @@ import { AlertDialogTitle } from "~/components/ui/alert-dialog-title";
 import { Button } from "~/components/ui/button";
 
 function sessionCountLabel(count: number): string {
-  return count === 1 ? "1 session" : `${count} sessions`;
+  return count === 1 ? "1 build" : `${count} builds`;
 }
 
 export function RemoveProjectDialog({

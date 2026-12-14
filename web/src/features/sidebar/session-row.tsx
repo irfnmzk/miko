@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import { GitBranchIcon } from "lucide-react";
 
 import { ProjectIcon } from "~/components/icons/project-icon";
-import { ProviderIcon } from "~/components/icons/provider-icon";
 import type { Session } from "~/api/types";
-import { SessionBranchLine } from "~/features/sidebar/session-branch-line";
 import { projectDisplayName } from "~/features/sidebar/session-project";
 import { sidebarRowSurfaceClassName } from "~/features/sidebar/sidebar-row-classes";
 import { sessionDisplayTitle } from "~/features/sidebar/session-title";
@@ -12,17 +11,10 @@ import { formatCompactRelativeTime } from "~/lib/relative-time";
 import { cn } from "~/lib/utils";
 import { useProject } from "~/state/projects-store";
 
-const cardHeightWithoutMeta = "3.75rem";
-const cardHeightWithMeta = "4.875rem";
-const lineBadgeRoomClassName = "-mr-0.75 pr-0.75";
-
-function titleClassName(recedes: boolean): string {
-  return cn(
-    "min-w-12 basis-0 grow-[100] truncate text-start text-sm transition-opacity motion-reduce:transition-none",
-    recedes
-      ? "font-normal text-sidebar-foreground/75 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground"
-      : "font-medium text-sidebar-foreground",
-  );
+function titleClassName(isActive: boolean, recedes: boolean): string {
+  if (recedes) return "text-sidebar-foreground/75 group-hover/sidebar-row:text-sidebar-foreground";
+  if (isActive) return "text-sidebar-foreground";
+  return "text-sidebar-muted-foreground group-hover/sidebar-row:text-sidebar-foreground";
 }
 
 export function SessionRow({
@@ -38,50 +30,33 @@ export function SessionRow({
   const projectName = projectDisplayName(project);
   const recedes = session.running && !isActive;
   const title = sessionDisplayTitle(session);
-  const showsBranch = session.location === "worktree" && session.branch.length > 0;
-  const cardHeight = showsBranch ? cardHeightWithMeta : cardHeightWithoutMeta;
-  const providerIcon = (
-    <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">
-      <span className="inline-flex shrink-0 items-center">
-        <ProviderIcon iconClassName="size-3.5 opacity-60" />
-      </span>
-    </span>
-  );
+  const branch = session.location === "worktree" ? session.branch : "";
 
   return (
-    <li
-      className="list-none py-0.5 [content-visibility:auto]"
-      style={{ containIntrinsicSize: `auto ${cardHeight}` }}
-    >
+    <li className="relative list-none">
       <Link
-        to="/sessions/$sessionId"
+        to="/build/$sessionId"
         params={{ sessionId: session.id }}
         aria-label={`${title}, ${projectName}`}
         aria-current={isActive ? "page" : undefined}
         className={sidebarRowSurfaceClassName(isActive, recedes)}
       >
-        <div
-          className="relative z-10 h-(--sidebar-card-height) px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)"
-          style={{ "--sidebar-card-height": cardHeight }}
-        >
-          <div className="flex h-5 min-w-0 items-center gap-1.5">
-            <div
-              className={cn(
-                "flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip",
-                lineBadgeRoomClassName,
-              )}
-            >
-              <ProjectIcon project={project} className="size-4 shrink-0" />
+        <div className="flex h-13 min-w-0 items-center gap-2.5 px-(--sidebar-row-content-inset) max-md:h-18 max-md:gap-3">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-row-hover max-md:size-12 max-md:rounded-xl">
+            <ProjectIcon project={project} className="size-4 max-md:size-6" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex min-w-0 items-center gap-1.5">
               <span
-                className="min-w-0 max-w-max basis-0 grow-[100] truncate text-xs font-normal text-secondary-label"
+                className={cn(
+                  "min-w-0 truncate text-sm max-md:text-base",
+                  titleClassName(isActive, recedes),
+                )}
                 dir="auto"
               >
-                {projectName}
+                {title}
               </span>
-              <span className="-ml-1.5 min-w-0 flex-1" />
-            </div>
-            <span className="group/sidebar-status-slot relative ml-auto flex h-5 shrink-0 items-stretch justify-end text-xs">
-              <span className="flex items-center self-center justify-self-end tabular-nums text-secondary-label">
+              <span className="ms-auto shrink-0 text-xs tabular-nums text-sidebar-muted-foreground">
                 {session.running ? (
                   <SessionWorkingStatus startedAt={session.updatedAt} />
                 ) : (
@@ -89,23 +64,21 @@ export function SessionRow({
                 )}
               </span>
             </span>
-          </div>
-          <div
-            className={cn(
-              "mt-1 flex h-5 min-w-0 items-center gap-1.5 overflow-hidden",
-              lineBadgeRoomClassName,
-            )}
-          >
-            <span className={titleClassName(recedes)} dir="auto">
-              {title}
+            <span className="flex min-w-0 items-center gap-1 text-xs text-sidebar-muted-foreground max-md:text-sm">
+              <span className="min-w-0 shrink truncate" dir="auto">
+                {projectName}
+              </span>
+              {branch === "" ? null : (
+                <span
+                  className="flex min-w-0 items-center gap-1"
+                  title={`Worktree: ${session.cwd} (${branch})`}
+                >
+                  <GitBranchIcon aria-hidden className="size-3 shrink-0" />
+                  <span className="min-w-0 truncate">{branch}</span>
+                </span>
+              )}
             </span>
-            {showsBranch ? null : providerIcon}
-          </div>
-          {showsBranch ? (
-            <SessionBranchLine branch={session.branch} worktreePath={session.cwd}>
-              {providerIcon}
-            </SessionBranchLine>
-          ) : null}
+          </span>
         </div>
       </Link>
     </li>

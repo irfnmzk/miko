@@ -9,7 +9,52 @@ import {
 
 export type ComposerCommandItem =
   | { id: string; type: "path"; path: string; label: string; description: string }
-  | { id: string; type: "slash-command"; name: string; label: string; description: string };
+  | { id: string; type: "slash-command"; name: string; label: string; description: string }
+  | { id: string; type: "bot"; botId: string; name: string; label: string; description: string };
+
+export interface MentionTarget {
+  botId: string;
+  name: string;
+  description: string;
+}
+
+export const everyoneMentionName = "everyone";
+
+function mentionScore(name: string, query: string): number | null {
+  const lowered = name.toLowerCase();
+  if (query === "") return 0;
+  if (lowered.startsWith(query)) return 1;
+  if (lowered.split(/\s+/u).some((word) => word.startsWith(query))) return 2;
+  if (lowered.includes(query)) return 3;
+  return null;
+}
+
+export function botCommandItems(
+  targets: readonly MentionTarget[],
+  rawQuery: string,
+): ComposerCommandItem[] {
+  const query = rawQuery.trim().toLowerCase();
+  const everyone: MentionTarget = {
+    botId: "",
+    name: everyoneMentionName,
+    description: "Every bot in this group",
+  };
+  return [...targets, everyone]
+    .map((target, order) => ({ target, order, score: mentionScore(target.name, query) }))
+    .filter(
+      (entry): entry is { target: MentionTarget; order: number; score: number } =>
+        entry.score !== null,
+    )
+    .toSorted((left, right) => left.score - right.score || left.order - right.order)
+    .map(({ target }) => ({
+      id: `bot:${target.botId || everyoneMentionName}`,
+      type: "bot",
+      botId: target.botId,
+      name: target.name,
+      label: `@${target.name}`,
+      description: target.description,
+    }));
+}
 
 const pathItemLimit = 50;
 
