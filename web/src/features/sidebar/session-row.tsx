@@ -54,7 +54,7 @@ export function SessionRow({
       style={{ containIntrinsicSize: `auto ${cardHeight}` }}
     >
       <Link
-        to="/sessions/$sessionId"
+        to="/build/$sessionId"
         params={{ sessionId: session.id }}
         aria-label={`${title}, ${projectName}`}
         aria-current={isActive ? "page" : undefined}

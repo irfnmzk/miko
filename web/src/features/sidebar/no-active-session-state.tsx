@@ -36,7 +36,7 @@ export function NoActiveSessionState() {
             <EmptyHeader className="max-w-none">
               <EmptyTitle>Pick a bot to continue</EmptyTitle>
               <EmptyDescription>
-                Open a bot from the sidebar, make a new one, or start a coding session.
+                Open a bot from the sidebar, make a new one, or start a build.
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent className="mx-auto mt-6 flex-row justify-center">
@@ -47,12 +47,12 @@ export function NoActiveSessionState() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  showSidebarView("sessions");
+                  showSidebarView("build");
                   openDraft();
                 }}
               >
                 <SquarePenIcon />
-                New session
+                New build
               </Button>
             </EmptyContent>
           </div>

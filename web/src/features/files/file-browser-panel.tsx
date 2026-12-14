@@ -64,7 +64,7 @@ export function FileBrowserPanel({
         data-surface-subheader
       >
         <TreeHeaderButton
-          label="Refresh session files"
+          label="Refresh files"
           tooltip={browser.isPending ? "Refreshing…" : "Refresh files"}
           onClick={browser.refresh}
         >
@@ -119,7 +119,7 @@ export function FileBrowserPanel({
       ) : (
         <FileTree
           model={browser.model}
-          aria-label="Session files"
+          aria-label="Build files"
           className="min-h-0 flex-1 overflow-hidden"
           onClickCapture={(event) => {
             if (event.defaultPrevented) return;

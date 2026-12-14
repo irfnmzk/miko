@@ -1,4 +1,5 @@
-import { PanelLeftCloseIcon, PanelLeftIcon } from "lucide-react";
+import { ChevronLeftIcon, PanelLeftCloseIcon, PanelLeftIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import type * as React from "react";
 
 import { Button } from "~/components/ui/button";
@@ -8,6 +9,22 @@ import { cn } from "~/lib/utils";
 function SidebarTrigger({ className, ...props }: React.ComponentProps<typeof Button>) {
   const { open: openOnDesktop, isMobile, openMobile, toggleSidebar } = useSidebar();
   const open = isMobile ? openMobile : openOnDesktop;
+  if (isMobile) {
+    if (openMobile) return null;
+    return (
+      <Button
+        className={cn("size-[var(--workspace-titlebar-control-size)]!", className)}
+        data-sidebar="trigger"
+        data-slot="sidebar-trigger"
+        render={<Link to="/" />}
+        size="icon"
+        variant="ghost"
+        aria-label="Back to chats"
+      >
+        <ChevronLeftIcon className="size-5" />
+      </Button>
+    );
+  }
 
   return (
     <Button

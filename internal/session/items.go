@@ -49,6 +49,10 @@ func toAPIPlan(entries []harness.PlanEntry) []api.PlanEntry {
 	return plan
 }
 
+func APIItem(record store.Item) api.Item {
+	return toAPIItem(record)
+}
+
 func toAPIItem(record store.Item) api.Item {
 	item := api.Item{
 		ID:        record.ID,
@@ -65,6 +69,8 @@ func toAPIItem(record store.Item) api.Item {
 		json.Unmarshal([]byte(record.Payload), &payload)
 		item.Attachments = payload.Attachments
 		item.Routine = payload.Routine
+		item.BotID = payload.BotID
+		item.Files = payload.Files
 	case store.ItemToolCall:
 		toolCall := decodeToolCall(record.Payload)
 		item.ToolCall = &toolCall
@@ -75,6 +81,12 @@ func toAPIItem(record store.Item) api.Item {
 		}
 	case store.ItemTakeover:
 		item.Takeover = toAPITakeover(record.Payload)
+	case store.ItemOrigin:
+		item.Origin = &api.TurnOrigin{}
+		json.Unmarshal([]byte(record.Payload), item.Origin)
+	case store.ItemHandoff:
+		item.Handoff = &api.Handoff{}
+		json.Unmarshal([]byte(record.Payload), item.Handoff)
 	}
 	return item
 }

@@ -35,7 +35,7 @@ export function SessionList({
   if (total === 0) {
     return (
       <p role="status" className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground">
-        {isSearching ? "No sessions found" : "No sessions yet"}
+        {isSearching ? "No builds found" : "No builds yet"}
       </p>
     );
   }

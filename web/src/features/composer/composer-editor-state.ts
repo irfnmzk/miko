@@ -44,6 +44,27 @@ export function insertMention(editor: Editor, trigger: ActiveTrigger, path: stri
     .run();
 }
 
+export function insertBotMention(
+  editor: Editor,
+  trigger: ActiveTrigger,
+  botId: string,
+  name: string,
+): void {
+  const nextCharacter = editor.state.doc.textBetween(
+    trigger.to,
+    Math.min(trigger.to + 1, editor.state.doc.content.size),
+  );
+  const to = nextCharacter === " " ? trigger.to + 1 : trigger.to;
+  editor
+    .chain()
+    .focus()
+    .insertContentAt({ from: trigger.from, to }, [
+      { type: "composerBotMention", attrs: { botId, name } },
+      { type: "text", text: " " },
+    ])
+    .run();
+}
+
 function paragraphOf(line: string): JSONContent {
   if (line.length === 0) return { type: "paragraph" };
   return { type: "paragraph", content: [{ type: "text", text: line }] };

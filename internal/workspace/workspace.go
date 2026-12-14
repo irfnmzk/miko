@@ -14,6 +14,7 @@ import (
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/computer"
+	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
 	"github.com/irfnmzk/miko/internal/instance"
@@ -157,7 +158,16 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	})
 	workspace.sessions = sessions
 	routines := routine.NewService(routine.Options{Store: database, Sessions: sessions, Publisher: hub})
-	bots := bot.NewService(bot.Options{
+	var bots *bot.Service
+	groups := group.NewService(group.Options{
+		Store:      database,
+		Sessions:   sessions,
+		Publisher:  hub,
+		Root:       filepath.Join(home, "groups"),
+		BotChanged: func(ctx context.Context, sessionID string) { bots.PublishBotOfSession(ctx, sessionID) },
+	})
+	sessions.SetTurnListener(groups.OnTurnFinished)
+	bots = bot.NewService(bot.Options{
 		Store:     database,
 		Sessions:  sessions,
 		Publisher: hub,
@@ -165,6 +175,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		ToolsURL:  "http://" + loopbackAddress(workspace.address) + "/mcp",
 		Machine:   botComputer,
 		Routines:  routines,
+		Groups:    groups,
 		Screen: bot.ScreenControl{
 			Look:  botComputer.LookAtScreen,
 			Act:   botComputer.ActOnScreen,
@@ -193,6 +204,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		ListenAddress: workspace.address,
 		AllowedHosts:  settings.AllowedHosts,
 		Bots:          bots,
+		Groups:        groups,
 		Routines:      routines,
 		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,

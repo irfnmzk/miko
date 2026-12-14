@@ -48,6 +48,14 @@ func (service *Service) ResolveTools(token string) (mcp.Toolbox, bool) {
 }
 
 func (box toolbox) Tools() []mcp.Tool {
+	tools := box.ownTools()
+	if box.inAnyGroup(context.Background()) {
+		tools = append(tools, groupTools()...)
+	}
+	return tools
+}
+
+func (box toolbox) ownTools() []mcp.Tool {
 	tools := []mcp.Tool{{
 		Name:        "set_job",
 		Description: "Save your job: what the user wants you to do for them, in plain words. Call it when the user first tells you your job and whenever they change how you should work from now on. Pass the complete job each time. It takes effect immediately.",
@@ -84,6 +92,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.readHistory(ctx, arguments))
 	case "create_routine", "update_routine", "delete_routine", "list_routines":
 		return textOrError(box.callRoutineTool(ctx, name, arguments))
+	case "send_to_chat", "handoff_to_bot", "read_chat":
+		return textOrError(box.callGroupTool(ctx, name, arguments))
 	}
 	return mcp.Result{}, mcp.ErrUnknownTool
 }

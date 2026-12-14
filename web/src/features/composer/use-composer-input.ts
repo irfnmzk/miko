@@ -2,8 +2,11 @@ import type { Editor, JSONContent } from "@tiptap/core";
 import { useState } from "react";
 
 import type { SlashCommand } from "~/api/types";
-import type { ComposerCommandItem } from "~/features/composer/composer-command-items";
-import { insertMention } from "~/features/composer/composer-editor-state";
+import type {
+  ComposerCommandItem,
+  MentionTarget,
+} from "~/features/composer/composer-command-items";
+import { insertBotMention, insertMention } from "~/features/composer/composer-editor-state";
 import {
   type ComposerAttachment,
   readyAttachmentIds,
@@ -33,6 +36,8 @@ export interface ComposerInputOptions {
   onRunCommand: (name: string) => Promise<boolean>;
   onError: (message: string | null) => void;
   onContentChange?: (change: ComposerEditorChange) => void;
+  placeholder?: string;
+  mentionTargets?: readonly MentionTarget[];
 }
 
 export const composerPlaceholder = "Ask anything";
@@ -56,6 +61,7 @@ export function useComposerInput(options: ComposerInputOptions) {
   const menu = useComposerMenu({
     sessionId: options.sessionId,
     slashCommands: options.slashCommands,
+    mentionTargets: options.mentionTargets,
   });
   const history = usePromptHistory(options.historyEntries);
   const attachmentIds = readyAttachmentIds(files.attachments);
@@ -91,6 +97,10 @@ export function useComposerInput(options: ComposerInputOptions) {
       insertMention(editor, trigger, item.path);
       return;
     }
+    if (item.type === "bot") {
+      insertBotMention(editor, trigger, item.botId, item.name);
+      return;
+    }
     editor.chain().focus().deleteRange({ from: trigger.from, to: trigger.to }).run();
     if (await options.onRunCommand(item.name)) clear(editor);
   }
@@ -124,7 +134,7 @@ export function useComposerInput(options: ComposerInputOptions) {
 
   const editor = useComposerEditor({
     initialContent: options.initialContent,
-    placeholder: composerPlaceholder,
+    placeholder: options.placeholder ?? composerPlaceholder,
     callbacks: {
       onChange: (changed, change) => {
         setText(change.text);

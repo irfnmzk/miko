@@ -21,7 +21,7 @@ export function FileSearchField({
         role="searchbox"
         name="session-files-search"
         value={value}
-        aria-label="Search session files"
+        aria-label="Search files"
         placeholder="Search files"
         spellCheck={false}
         onChange={(event) => onValueChange(event.target.value)}

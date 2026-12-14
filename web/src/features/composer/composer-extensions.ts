@@ -4,6 +4,7 @@ import { TaskList } from "@tiptap/extension-task-list";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 
+import { ComposerBotMentionNode } from "~/features/composer/composer-bot-mention-node";
 import { ComposerCodeBlockView } from "~/features/composer/composer-code-block-view";
 import { ComposerMentionNode } from "~/features/composer/composer-mention-node";
 
@@ -30,4 +31,5 @@ export const composerExtensions = [
   TaskList,
   TaskItem.configure({ nested: true }),
   ComposerMentionNode,
+  ComposerBotMentionNode,
 ];

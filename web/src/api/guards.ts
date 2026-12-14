@@ -1,4 +1,5 @@
 import type {
+  Group,
   Attachment,
   Bot,
   Event,
@@ -244,6 +245,22 @@ export function isBot(value: unknown): value is Bot {
 
 export function isBotList(value: unknown): value is Bot[] {
   return Array.isArray(value) && value.every(isBot);
+}
+
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
+}
+
+export function isGroup(value: unknown): value is Group {
+  if (!isRecord(value)) return false;
+  const stringKeys = ["id", "name", "sessionId", "createdAt", "updatedAt"];
+  return (
+    hasStrings(value, stringKeys) && isStringList(value.botIds) && isStringList(value.waitingBotIds)
+  );
+}
+
+export function isGroupList(value: unknown): value is Group[] {
+  return Array.isArray(value) && value.every(isGroup);
 }
 
 export function isRoutine(value: unknown): value is Routine {

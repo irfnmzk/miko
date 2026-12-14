@@ -1,7 +1,9 @@
 import type { Item } from "~/api/types";
 import {
   ItemError,
+  ItemHandoff,
   ItemMessage,
+  ItemOrigin,
   ItemNotice,
   ItemPlan,
   ItemTakeover,
@@ -28,6 +30,8 @@ export type TimelineRow =
   | { kind: "plan"; id: string; item: Item }
   | { kind: "notice"; id: string; item: Item }
   | { kind: "takeover"; id: string; item: Item }
+  | { kind: "origin"; id: string; item: Item }
+  | { kind: "handoff"; id: string; item: Item }
   | { kind: "error"; id: string; error: string };
 
 interface TimelineInput {
@@ -53,6 +57,10 @@ function isUserMessage(item: Item): boolean {
   return item.kind === ItemMessage && item.role === "user";
 }
 
+function startsTurn(item: Item): boolean {
+  return isUserMessage(item) || item.kind === ItemOrigin;
+}
+
 function isAssistantMessage(item: Item): boolean {
   return item.kind === ItemMessage && item.role !== "user";
 }
@@ -73,7 +81,7 @@ export function splitTurns(items: Item[]): Turn[] {
   const turns: Turn[] = [];
   let current: Turn = { prompt: null, items: [] };
   for (const item of items) {
-    if (isUserMessage(item)) {
+    if (startsTurn(item)) {
       if (current.prompt !== null || current.items.length > 0) turns.push(current);
       current = { prompt: item, items: [] };
       continue;
@@ -142,6 +150,8 @@ function itemRow(item: Item, context: TurnContext): TimelineRow | null {
       return { kind: "notice", id: item.id, item };
     case ItemTakeover:
       return { kind: "takeover", id: item.id, item };
+    case ItemHandoff:
+      return { kind: "handoff", id: item.id, item };
     case ItemError:
       return { kind: "error", id: item.id, error: item.text };
   }
@@ -178,10 +188,15 @@ function settledTurnRows(turn: Turn, prompt: Item, context: TurnContext): Timeli
   ];
 }
 
+function promptRow(prompt: Item): TimelineRow {
+  if (prompt.kind === ItemOrigin) return { kind: "origin", id: prompt.id, item: prompt };
+  return { kind: "user", id: prompt.id, item: prompt };
+}
+
 function turnRows(turn: Turn, context: TurnContext): TimelineRow[] {
   const prompt = turn.prompt;
   if (prompt === null) return itemRows(turn.items, context);
-  const userRow: TimelineRow = { kind: "user", id: prompt.id, item: prompt };
+  const userRow = promptRow(prompt);
   if (!context.live) return [userRow, ...settledTurnRows(turn, prompt, context)];
   const workingRow: TimelineRow = {
     kind: "working",
@@ -192,13 +207,16 @@ function turnRows(turn: Turn, context: TurnContext): TimelineRow[] {
 }
 
 function isShownWithoutActivity(item: Item): boolean {
-  return isAssistantMessage(item) || item.kind === ItemError || item.kind === ItemTakeover;
+  return (
+    isAssistantMessage(item) ||
+    item.kind === ItemError ||
+    item.kind === ItemTakeover ||
+    item.kind === ItemHandoff
+  );
 }
 
 function messageTurnRows(turn: Turn, context: TurnContext): TimelineRow[] {
-  const rows: TimelineRow[] = turn.prompt
-    ? [{ kind: "user", id: turn.prompt.id, item: turn.prompt }]
-    : [];
+  const rows: TimelineRow[] = turn.prompt ? [promptRow(turn.prompt)] : [];
   for (const item of turn.items.filter(isShownWithoutActivity)) {
     const row = itemRow(item, context);
     if (row !== null) rows.push(row);

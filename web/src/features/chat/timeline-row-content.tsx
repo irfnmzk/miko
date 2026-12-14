@@ -1,6 +1,8 @@
 import { AssistantMessageRow } from "~/features/chat/assistant-message-row";
 import { TakeoverCard } from "~/features/computer/takeover-card";
+import { HandoffRow } from "~/features/chat/handoff-row";
 import { NoticeRow } from "~/features/chat/notice-row";
+import { OriginRow } from "~/features/chat/origin-row";
 import { PlanRow } from "~/features/chat/plan-row";
 import { ReplyingRow } from "~/features/chat/replying-row";
 import type { TimelineRow } from "~/features/chat/timeline-rows";
@@ -21,7 +23,13 @@ export function TimelineRowContent({
 }) {
   switch (row.kind) {
     case "user":
-      return <UserMessageRow text={row.item.text} attachments={row.item.attachments ?? []} />;
+      return (
+        <UserMessageRow
+          sessionId={row.item.sessionId}
+          text={row.item.text}
+          attachments={row.item.attachments ?? []}
+        />
+      );
     case "turn-fold":
       return (
         <TurnFoldRow
@@ -46,6 +54,10 @@ export function TimelineRowContent({
       return <NoticeRow text={row.item.text} />;
     case "takeover":
       return <TakeoverCard item={row.item} />;
+    case "origin":
+      return <OriginRow item={row.item} />;
+    case "handoff":
+      return <HandoffRow item={row.item} />;
   }
   return <TurnErrorRow error={row.error} />;
 }

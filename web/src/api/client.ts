@@ -6,6 +6,8 @@ import {
   isFileIndex,
   isFileListing,
   isFolderListing,
+  isGroup,
+  isGroupList,
   isHarnessCatalogList,
   isItem,
   isItemList,
@@ -25,12 +27,14 @@ import type {
   Attachment,
   Bot,
   CreateBotRequest,
+  CreateGroupRequest,
   CreateSessionRequest,
   ErrorResponse,
   FileContent,
   FileIndex,
   FileListing,
   FolderListing,
+  Group,
   HarnessCatalog,
   HoldScreenRequest,
   Item,
@@ -45,6 +49,7 @@ import type {
   TakeoverState,
   Terminal,
   UpdateBotRequest,
+  UpdateGroupRequest,
   Routine,
   UpdateRoutineRequest,
 } from "~/api/types";
@@ -371,4 +376,33 @@ export function updateBot(botId: string, request: UpdateBotRequest): Promise<Bot
 
 export async function deleteBot(botId: string): Promise<void> {
   await send(botPath(botId), { method: "DELETE" });
+}
+
+function groupPath(groupId: string): string {
+  return `/api/groups/${encodeURIComponent(groupId)}`;
+}
+
+export function listGroups(): Promise<Group[]> {
+  return requestJson("/api/groups", isGroupList);
+}
+
+export function createGroup(request: CreateGroupRequest): Promise<Group> {
+  return requestJson("/api/groups", isGroup, jsonBody(request));
+}
+
+export function updateGroup(groupId: string, request: UpdateGroupRequest): Promise<Group> {
+  return requestJson(groupPath(groupId), isGroup, { ...jsonBody(request), method: "PATCH" });
+}
+
+export async function deleteGroup(groupId: string): Promise<void> {
+  await send(groupPath(groupId), { method: "DELETE" });
+}
+
+export function sendGroupMessage(
+  groupId: string,
+  text: string,
+  attachmentIds: string[] = [],
+): Promise<Item> {
+  const body: SendMessageRequest = { text, attachmentIds };
+  return requestJson(`${groupPath(groupId)}/messages`, isItem, jsonBody(body));
 }

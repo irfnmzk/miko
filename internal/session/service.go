@@ -56,6 +56,7 @@ type Service struct {
 	compacting      map[string]chan struct{}
 	idleCompactions map[string]time.Time
 	notes           map[string][]string
+	turnListener    TurnListener
 	closing         bool
 }
 

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/routine"
@@ -38,6 +39,7 @@ type Options struct {
 	Machine   harness.Machine
 	Screen    ScreenControl
 	Routines  *routine.Service
+	Groups    *group.Service
 	Now       func() time.Time
 }
 
@@ -242,9 +244,17 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		Computer:    service.computerState(record.ID),
 		LastReply:   reply.text,
 		LastReplyAt: reply.at,
+		WorkingIn:   service.workingIn(record.ID),
 		CreatedAt:   record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:   record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
+}
+
+func (service *Service) workingIn(botID string) string {
+	if service.options.Groups == nil {
+		return ""
+	}
+	return service.options.Groups.WorkingIn(botID)
 }
 
 type reply struct {

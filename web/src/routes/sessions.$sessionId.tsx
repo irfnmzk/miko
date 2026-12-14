@@ -1,12 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
-
-import { ChatView } from "~/features/chat/chat-view";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
-  component: SessionRoute,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/build/$sessionId",
+      params: { sessionId: params.sessionId },
+      replace: true,
+    });
+  },
 });
-
-function SessionRoute() {
-  const { sessionId } = Route.useParams();
-  return <ChatView sessionId={sessionId} />;
-}

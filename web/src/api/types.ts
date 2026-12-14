@@ -26,6 +26,8 @@ export const ItemPlan: ItemKind = "plan";
 export const ItemNotice: ItemKind = "notice";
 export const ItemError: ItemKind = "error";
 export const ItemTakeover: ItemKind = "takeover";
+export const ItemOrigin: ItemKind = "origin";
+export const ItemHandoff: ItemKind = "handoff";
 export interface Item {
   id: string;
   sessionId: string;
@@ -37,8 +39,20 @@ export interface Item {
   plan?: PlanEntry[];
   takeover?: Takeover;
   routine?: string;
+  botId?: string;
+  files?: string[];
+  origin?: TurnOrigin;
+  handoff?: Handoff;
   createdAt: string;
   updatedAt: string;
+}
+export interface TurnOrigin {
+  groupId: string;
+  groupName: string;
+}
+export interface Handoff {
+  fromBotId: string;
+  toBotId: string;
 }
 export type TakeoverState = string;
 export const TakeoverPending: TakeoverState = "pending";
@@ -97,6 +111,7 @@ export interface Bot {
   computer: ComputerState;
   lastReply: string;
   lastReplyAt: string;
+  workingIn: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -274,6 +289,26 @@ export interface SendMessageRequest {
   text: string;
   attachmentIds: string[];
 }
+export interface Group {
+  id: string;
+  name: string;
+  sessionId: string;
+  botIds: string[];
+  waitingBotIds: string[];
+  lastMessage: string;
+  lastSpeakerId: string;
+  lastMessageAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CreateGroupRequest {
+  name: string;
+  botIds: string[];
+}
+export interface UpdateGroupRequest {
+  name?: string;
+  botIds?: string[];
+}
 export interface ErrorResponse {
   error: string;
 }
@@ -289,6 +324,8 @@ export const EventTerminalRemoved: EventType = "terminal.removed";
 export const EventBotChanged: EventType = "bot.changed";
 export const EventBotRemoved: EventType = "bot.removed";
 export const EventRoutinesChanged: EventType = "routines.changed";
+export const EventGroupChanged: EventType = "group.changed";
+export const EventGroupRemoved: EventType = "group.removed";
 export interface Event {
   type: EventType;
   sessionId?: string;
@@ -300,6 +337,8 @@ export interface Event {
   bot?: Bot;
   botId?: string;
   routines?: Routine[];
+  group?: Group;
+  groupId?: string;
   itemId?: string;
   text?: string;
 }

@@ -22,6 +22,8 @@ type promptInput struct {
 	Updates         string
 	RoutinesChanged bool
 	Notes           []string
+	Groups          string
+	GroupRecap      string
 }
 
 func sessionBlock(input promptInput) string {
@@ -72,9 +74,16 @@ Routines:
 		builder.WriteString("- MEMORY.md is over the limit. Shorten it now.\n")
 	}
 	builder.WriteString("\nYour routines:\n" + routinesOrNone(input.Routines))
+	if input.Groups != "" {
+		builder.WriteString("\n" + input.Groups)
+	}
 	if input.Handoff != "" {
 		builder.WriteString("\nRecent conversation (your earlier session ended; continue from here):\n")
 		builder.WriteString(input.Handoff + "\n")
+	}
+	if input.GroupRecap != "" {
+		builder.WriteString("\nRecent messages in your group chats (your replies there are not in your own chat):\n")
+		builder.WriteString(input.GroupRecap)
 	}
 	builder.WriteString("\n" + turnLine(input.Now, input.Trigger))
 	builder.WriteString(input.Updates)

@@ -201,3 +201,27 @@ describe("buildTimelineRows with bot activity shown", () => {
     expect(rowKinds(items)).toEqual(["user", "turn-fold", "assistant", "assistant"]);
   });
 });
+
+describe("buildTimelineRows for group work", () => {
+  it("starts a bot's group turn with its origin line", () => {
+    const items = [
+      item("origin", { text: "summarize the table" }),
+      item("tool_call", { toolCall: toolCall("completed") }),
+      item("message", { role: "assistant", text: "Done" }),
+    ];
+    expect(rowKinds(items)).toEqual(["origin", "turn-fold", "assistant"]);
+  });
+
+  it("shows hand-offs between the bots' messages in a group", () => {
+    const items = [
+      item("message", { role: "user", text: "@researcher compare" }),
+      item("message", { role: "assistant", text: "Table ready", botId: "researcher" }),
+      item("handoff", {
+        text: "write it up",
+        handoff: { fromBotId: "researcher", toBotId: "writer" },
+      }),
+      item("message", { role: "assistant", text: "Summary", botId: "writer" }),
+    ];
+    expect(botRowKinds(items, false, false)).toEqual(["user", "assistant", "handoff", "assistant"]);
+  });
+});

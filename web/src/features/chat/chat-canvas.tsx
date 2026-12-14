@@ -1,4 +1,7 @@
+import type { ReactNode } from "react";
+
 import type { Item, Session } from "~/api/types";
+import { LoadingState } from "~/components/ui/loading-state";
 import { ChatComposer } from "~/features/chat/chat-composer";
 import { MessagesTimeline } from "~/features/chat/messages-timeline";
 
@@ -15,6 +18,7 @@ export function ChatCanvas({
   error,
   composerOverlay,
   showActivity = true,
+  composer,
 }: {
   sessionId: string;
   session: Session | null;
@@ -23,6 +27,7 @@ export function ChatCanvas({
   error: string | null;
   composerOverlay: ComposerOverlay;
   showActivity?: boolean;
+  composer?: ReactNode;
 }) {
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1" data-chat-canvas>
@@ -37,7 +42,9 @@ export function ChatCanvas({
             bottomInset={composerOverlay.height}
             showActivity={showActivity}
           />
-        ) : null}
+        ) : (
+          <LoadingState label="Loading messages" />
+        )}
       </div>
       <div
         ref={composerOverlay.measureRef}
@@ -50,7 +57,14 @@ export function ChatCanvas({
             data-chat-composer-stack="true"
           >
             <div className="relative z-10">
-              <ChatComposer key={sessionId} sessionId={sessionId} session={session} items={items} />
+              {composer ?? (
+                <ChatComposer
+                  key={sessionId}
+                  sessionId={sessionId}
+                  session={session}
+                  items={items}
+                />
+              )}
               <div
                 aria-hidden
                 className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"

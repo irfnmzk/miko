@@ -26,6 +26,8 @@ const (
 	ItemNotice   ItemKind = "notice"
 	ItemError    ItemKind = "error"
 	ItemTakeover ItemKind = "takeover"
+	ItemOrigin   ItemKind = "origin"
+	ItemHandoff  ItemKind = "handoff"
 )
 
 type Item struct {
@@ -39,8 +41,22 @@ type Item struct {
 	Plan        []PlanEntry  `json:"plan,omitempty"`
 	Takeover    *Takeover    `json:"takeover,omitempty"`
 	Routine     string       `json:"routine,omitempty"`
+	BotID       string       `json:"botId,omitempty"`
+	Files       []string     `json:"files,omitempty"`
+	Origin      *TurnOrigin  `json:"origin,omitempty"`
+	Handoff     *Handoff     `json:"handoff,omitempty"`
 	CreatedAt   string       `json:"createdAt"`
 	UpdatedAt   string       `json:"updatedAt"`
+}
+
+type TurnOrigin struct {
+	GroupID   string `json:"groupId"`
+	GroupName string `json:"groupName"`
+}
+
+type Handoff struct {
+	FromBotID string `json:"fromBotId"`
+	ToBotID   string `json:"toBotId"`
 }
 
 type TakeoverState string
@@ -115,6 +131,7 @@ type Bot struct {
 	Computer    ComputerState `json:"computer"`
 	LastReply   string        `json:"lastReply"`
 	LastReplyAt string        `json:"lastReplyAt"`
+	WorkingIn   string        `json:"workingIn"`
 	CreatedAt   string        `json:"createdAt"`
 	UpdatedAt   string        `json:"updatedAt"`
 }
@@ -327,6 +344,29 @@ type SendMessageRequest struct {
 	AttachmentIDs []string `json:"attachmentIds"`
 }
 
+type Group struct {
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	SessionID     string   `json:"sessionId"`
+	BotIDs        []string `json:"botIds"`
+	WaitingBotIDs []string `json:"waitingBotIds"`
+	LastMessage   string   `json:"lastMessage"`
+	LastSpeakerID string   `json:"lastSpeakerId"`
+	LastMessageAt string   `json:"lastMessageAt"`
+	CreatedAt     string   `json:"createdAt"`
+	UpdatedAt     string   `json:"updatedAt"`
+}
+
+type CreateGroupRequest struct {
+	Name   string   `json:"name"`
+	BotIDs []string `json:"botIds"`
+}
+
+type UpdateGroupRequest struct {
+	Name   *string  `json:"name,omitempty"`
+	BotIDs []string `json:"botIds,omitempty"`
+}
+
 type ErrorResponse struct {
 	Error string `json:"error"`
 }
@@ -345,6 +385,8 @@ const (
 	EventBotChanged      EventType = "bot.changed"
 	EventBotRemoved      EventType = "bot.removed"
 	EventRoutinesChanged EventType = "routines.changed"
+	EventGroupChanged    EventType = "group.changed"
+	EventGroupRemoved    EventType = "group.removed"
 )
 
 type Event struct {
@@ -358,6 +400,8 @@ type Event struct {
 	Bot       *Bot      `json:"bot,omitempty"`
 	BotID     string    `json:"botId,omitempty"`
 	Routines  []Routine `json:"routines,omitempty"`
+	Group     *Group    `json:"group,omitempty"`
+	GroupID   string    `json:"groupId,omitempty"`
 	ItemID    string    `json:"itemId,omitempty"`
 	Text      string    `json:"text,omitempty"`
 }
