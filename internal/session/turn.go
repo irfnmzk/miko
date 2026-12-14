@@ -71,11 +71,15 @@ func (service *Service) promptHarness(ctx context.Context, record store.Session,
 	if err := agent.Configure(ctx, harnessSessionID, selection); err != nil {
 		return "", err
 	}
+	fresh = fresh || service.takeCompacted(harnessSessionID)
 	prompt = service.hooks().PreparePrompt(ctx, Turn{Session: record, Fresh: fresh, Handoff: handoff, Trigger: trigger}, prompt)
 	return agent.Prompt(ctx, harnessSessionID, prompt)
 }
 
 func (service *Service) HandleHarnessEvent(event harness.Event) {
+	if service.handleContextEvent(event) {
+		return
+	}
 	current := service.turnFor(event.HarnessSessionID)
 	if current == nil {
 		return

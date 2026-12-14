@@ -9,6 +9,8 @@ const (
 	EventThoughtDelta EventKind = "thought_delta"
 	EventToolCall     EventKind = "tool_call"
 	EventPlan         EventKind = "plan"
+	EventCompacted    EventKind = "compacted"
+	EventContextUsage EventKind = "context_usage"
 )
 
 type StopReason string
@@ -47,6 +49,7 @@ type Event struct {
 	Text             string
 	ToolCall         *ToolCall
 	Plan             []PlanEntry
+	ContextPercent   float64
 }
 
 type Listener func(Event)

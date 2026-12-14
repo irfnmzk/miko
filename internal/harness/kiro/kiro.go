@@ -130,6 +130,9 @@ func (kiro *Kiro) Close(ctx context.Context) error {
 }
 
 func (kiro *Kiro) HandleNotification(method string, params json.RawMessage) {
+	if kiro.handleContextSignal(method, params) {
+		return
+	}
 	if method != acp.MethodSessionUpdate || kiro.options.Listener == nil {
 		return
 	}

@@ -1,0 +1,1 @@
+ALTER TABLE sessions ADD COLUMN context_percent REAL NOT NULL DEFAULT 0;

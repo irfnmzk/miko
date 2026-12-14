@@ -47,18 +47,19 @@ type Options struct {
 }
 
 type Service struct {
-	options Options
-	turns   sync.Mutex
-	running map[string]*turn
-	queued  map[string]continuation
-	closing bool
+	options   Options
+	turns     sync.Mutex
+	running   map[string]*turn
+	queued    map[string]continuation
+	compacted map[string]bool
+	closing   bool
 }
 
 func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, running: map[string]*turn{}, queued: map[string]continuation{}}
+	return &Service{options: options, running: map[string]*turn{}, queued: map[string]continuation{}, compacted: map[string]bool{}}
 }
 
 func (service *Service) Sessions(ctx context.Context) ([]api.Session, error) {
@@ -201,7 +202,7 @@ func (service *Service) failUnfinishedToolCall(ctx context.Context, record store
 func (service *Service) prepareHarnessSession(ctx context.Context, record store.Session, skipItemID string) (string, bool, string, error) {
 	agent := service.sessionHarness(record)
 	setup := service.setupFor(ctx, record)
-	if record.HarnessSessionID != "" {
+	if record.HarnessSessionID != "" && !service.startsFreshAfterIdle(record) {
 		if err := agent.ResumeSession(ctx, record.HarnessSessionID, setup); err == nil {
 			return record.HarnessSessionID, false, "", nil
 		}
