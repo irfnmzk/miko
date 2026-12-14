@@ -224,12 +224,6 @@ type Attachment struct {
 	Size     int    `json:"size"`
 }
 
-type NewAttachment struct {
-	Name     string `json:"name"`
-	MimeType string `json:"mimeType"`
-	Data     string `json:"data"`
-}
-
 type Project struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`
@@ -328,8 +322,8 @@ type TerminalControl struct {
 }
 
 type SendMessageRequest struct {
-	Text        string          `json:"text"`
-	Attachments []NewAttachment `json:"attachments"`
+	Text          string   `json:"text"`
+	AttachmentIDs []string `json:"attachmentIds"`
 }
 
 type ErrorResponse struct {

@@ -4,19 +4,23 @@ import { useState } from "react";
 import type { SlashCommand } from "~/api/types";
 import type { ComposerCommandItem } from "~/features/composer/composer-command-items";
 import { insertMention } from "~/features/composer/composer-editor-state";
-import { type ComposerImage, takeComposerImages } from "~/features/composer/composer-images";
+import {
+  type ComposerAttachment,
+  readyAttachmentIds,
+} from "~/features/composer/composer-attachments";
 import { serializeComposerDoc } from "~/features/composer/composer-markdown";
 import type { PromptHistoryEntry } from "~/features/composer/composer-prompt-history";
 import {
   type ComposerEditorChange,
   useComposerEditor,
 } from "~/features/composer/use-composer-editor";
+import { useComposerAttachments } from "~/features/composer/use-composer-attachments";
 import { useComposerMenu } from "~/features/composer/use-composer-menu";
 import { usePromptHistory } from "~/features/composer/use-prompt-history";
 
 export interface ComposerMessage {
   text: string;
-  images: ComposerImage[];
+  attachmentIds: string[];
 }
 
 export interface ComposerInputOptions {
@@ -42,56 +46,39 @@ function isMenuKey(key: string, event: KeyboardEvent): boolean {
   return ["ArrowDown", "ArrowUp", "Enter", "Tab"].includes(key);
 }
 
-let nextImageId = 0;
-
-function composerImage(file: File): ComposerImage {
-  nextImageId += 1;
-  return {
-    id: `image-${Date.now()}-${nextImageId}`,
-    file,
-    name: file.name || "image",
-    mimeType: file.type,
-    size: file.size,
-  };
-}
-
 export function useComposerInput(options: ComposerInputOptions) {
   const [text, setText] = useState(() =>
     options.initialContent ? serializeComposerDoc(options.initialContent) : "",
   );
   const [isEmpty, setIsEmpty] = useState(() => text.length === 0);
-  const [images, setImages] = useState<ComposerImage[]>([]);
+  const files = useComposerAttachments(options.onError);
   const [sending, setSending] = useState(false);
   const menu = useComposerMenu({
     sessionId: options.sessionId,
     slashCommands: options.slashCommands,
   });
   const history = usePromptHistory(options.historyEntries);
-  const canSend = !options.blocked && !sending && (text.trim().length > 0 || images.length > 0);
-
-  function addFiles(files: File[]) {
-    const intake = takeComposerImages(files, images.length);
-    options.onError(intake.error);
-    if (intake.accepted.length === 0) return;
-    setImages((current) => [...current, ...intake.accepted.map(composerImage)]);
-  }
+  const attachmentIds = readyAttachmentIds(files.attachments);
+  const hasContent = text.trim().length > 0 || files.attachments.length > 0;
+  const canSend = !options.blocked && !sending && attachmentIds !== null && hasContent;
 
   function clear(editor: Editor) {
     editor.commands.clearContent(true);
-    setImages([]);
+    files.setAttachments([]);
     history.reset();
   }
 
   async function submit(editor: Editor) {
-    if (!canSend) return;
-    const message = { text: text.trim(), images };
+    if (!canSend || attachmentIds === null) return;
+    const sent: ComposerAttachment[] = files.attachments;
+    const message = { text: text.trim(), attachmentIds };
     const content = editor.getJSON();
     setSending(true);
     clear(editor);
     try {
       if (await options.onSubmit(message)) return;
       if (editor.isEmpty) editor.commands.setContent(content, { emitUpdate: true });
-      setImages((current) => (current.length === 0 ? message.images : current));
+      files.setAttachments((current) => (current.length === 0 ? sent : current));
     } finally {
       setSending(false);
     }
@@ -147,20 +134,20 @@ export function useComposerInput(options: ComposerInputOptions) {
       },
       onSelectionChange: (changed) => menu.refresh(changed),
       onCommandKey: handleCommandKey,
-      onFiles: addFiles,
+      onFiles: files.add,
     },
   });
 
   return {
     editor,
     isEmpty,
-    images,
+    attachments: files.attachments,
     sending,
     canSend,
     menu,
-    addFiles,
-    removeImage: (imageId: string) =>
-      setImages((current) => current.filter((image) => image.id !== imageId)),
+    addFiles: files.add,
+    removeAttachment: files.remove,
+    retryAttachment: files.retry,
     selectMenuItem: (item: ComposerCommandItem) => void selectItem(editor, item),
     submit: () => void submit(editor),
   };

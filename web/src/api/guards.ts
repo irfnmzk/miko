@@ -1,4 +1,5 @@
 import type {
+  Attachment,
   Bot,
   Event,
   FileContent,
@@ -55,6 +56,11 @@ export function isItem(value: unknown): value is Item {
   if (!isRecord(value)) return false;
   const stringKeys = ["id", "sessionId", "kind", "role", "text", "createdAt", "updatedAt"];
   return hasStrings(value, stringKeys);
+}
+
+export function isAttachment(value: unknown): value is Attachment {
+  if (!isRecord(value)) return false;
+  return hasStrings(value, ["id", "name", "mimeType"]) && typeof value.size === "number";
 }
 
 export function isProject(value: unknown): value is Project {

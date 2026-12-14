@@ -83,6 +83,7 @@ func New(dependencies Dependencies) http.Handler {
 	}
 	routes.HandleFunc("PUT /api/sessions/{id}/selection", server.setSelection)
 	routes.HandleFunc("POST /api/sessions/{id}/commands", server.runCommand)
+	routes.HandleFunc("POST /api/attachments", server.uploadAttachment)
 	routes.HandleFunc("GET /api/attachments/{attachmentId}", server.serveAttachment)
 	routes.HandleFunc("GET /api/sessions/{id}/terminals", server.listTerminals)
 	routes.HandleFunc("POST /api/sessions/{id}/terminals", server.openTerminal)

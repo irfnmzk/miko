@@ -1,7 +1,10 @@
 package server
 
 import (
+	"mime"
 	"net/http"
+	"os"
+	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
 )
@@ -35,13 +38,39 @@ func (server *Server) runCommand(writer http.ResponseWriter, request *http.Reque
 	writer.WriteHeader(http.StatusNoContent)
 }
 
+func (server *Server) uploadAttachment(writer http.ResponseWriter, request *http.Request) {
+	name := request.URL.Query().Get("name")
+	attachment, err := server.sessions.UploadAttachment(name, request.Header.Get("Content-Type"), request.Body)
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, attachment)
+}
+
 func (server *Server) serveAttachment(writer http.ResponseWriter, request *http.Request) {
-	path, err := server.sessions.AttachmentPath(request.PathValue("attachmentId"))
+	file, err := server.sessions.AttachmentFile(request.PathValue("attachmentId"))
 	if err != nil {
 		writeError(writer, err)
 		return
 	}
 	writer.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	writer.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeFile(writer, request, path)
+	if !file.Described {
+		http.ServeFile(writer, request, file.Path)
+		return
+	}
+	if file.ShowsInline() {
+		writer.Header().Set("Content-Type", file.Attachment.MimeType)
+	} else {
+		writer.Header().Set("Content-Type", "application/octet-stream")
+		writer.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Attachment.Name}))
+	}
+	content, err := os.Open(file.Path)
+	if err != nil {
+		http.NotFound(writer, request)
+		return
+	}
+	defer content.Close()
+	http.ServeContent(writer, request, "", time.Time{}, content)
 }
