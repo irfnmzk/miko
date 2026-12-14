@@ -8,14 +8,11 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/store"
 )
-
-const titleLength = 60
 
 const (
 	TriggerUser    = "user message"
@@ -42,8 +39,6 @@ type Options struct {
 	Hooks           Hooks
 	AttachmentsRoot string
 	Publisher       Publisher
-	ScratchRoot     string
-	WorktreesRoot   string
 	Now             func() time.Time
 }
 
@@ -128,9 +123,6 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 	if err := service.addItem(ctx, userMessage); err != nil {
 		service.endTurn(ctx, sessionID)
 		return api.Item{}, err
-	}
-	if record.Title == "" && text != "" {
-		service.options.Store.SetSessionTitle(ctx, sessionID, titleFrom(text))
 	}
 	service.publishSession(ctx, sessionID)
 	go service.runTurn(record, current, turnMessage{Text: text, Attachments: attachments}, TriggerUser, userMessage.ID)
@@ -351,9 +343,6 @@ func (service *Service) toAPISession(record store.Session) api.Session {
 		Title:        record.Title,
 		Location:     record.Location,
 		Cwd:          record.Cwd,
-		ProjectID:    record.ProjectID,
-		Branch:       record.Branch,
-		BaseBranch:   record.BaseBranch,
 		Harness:      record.Harness,
 		Model:        record.Model,
 		ModelOptions: decodeOptions(record.ModelOptions),
@@ -361,14 +350,6 @@ func (service *Service) toAPISession(record store.Session) api.Session {
 		CreatedAt:    record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:    record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
-}
-
-func titleFrom(text string) string {
-	firstLine, _, _ := strings.Cut(text, "\n")
-	if utf8.RuneCountInString(firstLine) <= titleLength {
-		return firstLine
-	}
-	return string([]rune(firstLine)[:titleLength])
 }
 
 func newID() string {

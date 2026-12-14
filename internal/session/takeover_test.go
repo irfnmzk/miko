@@ -36,7 +36,7 @@ func lastPrompt(fake *fakeHarness) string {
 
 func TestATakeoverRequestIsSavedAsAPendingCardWithItsReason(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
-	created, _ := test.service.CreateSession(context.Background(), api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 
 	request := pendingTakeover(t, test, created.ID)
 
@@ -48,7 +48,7 @@ func TestATakeoverRequestIsSavedAsAPendingCardWithItsReason(t *testing.T) {
 func TestAnsweringDoneMarksTheCardAndContinuesTheBotWithoutAChatMessage(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"signed in, carrying on"}})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 
 	if err := test.service.AnswerTakeover(ctx, created.ID, request.ID, api.TakeoverDone); err != nil {
@@ -73,7 +73,7 @@ func TestAnsweringDoneMarksTheCardAndContinuesTheBotWithoutAChatMessage(t *testi
 func TestSkippingTellsTheBotNotToAssumeTheStepWasDone(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 
 	test.service.AnswerTakeover(ctx, created.ID, request.ID, api.TakeoverSkipped)
@@ -88,7 +88,7 @@ func TestSkippingTellsTheBotNotToAssumeTheStepWasDone(t *testing.T) {
 func TestATakeoverIsAnsweredOnlyOnce(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 	test.service.AnswerTakeover(ctx, created.ID, request.ID, api.TakeoverDone)
 	turnFinishes(t, test, created.ID)
@@ -104,7 +104,7 @@ func TestAnAnswerWhileTheBotIsStillWorkingContinuesAfterThatTurnEnds(t *testing.
 	release := make(chan struct{})
 	test := newFixture(t, &fakeHarness{release: release})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "still going"})
 	waitUntil(t, func() bool { return promptCount(test.harness) == 1 })
@@ -124,8 +124,8 @@ func TestAnAnswerWhileTheBotIsStillWorkingContinuesAfterThatTurnEnds(t *testing.
 func TestOnlyTakeoverItemsOfThisSessionCanBeAnswered(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
-	other, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
+	other := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 
 	err := test.service.AnswerTakeover(ctx, other.ID, request.ID, api.TakeoverDone)
@@ -147,7 +147,7 @@ func takeoverStates(t *testing.T, test fixture, sessionID string) []api.Takeover
 func TestANewTakeoverRequestReplacesTheOpenOne(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	test.service.RequestTakeover(ctx, created.ID, "Sign in to GitHub")
 
 	test.service.RequestTakeover(ctx, created.ID, "Solve the captcha")
@@ -161,7 +161,7 @@ func TestANewTakeoverRequestReplacesTheOpenOne(t *testing.T) {
 func TestCancellingClosesTheRequestWithoutWakingTheBot(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 
 	err := test.service.CancelTakeovers(ctx, created.ID)
@@ -184,7 +184,7 @@ func TestAnUnansweredRequestExpiresAfterThirtyMinutesAndTheBotHearsOfIt(t *testi
 	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 	test.service.options.Now = func() time.Time { return now }
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	pendingTakeover(t, test, created.ID)
 
 	now = now.Add(29 * time.Minute)

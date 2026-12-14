@@ -91,7 +91,7 @@ func newFixture(t *testing.T) fixture {
 	}
 	t.Cleanup(func() { database.Close() })
 	fake := &fakeHarness{}
-	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}, ScratchRoot: filepath.Join(directory, "scratch")})
+	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}})
 	fake.listener = sessions.HandleHarnessEvent
 	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp"})
 	sessions.SetHooks(bots)

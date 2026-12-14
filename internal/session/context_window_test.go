@@ -30,6 +30,15 @@ func (hooks *recordingHooks) last() Turn {
 	return hooks.turns[len(hooks.turns)-1]
 }
 
+func newChat(t *testing.T, test fixture, selection api.SelectionRequest) api.Session {
+	t.Helper()
+	chat, err := test.service.CreateBotChat(context.Background(), t.TempDir(), "Bot", selection)
+	if err != nil {
+		t.Fatalf("create bot chat: %v", err)
+	}
+	return test.service.toAPISession(chat)
+}
+
 func botChat(t *testing.T, test fixture) store.Session {
 	t.Helper()
 	chat, err := test.service.CreateBotChat(context.Background(), t.TempDir(), "Bot", api.SelectionRequest{})
@@ -81,19 +90,13 @@ func TestTheContextPercentIsSaved(t *testing.T) {
 	}
 }
 
-func idleFixture(t *testing.T, percent float64, idle time.Duration, location string) (fixture, *fakeHarness, string) {
+func idleFixture(t *testing.T, percent float64, idle time.Duration) (fixture, *fakeHarness, string) {
 	t.Helper()
 	fake := &fakeHarness{reply: []string{"ok"}}
 	test := newFixture(t, fake)
 	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 	test.service.options.Now = func() time.Time { return now }
-	var sessionID string
-	if location == LocationBot {
-		sessionID = botChat(t, test).ID
-	} else {
-		created, _ := test.service.CreateSession(context.Background(), api.CreateSessionRequest{Location: LocationScratch})
-		sessionID = created.ID
-	}
+	sessionID := botChat(t, test).ID
 	sendAndWait(t, test, sessionID, "earlier")
 	record, _ := test.store.Session(context.Background(), sessionID)
 	test.store.SetContextPercent(context.Background(), record.HarnessSessionID, percent)
@@ -108,7 +111,7 @@ func newSessionCount(fake *fakeHarness) int {
 }
 
 func TestAFullBotChatIdleForHoursStartsAFreshKiroSession(t *testing.T) {
-	test, fake, sessionID := idleFixture(t, 55, 7*time.Hour, LocationBot)
+	test, fake, sessionID := idleFixture(t, 55, 7*time.Hour)
 
 	sendAndWait(t, test, sessionID, "back again")
 
@@ -131,20 +134,10 @@ func TestABotChatKeepsItsKiroSessionWhenRecentOrSmall(t *testing.T) {
 		{"idle but small", 20, 10 * time.Hour},
 	}
 	for _, testCase := range cases {
-		test, fake, sessionID := idleFixture(t, testCase.percent, testCase.idle, LocationBot)
+		test, fake, sessionID := idleFixture(t, testCase.percent, testCase.idle)
 		sendAndWait(t, test, sessionID, "back again")
 		if newSessionCount(fake) != 1 {
 			t.Errorf("%s: expected the session resumed, got %d new sessions", testCase.name, newSessionCount(fake))
 		}
-	}
-}
-
-func TestACodingSessionIsNeverRestartedForBeingIdle(t *testing.T) {
-	test, fake, sessionID := idleFixture(t, 90, 24*time.Hour, LocationScratch)
-
-	sendAndWait(t, test, sessionID, "back again")
-
-	if newSessionCount(fake) != 1 {
-		t.Fatalf("expected the coding session resumed, got %d new sessions", newSessionCount(fake))
 	}
 }

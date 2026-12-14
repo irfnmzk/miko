@@ -82,11 +82,4 @@ describe("serializeComposerDoc", () => {
       "- a\n  1. one\n  2. two\n- b\n- [x] done\n- [ ] todo\n\nafter",
     );
   });
-
-  it("serializes a file mention as a markdown link to the session-relative path", () => {
-    const mention = { type: "composerMention", attrs: { path: "web/src/main.tsx" } };
-    expect(serializeComposerDoc(doc(paragraph(text("see "), mention, text(" please"))))).toBe(
-      "see [main.tsx](web/src/main.tsx) please",
-    );
-  });
 });

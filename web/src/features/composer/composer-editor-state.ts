@@ -28,22 +28,6 @@ export function triggerAtPromptStart(state: EditorState, trigger: ActiveTrigger)
   return state.doc.textBetween(0, trigger.from, "\n", "￼").trim() === "";
 }
 
-export function insertMention(editor: Editor, trigger: ActiveTrigger, path: string): void {
-  const nextCharacter = editor.state.doc.textBetween(
-    trigger.to,
-    Math.min(trigger.to + 1, editor.state.doc.content.size),
-  );
-  const to = nextCharacter === " " ? trigger.to + 1 : trigger.to;
-  editor
-    .chain()
-    .focus()
-    .insertContentAt({ from: trigger.from, to }, [
-      { type: "composerMention", attrs: { path } },
-      { type: "text", text: " " },
-    ])
-    .run();
-}
-
 export function insertBotMention(
   editor: Editor,
   trigger: ActiveTrigger,

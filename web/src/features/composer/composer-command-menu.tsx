@@ -8,16 +8,14 @@ import {
 } from "~/features/composer/composer-command-items";
 import { ComposerCommandMenuItem } from "~/features/composer/composer-command-menu-item";
 import type { ComposerTriggerKind } from "~/features/composer/composer-trigger";
-import { useAppearance } from "~/lib/use-appearance";
 
 const listLabels: Record<ComposerTriggerKind, string> = {
-  path: "Files and folders",
+  path: "Bots",
   "slash-command": "Commands",
 };
 
-function emptyText(kind: ComposerTriggerKind, loading: boolean): string {
-  if (loading) return "Searching workspace files...";
-  return kind === "path" ? "No matching files or folders." : "No matching command.";
+function emptyText(kind: ComposerTriggerKind): string {
+  return kind === "path" ? "No matching bot." : "No matching command.";
 }
 
 export function ComposerCommandMenu({
@@ -25,7 +23,6 @@ export function ComposerCommandMenu({
   kind,
   items,
   activeItemId,
-  loading,
   onHighlight,
   onSelect,
 }: {
@@ -33,11 +30,9 @@ export function ComposerCommandMenu({
   kind: ComposerTriggerKind;
   items: readonly ComposerCommandItem[];
   activeItemId: string | null;
-  loading: boolean;
   onHighlight: (itemId: string) => void;
   onSelect: (item: ComposerCommandItem) => void;
 }) {
-  const appearance = useAppearance();
   const listRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -68,7 +63,6 @@ export function ComposerCommandMenu({
                   key={item.id}
                   optionId={composerSuggestionOptionId(listId, item.id)}
                   item={item}
-                  appearance={appearance}
                   isActive={item.id === activeItemId}
                   onHighlight={onHighlight}
                   onSelect={onSelect}
@@ -79,7 +73,7 @@ export function ComposerCommandMenu({
         </ScrollArea>
       ) : (
         <div className="px-5 pt-3.5 pb-7">
-          <p className="text-secondary-label text-xs">{emptyText(kind, loading)}</p>
+          <p className="text-secondary-label text-xs">{emptyText(kind)}</p>
         </div>
       )}
     </ComposerBannerSurface>

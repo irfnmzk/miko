@@ -83,7 +83,7 @@ func TestASessionPromptListsTheFileOnTheHostAndShowsTheImage(t *testing.T) {
 	fake := &fakeHarness{reply: []string{"ok"}}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	report := upload(t, test, "report.pdf", "application/pdf", "pdf-bytes")
 	shot := upload(t, test, "shot.png", "image/png", "png-bytes")
 
@@ -130,7 +130,7 @@ func TestABotChatCopiesTheFileOntoTheComputer(t *testing.T) {
 
 func TestAMessageWithAnUnknownAttachmentIsRefused(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
-	created, _ := test.service.CreateSession(context.Background(), api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 
 	_, err := test.service.SendMessage(context.Background(), created.ID, api.SendMessageRequest{AttachmentIDs: []string{"0123456789abcdef01234567"}})
 
@@ -141,7 +141,7 @@ func TestAFreshKiroSessionHearsWhichFilesWereAttachedEarlier(t *testing.T) {
 	fake := &fakeHarness{reply: []string{"ok"}}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	report := upload(t, test, "report.pdf", "application/pdf", "pdf-bytes")
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{AttachmentIDs: []string{report.ID}})
 	turnFinishes(t, test, created.ID)

@@ -44,15 +44,3 @@ func isInside(root string, target string) bool {
 	relative, err := filepath.Rel(root, target)
 	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
-
-func relativeTo(root string, target string) string {
-	realRoot, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		realRoot = root
-	}
-	relative, err := filepath.Rel(realRoot, target)
-	if err != nil {
-		return target
-	}
-	return filepath.ToSlash(relative)
-}

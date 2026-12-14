@@ -8,9 +8,6 @@ export interface Session {
   title: string;
   location: string;
   cwd: string;
-  projectId: string;
-  branch: string;
-  baseBranch: string;
   harness: string;
   model: string;
   modelOptions: { [key: string]: string};
@@ -172,15 +169,6 @@ export interface PlanEntry {
   status: string;
   priority: string;
 }
-export interface CreateSessionRequest {
-  projectId: string;
-  location: string;
-  branch: string;
-  baseBranch: string;
-  harness: string;
-  model: string;
-  modelOptions: { [key: string]: string};
-}
 export interface SelectionRequest {
   harness: string;
   model: string;
@@ -224,85 +212,6 @@ export interface Attachment {
   mimeType: string;
   size: number /* int */;
 }
-export interface Project {
-  id: string;
-  name: string;
-  path: string;
-  isRepository: boolean;
-  hasCommits: boolean;
-  currentBranch: string;
-  sessionCount: number /* int */;
-  createdAt: string;
-}
-export interface AddProjectRequest {
-  path: string;
-}
-export interface Folder {
-  name: string;
-  path: string;
-  isRepository: boolean;
-}
-export interface FolderListing {
-  path: string;
-  parent: string;
-  folders: Folder[];
-}
-export type DiffScope = string;
-export const DiffUncommitted: DiffScope = "uncommitted";
-export const DiffBranch: DiffScope = "branch";
-export interface SessionDiff {
-  scope: DiffScope;
-  isRepository: boolean;
-  baseRef: string;
-  patch: string;
-  truncated: boolean;
-}
-export interface FileEntry {
-  name: string;
-  path: string;
-  isDirectory: boolean;
-  size: number /* int64 */;
-}
-export interface FileListing {
-  path: string;
-  entries: FileEntry[];
-}
-export interface FileContent {
-  path: string;
-  content: string;
-  revision: string;
-  size: number /* int64 */;
-  editable: boolean;
-}
-export interface SaveFileRequest {
-  content: string;
-  baseRevision: string;
-}
-export interface SaveFileConflict {
-  error: string;
-  current: FileContent;
-}
-export interface FileIndex {
-  paths: string[];
-}
-export interface Terminal {
-  id: string;
-  sessionId: string;
-  title: string;
-  running: boolean;
-  exitCode: number /* int */;
-  createdAt: string;
-}
-export interface OpenTerminalRequest {
-  columns: number /* int */;
-  rows: number /* int */;
-}
-export interface TerminalControl {
-  type: string;
-  columns?: number /* int */;
-  rows?: number /* int */;
-  exitCode?: number /* int */;
-}
 export interface SendMessageRequest {
   text: string;
   attachmentIds: string[];
@@ -336,10 +245,6 @@ export const EventSessionChanged: EventType = "session.changed";
 export const EventItemAdded: EventType = "item.added";
 export const EventItemUpdated: EventType = "item.updated";
 export const EventItemDelta: EventType = "item.delta";
-export const EventProjectChanged: EventType = "project.changed";
-export const EventProjectRemoved: EventType = "project.removed";
-export const EventTerminalChanged: EventType = "terminal.changed";
-export const EventTerminalRemoved: EventType = "terminal.removed";
 export const EventBotChanged: EventType = "bot.changed";
 export const EventBotRemoved: EventType = "bot.removed";
 export const EventRoutinesChanged: EventType = "routines.changed";
@@ -348,11 +253,8 @@ export const EventGroupRemoved: EventType = "group.removed";
 export interface Event {
   type: EventType;
   sessionId?: string;
-  projectId?: string;
-  project?: Project;
   session?: Session;
   item?: Item;
-  terminal?: Terminal;
   bot?: Bot;
   botId?: string;
   routines?: Routine[];

@@ -6,7 +6,6 @@ import {
   botCommandItems,
   type ComposerCommandItem,
   type MentionTarget,
-  pathCommandItems,
   slashCommandItems,
 } from "~/features/composer/composer-command-items";
 import {
@@ -14,13 +13,11 @@ import {
   readActiveTrigger,
   triggerAtPromptStart,
 } from "~/features/composer/composer-editor-state";
-import { useMentionPaths } from "~/features/composer/use-mention-paths";
 
 export interface ComposerMenu {
   trigger: ActiveTrigger | null;
   items: ComposerCommandItem[];
   activeItem: ComposerCommandItem | null;
-  loading: boolean;
   open: boolean;
   highlight: (itemId: string | null) => void;
   nudge: (key: "ArrowDown" | "ArrowUp") => void;
@@ -34,20 +31,16 @@ function triggerKey(trigger: ActiveTrigger): string {
 
 function menuItems(
   trigger: ActiveTrigger | null,
-  paths: readonly string[],
   mentionTargets: readonly MentionTarget[] | undefined,
   slashCommands: readonly SlashCommand[],
   atPromptStart: boolean,
 ): ComposerCommandItem[] {
   if (trigger === null) return [];
-  if (trigger.kind === "path" && mentionTargets)
-    return botCommandItems(mentionTargets, trigger.query);
-  if (trigger.kind === "path") return pathCommandItems(paths, trigger.query);
+  if (trigger.kind === "path") return botCommandItems(mentionTargets ?? [], trigger.query);
   return atPromptStart ? slashCommandItems(slashCommands, trigger.query) : [];
 }
 
 export function useComposerMenu(input: {
-  sessionId: string | null;
   slashCommands: readonly SlashCommand[];
   mentionTargets?: readonly MentionTarget[];
 }): ComposerMenu {
@@ -56,19 +49,8 @@ export function useComposerMenu(input: {
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const mentionsBots = input.mentionTargets !== undefined;
-  const mentionsEnabled = input.sessionId !== null || mentionsBots;
-  const activeTrigger = trigger?.kind === "path" && !mentionsEnabled ? null : trigger;
-  const mentionPaths = useMentionPaths(
-    input.sessionId,
-    activeTrigger?.kind === "path" && !mentionsBots,
-  );
-  const items = menuItems(
-    activeTrigger,
-    mentionPaths.paths,
-    input.mentionTargets,
-    input.slashCommands,
-    atPromptStart,
-  );
+  const activeTrigger = trigger?.kind === "path" && !mentionsBots ? null : trigger;
+  const items = menuItems(activeTrigger, input.mentionTargets, input.slashCommands, atPromptStart);
   const activeItem = items.find((item) => item.id === highlightedId) ?? items[0] ?? null;
   const open = activeTrigger !== null && triggerKey(activeTrigger) !== dismissedKey;
 
@@ -76,7 +58,6 @@ export function useComposerMenu(input: {
     trigger: open ? activeTrigger : null,
     items: open ? items : [],
     activeItem: open ? activeItem : null,
-    loading: mentionPaths.pending,
     open,
     highlight: setHighlightedId,
     nudge: (key) => {

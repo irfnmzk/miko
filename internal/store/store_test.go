@@ -24,7 +24,7 @@ func TestSessionsAreListedNewestFirst(t *testing.T) {
 	start := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 	for index, id := range []string{"older", "newer"} {
 		moment := start.Add(time.Duration(index) * time.Minute)
-		session := Session{ID: id, Location: "scratch", Cwd: "/tmp/" + id, CreatedAt: moment, UpdatedAt: moment}
+		session := Session{ID: id, Location: "bot", Cwd: "/tmp/" + id, CreatedAt: moment, UpdatedAt: moment}
 		if err := store.CreateSession(ctx, session); err != nil {
 			t.Fatalf("create session: %v", err)
 		}
@@ -44,7 +44,7 @@ func TestItemsKeepTheOrderTheyWereAdded(t *testing.T) {
 	store := openTestStore(t)
 	ctx := context.Background()
 	moment := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
-	store.CreateSession(ctx, Session{ID: "session", Location: "scratch", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
+	store.CreateSession(ctx, Session{ID: "session", Location: "bot", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
 	store.AddItem(ctx, Item{ID: "first", SessionID: "session", Kind: ItemMessage, Role: RoleUser, Text: "hello", CreatedAt: moment, UpdatedAt: moment})
 	store.AddItem(ctx, Item{ID: "second", SessionID: "session", Kind: ItemToolCall, Payload: "{}", CreatedAt: moment, UpdatedAt: moment})
 	store.UpdateItem(ctx, Item{ID: "first", Text: "hello there", UpdatedAt: moment})
@@ -63,8 +63,8 @@ func TestRunningTurnsAreRemembered(t *testing.T) {
 	store := openTestStore(t)
 	ctx := context.Background()
 	moment := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
-	store.CreateSession(ctx, Session{ID: "busy", Location: "scratch", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
-	store.CreateSession(ctx, Session{ID: "idle", Location: "scratch", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
+	store.CreateSession(ctx, Session{ID: "busy", Location: "bot", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
+	store.CreateSession(ctx, Session{ID: "idle", Location: "bot", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
 	store.SetTurnRunning(ctx, "busy", true)
 
 	ids, err := store.SessionsWithRunningTurns(ctx)
@@ -95,7 +95,7 @@ func TestReopeningKeepsSessions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	first.CreateSession(ctx, Session{ID: "kept", Location: "scratch", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
+	first.CreateSession(ctx, Session{ID: "kept", Location: "bot", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
 	first.Close()
 
 	second, err := Open(path)
@@ -106,36 +106,5 @@ func TestReopeningKeepsSessions(t *testing.T) {
 
 	if _, err := second.Session(ctx, "kept"); err != nil {
 		t.Fatalf("expected session after reopen: %v", err)
-	}
-}
-
-func TestAProjectPathCanOnlyBeAddedOnce(t *testing.T) {
-	store := openTestStore(t)
-	ctx := context.Background()
-	project := Project{ID: "one", Name: "miko", Path: "/code/miko", CreatedAt: time.Now()}
-	store.CreateProject(ctx, project)
-
-	project.ID = "two"
-	err := store.CreateProject(ctx, project)
-
-	if !errors.Is(err, ErrDuplicate) {
-		t.Fatalf("expected ErrDuplicate, got %v", err)
-	}
-}
-
-func TestDeletingAProjectKeepsItsSessionsWithoutAProject(t *testing.T) {
-	store := openTestStore(t)
-	ctx := context.Background()
-	moment := time.Now()
-	store.CreateProject(ctx, Project{ID: "project", Name: "miko", Path: "/code/miko", CreatedAt: moment})
-	store.CreateSession(ctx, Session{ID: "session", Location: "folder", Cwd: "/code/miko", ProjectID: "project", CreatedAt: moment, UpdatedAt: moment})
-
-	if err := store.DeleteProject(ctx, "project"); err != nil {
-		t.Fatalf("delete project: %v", err)
-	}
-
-	session, _ := store.Session(ctx, "session")
-	if session.ProjectID != "" {
-		t.Fatalf("expected the session to lose its project, got %q", session.ProjectID)
 	}
 }

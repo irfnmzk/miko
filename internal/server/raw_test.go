@@ -3,16 +3,42 @@
 package server
 
 import (
+	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/store"
 )
 
+func newRawServer(t *testing.T) (*httptest.Server, store.Session) {
+	t.Helper()
+	directory := t.TempDir()
+	database, err := store.Open(filepath.Join(directory, "miko.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { database.Close() })
+	hub := NewHub()
+	sessions := session.NewService(session.Options{Store: database, Publisher: hub})
+	folder := filepath.Join(directory, "group")
+	os.MkdirAll(folder, 0o755)
+	created, err := sessions.CreateGroupChat(context.Background(), folder, "team")
+	if err != nil {
+		t.Fatalf("create group chat: %v", err)
+	}
+	httpServer := httptest.NewServer(New(Dependencies{Sessions: sessions, Hub: hub, Tools: http.NotFoundHandler()}))
+	t.Cleanup(httpServer.Close)
+	return httpServer, created
+}
+
 func TestRawFilesAreServedSandboxedFromTheSessionFolder(t *testing.T) {
-	httpServer, created := newTerminalServer(t)
+	httpServer, created := newRawServer(t)
 	os.MkdirAll(filepath.Join(created.Cwd, "site"), 0o755)
 	os.WriteFile(filepath.Join(created.Cwd, "site", "index.html"), []byte("<h1>hi</h1>"), 0o644)
 
@@ -36,7 +62,7 @@ func TestRawFilesAreServedSandboxedFromTheSessionFolder(t *testing.T) {
 }
 
 func TestRawHtmlGetsTheThemeOnlyWhenAsked(t *testing.T) {
-	httpServer, created := newTerminalServer(t)
+	httpServer, created := newRawServer(t)
 	os.WriteFile(filepath.Join(created.Cwd, "page.html"), []byte("<html><head></head><body>hi</body></html>"), 0o644)
 	os.WriteFile(filepath.Join(created.Cwd, "notes.txt"), []byte("<head></head>"), 0o644)
 	base := httpServer.URL + "/api/sessions/" + created.ID + "/raw/"

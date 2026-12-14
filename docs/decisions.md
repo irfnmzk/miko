@@ -4,6 +4,7 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-15 | miko is bots only: Build mode (coding sessions in a scratch folder, a project folder or a git worktree, with projects, the diff and files panels and terminals) is deleted. Migration 012 drops its sessions, their items and the `projects` table and leaves the folders on disk. Bot chats, group chats and routine runs keep the shared session engine; one kiro process serves them all | The developer wants miko to focus on bots; coding happens in other tools. Removing it drops `internal/git`, `internal/project`, `internal/terminal`, the PTY dependency and about half of the web app |
 | 2026-12-14 | Two builds from one code base: headless `bin/miko` and desktop `bin/miko-desktop` (workspace and window in one process). The desktop app never runs in the background: closing the window quits miko and stops the bots' computer; missed routines catch up on the next launch. Anything that must keep running uses the headless build | The developer wants the app to run only while it is open, as Orca and T3 Code do. One process avoids a service manager (systemd, Task Scheduler) and works the same on every distro and on Windows |
 | 2026-12-14 | Wails v3 (v3.1.0) for the desktop window, with its experimental `purego` backend so the desktop build stays `CGO_ENABLED=0` | Wails is the planned desktop shell and is now stable. `purego` loads GTK 4 and WebKitGTK 6.0 at run time, so no `-devel` packages, build container or CGO exception is needed; tested on Fedora 45 (GTK 4.24, WebKitGTK 2.54). If it breaks, the fallback is Wails' CGO backend built in a container |
 | 2026-12-14 | The desktop app listens on a random free loopback port, picked once and saved in `<home>/desktop.json`; the headless build keeps `127.0.0.1:7420` | A fixed port can clash with other programs; a new port on every launch would change the origin and drop the UI's localStorage. SSH forwards and `tailscale serve` need the headless port to stay fixed |
@@ -40,15 +41,12 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 | 2026-12-13 | Bot chats hide the bot's work (tools, thinking, memory); an optional "Show bot activity" setting shows one collapsed line per turn; the sidebar row shows the picture, the name and the last reply as one line, like a chat app (changed 2026-12-14 at the developer's request) | Grok-style clean interface, as Rakazo does by default; the reply line lets the list read like chats |
 | 2026-12-13 | miko gives kiro its own tools through a loopback MCP server with a per-bot token; kiro keeps its native tools | Same pattern as OpenBot and Rakazo; verified that kiro calls injected HTTP MCP tools |
 | 2026-12-13 | Bot UI follows Grok Bot: name and picture to create, job set in chat, Details for the rest | Clean and simple; new visual design approved by the developer |
-| 2026-12-13 | File previews match T3 Code: images, HTML, markdown, PDF, tables, SQLite, office, epub, fonts, media, notebooks, with T3's preview dependencies | Full parity with T3's file panel was requested |
 | 2026-12-13 | Host allowlist and same-origin check on every state-changing request | The API has no auth; without it any web page could drive the agent |
 | 2026-12-13 | Model picker and Kiro model/agent/effort handling follow T3 Code's `provider-kiro` | One proven design; ready for more harnesses (Claude Code, Codex) behind the same catalog |
 | 2026-12-13 | Composer uses Tiptap, as T3 Code does | Rich input with mentions, slash commands and pasted images |
-| 2026-12-13 | Terminal PTY via `charmbracelet/x/xpty` (creack/pty on Unix, ConPTY on Windows) | `creack/pty` alone has no Windows support; `xpty` wraps it and adds ConPTY, maintained by Charm |
-| 2026-12-13 | Terminal rendering uses T3's vendored libghostty-vt WebAssembly build | Same terminal look as T3 without an npm dependency |
-| 2026-12-13 | Dependency: web `@pierre/trees` 1.0.0, the version T3 Code pins | Renders the files panel tree the way T3 does: lazy folders, search filtering, file icons and changed-file marks |
-| 2026-12-13 | Dependency: web `@pierre/diffs` 1.7.0-beta.4, the version T3 Code pins | Renders the diff panel the way T3 does: parsed git patches, virtualized files, syntax highlighting in workers |
-| 2026-12-13 | Agents run with full access: miko approves every permission request, no approval UI | Approving each action is too slow; the developer reviews the work log and diffs instead |
+| 2026-12-13 | Dependency: web `@pierre/trees` 1.0.0, the version T3 Code pins | Its file icons mark attachments and code block languages the way T3 does |
+| 2026-12-13 | Dependency: web `@pierre/diffs` 1.7.0-beta.4, the version T3 Code pins | Its shared highlighter colors code blocks in replies the way T3 does |
+| 2026-12-13 | Agents run with full access: miko approves every permission request, no approval UI | Approving each action is too slow; the developer reviews the work log instead |
 | 2026-12-13 | Transcript is a list of items (message, thought, tool call, plan, notice, error) | Tool calls must show between the text in the order they happened |
 | 2026-12-13 | One miko per home, enforced by a lock file | A second process would mark the first one's running turns as interrupted |
 | 2026-12-13 | Lint: `react/react-in-jsx-scope` off; dev dependencies `@oxlint/plugins` (comment rule) and `@types/node` (Vite config) | The rule is wrong for the `react-jsx` runtime; the plugin and types are needed for `vp check` |
@@ -61,6 +59,5 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 | 2026-12-12 | No AI watermark on commits, pull requests or tags | Developer preference |
 | 2026-12-12 | Web UI uses the T3 Code stack (React, Vite+, Tailwind 4, Base UI, TanStack, Zustand, `@pierre/diffs`) | Reuse T3 Code components and patterns; agents write React well |
 | 2026-12-12 | Build miko in Go from scratch instead of forking T3 Code | T3 needs Node and Electron at runtime and is shaped for coding threads, not bots |
-| 2026-12-12 | Sessions are user-driven worktree threads; bots cannot reach them | The developer does not trust bots to manage sessions |
 | 2026-12-12 | kiro-cli over ACP is the first harness; Claude Code and Codex later | Kiro credits available; Kiro allows custom ACP clients |
 | 2026-12-12 | One Go binary owns state, no Node or Python at runtime | Lightweight; runs the same on a laptop, over SSH and in Docker |

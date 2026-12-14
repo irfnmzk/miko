@@ -49,7 +49,6 @@ export function ComposerForm({
             kind={menu.trigger.kind}
             items={menu.items}
             activeItemId={menu.activeItem?.id ?? null}
-            loading={menu.loading}
             onHighlight={menu.highlight}
             onSelect={input.selectMenuItem}
           />

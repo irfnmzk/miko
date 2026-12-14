@@ -5,9 +5,6 @@ type Session struct {
 	Title        string            `json:"title"`
 	Location     string            `json:"location"`
 	Cwd          string            `json:"cwd"`
-	ProjectID    string            `json:"projectId"`
-	Branch       string            `json:"branch"`
-	BaseBranch   string            `json:"baseBranch"`
 	Harness      string            `json:"harness"`
 	Model        string            `json:"model"`
 	ModelOptions map[string]string `json:"modelOptions"`
@@ -205,16 +202,6 @@ type PlanEntry struct {
 	Priority string `json:"priority"`
 }
 
-type CreateSessionRequest struct {
-	ProjectID    string            `json:"projectId"`
-	Location     string            `json:"location"`
-	Branch       string            `json:"branch"`
-	BaseBranch   string            `json:"baseBranch"`
-	Harness      string            `json:"harness"`
-	Model        string            `json:"model"`
-	ModelOptions map[string]string `json:"modelOptions"`
-}
-
 type SelectionRequest struct {
 	Harness      string            `json:"harness"`
 	Model        string            `json:"model"`
@@ -266,103 +253,6 @@ type Attachment struct {
 	Size     int    `json:"size"`
 }
 
-type Project struct {
-	ID            string `json:"id"`
-	Name          string `json:"name"`
-	Path          string `json:"path"`
-	IsRepository  bool   `json:"isRepository"`
-	HasCommits    bool   `json:"hasCommits"`
-	CurrentBranch string `json:"currentBranch"`
-	SessionCount  int    `json:"sessionCount"`
-	CreatedAt     string `json:"createdAt"`
-}
-
-type AddProjectRequest struct {
-	Path string `json:"path"`
-}
-
-type Folder struct {
-	Name         string `json:"name"`
-	Path         string `json:"path"`
-	IsRepository bool   `json:"isRepository"`
-}
-
-type FolderListing struct {
-	Path    string   `json:"path"`
-	Parent  string   `json:"parent"`
-	Folders []Folder `json:"folders"`
-}
-
-type DiffScope string
-
-const (
-	DiffUncommitted DiffScope = "uncommitted"
-	DiffBranch      DiffScope = "branch"
-)
-
-type SessionDiff struct {
-	Scope        DiffScope `json:"scope"`
-	IsRepository bool      `json:"isRepository"`
-	BaseRef      string    `json:"baseRef"`
-	Patch        string    `json:"patch"`
-	Truncated    bool      `json:"truncated"`
-}
-
-type FileEntry struct {
-	Name        string `json:"name"`
-	Path        string `json:"path"`
-	IsDirectory bool   `json:"isDirectory"`
-	Size        int64  `json:"size"`
-}
-
-type FileListing struct {
-	Path    string      `json:"path"`
-	Entries []FileEntry `json:"entries"`
-}
-
-type FileContent struct {
-	Path     string `json:"path"`
-	Content  string `json:"content"`
-	Revision string `json:"revision"`
-	Size     int64  `json:"size"`
-	Editable bool   `json:"editable"`
-}
-
-type SaveFileRequest struct {
-	Content      string `json:"content"`
-	BaseRevision string `json:"baseRevision"`
-}
-
-type SaveFileConflict struct {
-	Error   string      `json:"error"`
-	Current FileContent `json:"current"`
-}
-
-type FileIndex struct {
-	Paths []string `json:"paths"`
-}
-
-type Terminal struct {
-	ID        string `json:"id"`
-	SessionID string `json:"sessionId"`
-	Title     string `json:"title"`
-	Running   bool   `json:"running"`
-	ExitCode  int    `json:"exitCode"`
-	CreatedAt string `json:"createdAt"`
-}
-
-type OpenTerminalRequest struct {
-	Columns int `json:"columns"`
-	Rows    int `json:"rows"`
-}
-
-type TerminalControl struct {
-	Type     string `json:"type"`
-	Columns  int    `json:"columns,omitempty"`
-	Rows     int    `json:"rows,omitempty"`
-	ExitCode int    `json:"exitCode,omitempty"`
-}
-
 type SendMessageRequest struct {
 	Text          string   `json:"text"`
 	AttachmentIDs []string `json:"attachmentIds"`
@@ -403,10 +293,6 @@ const (
 	EventItemAdded       EventType = "item.added"
 	EventItemUpdated     EventType = "item.updated"
 	EventItemDelta       EventType = "item.delta"
-	EventProjectChanged  EventType = "project.changed"
-	EventProjectRemoved  EventType = "project.removed"
-	EventTerminalChanged EventType = "terminal.changed"
-	EventTerminalRemoved EventType = "terminal.removed"
 	EventBotChanged      EventType = "bot.changed"
 	EventBotRemoved      EventType = "bot.removed"
 	EventRoutinesChanged EventType = "routines.changed"
@@ -417,11 +303,8 @@ const (
 type Event struct {
 	Type      EventType `json:"type"`
 	SessionID string    `json:"sessionId,omitempty"`
-	ProjectID string    `json:"projectId,omitempty"`
-	Project   *Project  `json:"project,omitempty"`
 	Session   *Session  `json:"session,omitempty"`
 	Item      *Item     `json:"item,omitempty"`
-	Terminal  *Terminal `json:"terminal,omitempty"`
 	Bot       *Bot      `json:"bot,omitempty"`
 	BotID     string    `json:"botId,omitempty"`
 	Routines  []Routine `json:"routines,omitempty"`

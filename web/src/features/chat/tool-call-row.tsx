@@ -3,14 +3,11 @@ import { Spinner } from "~/components/ui/spinner";
 import { ToolCallDetails } from "~/features/chat/tool-call-details";
 import { toolCallHasDetails } from "~/features/chat/tool-call-detail";
 import { toolCallFailed, toolCallLabel } from "~/features/chat/tool-call-status";
-import { useSessionFolder } from "~/features/chat/use-session-folder";
 import { useDisclosure } from "~/features/chat/use-disclosure";
 import { WorkEntryChevron } from "~/features/chat/work-entry-chevron";
 import { workEntryIconName } from "~/features/chat/work-entry-icon-name";
 import { WorkEntryIconView } from "~/features/chat/work-entry-icon-view";
 import { WorkLogRow } from "~/features/chat/work-log-row";
-import { RunInTerminalButton } from "~/features/terminal/run-in-terminal-button";
-import { runnableCommand } from "~/features/terminal/runnable-command";
 import { observeVisibleAnimation } from "~/lib/visible-animation";
 import { cn } from "~/lib/utils";
 
@@ -22,8 +19,6 @@ export function ToolCallRow({ entry, active }: { entry: Item; active: boolean })
   const accessibleLabel = failed ? `${label}, tool call failed` : label;
   const disclosure = useDisclosure(canExpand, accessibleLabel);
   const wrapLabel = disclosure.expanded;
-  const hasTerminal = useSessionFolder(entry.sessionId).length > 0;
-  const command = hasTerminal ? runnableCommand(toolCall) : null;
 
   return (
     <WorkLogRow
@@ -51,16 +46,13 @@ export function ToolCallRow({ entry, active }: { entry: Item; active: boolean })
       trailing={
         <>
           {active ? <Spinner size="xs" className="shrink-0 text-icon-muted" /> : null}
-          {command ? <RunInTerminalButton sessionId={entry.sessionId} command={command} /> : null}
           {canExpand ? (
             <WorkEntryChevron expanded={disclosure.expanded} wrapLabel={wrapLabel} />
           ) : null}
         </>
       }
     >
-      {disclosure.expanded && toolCall ? (
-        <ToolCallDetails sessionId={entry.sessionId} toolCall={toolCall} />
-      ) : null}
+      {disclosure.expanded && toolCall ? <ToolCallDetails toolCall={toolCall} /> : null}
     </WorkLogRow>
   );
 }

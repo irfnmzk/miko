@@ -66,7 +66,7 @@ func newComputerFixture(t *testing.T) computerFixture {
 	machine := &memoryMachine{files: map[string]string{}}
 	sessions := session.NewService(session.Options{
 		Store: database, Harnesses: []harness.Harness{sessionHarness}, BotHarness: botHarness, BotMachine: machine,
-		Publisher: nopPublisher{}, ScratchRoot: filepath.Join(directory, "scratch"),
+		Publisher: nopPublisher{},
 	})
 	sessionHarness.listener = sessions.HandleHarnessEvent
 	botHarness.listener = sessions.HandleHarnessEvent

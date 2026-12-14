@@ -57,14 +57,6 @@ export function upsertSession(session: Session) {
   });
 }
 
-export function detachSessionsFromProject(projectId: string) {
-  useSessionsStore.setState((state) => ({
-    sessions: state.sessions.map((session) =>
-      session.projectId === projectId ? { ...session, projectId: "" } : session,
-    ),
-  }));
-}
-
 export function replaceItems(sessionId: string, items: Item[]) {
   useSessionsStore.setState((state) => ({
     itemsBySession: { ...state.itemsBySession, [sessionId]: items },

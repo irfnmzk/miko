@@ -107,7 +107,7 @@ func newFixture(t *testing.T) fixture {
 	}
 	t.Cleanup(func() { database.Close() })
 	fake := &fakeHarness{prompts: map[string][]string{}}
-	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}, ScratchRoot: filepath.Join(directory, "scratch")})
+	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}})
 	fake.listener = sessions.HandleHarnessEvent
 	groups := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "groups")})
 	sessions.SetHooks(contextHooks{groups: groups})
