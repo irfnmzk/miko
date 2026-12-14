@@ -56,7 +56,7 @@ miko builds itself. Once the session loop works, all work on miko happens inside
 
 | Command | What it does |
 |---|---|
-| `make dev` | Workspace on `127.0.0.1:7420` with `MIKO_HOME=./.dev`, Vite dev server proxying `/api` and `/ws` |
+| `make dev` | Workspace on `127.0.0.1:7420` with `MIKO_HOME=./.dev`, Vite dev server proxying `/api` and `/ws`. `MIKO_ALLOW_HOST=<name> make dev` also answers that host, for `tailscale serve` |
 | `make check` | `gofmt`, `go vet`, `staticcheck`, comment check, `tygo` drift, `vp check` (format, lint, types). Run after every change |
 | `make test` | Go tests and web tests. No test spends model credits |
 | `make gen` | Regenerates `web/src/api/` from `internal/api` |

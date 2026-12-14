@@ -27,6 +27,7 @@ type Server struct {
 
 type Dependencies struct {
 	ListenAddress string
+	AllowedHosts  []string
 	Bots          *bot.Service
 	Tools         http.Handler
 	Sessions      *session.Service
@@ -82,7 +83,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/terminals/{terminalId}/stream", server.streamTerminal)
 	routes.HandleFunc("GET /ws", hub.ServeWebSocket)
 	routes.HandleFunc("GET /", server.serveInterface)
-	return newGuard(dependencies.ListenAddress, routes)
+	return newGuard(dependencies.ListenAddress, dependencies.AllowedHosts, routes)
 }
 
 func (server *Server) listSessions(writer http.ResponseWriter, request *http.Request) {

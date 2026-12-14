@@ -38,7 +38,7 @@ browser ── HTTP /api ──▶ internal/server ──▶ internal/session �
 - `request_takeover({reason})` is the bot's way to hand the user its screen for sign-ins, passwords, captchas, 2FA, passkeys and payments. It adds a `takeover` item (text = reason, payload state `pending`) and tells the bot to end its turn; nothing stays open in kiro. Answering marks the item `done` or `skipped` and starts a hidden turn (no user message) whose prompt names the step and says to look at the screen again, and, when skipped, not to assume it was done. An answer that arrives while a turn is still running waits in memory and starts when that turn ends. There is no timeout: a request stays pending until answered.
 - If kiro cannot load a session, a new one is started and the last 30 messages (≤16 KB) go into the `<miko_bot>` block, so the bot continues where it left off.
 
-Every request passes a guard first: the `Host` must be loopback or the `--listen` host (stops DNS rebinding), and any request that changes state must come from miko's own origin (stops other web pages and sandboxed previews from driving the agent). Open tool calls are marked failed and a "Stopped." notice is added.
+Every request passes a guard first: the `Host` must be loopback, the `--listen` host or one named in `--allow-host` (stops DNS rebinding), and any request that changes state must come from miko's own origin (stops other web pages and sandboxed previews from driving the agent). Open tool calls are marked failed and a "Stopped." notice is added.
 
 ## Bots' computer
 
