@@ -38,6 +38,7 @@ type Item struct {
 	Attachments []Attachment `json:"attachments,omitempty"`
 	Plan        []PlanEntry  `json:"plan,omitempty"`
 	Takeover    *Takeover    `json:"takeover,omitempty"`
+	Routine     string       `json:"routine,omitempty"`
 	CreatedAt   string       `json:"createdAt"`
 	UpdatedAt   string       `json:"updatedAt"`
 }
@@ -60,6 +61,20 @@ type HoldScreenRequest struct {
 
 type AnswerTakeoverRequest struct {
 	Answer TakeoverState `json:"answer"`
+}
+
+type Routine struct {
+	ID           string `json:"id"`
+	BotID        string `json:"botId"`
+	Name         string `json:"name"`
+	Instructions string `json:"instructions"`
+	Schedule     string `json:"schedule"`
+	Paused       bool   `json:"paused"`
+	NextRunAt    string `json:"nextRunAt"`
+}
+
+type UpdateRoutineRequest struct {
+	Paused bool `json:"paused"`
 }
 
 type Job struct {
@@ -331,6 +346,7 @@ const (
 	EventTerminalRemoved EventType = "terminal.removed"
 	EventBotChanged      EventType = "bot.changed"
 	EventBotRemoved      EventType = "bot.removed"
+	EventRoutinesChanged EventType = "routines.changed"
 )
 
 type Event struct {
@@ -342,6 +358,8 @@ type Event struct {
 	Item      *Item     `json:"item,omitempty"`
 	Terminal  *Terminal `json:"terminal,omitempty"`
 	Bot       *Bot      `json:"bot,omitempty"`
+	BotID     string    `json:"botId,omitempty"`
+	Routines  []Routine `json:"routines,omitempty"`
 	ItemID    string    `json:"itemId,omitempty"`
 	Text      string    `json:"text,omitempty"`
 }

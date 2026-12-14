@@ -40,6 +40,15 @@ browser ── HTTP /api ──▶ internal/server ──▶ internal/session �
 
 Every request passes a guard first: the `Host` must be loopback, the `--listen` host or one named in `--allow-host` (stops DNS rebinding), and any request that changes state must come from miko's own origin (stops other web pages and sandboxed previews from driving the agent). Open tool calls are marked failed and a "Stopped." notice is added.
 
+## Routines
+
+- A routine (`internal/routine`, tables `routines` and `routine_runs`) is a bot task on a schedule: a name, instructions written as a standing request, and one schedule form: `{"once": "2026-12-20T10:00"}`, `{"every": "30m"}` (1 minute or more), `{"daily": "08:00"}` or `{"weekdays": ["mon", "fri"], "at": "09:30"}`, all in the machine's local time zone. Names are unique per bot.
+- The bot manages its routines with `create_routine`, `update_routine`, `delete_routine` and `list_routines` (which also shows each routine's last 5 runs: posted, nothing new or failed), silently. The user pauses, resumes, runs or deletes them from the Details panel (`GET /api/bots/{id}/routines`, `PATCH /api/routines/{id}` with `{"paused": …}`, `POST /api/routines/{id}/run`, `DELETE /api/routines/{id}`); `routines.changed` carries a bot's whole list.
+- Every 20 s the scheduler starts routines whose next run is due and moves their next run on from now, so a miko that was off runs each missed routine once, told how late it is (2 minutes or more). One run per routine at a time; a due run while one is going is skipped. A one-time routine is deleted after its run; its runs stay.
+- A run is a hidden turn in its own bot session (same folder, harness and model as the chat; trigger `routine <name>`), so it never blocks or fills the chat. Its prompt holds a `<miko_routine>` block: name, schedule, lateness, instructions, the last 10 chat messages (4 KB) and the routine's last 3 results; the bot's usual `<miko_bot>` block comes first. Runs stop after 30 minutes.
+- The run's last reply decides the outcome: `NO_UPDATE` (in a reply of 200 characters or fewer) is quiet and posts nothing; any other reply is posted in the bot's chat as an assistant message with `routine` set, shown with a "Routine · name" label and kept outside a turn's fold; an error or no reply is failed. Runs left running when miko stopped are marked failed on start.
+- The chat's kiro session does not see posted results by itself, so the chat's next turn block lists every result not yet handed over ("Routine results since your last turn"), one line each, cut to 1 KB, and marks them handed over. The session block lists the bot's routines; when the list changes mid-session, the next turn block carries it again.
+
 ## Bots' computer
 
 - `internal/computer` runs one container per workspace through the `docker` command (`--container` picks `podman` instead). Name `miko-computer-<first 8 hex of sha256(MIKO_HOME)>`, volume `<name>-home` at `/home/miko`, network `<name>-network`, hostname `miko-computer`, 4 GB memory, 1 GB shared memory, 2048 processes.

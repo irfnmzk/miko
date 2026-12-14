@@ -57,6 +57,14 @@ function isAssistantMessage(item: Item): boolean {
   return item.kind === ItemMessage && item.role !== "user";
 }
 
+function isRoutineResult(item: Item): boolean {
+  return isAssistantMessage(item) && Boolean(item.routine);
+}
+
+function isTurnReply(item: Item): boolean {
+  return isAssistantMessage(item) && !item.routine;
+}
+
 function isWorkEntry(item: Item): boolean {
   return item.kind === ItemToolCall || item.kind === ItemThought;
 }
@@ -79,12 +87,12 @@ export function splitTurns(items: Item[]): Turn[] {
 const unfoldedKinds = new Set([ItemError, ItemNotice, ItemTakeover]);
 
 function staysOutsideFold(item: Item): boolean {
-  if (unfoldedKinds.has(item.kind)) return true;
+  if (unfoldedKinds.has(item.kind) || isRoutineResult(item)) return true;
   return item.kind === ItemToolCall && toolCallFailed(item.toolCall);
 }
 
 export function foldedItemIds(items: Item[]): Set<string> {
-  const terminalIndex = items.findLastIndex(isAssistantMessage);
+  const terminalIndex = items.findLastIndex(isTurnReply);
   const foldEnd = terminalIndex === -1 ? items.length : terminalIndex;
   const folded = new Set<string>();
   for (const item of items.slice(0, foldEnd)) {

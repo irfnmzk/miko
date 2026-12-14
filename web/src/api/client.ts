@@ -10,6 +10,7 @@ import {
   isItemList,
   isProject,
   isProjectList,
+  isRoutineList,
   isSaveFileConflict,
   isSession,
   isSessionDiff,
@@ -43,6 +44,8 @@ import type {
   TakeoverState,
   Terminal,
   UpdateBotRequest,
+  Routine,
+  UpdateRoutineRequest,
 } from "~/api/types";
 
 export class ApiError extends Error {
@@ -283,6 +286,27 @@ function botPath(botId: string): string {
 export function botScreenUrl(botId: string): string {
   const protocol = location.protocol === "https:" ? "wss" : "ws";
   return `${protocol}://${location.host}${botPath(botId)}/screen`;
+}
+
+export function listRoutines(botId: string): Promise<Routine[]> {
+  return requestJson(`/api/bots/${encodeURIComponent(botId)}/routines`, isRoutineList);
+}
+
+export async function setRoutinePaused(routineId: string, paused: boolean): Promise<void> {
+  const body: UpdateRoutineRequest = { paused };
+  await send(`/api/routines/${encodeURIComponent(routineId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function runRoutineNow(routineId: string): Promise<void> {
+  await send(`/api/routines/${encodeURIComponent(routineId)}/run`, { method: "POST" });
+}
+
+export async function deleteRoutine(routineId: string): Promise<void> {
+  await send(`/api/routines/${encodeURIComponent(routineId)}`, { method: "DELETE" });
 }
 
 export function listBots(): Promise<Bot[]> {

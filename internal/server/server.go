@@ -11,6 +11,7 @@ import (
 	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/project"
+	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 	"github.com/irfnmzk/miko/internal/terminal"
@@ -18,6 +19,7 @@ import (
 
 type Server struct {
 	bots          *bot.Service
+	routines      *routine.Service
 	sessions      *session.Service
 	terminals     *terminal.Manager
 	projects      *project.Service
@@ -28,6 +30,7 @@ type Server struct {
 type Dependencies struct {
 	ListenAddress string
 	AllowedHosts  []string
+	Routines      *routine.Service
 	Bots          *bot.Service
 	Tools         http.Handler
 	Sessions      *session.Service
@@ -39,7 +42,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{bots: dependencies.Bots, sessions: dependencies.Sessions, terminals: dependencies.Terminals, projects: dependencies.Projects, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, sessions: dependencies.Sessions, terminals: dependencies.Terminals, projects: dependencies.Projects, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/projects", server.listProjects)
@@ -64,6 +67,10 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/bots/{id}/screen", server.streamScreen)
 	routes.HandleFunc("PUT /api/bots/{id}/screen-control", server.holdScreen)
 	routes.HandleFunc("POST /api/bots/{id}/computer/wake", server.wakeComputer)
+	routes.HandleFunc("GET /api/bots/{id}/routines", server.listRoutines)
+	routes.HandleFunc("PATCH /api/routines/{id}", server.updateRoutine)
+	routes.HandleFunc("POST /api/routines/{id}/run", server.runRoutine)
+	routes.HandleFunc("DELETE /api/routines/{id}", server.deleteRoutine)
 	routes.HandleFunc("POST /api/bots", server.createBot)
 	routes.HandleFunc("PATCH /api/bots/{id}", server.updateBot)
 	routes.HandleFunc("DELETE /api/bots/{id}", server.archiveBot)

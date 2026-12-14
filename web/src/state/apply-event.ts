@@ -7,12 +7,14 @@ import {
   EventItemUpdated,
   EventProjectChanged,
   EventProjectRemoved,
+  EventRoutinesChanged,
   EventSessionChanged,
   EventTerminalChanged,
   EventTerminalRemoved,
 } from "~/api/types";
 import { removeBotFromStore, upsertBot } from "~/state/bots-store";
 import { removeProjectFromStore, upsertProject } from "~/state/projects-store";
+import { replaceRoutines } from "~/state/routines-store";
 import {
   appendItemText,
   detachSessionsFromProject,
@@ -67,6 +69,12 @@ function applyBotEvent(event: Event) {
   }
 }
 
+function applyRoutinesEvent(event: Event) {
+  if (event.type === EventRoutinesChanged && event.botId) {
+    replaceRoutines(event.botId, event.routines ?? []);
+  }
+}
+
 export function applyEvent(event: Event) {
   if (event.type === EventSessionChanged && event.session) {
     upsertSession(event.session);
@@ -76,4 +84,5 @@ export function applyEvent(event: Event) {
   applyProjectEvent(event);
   applyTerminalEvent(event);
   applyBotEvent(event);
+  applyRoutinesEvent(event);
 }
