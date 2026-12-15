@@ -16,7 +16,7 @@ export function NewChatHeaderMenu() {
       >
         <PlusIcon />
       </Menu.Trigger>
-      <MenuPopup align="end" side="bottom">
+      <MenuPopup align="start" side="bottom">
         <NewChatMenuItems />
       </MenuPopup>
     </Menu.Root>

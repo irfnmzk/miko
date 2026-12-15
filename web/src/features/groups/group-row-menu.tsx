@@ -16,7 +16,7 @@ export function GroupRowMenu({ group }: { group: Group }) {
       >
         <EllipsisIcon />
       </Menu.Trigger>
-      <MenuPopup align="end">
+      <MenuPopup align="start">
         <GroupMenuItems group={group} />
       </MenuPopup>
     </Menu.Root>
