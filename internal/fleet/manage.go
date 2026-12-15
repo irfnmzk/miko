@@ -195,3 +195,25 @@ func newID() string {
 	rand.Read(bytes)
 	return hex.EncodeToString(bytes)
 }
+
+func (service *Service) CheckBuiltIn(ctx context.Context) api.ComputerCheck {
+	check, err := service.Check(ctx, store.BuiltInComputerID)
+	if err != nil {
+		return api.ComputerCheck{Online: false, Message: describe(err)}
+	}
+	return check
+}
+
+func (service *Service) OtherComputers(ctx context.Context) int {
+	records, err := service.options.Store.Computers(ctx)
+	if err != nil {
+		return 0
+	}
+	count := 0
+	for _, record := range records {
+		if record.Kind != string(api.ComputerBuiltIn) {
+			count++
+		}
+	}
+	return count
+}

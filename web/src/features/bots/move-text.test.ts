@@ -2,7 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { Computer } from "~/api/types";
 import { botFixture } from "~/features/bots/bot-fixture";
-import { computerChipText, movingPlaceholder, moveProgressText } from "~/features/bots/move-text";
+import {
+  computerChipText,
+  isOnUnreadyBuiltIn,
+  movingPlaceholder,
+  moveProgressText,
+} from "~/features/bots/move-text";
 
 const bazzite: Computer = {
   id: "bazzite",
@@ -58,5 +63,18 @@ describe("composer computer chip", () => {
     });
     expect(computerChipText(failed, [builtIn, bazzite])).toBe("This machine");
     expect(movingPlaceholder(failed)).toBeNull();
+  });
+});
+
+describe("built-in computer not set up", () => {
+  it("warns only bots on the built-in computer once the check says so", () => {
+    const onBuiltIn = botFixture();
+    const onLaptop = botFixture({ computerId: "bazzite" });
+    expect(isOnUnreadyBuiltIn(onBuiltIn, false)).toBe(true);
+    expect(isOnUnreadyBuiltIn(onBuiltIn, null)).toBe(false);
+    expect(isOnUnreadyBuiltIn(onLaptop, false)).toBe(false);
+    expect(
+      computerChipText(onBuiltIn, [{ ...bazzite, id: "built-in", name: "This machine" }], true),
+    ).toBe("This machine · not set up");
   });
 });

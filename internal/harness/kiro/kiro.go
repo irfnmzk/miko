@@ -184,7 +184,8 @@ func (kiro *Kiro) connection(ctx context.Context) (*acp.Connection, error) {
 		return kiro.process.Connection, nil
 	}
 	kiro.forgetResumedSessions()
-	process, err := acp.StartProcess(kiro.options.Command, kiro.options.Arguments, kiro.options.Directory, kiro, kiro.options.Logs)
+	command, _ := kiro.command()
+	process, err := acp.StartProcess(command, kiro.options.Arguments, kiro.options.Directory, kiro, kiro.options.Logs)
 	if err != nil {
 		return nil, fmt.Errorf("start kiro: %w", err)
 	}

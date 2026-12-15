@@ -23,6 +23,7 @@ import (
 	"github.com/irfnmzk/miko/internal/section"
 	"github.com/irfnmzk/miko/internal/server"
 	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/setup"
 	"github.com/irfnmzk/miko/internal/store"
 	"github.com/irfnmzk/miko/web"
 )
@@ -221,6 +222,12 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Sections:      section.NewService(section.Options{Store: database, Publisher: hub}),
 		Connections:   connections,
 		Fleet:         computers,
+		Setup: setup.New(setup.Options{
+			Agent:          botAgent.Readiness,
+			BuiltIn:        computers.CheckBuiltIn,
+			OtherComputers: computers.OtherComputers,
+			Runtime:        settings.ContainerCommand,
+		}),
 		Routines:      routines,
 		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,

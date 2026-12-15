@@ -4,6 +4,7 @@ import type {
   ComputerAccess,
   ComputerCheck,
   ScanComputerResponse,
+  Setup,
   Connection,
   ConnectionDetails,
   ConnectResponse,
@@ -182,6 +183,20 @@ export function isComputer(value: unknown): value is Computer {
   const stringKeys = ["id", "name", "kind", "host", "user", "runtime", "fingerprint", "createdAt"];
   return (
     hasStrings(value, stringKeys) && typeof value.port === "number" && isStringList(value.botIds)
+  );
+}
+
+export function isSetup(value: unknown): value is Setup {
+  if (!isRecord(value) || typeof value.system !== "string") return false;
+  const agent = value.agent;
+  const computer = value.computer;
+  return (
+    isRecord(agent) &&
+    hasStrings(agent, ["name", "account", "installCommand", "signInCommand"]) &&
+    hasBooleans(agent, ["installed", "signedIn"]) &&
+    isRecord(computer) &&
+    hasStrings(computer, ["message", "runtime"]) &&
+    hasBooleans(computer, ["ready"])
   );
 }
 

@@ -23,7 +23,7 @@ export function ComputerRow({ computer, bots }: { computer: Computer; bots: stri
           </span>
           <span className="truncate text-xs text-muted-foreground">{bots}</span>
         </span>
-        <ComputerStatusLabel check={row.check} />
+        <ComputerStatusLabel check={row.check} builtIn={builtIn} />
         {builtIn ? null : (
           <Button
             size="icon-sm"

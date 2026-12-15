@@ -477,3 +477,22 @@ export interface MoveBotRequest {
   computerId: string;
   force: boolean;
 }
+export interface Setup {
+  system: string;
+  agent: AgentSetup;
+  computer: ComputerSetup;
+}
+export interface AgentSetup {
+  name: string;
+  installed: boolean;
+  signedIn: boolean;
+  account: string;
+  installCommand: string;
+  signInCommand: string;
+}
+export interface ComputerSetup {
+  ready: boolean;
+  message: string;
+  runtime: string;
+  otherComputers: number /* int */;
+}

@@ -83,3 +83,7 @@ func (server *Server) dismissMove(writer http.ResponseWriter, request *http.Requ
 	server.fleet.DismissMove(request.Context(), request.PathValue("id"))
 	writer.WriteHeader(http.StatusNoContent)
 }
+
+func (server *Server) setupStatus(writer http.ResponseWriter, request *http.Request) {
+	writeJSON(writer, http.StatusOK, server.setup.Status(request.Context()))
+}

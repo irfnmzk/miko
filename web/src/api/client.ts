@@ -5,6 +5,7 @@ import {
   isComputerCheck,
   isComputerList,
   isScanComputerResponse,
+  isSetup,
   isConnectResponse,
   isConnectionDetails,
   isConnectionList,
@@ -33,6 +34,7 @@ import type {
   MoveBotRequest,
   ScanComputerRequest,
   ScanComputerResponse,
+  Setup,
   Connection,
   ConnectionDetails,
   ConnectRequest,
@@ -476,4 +478,8 @@ export async function moveBot(botId: string, computerId: string, force: boolean)
 
 export async function dismissMove(botId: string): Promise<void> {
   await send(`/api/bots/${encodeURIComponent(botId)}/computer/move`, { method: "DELETE" });
+}
+
+export function getSetup(): Promise<Setup> {
+  return requestJson("/api/setup", isSetup);
 }

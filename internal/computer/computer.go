@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -133,14 +134,14 @@ func (computer *Computer) dockerProblem(err error, errorOutput string) error {
 		return err
 	}
 	if errors.Is(err, exec.ErrNotFound) {
-		return offlineProblem("Bots need Docker to run their computer. Install Docker Desktop (Windows, macOS) or Docker Engine (Linux), then send the message again.")
+		return offlineProblem(fmt.Sprintf("%s isn't installed on this machine.", computer.runtimeName()))
 	}
 	message := strings.TrimSpace(errorOutput)
 	if computer.IsRemote() && exitCodeOf(err) == commandNotFoundExitCode {
 		return offlineProblem(fmt.Sprintf("%s is not installed on %s. Install it there, then try again.", computer.options.Command, computer.options.SSH.Host))
 	}
 	if isDaemonDown(message) {
-		return offlineProblem(fmt.Sprintf("%s is installed but not running. Start it, then send the message again.", computer.runtimeName()))
+		return offlineProblem(fmt.Sprintf("%s is installed but not running.", computer.runtimeName()))
 	}
 	if message == "" {
 		return err
@@ -149,7 +150,7 @@ func (computer *Computer) dockerProblem(err error, errorOutput string) error {
 }
 
 func (computer *Computer) runtimeName() string {
-	if computer.options.Command == "podman" {
+	if strings.HasPrefix(filepath.Base(computer.options.Command), "podman") {
 		return "Podman"
 	}
 	return "Docker"

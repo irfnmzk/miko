@@ -9,9 +9,11 @@ import { MenuRadioItem } from "~/components/ui/menu-radio-item";
 import { MenuSeparator } from "~/components/ui/menu-separator";
 import { Spinner } from "~/components/ui/spinner";
 import { composerControlClassName } from "~/features/chat/composer-control-classes";
-import { computerChipText } from "~/features/bots/move-text";
+import { computerChipText, isOnUnreadyBuiltIn } from "~/features/bots/move-text";
 import { useMoveBot } from "~/features/bots/use-move-bot";
 import { useComputersStore } from "~/state/computers-store";
+import { openSettings } from "~/state/settings-store";
+import { useSetupStore } from "~/state/setup-store";
 
 function ChipIcon({
   moving,
@@ -31,8 +33,10 @@ export function ComposerComputerPicker({ bot }: { bot: Bot }) {
   const computers = useComputersStore((state) => state.computers);
   const moving = useMoveBot(bot);
   const current = computers.find((computer) => computer.id === bot.computerId);
+  const builtInReady = useSetupStore((state) => state.setup?.computer.ready ?? null);
+  const notSetUp = isOnUnreadyBuiltIn(bot, builtInReady);
   const failed = moving.move?.step === MoveFailed;
-  const label = computerChipText(bot, computers);
+  const label = computerChipText(bot, computers, notSetUp);
 
   return (
     <MenuPrimitive.Root modal={false}>
@@ -42,13 +46,13 @@ export function ComposerComputerPicker({ bot }: { bot: Bot }) {
           <button
             type="button"
             aria-label={`Computer: ${label}`}
-            className={composerControlClassName("sm", "max-w-48 min-w-0 shrink")}
+            className={composerControlClassName("sm", "max-w-64 min-w-0 shrink")}
           />
         }
       >
         <ChipIcon
           moving={moving.moving}
-          failed={failed}
+          failed={failed || notSetUp}
           builtIn={current?.kind === ComputerBuiltIn}
         />
         <span className="min-w-0 truncate" data-composer-control-label>
@@ -78,6 +82,8 @@ export function ComposerComputerPicker({ bot }: { bot: Bot }) {
             </MenuRadioItem>
           ))}
         </MenuPrimitive.RadioGroup>
+        <MenuSeparator />
+        <MenuItem onClick={() => openSettings("computers")}>Manage computers…</MenuItem>
       </MenuPopup>
     </MenuPrimitive.Root>
   );

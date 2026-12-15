@@ -16,6 +16,7 @@ import (
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/section"
 	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/setup"
 	"github.com/irfnmzk/miko/internal/store"
 )
 
@@ -25,6 +26,7 @@ type Server struct {
 	sections      *section.Service
 	connections   *connection.Service
 	fleet         *fleet.Service
+	setup         *setup.Service
 	routines      *routine.Service
 	sessions      *session.Service
 	screens       ScreenFinder
@@ -40,6 +42,7 @@ type Dependencies struct {
 	Sections      *section.Service
 	Connections   *connection.Service
 	Fleet         *fleet.Service
+	Setup         *setup.Service
 	Tools         http.Handler
 	Sessions      *session.Service
 	Hub           *Hub
@@ -48,7 +51,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, fleet: dependencies.Fleet, sessions: dependencies.Sessions, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, fleet: dependencies.Fleet, setup: dependencies.Setup, sessions: dependencies.Sessions, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -75,6 +78,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/bots/{id}/computer/wake", server.wakeComputer)
 	routes.HandleFunc("PUT /api/bots/{id}/computer", server.moveBot)
 	routes.HandleFunc("DELETE /api/bots/{id}/computer/move", server.dismissMove)
+	routes.HandleFunc("GET /api/setup", server.setupStatus)
 	routes.HandleFunc("GET /api/computers", server.listComputers)
 	routes.HandleFunc("POST /api/computers", server.addComputer)
 	routes.HandleFunc("GET /api/computers/access", server.computerAccess)

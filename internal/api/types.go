@@ -589,3 +589,25 @@ type MoveBotRequest struct {
 	ComputerID string `json:"computerId"`
 	Force      bool   `json:"force"`
 }
+
+type Setup struct {
+	System   string        `json:"system"`
+	Agent    AgentSetup    `json:"agent"`
+	Computer ComputerSetup `json:"computer"`
+}
+
+type AgentSetup struct {
+	Name           string `json:"name"`
+	Installed      bool   `json:"installed"`
+	SignedIn       bool   `json:"signedIn"`
+	Account        string `json:"account"`
+	InstallCommand string `json:"installCommand"`
+	SignInCommand  string `json:"signInCommand"`
+}
+
+type ComputerSetup struct {
+	Ready          bool   `json:"ready"`
+	Message        string `json:"message"`
+	Runtime        string `json:"runtime"`
+	OtherComputers int    `json:"otherComputers"`
+}

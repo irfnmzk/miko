@@ -1,6 +1,8 @@
 import type { Bot, BotMove, Computer } from "~/api/types";
 import { MoveCopying, MoveFailed } from "~/api/types";
 
+const ComputerBuiltInId = "built-in";
+
 export function moveProgressText(move: BotMove, computers: Computer[]): string {
   const name =
     computers.find((computer) => computer.id === move.computerId)?.name ?? "the new computer";
@@ -16,9 +18,14 @@ export function movingPlaceholder(bot: Bot): string | null {
   return isMoving(bot) ? `${bot.name} is moving to another computer…` : null;
 }
 
-export function computerChipText(bot: Bot, computers: Computer[]): string {
+export function computerChipText(bot: Bot, computers: Computer[], notSetUp = false): string {
   const nameOf = (computerId: string) =>
     computers.find((computer) => computer.id === computerId)?.name ?? "Computer";
   if (bot.move !== undefined && isMoving(bot)) return `Moving to ${nameOf(bot.move.computerId)}…`;
+  if (notSetUp) return `${nameOf(bot.computerId)} · not set up`;
   return nameOf(bot.computerId);
+}
+
+export function isOnUnreadyBuiltIn(bot: Bot, builtInReady: boolean | null): boolean {
+  return builtInReady === false && bot.computerId === ComputerBuiltInId;
 }
