@@ -56,6 +56,14 @@ export interface Handoff {
   fromBotId: string;
   toBotId: string;
 }
+export interface WaitingItem {
+  itemId: string;
+  sessionId: string;
+  groupId: string;
+  groupName: string;
+  kind: ItemKind;
+  text: string;
+}
 export type BotMessageDirection = string;
 export const BotMessageSent: BotMessageDirection = "sent";
 export const BotMessageReceived: BotMessageDirection = "received";
@@ -141,6 +149,7 @@ export interface Bot {
   lastReplyAt: string;
   workingIn: string;
   needsYou: boolean;
+  waiting: WaitingItem[];
   createdAt: string;
   updatedAt: string;
 }
@@ -240,6 +249,7 @@ export interface Group {
   lastSpeakerId: string;
   lastMessageAt: string;
   needsYou: boolean;
+  waiting: WaitingItem[];
   createdAt: string;
   updatedAt: string;
 }

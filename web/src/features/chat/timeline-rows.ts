@@ -274,6 +274,10 @@ export function buildTimelineRows(input: TimelineInput): TimelineRow[] {
   return rows;
 }
 
+export function rowItemId(row: TimelineRow): string | undefined {
+  return "item" in row ? row.item.id : undefined;
+}
+
 export function timelineRowSpacing(row: TimelineRow): string {
   if (row.kind === "turn-fold" || row.kind === "working" || row.kind === "replying") {
     return "pb-1.5";

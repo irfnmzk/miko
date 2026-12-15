@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Item, ToolCall } from "~/api/types";
-import { buildTimelineRows, timelineRowSpacing } from "~/features/chat/timeline-rows";
+import { buildTimelineRows, rowItemId, timelineRowSpacing } from "~/features/chat/timeline-rows";
 
 let nextSecond = 0;
 
@@ -286,6 +286,20 @@ describe("buildTimelineRows with bot messages", () => {
       "bot-message",
       "assistant",
     ]);
+  });
+});
+
+describe("rowItemId", () => {
+  it("marks a card's row with the card's id so the Needs you list can scroll to it", () => {
+    const card = item("question", { text: "Which plan?" });
+    const rows = buildTimelineRows({
+      items: [item("message", { role: "user", text: "plan it" }), card],
+      running: false,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: false,
+    });
+    expect(rows.map(rowItemId)).toContain(card.id);
   });
 });
 

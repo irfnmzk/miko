@@ -61,6 +61,15 @@ type Handoff struct {
 	ToBotID   string `json:"toBotId"`
 }
 
+type WaitingItem struct {
+	ItemID    string   `json:"itemId"`
+	SessionID string   `json:"sessionId"`
+	GroupID   string   `json:"groupId"`
+	GroupName string   `json:"groupName"`
+	Kind      ItemKind `json:"kind"`
+	Text      string   `json:"text"`
+}
+
 type BotMessageDirection string
 
 const (
@@ -172,6 +181,7 @@ type Bot struct {
 	LastReplyAt string        `json:"lastReplyAt"`
 	WorkingIn   string        `json:"workingIn"`
 	NeedsYou    bool          `json:"needsYou"`
+	Waiting     []WaitingItem `json:"waiting"`
 	CreatedAt   string        `json:"createdAt"`
 	UpdatedAt   string        `json:"updatedAt"`
 }
@@ -278,17 +288,18 @@ type SendMessageRequest struct {
 }
 
 type Group struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	SessionID     string   `json:"sessionId"`
-	BotIDs        []string `json:"botIds"`
-	WaitingBotIDs []string `json:"waitingBotIds"`
-	LastMessage   string   `json:"lastMessage"`
-	LastSpeakerID string   `json:"lastSpeakerId"`
-	LastMessageAt string   `json:"lastMessageAt"`
-	NeedsYou      bool     `json:"needsYou"`
-	CreatedAt     string   `json:"createdAt"`
-	UpdatedAt     string   `json:"updatedAt"`
+	ID            string        `json:"id"`
+	Name          string        `json:"name"`
+	SessionID     string        `json:"sessionId"`
+	BotIDs        []string      `json:"botIds"`
+	WaitingBotIDs []string      `json:"waitingBotIds"`
+	LastMessage   string        `json:"lastMessage"`
+	LastSpeakerID string        `json:"lastSpeakerId"`
+	LastMessageAt string        `json:"lastMessageAt"`
+	NeedsYou      bool          `json:"needsYou"`
+	Waiting       []WaitingItem `json:"waiting"`
+	CreatedAt     string        `json:"createdAt"`
+	UpdatedAt     string        `json:"updatedAt"`
 }
 
 type CreateGroupRequest struct {

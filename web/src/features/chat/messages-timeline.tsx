@@ -3,7 +3,8 @@ import { EmptyTimeline } from "~/features/chat/empty-timeline";
 import { pageVersion } from "~/features/pages/page-version";
 import { TimelineRowContent } from "~/features/chat/timeline-row-content";
 import { TimelineRowFrame } from "~/features/chat/timeline-row-frame";
-import { buildTimelineRows, timelineRowSpacing } from "~/features/chat/timeline-rows";
+import { buildTimelineRows, rowItemId, timelineRowSpacing } from "~/features/chat/timeline-rows";
+import { useFocusItemScroll } from "~/features/chat/use-focus-item-scroll";
 import { withTimeMarkers } from "~/features/chat/time-markers";
 import { useExpandedIds } from "~/features/chat/use-expanded-ids";
 import { useFollowEnd } from "~/features/chat/use-follow-end";
@@ -25,12 +26,13 @@ export function MessagesTimeline({
   bottomInset,
   showActivity,
 }: MessagesTimelineProps) {
-  const { scrollRef, handleScroll } = useFollowEnd(sessionId);
+  const { scrollRef, handleScroll, stopFollowing } = useFollowEnd(sessionId);
   const { expandedIds, toggle } = useExpandedIds();
   const rows = withTimeMarkers(
     buildTimelineRows({ items, running, error, expandedIds, showActivity }),
   );
   const version = pageVersion(items, running);
+  useFocusItemScroll(scrollRef, rows.length, stopFollowing);
 
   if (rows.length === 0) return <EmptyTimeline bottomInset={bottomInset} />;
 
@@ -43,7 +45,11 @@ export function MessagesTimeline({
     >
       <div className="h-[var(--workspace-titlebar-scroll-fade-height)]" />
       {rows.map((row) => (
-        <TimelineRowFrame key={row.id} spacingClassName={timelineRowSpacing(row)}>
+        <TimelineRowFrame
+          key={row.id}
+          spacingClassName={timelineRowSpacing(row)}
+          itemId={rowItemId(row)}
+        >
           <TimelineRowContent row={row} pageVersion={version} onToggle={toggle} />
         </TimelineRowFrame>
       ))}
