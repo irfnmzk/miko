@@ -17,7 +17,7 @@ func TestACardInAGroupWakesTheBotWithAPointerBackToTheGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ask: %v", err)
 	}
-	if !test.service.HasPendingCard(context.Background(), group.ID) {
+	if len(test.service.WaitingItems(context.Background(), group.ID, "")) != 1 {
 		t.Fatal("the group should need the user")
 	}
 
@@ -32,7 +32,7 @@ func TestACardInAGroupWakesTheBotWithAPointerBackToTheGroup(t *testing.T) {
 	if !strings.Contains(prompt, "They answered: Pro") || !strings.Contains(prompt, "in the group Launch") {
 		t.Fatalf("expected the answer and the group in the prompt:\n%s", prompt)
 	}
-	if test.service.HasPendingCard(context.Background(), group.ID) {
+	if len(test.service.WaitingItems(context.Background(), group.ID, "")) != 0 {
 		t.Fatal("an answered card should not need the user")
 	}
 }

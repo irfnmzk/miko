@@ -114,10 +114,13 @@ func (server *Server) answerTakeover(writer http.ResponseWriter, request *http.R
 	if !readJSON(writer, request, &body) {
 		return
 	}
-	if err := server.sessions.AnswerTakeover(request.Context(), request.PathValue("id"), request.PathValue("itemId"), body.Answer); err != nil {
+	sessionID := request.PathValue("id")
+	if err := server.sessions.AnswerTakeover(request.Context(), sessionID, request.PathValue("itemId"), body.Answer); err != nil {
 		writeError(writer, err)
 		return
 	}
+	server.bots.PublishBotOfSession(request.Context(), sessionID)
+	server.groups.PublishOfSession(request.Context(), sessionID)
 	writer.WriteHeader(http.StatusNoContent)
 }
 

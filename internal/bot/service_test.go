@@ -28,6 +28,8 @@ type fakeHarness struct {
 	setups     []harness.Setup
 	resumeErr  error
 	onPrompt   func(cwd string)
+	onTurn     func(cwd string, text string)
+	cwds       map[string]string
 	sessionNum int
 }
 
@@ -40,12 +42,15 @@ func (fake *fakeHarness) NewSession(ctx context.Context, setup harness.Setup) (s
 	defer fake.mutex.Unlock()
 	fake.setups = append(fake.setups, setup)
 	fake.sessionNum++
-	return "kiro-session-" + string(rune('0'+fake.sessionNum)), nil
+	id := "kiro-session-" + string(rune('0'+fake.sessionNum))
+	fake.rememberCwd(id, setup.Cwd)
+	return id, nil
 }
 func (fake *fakeHarness) ResumeSession(ctx context.Context, id string, setup harness.Setup) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	fake.setups = append(fake.setups, setup)
+	fake.rememberCwd(id, setup.Cwd)
 	return fake.resumeErr
 }
 func (fake *fakeHarness) Configure(context.Context, string, harness.Selection) error { return nil }
@@ -56,13 +61,27 @@ func (fake *fakeHarness) Prompt(ctx context.Context, id string, prompt harness.P
 	fake.mutex.Lock()
 	fake.prompts = append(fake.prompts, prompt.Text)
 	onPrompt := fake.onPrompt
+	onTurn := fake.onTurn
 	cwd := fake.setups[len(fake.setups)-1].Cwd
+	if known, found := fake.cwds[id]; found {
+		cwd = known
+	}
 	fake.mutex.Unlock()
 	if onPrompt != nil {
 		onPrompt(cwd)
 	}
+	if onTurn != nil {
+		onTurn(cwd, prompt.Text)
+	}
 	fake.listener(harness.Event{HarnessSessionID: id, Kind: harness.EventTextDelta, Text: "Hi! What should I do?"})
 	return harness.StopEndTurn, nil
+}
+
+func (fake *fakeHarness) rememberCwd(id string, cwd string) {
+	if fake.cwds == nil {
+		fake.cwds = map[string]string{}
+	}
+	fake.cwds[id] = cwd
 }
 
 func (fake *fakeHarness) lastPrompt() string {

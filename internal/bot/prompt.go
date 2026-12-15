@@ -19,6 +19,7 @@ type promptInput struct {
 	Memory          string
 	User            string
 	Skills          string
+	Teammates       string
 	Now             time.Time
 	Trigger         string
 	Handoff         string
@@ -43,6 +44,7 @@ func sessionBlock(input promptInput) string {
 	builder.WriteString(input.User)
 	builder.WriteString(input.Memory)
 	builder.WriteString(input.Skills)
+	builder.WriteString(input.Teammates)
 	builder.WriteString(`
 How you work:
 - You work on your own Linux computer (Debian, user miko, passwordless sudo) with full access: shell, files, the web. Your home folder is your own: keep your files, clones, soul, memory and skills in it. Install any tool you need.

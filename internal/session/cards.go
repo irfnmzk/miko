@@ -138,19 +138,6 @@ func (service *Service) groupNote(ctx context.Context, chatSessionID string, thi
 	return fmt.Sprintf("\nThe %s was in the group %s; post your reply there with send_to_chat.", thing, chat.Title)
 }
 
-func (service *Service) HasPendingCard(ctx context.Context, sessionID string) bool {
-	items, err := service.options.Store.Items(ctx, sessionID)
-	if err != nil {
-		return false
-	}
-	for _, item := range items {
-		if isPendingCard(item) {
-			return true
-		}
-	}
-	return false
-}
-
 func isPendingCard(item store.Item) bool {
 	switch item.Kind {
 	case store.ItemTakeover:

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Item, ToolCall } from "~/api/types";
-import { buildTimelineRows } from "~/features/chat/timeline-rows";
+import { buildTimelineRows, rowItemId, timelineRowSpacing } from "~/features/chat/timeline-rows";
 
 let nextSecond = 0;
 
@@ -249,6 +249,71 @@ describe("buildTimelineRows for group work", () => {
       item("message", { role: "assistant", text: "Summary", botId: "writer" }),
     ];
     expect(botRowKinds(items, false, false)).toEqual(["user", "assistant", "handoff", "assistant"]);
+  });
+});
+
+function botConversation(): Item[] {
+  return [
+    item("message", { role: "user", text: "ask the tester" }),
+    item("bot_message", {
+      text: "Is the disk above 80%?",
+      botMessage: { fromBotId: "planner", toBotId: "tester", direction: "sent" },
+    }),
+    item("message", { role: "assistant", text: "Asked them" }),
+    item("bot_message", {
+      text: "42% used",
+      botMessage: { fromBotId: "tester", toBotId: "planner", direction: "reply" },
+    }),
+    item("message", { role: "assistant", text: "Disk is fine" }),
+  ];
+}
+
+describe("buildTimelineRows with bot messages", () => {
+  it("hides direct messages between bots while bot activity is off", () => {
+    expect(botRowKinds(botConversation(), false, false)).toEqual([
+      "user",
+      "assistant",
+      "assistant",
+    ]);
+  });
+
+  it("shows direct messages between bots with the rest of the bot's activity", () => {
+    expect(botRowKinds(botConversation(), true, true)).toEqual([
+      "user",
+      "working",
+      "bot-message",
+      "assistant",
+      "bot-message",
+      "assistant",
+    ]);
+  });
+});
+
+describe("rowItemId", () => {
+  it("marks a card's row with the card's id so the Needs you list can scroll to it", () => {
+    const card = item("question", { text: "Which plan?" });
+    const rows = buildTimelineRows({
+      items: [item("message", { role: "user", text: "plan it" }), card],
+      running: false,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: false,
+    });
+    expect(rows.map(rowItemId)).toContain(card.id);
+  });
+});
+
+describe("timelineRowSpacing", () => {
+  it("keeps a bot message row as far from the bubble above as from the bubble below", () => {
+    const row = { kind: "bot-message" as const, id: "row", item: item("bot_message", {}) };
+    const assistant = {
+      kind: "assistant" as const,
+      id: "reply",
+      item: item("message", {}),
+      streaming: false,
+    };
+    expect(timelineRowSpacing(row)).toBe("pt-2 pb-4");
+    expect(timelineRowSpacing(assistant)).toBe("pb-2");
   });
 });
 

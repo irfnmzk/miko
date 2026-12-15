@@ -20,6 +20,7 @@ type turn struct {
 	plan             *store.Item
 	origin           Origin
 	lastReply        *store.Item
+	replies          []store.Item
 }
 
 func newTurn(sessionID string) *turn {
@@ -146,6 +147,7 @@ func (service *Service) closeStreaming(ctx context.Context, current *turn) {
 	if current.streaming.Kind == store.ItemMessage {
 		reply := *current.streaming
 		current.lastReply = &reply
+		current.replies = append(current.replies, reply)
 	}
 	current.streaming = nil
 }
@@ -188,7 +190,7 @@ func (service *Service) finishTurn(ctx context.Context, current *turn, stopReaso
 	service.closeStreaming(ctx, current)
 	stopped := current.cancelled || stopReason == harness.StopCancelled
 	defer service.reportNotices(ctx, current, stopped, stopReason, err)
-	return FinishedTurn{Origin: current.origin, LastReply: current.lastReply, Stopped: stopped, Failed: err != nil}
+	return FinishedTurn{Origin: current.origin, LastReply: current.lastReply, Replies: current.replies, Stopped: stopped, Failed: err != nil}
 }
 
 func (service *Service) reportNotices(ctx context.Context, current *turn, stopped bool, stopReason harness.StopReason, err error) {

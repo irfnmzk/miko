@@ -1,6 +1,7 @@
 import type { Item } from "~/api/types";
 import {
   ItemApproval,
+  ItemBotMessage,
   ItemError,
   ItemHandoff,
   ItemMessage,
@@ -35,6 +36,7 @@ export type TimelineRow =
   | { kind: "takeover"; id: string; item: Item }
   | { kind: "origin"; id: string; item: Item }
   | { kind: "handoff"; id: string; item: Item }
+  | { kind: "bot-message"; id: string; item: Item }
   | { kind: "card"; id: string; item: Item }
   | { kind: "time"; id: string; date: string }
   | { kind: "error"; id: string; error: string };
@@ -157,6 +159,8 @@ function itemRow(item: Item, context: TurnContext): TimelineRow | null {
       return { kind: "takeover", id: item.id, item };
     case ItemHandoff:
       return { kind: "handoff", id: item.id, item };
+    case ItemBotMessage:
+      return { kind: "bot-message", id: item.id, item };
     case ItemApproval:
     case ItemQuestion:
       return { kind: "card", id: item.id, item };
@@ -270,11 +274,16 @@ export function buildTimelineRows(input: TimelineInput): TimelineRow[] {
   return rows;
 }
 
+export function rowItemId(row: TimelineRow): string | undefined {
+  return "item" in row ? row.item.id : undefined;
+}
+
 export function timelineRowSpacing(row: TimelineRow): string {
   if (row.kind === "turn-fold" || row.kind === "working" || row.kind === "replying") {
     return "pb-1.5";
   }
   if (row.kind === "time") return "pt-2 pb-2";
+  if (row.kind === "bot-message" || row.kind === "handoff") return "pt-2 pb-4";
   if (row.kind === "assistant" || row.kind === "card") return "pb-2";
   if (row.kind === "user") return "pt-2 pb-4";
   if (row.kind === "work" || row.kind === "plan" || row.kind === "notice") return "pb-2";

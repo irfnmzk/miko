@@ -24,8 +24,16 @@ func countsForReview(finished session.FinishedTurn) bool {
 }
 
 func (service *Service) OnTurnFinished(ctx context.Context, finished session.FinishedTurn) {
+	if finished.Session.BotID == "" {
+		return
+	}
+	service.countForReview(ctx, finished)
+	service.afterLetterTurn(ctx, finished)
+}
+
+func (service *Service) countForReview(ctx context.Context, finished session.FinishedTurn) {
 	botID := finished.Session.BotID
-	if botID == "" || !countsForReview(finished) {
+	if !countsForReview(finished) {
 		return
 	}
 	record, err := service.options.Store.Bot(ctx, botID)

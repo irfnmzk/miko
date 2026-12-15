@@ -1,6 +1,7 @@
 import { AssistantMessageRow } from "~/features/chat/assistant-message-row";
 import { TakeoverCard } from "~/features/computer/takeover-card";
 import { CardItem } from "~/features/cards/card-item";
+import { BotMessageRow } from "~/features/chat/bot-message-row";
 import { HandoffRow } from "~/features/chat/handoff-row";
 import { NoticeRow } from "~/features/chat/notice-row";
 import { OriginRow } from "~/features/chat/origin-row";
@@ -60,6 +61,8 @@ export function TimelineRowContent({
       return <OriginRow item={row.item} />;
     case "handoff":
       return <HandoffRow item={row.item} />;
+    case "bot-message":
+      return <BotMessageRow item={row.item} />;
     case "card":
       return <CardItem card={row.item} />;
     case "time":
