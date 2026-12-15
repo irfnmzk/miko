@@ -15,9 +15,11 @@ import { SetupGate } from "~/features/setup/setup-gate";
 import { AppSidebar } from "~/features/sidebar/app-sidebar";
 import { SidebarControl } from "~/features/sidebar/sidebar-control";
 import { useWorkspaceConnection } from "~/features/sidebar/use-workspace-connection";
+import { useVisualViewport } from "~/lib/use-visual-viewport";
 
 export function AppLayout({ children }: { children: ReactNode }) {
   useWorkspaceConnection();
+  useVisualViewport();
   useNewBotShortcut();
   useNewBotStarter();
 
