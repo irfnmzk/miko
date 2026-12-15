@@ -25,6 +25,7 @@ type delivery struct {
 type activeDelivery struct {
 	delivery
 	posted bool
+	shown  []string
 }
 
 type messageFields struct {
@@ -111,6 +112,7 @@ func (service *Service) OnTurnFinished(ctx context.Context, finished session.Fin
 		return
 	}
 	if finished.Origin.IsGroup() {
+		service.dropAnswered(botID, finished)
 		service.completeDelivery(ctx, botID, finished)
 		service.botChanged(ctx, finished.Session.ID)
 	}
