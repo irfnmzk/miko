@@ -1,4 +1,4 @@
-import { InfoIcon, PlugIcon } from "lucide-react";
+import { InfoIcon, PlugIcon, ServerIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { SidebarMenu } from "~/components/ui/sidebar-menu";
@@ -52,6 +52,7 @@ export function SettingsNav() {
     >
       <SidebarMenu>
         <NavItem section="connections" icon={<PlugIcon />} label="Connections" badge={attention} />
+        <NavItem section="computers" icon={<ServerIcon />} label="Computers" />
         <NavItem section="about" icon={<InfoIcon />} label="About" />
       </SidebarMenu>
     </nav>

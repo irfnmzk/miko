@@ -1,5 +1,10 @@
 import {
   isAboutResponse,
+  isComputer,
+  isComputerAccess,
+  isComputerCheck,
+  isComputerList,
+  isScanComputerResponse,
   isConnectResponse,
   isConnectionDetails,
   isConnectionList,
@@ -21,6 +26,13 @@ import {
 } from "~/api/guards";
 import type {
   AboutResponse,
+  Computer,
+  ComputerAccess,
+  ComputerCheck,
+  CreateComputerRequest,
+  MoveBotRequest,
+  ScanComputerRequest,
+  ScanComputerResponse,
   Connection,
   ConnectionDetails,
   ConnectRequest,
@@ -423,4 +435,45 @@ export function signInState(signInId: string): Promise<SignInState> {
 
 export function aboutMiko(): Promise<AboutResponse> {
   return requestJson("/api/about", isAboutResponse);
+}
+
+function computerPath(computerId: string): string {
+  return `/api/computers/${encodeURIComponent(computerId)}`;
+}
+
+export function listComputers(): Promise<Computer[]> {
+  return requestJson("/api/computers", isComputerList);
+}
+
+export function computerAccess(): Promise<ComputerAccess> {
+  return requestJson("/api/computers/access", isComputerAccess);
+}
+
+export function scanComputer(host: string, port: number): Promise<ScanComputerResponse> {
+  const body: ScanComputerRequest = { host, port };
+  return requestJson("/api/computers/scan", isScanComputerResponse, jsonBody(body));
+}
+
+export function addComputer(request: CreateComputerRequest): Promise<Computer> {
+  return requestJson("/api/computers", isComputer, jsonBody(request));
+}
+
+export async function removeComputer(computerId: string): Promise<void> {
+  await send(computerPath(computerId), { method: "DELETE" });
+}
+
+export function checkComputer(computerId: string): Promise<ComputerCheck> {
+  return requestJson(`${computerPath(computerId)}/check`, isComputerCheck, { method: "POST" });
+}
+
+export async function moveBot(botId: string, computerId: string, force: boolean): Promise<void> {
+  const body: MoveBotRequest = { computerId, force };
+  await send(`/api/bots/${encodeURIComponent(botId)}/computer`, {
+    ...jsonBody(body),
+    method: "PUT",
+  });
+}
+
+export async function dismissMove(botId: string): Promise<void> {
+  await send(`/api/bots/${encodeURIComponent(botId)}/computer/move`, { method: "DELETE" });
 }

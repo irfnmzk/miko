@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 )
@@ -106,7 +105,7 @@ func (computer *Computer) Stop(ctx context.Context) error {
 	defer computer.ensuring.Unlock()
 	computer.ready = false
 	computer.forgetGateway()
-	if _, err := exec.LookPath(computer.options.Command); err != nil {
+	if !computer.runner.installed() {
 		return nil
 	}
 	state, err := computer.containerState(ctx)

@@ -65,7 +65,9 @@ func TestTheSessionBlockCarriesSoulUserMemoryAndSkills(t *testing.T) {
 	test := newFixture(t)
 	created := createBot(t, test)
 	home := test.bots.homeOf(created.ID)
-	os.WriteFile(filepath.Join(home, "SOUL.md"), []byte("Dry humour, straight answers."), 0o600)
+	if _, err := callTool(t, test, created.ID, "memory", map[string]any{"target": "soul", "operations": []map[string]any{{"action": "replace", "content": "Dry humour, straight answers."}}}); err != nil {
+		t.Fatalf("soul: %v", err)
+	}
 	os.MkdirAll(filepath.Join(home, "skills", "check-disk"), 0o755)
 	os.WriteFile(filepath.Join(home, "skills", "check-disk", "SKILL.md"), []byte("---\nname: check-disk\ndescription: Use when disk space is asked\n---\nRun df -h"), 0o600)
 	if _, err := callTool(t, test, created.ID, "memory", map[string]any{"target": "user", "operations": []map[string]any{{"action": "add", "content": "User prefers replies under two lines"}}}); err != nil {
@@ -78,7 +80,7 @@ func TestTheSessionBlockCarriesSoulUserMemoryAndSkills(t *testing.T) {
 	sendAndWait(t, test, created.SessionID, "hello")
 
 	prompt := test.harness.lastPrompt()
-	for _, part := range []string{"Dry humour, straight answers.", "About the user (USER.md,", "User prefers replies under two lines", "Memory (MEMORY.md,", "- check-disk: Use when disk space is asked"} {
+	for _, part := range []string{"Dry humour, straight answers.", "About the user (", "User prefers replies under two lines", "Memory (", "- check-disk: Use when disk space is asked"} {
 		if !strings.Contains(prompt, part) {
 			t.Fatalf("expected %q in the session block:\n%s", part, prompt)
 		}
@@ -97,12 +99,28 @@ func TestTheMemoryToolSavesEntriesAndReportsTheGauge(t *testing.T) {
 		{"action": "add", "content": "Backups run at 02:00"},
 	}})
 
-	saved, _ := os.ReadFile(filepath.Join(test.bots.homeOf(created.ID), "MEMORY.md"))
+	saved, _ := test.bots.Memory(context.Background(), created.ID)
 	if err != nil || !strings.Contains(reply.Text, "of 4000 characters") {
 		t.Fatalf("unexpected reply %v, %v", reply, err)
 	}
-	if string(saved) != "The homelab runs Proxmox\n§\nBackups run at 02:00\n" {
-		t.Fatalf("unexpected file %q", saved)
+	if saved.Text != "The homelab runs Proxmox\n§\nBackups run at 02:00" {
+		t.Fatalf("unexpected memory %q", saved.Text)
+	}
+}
+
+func TestTheSoulIsReplacedWholeAndKeptUnderItsLimit(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+
+	_, tooLong := callTool(t, test, created.ID, "memory", map[string]any{"target": "soul", "operations": []map[string]any{{"action": "replace", "content": strings.Repeat("a", soulCharLimit+1)}}})
+	_, notReplace := callTool(t, test, created.ID, "memory", map[string]any{"target": "soul", "operations": []map[string]any{{"action": "add", "content": "Warm"}}})
+	reply, err := callTool(t, test, created.ID, "memory", map[string]any{"target": "soul", "operations": []map[string]any{{"action": "replace", "content": "Warm and direct."}}})
+
+	if tooLong == nil || notReplace == nil || err != nil || !strings.Contains(reply.Text, "Saved.") {
+		t.Fatalf("unexpected results %v, %v, %v %v", tooLong, notReplace, reply, err)
+	}
+	if soul := test.bots.soulSection(context.Background(), created.ID); !strings.Contains(soul, "Warm and direct.") {
+		t.Fatalf("expected the new soul, got %q", soul)
 	}
 }
 

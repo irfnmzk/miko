@@ -19,15 +19,10 @@ type fakeMachine struct {
 	files     map[string]string
 	commands  []harness.MachineCommand
 	processes []*fakeProcess
-	ensureErr error
 }
 
 func newFakeMachine() *fakeMachine {
 	return &fakeMachine{files: map[string]string{}}
-}
-
-func (machine *fakeMachine) Ensure(context.Context) error {
-	return machine.ensureErr
 }
 
 func (machine *fakeMachine) ReadFile(_ context.Context, path string) ([]byte, error) {
@@ -98,7 +93,7 @@ func request(t *testing.T, kiro *Kiro, method string, params any) json.RawMessag
 
 func TestFileReadsAndWritesGoToTheMachine(t *testing.T) {
 	machine := newFakeMachine()
-	kiro := New(Options{Machine: machine})
+	kiro := New(Options{Machines: machineFinder(machine)})
 
 	request(t, kiro, acp.MethodWriteTextFile, acp.WriteTextFileParams{Path: "/bots/a/home/notes.md", Content: "one\ntwo\nthree\n"})
 	reply := request(t, kiro, acp.MethodReadTextFile, acp.ReadTextFileParams{Path: "/bots/a/home/notes.md", Line: 2, Limit: 1})
@@ -112,7 +107,7 @@ func TestFileReadsAndWritesGoToTheMachine(t *testing.T) {
 }
 
 func TestReadingAMissingFileFails(t *testing.T) {
-	kiro := New(Options{Machine: newFakeMachine()})
+	kiro := New(Options{Machines: machineFinder(newFakeMachine())})
 	encoded, _ := json.Marshal(acp.ReadTextFileParams{Path: "/nowhere.txt"})
 
 	_, err := kiro.HandleRequest(context.Background(), acp.MethodReadTextFile, encoded)
@@ -124,7 +119,7 @@ func TestReadingAMissingFileFails(t *testing.T) {
 
 func TestATerminalRunsOnTheMachineUntilItExits(t *testing.T) {
 	machine := newFakeMachine()
-	kiro := New(Options{Machine: machine})
+	kiro := New(Options{Machines: machineFinder(machine)})
 
 	created := request(t, kiro, acp.MethodTerminalCreate, acp.CreateTerminalParams{
 		Command: "git", Args: []string{"commit", "-m", "it's done"}, Cwd: "/bots/a/home",
@@ -159,7 +154,7 @@ func TestTruncatedOutputNeverSplitsACharacter(t *testing.T) {
 
 func TestReleasingATerminalKillsItsCommand(t *testing.T) {
 	machine := newFakeMachine()
-	kiro := New(Options{Machine: machine})
+	kiro := New(Options{Machines: machineFinder(machine)})
 	created := request(t, kiro, acp.MethodTerminalCreate, acp.CreateTerminalParams{Command: "sleep 600"})
 	var terminal acp.CreateTerminalResult
 	json.Unmarshal(created, &terminal)
@@ -177,7 +172,7 @@ func TestReleasingATerminalKillsItsCommand(t *testing.T) {
 
 func TestStoppingATurnKillsOnlyThatSessionsCommands(t *testing.T) {
 	machine := newFakeMachine()
-	kiro := New(Options{Machine: machine})
+	kiro := New(Options{Machines: machineFinder(machine)})
 	request(t, kiro, acp.MethodTerminalCreate, acp.CreateTerminalParams{SessionID: "stopped", Command: "sleep 300"})
 	request(t, kiro, acp.MethodTerminalCreate, acp.CreateTerminalParams{SessionID: "other", Command: "sleep 300"})
 
@@ -189,7 +184,7 @@ func TestStoppingATurnKillsOnlyThatSessionsCommands(t *testing.T) {
 }
 
 func TestTheMachineAnswersThatItsShellIsBash(t *testing.T) {
-	kiro := New(Options{Machine: newFakeMachine()})
+	kiro := New(Options{Machines: machineFinder(newFakeMachine())})
 
 	reply := request(t, kiro, methodShellType, map[string]string{"sessionId": "s1"})
 
@@ -212,7 +207,11 @@ func TestKiroIsToldItMayUseTheMachineOnlyWhenOneIsGiven(t *testing.T) {
 	t.Setenv(fakeAgentVariable, "1")
 	for _, machine := range []harness.Machine{nil, newFakeMachine()} {
 		logs := &lockedBuffer{}
-		kiro := New(Options{Command: os.Args[0], Arguments: []string{}, Logs: logs, Machine: machine})
+		options := Options{Command: os.Args[0], Arguments: []string{}, Logs: logs}
+		if machine != nil {
+			options.Machines = machineFinder(machine)
+		}
+		kiro := New(options)
 		if _, err := kiro.NewSession(context.Background(), harness.Setup{Cwd: t.TempDir()}); err != nil {
 			t.Fatalf("new session: %v", err)
 		}
@@ -225,14 +224,6 @@ func TestKiroIsToldItMayUseTheMachineOnlyWhenOneIsGiven(t *testing.T) {
 	}
 }
 
-func TestAComputerThatCannotStartStopsTheTurnBeforeKiroRuns(t *testing.T) {
-	machine := newFakeMachine()
-	machine.ensureErr = errors.New("Docker is not running")
-	kiro := New(Options{Command: "kiro-cli-that-does-not-exist", Machine: machine})
-
-	_, err := kiro.NewSession(context.Background(), harness.Setup{Cwd: t.TempDir()})
-
-	if err == nil || err.Error() != "Docker is not running" {
-		t.Fatalf("expected the computer's error, got %v", err)
-	}
+func machineFinder(machine harness.Machine) harness.MachineFinder {
+	return func(context.Context, string) (harness.Machine, error) { return machine, nil }
 }

@@ -14,7 +14,7 @@ Work through these, then end with one short line saying what you changed, or "No
 1. The user. What did they say about themselves, or about how they want you to work? Save it with the memory tool, target "user". Only what is grounded in these messages: never guess traits, mood, role or skill from topic or tone, and a one-off request is not a standing preference unless they said always, from now on or remember. Corrections and frustration are the strongest signal. Patch or remove entries that are now wrong.
 2. Skills. Did you work out a workflow that will come up again, or did a skill you used turn out wrong or missing steps? Update that skill (read it first), or create skills/<name>/SKILL.md for a new kind of task. Prefer improving an existing skill over adding a near copy. Write rules, not stories: steps and pitfalls, each pitfall with one clause of why; no dates, ids or one-off details. Delete a skill that is wrong or replaced by another.
 3. Memory. Facts that hold in every conversation (environment, conventions, decisions) go in the memory tool, target "memory". Merge duplicates and remove what is stale. A lesson about one kind of task belongs in its skill, not here.
-4. Soul. If the user shaped your personality or tone, update SOUL.md: voice and values only, never facts or preferences already kept in memory.
+4. Soul. If the user shaped your personality or tone, rewrite your soul with the memory tool, target soul: voice and values only, never facts or preferences already kept in memory.
 
 Do not save: transient errors, a failed attempt written up as a workflow, claims that a tool or site is broken, task progress, or logs of finished work.
 Most reviews find at least one thing worth keeping; a pass that changes nothing should be rare.

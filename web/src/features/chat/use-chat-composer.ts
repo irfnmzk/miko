@@ -16,7 +16,12 @@ function hasUserMessage(items: readonly Item[]): boolean {
   return items.some((item) => item.kind === ItemMessage && item.role === "user");
 }
 
-export function useChatComposer(session: Session | null, sessionId: string, items: Item[]) {
+export function useChatComposer(
+  session: Session | null,
+  sessionId: string,
+  items: Item[],
+  frozen = false,
+) {
   const running = session?.running ?? false;
   const started = hasUserMessage(items);
   const picker = useSessionModelPicker(session, started);
@@ -54,7 +59,7 @@ export function useChatComposer(session: Session | null, sessionId: string, item
     initialContent: null,
     slashCommands: started ? (catalog?.slashCommands ?? []) : [],
     historyEntries: buildPromptHistoryEntries(items),
-    blocked: running,
+    blocked: running || frozen,
     onSubmit: submit,
     onRunCommand: runCommand,
     onError: reportError,

@@ -106,6 +106,11 @@ type fixture struct {
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
+	return newFixtureWithComputers(t, nil)
+}
+
+func newFixtureWithComputers(t *testing.T, machines func(botID string) harness.Machine) fixture {
+	t.Helper()
 	directory := t.TempDir()
 	database, err := store.Open(filepath.Join(directory, "miko.db"))
 	if err != nil {
@@ -113,7 +118,10 @@ func newFixture(t *testing.T) fixture {
 	}
 	t.Cleanup(func() { database.Close() })
 	fake := &fakeHarness{prompts: map[string][]string{}}
-	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}})
+	sessions := session.NewService(session.Options{
+		Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{},
+		BotMachine: machines, AttachmentsRoot: filepath.Join(directory, "attachments"),
+	})
 	fake.listener = sessions.HandleHarnessEvent
 	groups := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "groups")})
 	sessions.SetHooks(contextHooks{groups: groups})

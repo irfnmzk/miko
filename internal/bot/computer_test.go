@@ -2,15 +2,18 @@ package bot
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -19,13 +22,24 @@ type memoryMachine struct {
 	mutex    sync.Mutex
 	files    map[string]string
 	commands []string
+	offline  bool
 }
 
-func (machine *memoryMachine) Ensure(context.Context) error { return nil }
+func (machine *memoryMachine) reach(context.Context, string) error {
+	machine.mutex.Lock()
+	defer machine.mutex.Unlock()
+	if machine.offline {
+		return fmt.Errorf("%w: %w", computer.ErrOffline, problem.New("Can't reach the computer at laptop.local"))
+	}
+	return nil
+}
 
 func (machine *memoryMachine) ReadFile(_ context.Context, path string) ([]byte, error) {
 	machine.mutex.Lock()
 	defer machine.mutex.Unlock()
+	if machine.offline {
+		return nil, errors.New("computer offline")
+	}
 	content, found := machine.files[path]
 	if !found {
 		return nil, harness.ErrFileNotFound
@@ -94,12 +108,12 @@ func newComputerFixture(t *testing.T) computerFixture {
 	botHarness := &fakeHarness{}
 	machine := &memoryMachine{files: map[string]string{}}
 	sessions := session.NewService(session.Options{
-		Store: database, Harnesses: []harness.Harness{sessionHarness}, BotHarness: botHarness, BotMachine: machine,
+		Store: database, Harnesses: []harness.Harness{sessionHarness}, BotHarness: botHarness, BotMachine: func(string) harness.Machine { return machine },
 		Publisher: nopPublisher{},
 	})
 	sessionHarness.listener = sessions.HandleHarnessEvent
 	botHarness.listener = sessions.HandleHarnessEvent
-	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp", Machine: machine})
+	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp", Machine: machine, Reach: machine.reach})
 	sessions.SetHooks(bots)
 	return computerFixture{fixture: fixture{bots: bots, sessions: sessions, harness: sessionHarness, store: database}, botHarness: botHarness, machine: machine}
 }
@@ -114,22 +128,75 @@ func TestABotOnAComputerTalksToTheBotHarnessOnly(t *testing.T) {
 	}
 }
 
-func TestABotOnAComputerKeepsItsMemoryThere(t *testing.T) {
+func TestABotFromBeforeTheUpdateHasItsSoulUserAndMemoryImportedOnce(t *testing.T) {
+	test := newComputerFixture(t)
+	botID := "0123456789abcdef01234567"
+	home := test.bots.homeOf(botID)
+	chat, err := test.sessions.CreateBotChat(context.Background(), home, "Old bot", api.SelectionRequest{})
+	if err != nil {
+		t.Fatalf("create chat: %v", err)
+	}
+	if err := test.store.CreateBot(context.Background(), store.Bot{ID: botID, Name: "Old bot", SessionID: chat.ID}); err != nil {
+		t.Fatalf("create bot: %v", err)
+	}
+	test.machine.WriteFile(context.Background(), filepath.Join(home, "SOUL.md"), strings.NewReader("Calm and brief."))
+	test.machine.WriteFile(context.Background(), filepath.Join(home, "MEMORY.md"), strings.NewReader("- likes tea\n"))
+
+	memory, _ := test.bots.Memory(context.Background(), botID)
+	test.machine.WriteFile(context.Background(), filepath.Join(home, "MEMORY.md"), strings.NewReader("- changed on disk\n"))
+	again, _ := test.bots.Memory(context.Background(), botID)
+
+	if memory.Text != "- likes tea\n" || again.Text != memory.Text {
+		t.Fatalf("expected the file imported once, got %q then %q", memory.Text, again.Text)
+	}
+	if soul := test.bots.soulSection(context.Background(), botID); !strings.Contains(soul, "Calm and brief.") {
+		t.Fatalf("expected the imported soul, got %q", soul)
+	}
+}
+
+func TestAnUnreachableComputerDelaysTheImport(t *testing.T) {
+	test := newComputerFixture(t)
+	botID := "0123456789abcdef01234568"
+	home := test.bots.homeOf(botID)
+	chat, _ := test.sessions.CreateBotChat(context.Background(), home, "Old bot", api.SelectionRequest{})
+	test.store.CreateBot(context.Background(), store.Bot{ID: botID, Name: "Old bot", SessionID: chat.ID})
+	test.machine.WriteFile(context.Background(), filepath.Join(home, "MEMORY.md"), strings.NewReader("- likes tea\n"))
+	test.machine.setOffline(true)
+
+	offline, _ := test.bots.Memory(context.Background(), botID)
+	test.machine.setOffline(false)
+	online, _ := test.bots.Memory(context.Background(), botID)
+
+	if offline.Text != "" || online.Text != "- likes tea\n" {
+		t.Fatalf("expected the import to wait for the computer, got %q then %q", offline.Text, online.Text)
+	}
+}
+
+func TestABotWhoseComputerIsOfflineStillAnswersAndIsToldWhy(t *testing.T) {
 	test := newComputerFixture(t)
 	created := createBot(t, test.fixture)
-	memoryPath := filepath.Join(test.bots.homeOf(created.ID), "MEMORY.md")
-	test.machine.WriteFile(context.Background(), memoryPath, strings.NewReader("- likes tea\n"))
+	test.machine.setOffline(true)
+	test.bots.mutex.Lock()
+	delete(test.bots.injected, created.ID)
+	test.bots.mutex.Unlock()
 
-	test.sessions.SendMessage(context.Background(), created.SessionID, api.SendMessageRequest{Text: "hello again"})
+	test.sessions.SendMessage(context.Background(), created.SessionID, api.SendMessageRequest{Text: "hello"})
 	waitIdle(t, test.fixture, created.SessionID)
 
-	if _, err := os.Stat(memoryPath); !os.IsNotExist(err) {
-		t.Fatalf("expected no memory file on the host, got %v", err)
+	prompt := test.botHarness.lastPrompt()
+	if !strings.Contains(prompt, "Your computer is offline (Can't reach the computer at laptop.local)") || !strings.Contains(prompt, "Your skills: unavailable this turn") {
+		t.Fatalf("expected the offline line in the prompt, got:\n%s", prompt)
 	}
-	memory, _ := test.bots.Memory(context.Background(), created.ID)
-	if memory.Text != "- likes tea\n" {
-		t.Fatalf("expected the memory from the computer, got %q", memory.Text)
+	listed := items(t, test.fixture, created.SessionID)
+	if last := listed[len(listed)-1]; last.Kind != api.ItemMessage || last.Role != "assistant" {
+		t.Fatalf("expected the bot to answer, got %+v", last)
 	}
+}
+
+func (machine *memoryMachine) setOffline(offline bool) {
+	machine.mutex.Lock()
+	defer machine.mutex.Unlock()
+	machine.offline = offline
 }
 
 func TestABotsPagesAreReadFromItsComputer(t *testing.T) {

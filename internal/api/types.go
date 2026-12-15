@@ -194,6 +194,8 @@ type Bot struct {
 	Job         Job           `json:"job"`
 	Running     bool          `json:"running"`
 	Computer    ComputerState `json:"computer"`
+	ComputerID  string        `json:"computerId"`
+	Move        *BotMove      `json:"move,omitempty"`
 	LastReply   string        `json:"lastReply"`
 	LastReplyAt string        `json:"lastReplyAt"`
 	WorkingIn   string        `json:"workingIn"`
@@ -366,6 +368,7 @@ const (
 	EventGroupRemoved       EventType = "group.removed"
 	EventSectionsChanged    EventType = "sections.changed"
 	EventConnectionsChanged EventType = "connections.changed"
+	EventComputersChanged   EventType = "computers.changed"
 )
 
 type Event struct {
@@ -516,4 +519,73 @@ type AboutResponse struct {
 	Version  string `json:"version"`
 	Revision string `json:"revision"`
 	BuiltAt  string `json:"builtAt"`
+}
+
+type ComputerKind string
+
+const (
+	ComputerBuiltIn ComputerKind = "built-in"
+	ComputerSSH     ComputerKind = "ssh"
+)
+
+type Computer struct {
+	ID          string       `json:"id"`
+	Name        string       `json:"name"`
+	Kind        ComputerKind `json:"kind"`
+	Host        string       `json:"host"`
+	Port        int          `json:"port"`
+	User        string       `json:"user"`
+	Runtime     string       `json:"runtime"`
+	Fingerprint string       `json:"fingerprint"`
+	BotIDs      []string     `json:"botIds"`
+	CreatedAt   string       `json:"createdAt"`
+}
+
+type ComputerAccess struct {
+	PublicKey string `json:"publicKey"`
+	Command   string `json:"command"`
+}
+
+type ScanComputerRequest struct {
+	Host string `json:"host"`
+	Port int    `json:"port"`
+}
+
+type ScanComputerResponse struct {
+	HostKey     string `json:"hostKey"`
+	Fingerprint string `json:"fingerprint"`
+}
+
+type CreateComputerRequest struct {
+	Name    string `json:"name"`
+	Host    string `json:"host"`
+	Port    int    `json:"port"`
+	User    string `json:"user"`
+	Runtime string `json:"runtime"`
+	HostKey string `json:"hostKey"`
+}
+
+type ComputerCheck struct {
+	Online  bool   `json:"online"`
+	Message string `json:"message"`
+}
+
+type MoveStep string
+
+const (
+	MovePreparing MoveStep = "preparing"
+	MoveCopying   MoveStep = "copying"
+	MoveFailed    MoveStep = "failed"
+)
+
+type BotMove struct {
+	ComputerID string   `json:"computerId"`
+	Step       MoveStep `json:"step"`
+	Error      string   `json:"error"`
+	CanForce   bool     `json:"canForce"`
+}
+
+type MoveBotRequest struct {
+	ComputerID string `json:"computerId"`
+	Force      bool   `json:"force"`
 }

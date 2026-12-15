@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -93,8 +92,7 @@ func (computer *Computer) Attach(ctx context.Context, botID string, token string
 }
 
 func isSleepingAnswer(err error) bool {
-	var exitError *exec.ExitError
-	return errors.As(err, &exitError) && exitError.ExitCode() == sleepingExitCode
+	return err != nil && exitCodeOf(err) == sleepingExitCode
 }
 
 func (computer *Computer) WatchDesktops(ctx context.Context) {

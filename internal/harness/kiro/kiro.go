@@ -20,7 +20,7 @@ type Options struct {
 	Directory string
 	Logs      io.Writer
 	Listener  harness.Listener
-	Machine   harness.Machine
+	Machines  harness.MachineFinder
 }
 
 type Kiro struct {
@@ -153,7 +153,7 @@ func (kiro *Kiro) HandleNotification(method string, params json.RawMessage) {
 }
 
 func (kiro *Kiro) HandleRequest(ctx context.Context, method string, params json.RawMessage) (any, error) {
-	if method != acp.MethodRequestPermission && kiro.options.Machine != nil {
+	if method != acp.MethodRequestPermission && kiro.options.Machines != nil {
 		return kiro.handleMachineRequest(ctx, method, params)
 	}
 	if method != acp.MethodRequestPermission {
@@ -178,11 +178,6 @@ func allow(options []acp.PermissionOption) acp.RequestPermissionResult {
 }
 
 func (kiro *Kiro) connection(ctx context.Context) (*acp.Connection, error) {
-	if kiro.options.Machine != nil {
-		if err := kiro.options.Machine.Ensure(ctx); err != nil {
-			return nil, err
-		}
-	}
 	kiro.starting.Lock()
 	defer kiro.starting.Unlock()
 	if kiro.process != nil && !hasExited(kiro.process) {
@@ -193,7 +188,7 @@ func (kiro *Kiro) connection(ctx context.Context) (*acp.Connection, error) {
 	if err != nil {
 		return nil, fmt.Errorf("start kiro: %w", err)
 	}
-	if err := initialize(ctx, process.Connection, kiro.options.Machine != nil); err != nil {
+	if err := initialize(ctx, process.Connection, kiro.options.Machines != nil); err != nil {
 		process.Stop(ctx)
 		return nil, err
 	}

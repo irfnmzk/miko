@@ -21,14 +21,15 @@ func (service *Service) ReadBotFile(ctx context.Context, sessionID string, relat
 	if err != nil {
 		return BotFile{}, false, err
 	}
-	if record.Location != LocationBot || service.options.BotMachine == nil {
+	machine := service.botMachine(record.BotID)
+	if record.Location != LocationBot || machine == nil {
 		return BotFile{}, false, nil
 	}
 	clean := strings.TrimPrefix(path.Clean("/"+relativePath), "/")
 	if clean == "" {
 		return BotFile{}, true, files.ErrNotFound
 	}
-	content, err := service.options.BotMachine.ReadFile(ctx, filepath.Join(record.Cwd, filepath.FromSlash(clean)))
+	content, err := machine.ReadFile(ctx, filepath.Join(record.Cwd, filepath.FromSlash(clean)))
 	if errors.Is(err, harness.ErrFileNotFound) {
 		return BotFile{}, true, files.ErrNotFound
 	}
@@ -36,4 +37,11 @@ func (service *Service) ReadBotFile(ctx context.Context, sessionID string, relat
 		return BotFile{}, true, err
 	}
 	return BotFile{Name: path.Base(clean), Content: content}, true, nil
+}
+
+func (service *Service) botMachine(botID string) harness.Machine {
+	if service.options.BotMachine == nil || botID == "" {
+		return nil
+	}
+	return service.options.BotMachine(botID)
 }

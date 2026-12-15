@@ -161,6 +161,8 @@ export interface Bot {
   job: Job;
   running: boolean;
   computer: ComputerState;
+  computerId: string;
+  move?: BotMove;
   lastReply: string;
   lastReplyAt: string;
   workingIn: string;
@@ -308,6 +310,7 @@ export const EventGroupChanged: EventType = "group.changed";
 export const EventGroupRemoved: EventType = "group.removed";
 export const EventSectionsChanged: EventType = "sections.changed";
 export const EventConnectionsChanged: EventType = "connections.changed";
+export const EventComputersChanged: EventType = "computers.changed";
 export interface Event {
   type: EventType;
   sessionId?: string;
@@ -420,4 +423,57 @@ export interface AboutResponse {
   version: string;
   revision: string;
   builtAt: string;
+}
+export type ComputerKind = string;
+export const ComputerBuiltIn: ComputerKind = "built-in";
+export const ComputerSSH: ComputerKind = "ssh";
+export interface Computer {
+  id: string;
+  name: string;
+  kind: ComputerKind;
+  host: string;
+  port: number /* int */;
+  user: string;
+  runtime: string;
+  fingerprint: string;
+  botIds: string[];
+  createdAt: string;
+}
+export interface ComputerAccess {
+  publicKey: string;
+  command: string;
+}
+export interface ScanComputerRequest {
+  host: string;
+  port: number /* int */;
+}
+export interface ScanComputerResponse {
+  hostKey: string;
+  fingerprint: string;
+}
+export interface CreateComputerRequest {
+  name: string;
+  host: string;
+  port: number /* int */;
+  user: string;
+  runtime: string;
+  hostKey: string;
+}
+export interface ComputerCheck {
+  online: boolean;
+  message: string;
+}
+export type MoveStep = string;
+export const MovePreparing: MoveStep = "preparing";
+export const MoveCopying: MoveStep = "copying";
+export const MoveFailed: MoveStep = "failed";
+export interface BotMove {
+  computerId: string;
+  step: MoveStep;
+  error: string;
+  canForce: boolean;
+}
+export interface MoveBotRequest {
+  computerId: string;
+  force: boolean;
 }

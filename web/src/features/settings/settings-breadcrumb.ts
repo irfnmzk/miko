@@ -7,6 +7,7 @@ export interface Crumb {
 
 const sectionLabels: Record<SettingsSection, string> = {
   connections: "Connections",
+  computers: "Computers",
   about: "About",
 };
 

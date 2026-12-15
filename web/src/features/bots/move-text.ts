@@ -1,0 +1,24 @@
+import type { Bot, BotMove, Computer } from "~/api/types";
+import { MoveCopying, MoveFailed } from "~/api/types";
+
+export function moveProgressText(move: BotMove, computers: Computer[]): string {
+  const name =
+    computers.find((computer) => computer.id === move.computerId)?.name ?? "the new computer";
+  if (move.step === MoveCopying) return `Moving to ${name}: copying the home folder.`;
+  return `Moving to ${name}: setting it up. The first time builds its image and can take a few minutes.`;
+}
+
+export function isMoving(bot: Bot): boolean {
+  return bot.move !== undefined && bot.move.step !== MoveFailed;
+}
+
+export function movingPlaceholder(bot: Bot): string | null {
+  return isMoving(bot) ? `${bot.name} is moving to another computer…` : null;
+}
+
+export function computerChipText(bot: Bot, computers: Computer[]): string {
+  const nameOf = (computerId: string) =>
+    computers.find((computer) => computer.id === computerId)?.name ?? "Computer";
+  if (bot.move !== undefined && isMoving(bot)) return `Moving to ${nameOf(bot.move.computerId)}…`;
+  return nameOf(bot.computerId);
+}

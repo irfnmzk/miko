@@ -8,7 +8,6 @@ import (
 )
 
 const (
-	userFileName    = "USER.md"
 	memoryCharLimit = 4000
 	userCharLimit   = 2000
 	entryDelimiter  = "\n§\n"
@@ -16,14 +15,13 @@ const (
 
 type memoryBook struct {
 	target string
-	file   string
 	limit  int
 	title  string
 }
 
 var (
-	notesBook = memoryBook{target: "memory", file: memoryFileName, limit: memoryCharLimit, title: "Memory"}
-	userBook  = memoryBook{target: "user", file: userFileName, limit: userCharLimit, title: "About the user"}
+	notesBook = memoryBook{target: identityMemory, limit: memoryCharLimit, title: "Memory"}
+	userBook  = memoryBook{target: identityUser, limit: userCharLimit, title: "About the user"}
 )
 
 func bookFor(target string) (memoryBook, bool) {
@@ -93,7 +91,7 @@ func matchKey(text string) string {
 }
 
 func (service *Service) readBook(ctx context.Context, botID string, book memoryBook) []string {
-	return parseEntries(service.readHomeFile(ctx, botID, book.file))
+	return parseEntries(service.identityText(ctx, botID, book.target))
 }
 
 func gauge(entries []string, limit int) string {
@@ -103,7 +101,7 @@ func gauge(entries []string, limit int) string {
 
 func bookSection(book memoryBook, entries []string, hint string) string {
 	var builder strings.Builder
-	fmt.Fprintf(&builder, "\n%s (%s, %s; %s):\n", book.title, book.file, gauge(entries, book.limit), hint)
+	fmt.Fprintf(&builder, "\n%s (%s; %s):\n", book.title, gauge(entries, book.limit), hint)
 	if len(entries) == 0 {
 		builder.WriteString("(empty)\n")
 		return builder.String()

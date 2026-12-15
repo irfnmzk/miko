@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import type { Computer } from "~/api/types";
+import { botFixture } from "~/features/bots/bot-fixture";
+import { computerChipText, movingPlaceholder, moveProgressText } from "~/features/bots/move-text";
+
+const bazzite: Computer = {
+  id: "bazzite",
+  name: "Bazzite",
+  kind: "ssh",
+  host: "bazzite.local",
+  port: 22,
+  user: "zuck",
+  runtime: "podman",
+  fingerprint: "",
+  botIds: [],
+  createdAt: "",
+};
+
+describe("move progress", () => {
+  it("says the first setup can take a while", () => {
+    const text = moveProgressText(
+      { computerId: "bazzite", step: "preparing", error: "", canForce: false },
+      [bazzite],
+    );
+    expect(text).toContain("Moving to Bazzite: setting it up");
+    expect(text).toContain("a few minutes");
+  });
+
+  it("says when the files are being copied", () => {
+    const text = moveProgressText(
+      { computerId: "bazzite", step: "copying", error: "", canForce: false },
+      [bazzite],
+    );
+    expect(text).toBe("Moving to Bazzite: copying the home folder.");
+  });
+});
+
+describe("composer computer chip", () => {
+  const builtIn: Computer = { ...bazzite, id: "built-in", name: "This machine", kind: "built-in" };
+
+  it("names the bot's computer", () => {
+    expect(computerChipText(botFixture(), [builtIn, bazzite])).toBe("This machine");
+  });
+
+  it("says where the bot is moving and freezes the composer", () => {
+    const moving = botFixture({
+      name: "Tomang",
+      move: { computerId: "bazzite", step: "copying", error: "", canForce: false },
+    });
+    expect(computerChipText(moving, [builtIn, bazzite])).toBe("Moving to Bazzite…");
+    expect(movingPlaceholder(moving)).toBe("Tomang is moving to another computer…");
+  });
+
+  it("does not freeze the composer after a failed move", () => {
+    const failed = botFixture({
+      move: { computerId: "bazzite", step: "failed", error: "offline", canForce: true },
+    });
+    expect(computerChipText(failed, [builtIn, bazzite])).toBe("This machine");
+    expect(movingPlaceholder(failed)).toBeNull();
+  });
+});

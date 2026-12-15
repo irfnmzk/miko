@@ -1,5 +1,9 @@
 import type {
   AboutResponse,
+  Computer,
+  ComputerAccess,
+  ComputerCheck,
+  ScanComputerResponse,
   Connection,
   ConnectionDetails,
   ConnectResponse,
@@ -171,6 +175,30 @@ export function isRoutine(value: unknown): value is Routine {
 
 export function isRoutineList(value: unknown): value is Routine[] {
   return Array.isArray(value) && value.every(isRoutine);
+}
+
+export function isComputer(value: unknown): value is Computer {
+  if (!isRecord(value)) return false;
+  const stringKeys = ["id", "name", "kind", "host", "user", "runtime", "fingerprint", "createdAt"];
+  return (
+    hasStrings(value, stringKeys) && typeof value.port === "number" && isStringList(value.botIds)
+  );
+}
+
+export function isComputerList(value: unknown): value is Computer[] {
+  return Array.isArray(value) && value.every(isComputer);
+}
+
+export function isComputerAccess(value: unknown): value is ComputerAccess {
+  return isRecord(value) && hasStrings(value, ["publicKey", "command"]);
+}
+
+export function isScanComputerResponse(value: unknown): value is ScanComputerResponse {
+  return isRecord(value) && hasStrings(value, ["hostKey", "fingerprint"]);
+}
+
+export function isComputerCheck(value: unknown): value is ComputerCheck {
+  return isRecord(value) && hasStrings(value, ["message"]) && hasBooleans(value, ["online"]);
 }
 
 export function isConnection(value: unknown): value is Connection {

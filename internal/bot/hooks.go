@@ -3,7 +3,9 @@ package bot
 import (
 	"context"
 
+	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -44,6 +46,7 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Groups:      service.groupsLine(ctx, botID),
 		Tasks:       service.tasksText(ctx, botID),
 		Connections: service.connectionsText(ctx, botID),
+		Offline:     service.offlineReason(ctx, botID),
 	}
 	if turn.Fresh || !service.knowsJob(botID) {
 		service.addSelfKnowledge(ctx, botID, &input)
@@ -124,6 +127,27 @@ func (service *Service) addSelfKnowledge(ctx context.Context, botID string, inpu
 	input.Soul = service.soulSection(ctx, botID)
 	input.User = bookSection(userBook, service.readBook(ctx, botID, userBook), "who the user is and how they want you to work")
 	input.Memory = bookSection(notesBook, service.readBook(ctx, botID, notesBook), "facts true in every conversation")
-	input.Skills = skillsIndex(service.skills(ctx, botID))
+	input.Skills = service.skillsSection(ctx, botID, input.Offline != "")
 	input.Teammates = service.teammatesSection(ctx, botID)
+}
+
+func (service *Service) offlineReason(ctx context.Context, botID string) string {
+	if service.options.Reach == nil {
+		return ""
+	}
+	err := service.options.Reach(ctx, botID)
+	if !computer.IsOffline(err) {
+		return ""
+	}
+	if message, known := problem.Message(err); known {
+		return message
+	}
+	return err.Error()
+}
+
+func (service *Service) skillsSection(ctx context.Context, botID string, offline bool) string {
+	if offline {
+		return "\nYour skills: unavailable this turn, because your computer is offline.\n"
+	}
+	return skillsIndex(service.skills(ctx, botID))
 }

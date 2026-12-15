@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -33,11 +34,11 @@ func (service *Service) promptFor(ctx context.Context, record store.Session, mes
 		if err != nil {
 			return harness.Prompt{}, err
 		}
-		location, err := service.placeAttachment(ctx, record, file)
+		line, err := service.attachmentLine(ctx, record, file)
 		if err != nil {
 			return harness.Prompt{}, err
 		}
-		lines = append(lines, fmt.Sprintf("- %s (%s, %s)", location, attachment.MimeType, formatSize(attachment.Size)))
+		lines = append(lines, line)
 		image, inline, err := inlineImage(file)
 		if err != nil {
 			return harness.Prompt{}, err
@@ -50,8 +51,21 @@ func (service *Service) promptFor(ctx context.Context, record store.Session, mes
 	return prompt, nil
 }
 
+func (service *Service) attachmentLine(ctx context.Context, record store.Session, file AttachmentFile) (string, error) {
+	attachment := file.Attachment
+	location, err := service.placeAttachment(ctx, record, file)
+	if computer.IsOffline(err) {
+		return fmt.Sprintf("- %s (%s, %s): not copied, your computer is offline", attachment.Name, attachment.MimeType, formatSize(attachment.Size)), nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("- %s (%s, %s)", location, attachment.MimeType, formatSize(attachment.Size)), nil
+}
+
 func (service *Service) placeAttachment(ctx context.Context, record store.Session, file AttachmentFile) (string, error) {
-	if record.Location != LocationBot || service.options.BotMachine == nil {
+	machine := service.botMachine(record.BotID)
+	if record.Location != LocationBot || machine == nil {
 		return file.Path, nil
 	}
 	relative := path.Join("attachments", file.Attachment.ID, file.Attachment.Name)
@@ -63,7 +77,7 @@ func (service *Service) placeAttachment(ctx context.Context, record store.Sessio
 	ctx, cancel := context.WithTimeout(ctx, attachmentCopyTimeout)
 	defer cancel()
 	destination := filepath.Join(record.Cwd, filepath.FromSlash(relative))
-	if err := service.options.BotMachine.WriteFile(ctx, destination, source); err != nil {
+	if err := machine.WriteFile(ctx, destination, source); err != nil {
 		return "", fmt.Errorf("copy %s to the computer: %w", file.Attachment.Name, err)
 	}
 	return relative, nil

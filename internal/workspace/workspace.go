@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 
 	"github.com/irfnmzk/miko/internal/bot"
-	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/connection"
+	"github.com/irfnmzk/miko/internal/fleet"
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
@@ -41,7 +41,7 @@ type Workspace struct {
 	httpServer  *http.Server
 	failed      chan error
 	sessions    *session.Service
-	computer    *computer.Computer
+	fleet       *fleet.Service
 	connections *connection.Service
 	agents      []*kiro.Kiro
 	releases    []func()
@@ -87,13 +87,13 @@ func (workspace *Workspace) Stop(ctx context.Context) error {
 		closeErrors = append(closeErrors, agent.Close(ctx))
 	}
 	workspace.connections.Close()
-	workspace.computer.Close()
+	workspace.fleet.Close()
 	workspace.releaseAll()
 	return errors.Join(closeErrors...)
 }
 
 func (workspace *Workspace) StopComputer(ctx context.Context) error {
-	return workspace.computer.Stop(ctx)
+	return workspace.fleet.StopBuiltIn(ctx)
 }
 
 func (workspace *Workspace) start(settings Settings) error {
@@ -135,21 +135,22 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	hub := server.NewHub()
 	var sessions *session.Service
 	listener := func(event harness.Event) { sessions.HandleHarnessEvent(event) }
-	botComputer := computer.New(computer.Options{
-		Command:  settings.ContainerCommand,
-		Name:     computerName(home),
-		Volume:   computerName(home) + "-home",
-		Network:  computerName(home) + "-network",
-		HostRoot: filepath.Join(home, "bots"),
+	computers := fleet.New(fleet.Options{
+		Store:          database,
+		Publisher:      hub,
+		Home:           home,
+		HostRoot:       filepath.Join(home, "bots"),
+		BuiltInCommand: settings.ContainerCommand,
+		BuiltInName:    computerName(home),
 	})
-	botAgent := kiro.New(kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machine: botComputer})
+	workspace.fleet = computers
+	botAgent := kiro.New(kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: computers.ForAgentSession})
 	workspace.agents = []*kiro.Kiro{botAgent}
-	workspace.computer = botComputer
 	sessions = session.NewService(session.Options{
 		Store:           database,
 		Harnesses:       []harness.Harness{botAgent},
 		BotHarness:      botAgent,
-		BotMachine:      botComputer,
+		BotMachine:      computers.ForBot,
 		AttachmentsRoot: filepath.Join(home, "attachments"),
 		Publisher:       hub,
 	})
@@ -184,21 +185,23 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Publisher:   hub,
 		Root:        filepath.Join(home, "bots"),
 		ToolsURL:    "http://" + loopbackAddress(workspace.address) + "/mcp",
-		Machine:     botComputer,
+		Machine:     computers,
+		Reach:       computers.Reach,
+		MoveState:   computers.MoveState,
 		Routines:    routines,
 		Groups:      groups,
 		Connections: connections,
 		Screen: bot.ScreenControl{
-			Look:  botComputer.LookAtScreen,
-			Act:   botComputer.ActOnScreen,
-			Wake:  wakeDesktop(botComputer),
-			Awake: botComputer.IsAwake,
+			Look:  computers.LookAtScreen,
+			Act:   computers.ActOnScreen,
+			Wake:  computers.WakeDesktop,
+			Awake: computers.IsAwake,
 		},
 	})
-	botComputer.SetDesktopListener(func(botID string) { bots.ComputerChanged(context.Background(), botID) })
+	computers.SetDesktopListener(func(botID string) { bots.ComputerChanged(context.Background(), botID) })
+	computers.SetBotHooks(bots.IsBusy, func(ctx context.Context, botID string) { bots.PublishBot(ctx, botID) })
 	watchContext, stopWatching := context.WithCancel(context.Background())
 	workspace.onRelease(stopWatching)
-	go botComputer.WatchDesktops(watchContext)
 	sessions.SetHooks(bots)
 	sessions.SetToolCallRunner(bots.RunApprovedToolCall)
 	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {
@@ -208,7 +211,8 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	go sessions.WatchTakeovers(watchContext)
 	go sessions.WatchIdleBotChats(watchContext)
 	go bots.WatchTasks(watchContext)
-	botComputer.SetKeepAwake(sessions.BotsWithOpenTakeover)
+	computers.SetKeepAwake(sessions.BotsWithOpenTakeover)
+	computers.StartBuiltIn()
 	return server.New(server.Dependencies{
 		ListenAddress: workspace.address,
 		AllowedHosts:  settings.AllowedHosts,
@@ -216,11 +220,12 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Groups:        groups,
 		Sections:      section.NewService(section.Options{Store: database, Publisher: hub}),
 		Connections:   connections,
+		Fleet:         computers,
 		Routines:      routines,
 		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,
 		Hub:           hub,
-		Screens:       screenAddress(bots, botComputer),
+		Screens:       screenTarget(bots, computers),
 		UserInterface: web.Files(),
 	}), nil
 }
@@ -243,20 +248,17 @@ func (workspace *Workspace) releaseAll() {
 	workspace.releases = nil
 }
 
-func screenAddress(bots *bot.Service, botComputer *computer.Computer) func(ctx context.Context, botID string) (string, error) {
-	return func(ctx context.Context, botID string) (string, error) {
+func screenTarget(bots *bot.Service, computers *fleet.Service) server.ScreenFinder {
+	return func(ctx context.Context, botID string) (server.ScreenTarget, error) {
 		token, err := bots.ScreenToken(ctx, botID)
 		if err != nil {
-			return "", err
+			return server.ScreenTarget{}, err
 		}
-		return botComputer.ScreenURL(ctx, botID, token)
-	}
-}
-
-func wakeDesktop(botComputer *computer.Computer) func(ctx context.Context, botID string, token string) error {
-	return func(ctx context.Context, botID string, token string) error {
-		_, err := botComputer.Desktop(ctx, botID, token)
-		return err
+		screen, err := computers.Screen(ctx, botID, token)
+		if err != nil {
+			return server.ScreenTarget{}, err
+		}
+		return server.ScreenTarget{URL: screen.URL, Dial: screen.Dial}, nil
 	}
 }
 

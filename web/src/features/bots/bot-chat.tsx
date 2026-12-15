@@ -9,6 +9,7 @@ import { useBotChat } from "~/features/bots/use-bot-chat";
 import { BotComputerOverlay } from "~/features/computer/bot-computer-overlay";
 import { useCloseComputerOnLeave } from "~/features/computer/use-close-computer-on-leave";
 import { ChatCanvas } from "~/features/chat/chat-canvas";
+import { ChatComposer } from "~/features/chat/chat-composer";
 import { useElementHeight } from "~/features/chat/use-element-height";
 import { useBotActivityStore } from "~/state/bot-activity-store";
 import { useBotComputerStore } from "~/state/bot-computer-store";
@@ -45,6 +46,15 @@ export function BotChat({ bot }: { bot: Bot }) {
             error={chat.error}
             composerOverlay={composerOverlay}
             showActivity={showActivity}
+            composer={
+              <ChatComposer
+                key={bot.sessionId}
+                sessionId={bot.sessionId}
+                session={chat.session}
+                items={chat.items}
+                bot={bot}
+              />
+            }
           />
         </div>
         {detailsOpen ? <BotDetailsPanel bot={bot} /> : null}
