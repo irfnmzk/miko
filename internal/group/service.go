@@ -102,6 +102,11 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 			return api.Group{}, err
 		}
 	}
+	if request.SectionID != nil || request.Pinned != nil {
+		if err := service.place(ctx, record, request); err != nil {
+			return api.Group{}, err
+		}
+	}
 	if request.BotIDs != nil {
 		members, err := service.checkMembers(ctx, request.BotIDs)
 		if err != nil {
@@ -112,6 +117,31 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 		}
 	}
 	return service.publish(ctx, id)
+}
+
+func (service *Service) place(ctx context.Context, record store.Group, request api.UpdateGroupRequest) error {
+	sectionID, pinned := record.SectionID, record.Pinned
+	if request.SectionID != nil {
+		sectionID = *request.SectionID
+	}
+	if request.Pinned != nil {
+		pinned = *request.Pinned
+	}
+	if err := service.checkSection(ctx, sectionID); err != nil {
+		return err
+	}
+	return service.options.Store.PlaceGroup(ctx, record.ID, sectionID, pinned, service.options.Now())
+}
+
+func (service *Service) checkSection(ctx context.Context, sectionID string) error {
+	if sectionID == "" {
+		return nil
+	}
+	_, err := service.options.Store.Section(ctx, sectionID)
+	if errors.Is(err, store.ErrNotFound) {
+		return problem.New("That section no longer exists.")
+	}
+	return err
 }
 
 func (service *Service) rename(ctx context.Context, record store.Group, name string) error {
@@ -190,6 +220,8 @@ func (service *Service) toAPI(ctx context.Context, record store.Group) api.Group
 		ID:            record.ID,
 		Name:          record.Name,
 		SessionID:     record.SessionID,
+		SectionID:     record.SectionID,
+		Pinned:        record.Pinned,
 		BotIDs:        members,
 		WaitingBotIDs: service.waitingIn(record.ID),
 		CreatedAt:     record.CreatedAt.UTC().Format(time.RFC3339Nano),

@@ -9,7 +9,7 @@ import { EmptyTitle } from "~/components/ui/empty-title";
 import { SidebarInset } from "~/components/ui/sidebar-inset";
 import { cn } from "~/lib/utils";
 import { collapsedSidebarTitlebarInsetClassName } from "~/lib/workspace-titlebar";
-import { openCreateBotDialog } from "~/state/bot-dialogs-store";
+import { startNewBot } from "~/state/new-chat-store";
 
 export function NoActiveSessionState() {
   return (
@@ -34,7 +34,7 @@ export function NoActiveSessionState() {
               <EmptyDescription>Open a bot from the sidebar, or make a new one.</EmptyDescription>
             </EmptyHeader>
             <EmptyContent className="mx-auto mt-6 flex-row justify-center">
-              <Button onClick={openCreateBotDialog}>
+              <Button onClick={startNewBot}>
                 <PlusIcon />
                 New bot
               </Button>

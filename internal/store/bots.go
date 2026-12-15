@@ -19,6 +19,7 @@ type Bot struct {
 	SessionID    string
 	Pinned       bool
 	Hidden       bool
+	SectionID    string
 	ArchivedAt   time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
@@ -32,12 +33,12 @@ type Job struct {
 	CreatedAt time.Time
 }
 
-const botColumns = `id, name, picture_shape, picture_color, picture_eyes, picture_mouth, label, session_id, pinned, hidden, archived_at, created_at, updated_at`
+const botColumns = `id, name, picture_shape, picture_color, picture_eyes, picture_mouth, label, session_id, pinned, hidden, section_id, archived_at, created_at, updated_at`
 
 func (store *Store) CreateBot(ctx context.Context, bot Bot) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO bots (`+botColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		bot.ID, bot.Name, bot.PictureShape, bot.PictureColor, bot.PictureEyes, bot.PictureMouth, bot.Label, bot.SessionID, bot.Pinned, bot.Hidden,
+		`INSERT INTO bots (`+botColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		bot.ID, bot.Name, bot.PictureShape, bot.PictureColor, bot.PictureEyes, bot.PictureMouth, bot.Label, bot.SessionID, bot.Pinned, bot.Hidden, bot.SectionID,
 		optionalTime(bot.ArchivedAt), formatTime(bot.CreatedAt), formatTime(bot.UpdatedAt),
 	)
 	if err != nil {
@@ -76,8 +77,8 @@ func (store *Store) Bots(ctx context.Context) ([]Bot, error) {
 
 func (store *Store) UpdateBot(ctx context.Context, bot Bot) error {
 	result, err := store.database.ExecContext(ctx,
-		`UPDATE bots SET name = ?, picture_shape = ?, picture_color = ?, picture_eyes = ?, picture_mouth = ?, label = ?, pinned = ?, hidden = ?, archived_at = ?, updated_at = ? WHERE id = ?`,
-		bot.Name, bot.PictureShape, bot.PictureColor, bot.PictureEyes, bot.PictureMouth, bot.Label, bot.Pinned, bot.Hidden, optionalTime(bot.ArchivedAt), formatTime(bot.UpdatedAt), bot.ID,
+		`UPDATE bots SET name = ?, picture_shape = ?, picture_color = ?, picture_eyes = ?, picture_mouth = ?, label = ?, pinned = ?, hidden = ?, section_id = ?, archived_at = ?, updated_at = ? WHERE id = ?`,
+		bot.Name, bot.PictureShape, bot.PictureColor, bot.PictureEyes, bot.PictureMouth, bot.Label, bot.Pinned, bot.Hidden, bot.SectionID, optionalTime(bot.ArchivedAt), formatTime(bot.UpdatedAt), bot.ID,
 	)
 	if err != nil {
 		return fmt.Errorf("update bot %s: %w", bot.ID, err)
@@ -127,7 +128,7 @@ func (store *Store) CurrentJob(ctx context.Context, botID string) (Job, error) {
 func scanBot(row rowScanner) (Bot, error) {
 	var bot Bot
 	var archivedAt, createdAt, updatedAt string
-	err := row.Scan(&bot.ID, &bot.Name, &bot.PictureShape, &bot.PictureColor, &bot.PictureEyes, &bot.PictureMouth, &bot.Label, &bot.SessionID, &bot.Pinned, &bot.Hidden, &archivedAt, &createdAt, &updatedAt)
+	err := row.Scan(&bot.ID, &bot.Name, &bot.PictureShape, &bot.PictureColor, &bot.PictureEyes, &bot.PictureMouth, &bot.Label, &bot.SessionID, &bot.Pinned, &bot.Hidden, &bot.SectionID, &archivedAt, &createdAt, &updatedAt)
 	if err != nil {
 		return Bot{}, err
 	}

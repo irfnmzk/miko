@@ -5,7 +5,6 @@ import type { Bot } from "~/api/types";
 import { ContextMenuPopup } from "~/components/ui/context-menu-popup";
 import { BotAvatar } from "~/features/bots/bot-avatar";
 import { BotMenuItems } from "~/features/bots/bot-menu-items";
-import { BotPinIndicator } from "~/features/bots/bot-pin-indicator";
 import { BotRowIndicator } from "~/features/bots/bot-row-indicator";
 import { BotRowMenu } from "~/features/bots/bot-row-menu";
 import { replyPreview } from "~/features/bots/reply-preview";
@@ -66,7 +65,11 @@ export function BotRow({
                 >
                   {bot.name}
                 </span>
-                {bot.pinned ? <BotPinIndicator bot={bot} /> : null}
+                {bot.label.trim() === "" ? null : (
+                  <span className="shrink-0 truncate text-xs text-sidebar-muted-foreground/75 max-w-24">
+                    {bot.label}
+                  </span>
+                )}
                 <span className="ms-auto shrink-0 text-xs text-sidebar-muted-foreground md:hidden">
                   {time}
                 </span>

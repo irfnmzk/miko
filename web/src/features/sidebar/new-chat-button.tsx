@@ -1,10 +1,8 @@
 import { Menu } from "@base-ui/react/menu";
-import { BotIcon, PlusIcon, UsersIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 
-import { MenuItem } from "~/components/ui/menu-item";
 import { MenuPopup } from "~/components/ui/menu-popup";
-import { openCreateBotDialog } from "~/state/bot-dialogs-store";
-import { openCreateGroupDialog } from "~/state/group-dialogs-store";
+import { NewChatMenuItems } from "~/features/sidebar/new-chat-menu-items";
 
 export function NewChatButton() {
   return (
@@ -16,14 +14,7 @@ export function NewChatButton() {
         <PlusIcon className="size-5" />
       </Menu.Trigger>
       <MenuPopup align="end" side="bottom">
-        <MenuItem onClick={openCreateBotDialog}>
-          <BotIcon />
-          New bot
-        </MenuItem>
-        <MenuItem onClick={openCreateGroupDialog}>
-          <UsersIcon />
-          New group
-        </MenuItem>
+        <NewChatMenuItems />
       </MenuPopup>
     </Menu.Root>
   );
