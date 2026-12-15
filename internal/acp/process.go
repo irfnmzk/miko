@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"time"
 )
@@ -14,9 +15,12 @@ type Process struct {
 	exited     chan struct{}
 }
 
-func StartProcess(name string, arguments []string, directory string, handler Handler, logs io.Writer) (*Process, error) {
+func StartProcess(name string, arguments []string, directory string, environment []string, handler Handler, logs io.Writer) (*Process, error) {
 	command := exec.Command(name, arguments...)
 	command.Dir = directory
+	if len(environment) > 0 {
+		command.Env = append(os.Environ(), environment...)
+	}
 	command.Stderr = logs
 	prepareProcessGroup(command)
 	input, err := command.StdinPipe()

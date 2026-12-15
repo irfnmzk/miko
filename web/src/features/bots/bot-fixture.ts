@@ -13,6 +13,7 @@ export function botFixture(patch: Partial<Bot> = {}): Bot {
     job: { version: 0, text: "", source: "", createdAt: "" },
     running: false,
     computer: "sleeping",
+    computerId: "built-in",
     lastReply: "",
     lastReplyAt: "",
     workingIn: "",

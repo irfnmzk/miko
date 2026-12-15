@@ -7,15 +7,19 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/irfnmzk/miko/internal/account"
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/connection"
+	"github.com/irfnmzk/miko/internal/fleet"
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/section"
 	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/setup"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/usage"
 )
 
 type Server struct {
@@ -23,6 +27,10 @@ type Server struct {
 	groups        *group.Service
 	sections      *section.Service
 	connections   *connection.Service
+	fleet         *fleet.Service
+	setup         *setup.Service
+	usage         *usage.Service
+	accounts      *account.Service
 	routines      *routine.Service
 	sessions      *session.Service
 	screens       ScreenFinder
@@ -37,6 +45,10 @@ type Dependencies struct {
 	Groups        *group.Service
 	Sections      *section.Service
 	Connections   *connection.Service
+	Fleet         *fleet.Service
+	Setup         *setup.Service
+	Usage         *usage.Service
+	Accounts      *account.Service
 	Tools         http.Handler
 	Sessions      *session.Service
 	Hub           *Hub
@@ -45,7 +57,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, sessions: dependencies.Sessions, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, sessions: dependencies.Sessions, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -70,6 +82,19 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/bots/{id}/screen", server.streamScreen)
 	routes.HandleFunc("PUT /api/bots/{id}/screen-control", server.holdScreen)
 	routes.HandleFunc("POST /api/bots/{id}/computer/wake", server.wakeComputer)
+	routes.HandleFunc("PUT /api/bots/{id}/computer", server.moveBot)
+	routes.HandleFunc("DELETE /api/bots/{id}/computer/move", server.dismissMove)
+	routes.HandleFunc("GET /api/setup", server.setupStatus)
+	routes.HandleFunc("GET /api/usage", server.currentUsage)
+	routes.HandleFunc("POST /api/agent-accounts", server.addAgentAccount)
+	routes.HandleFunc("PATCH /api/agent-accounts/{id}", server.updateAgentAccount)
+	routes.HandleFunc("DELETE /api/agent-accounts/{id}", server.removeAgentAccount)
+	routes.HandleFunc("GET /api/computers", server.listComputers)
+	routes.HandleFunc("POST /api/computers", server.addComputer)
+	routes.HandleFunc("GET /api/computers/access", server.computerAccess)
+	routes.HandleFunc("POST /api/computers/scan", server.scanComputer)
+	routes.HandleFunc("DELETE /api/computers/{id}", server.removeComputer)
+	routes.HandleFunc("POST /api/computers/{id}/check", server.checkComputer)
 	routes.HandleFunc("GET /api/bots/{id}/routines", server.listRoutines)
 	routes.HandleFunc("PATCH /api/routines/{id}", server.updateRoutine)
 	routes.HandleFunc("POST /api/routines/{id}/run", server.runRoutine)
@@ -154,6 +179,12 @@ func (server *Server) sendMessage(writer http.ResponseWriter, request *http.Requ
 	var body api.SendMessageRequest
 	if !readJSONLimit(writer, request, &body, 150<<20) {
 		return
+	}
+	if server.fleet != nil {
+		if err := server.fleet.RefuseWhileMoving(request.Context(), request.PathValue("id")); err != nil {
+			writeError(writer, err)
+			return
+		}
 	}
 	message, err := server.sessions.SendMessage(request.Context(), request.PathValue("id"), body)
 	if err != nil {

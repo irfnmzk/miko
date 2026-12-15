@@ -4,9 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
-	"os/exec"
 	"sync"
 	"time"
 
@@ -24,7 +22,7 @@ const (
 type process struct {
 	computer *Computer
 	id       string
-	command  *exec.Cmd
+	waitRun  func() error
 	output   *tailBuffer
 	done     chan struct{}
 	stop     context.CancelFunc
@@ -43,17 +41,12 @@ func (computer *Computer) Start(ctx context.Context, request harness.MachineComm
 	run := &process{computer: computer, id: newRunID(), output: newTailBuffer(outputLimit), done: make(chan struct{})}
 	runCtx, stop := context.WithTimeout(context.Background(), commandTimeout)
 	run.stop = stop
-	run.command = exec.CommandContext(runCtx, computer.options.Command, computer.execArguments(request, directory, run.id)...)
-	run.command.Stdout = run.output
-	run.command.Stderr = run.output
-	run.command.Cancel = func() error {
-		computer.killRun(run.id)
-		return run.command.Process.Kill()
-	}
-	if err := run.command.Start(); err != nil {
+	wait, err := computer.runner.start(runCtx, computer.execArguments(request, directory, run.id), run.output, func() { computer.killRun(run.id) })
+	if err != nil {
 		stop()
-		return nil, fmt.Errorf("run %q on the computer: %w", request.Line, dockerProblem(err, ""))
+		return nil, fmt.Errorf("run %q on the computer: %w", request.Line, computer.dockerProblem(err, ""))
 	}
+	run.waitRun = wait
 	computer.track(run)
 	go run.wait()
 	return run, nil
@@ -71,22 +64,11 @@ func (computer *Computer) execArguments(request harness.MachineCommand, director
 }
 
 func (run *process) wait() {
-	err := run.command.Wait()
+	err := run.waitRun()
 	run.exitCode = exitCodeOf(err)
 	run.stop()
 	run.computer.untrack(run)
 	close(run.done)
-}
-
-func exitCodeOf(err error) int {
-	if err == nil {
-		return 0
-	}
-	var exitError *exec.ExitError
-	if errors.As(err, &exitError) {
-		return exitError.ExitCode()
-	}
-	return -1
 }
 
 func (run *process) Output() []byte {

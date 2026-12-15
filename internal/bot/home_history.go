@@ -6,10 +6,8 @@ import (
 )
 
 const historyCommand = `set -e
-if [ ! -d .miko-history ]; then
-  git init -q --bare .miko-history
-  printf '/*\n!/SOUL.md\n!/MEMORY.md\n!/USER.md\n!/skills/\n' > .miko-history/info/exclude
-fi
+[ -d .miko-history ] || git init -q --bare .miko-history
+printf '/*\n!/skills/\n' > .miko-history/info/exclude
 history() { git --git-dir=.miko-history --work-tree=. -c user.name=miko -c user.email=miko@localhost "$@"; }
 history add -A
 if ! history diff --cached --quiet 2>/dev/null; then history commit -q -m "after a turn"; fi`

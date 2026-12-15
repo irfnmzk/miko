@@ -1,12 +1,14 @@
 import { create } from "zustand";
 
-export type SettingsSection = "connections" | "about";
+export type SettingsSection = "connections" | "computers" | "providers" | "about";
 
 interface SettingsState {
   open: boolean;
   section: SettingsSection;
   connectionId: string | null;
   adding: boolean;
+  addingComputer: boolean;
+  showingList: boolean;
 }
 
 export const useSettingsStore = create<SettingsState>(() => ({
@@ -14,10 +16,28 @@ export const useSettingsStore = create<SettingsState>(() => ({
   section: "connections",
   connectionId: null,
   adding: false,
+  addingComputer: false,
+  showingList: true,
 }));
 
-export function openSettings(section: SettingsSection = "connections") {
-  useSettingsStore.setState({ open: true, section, connectionId: null, adding: false });
+export function openSettings(section?: SettingsSection) {
+  useSettingsStore.setState({
+    open: true,
+    section: section ?? "connections",
+    connectionId: null,
+    adding: false,
+    addingComputer: false,
+    showingList: section === undefined,
+  });
+}
+
+export function showSettingsList() {
+  useSettingsStore.setState({
+    showingList: true,
+    connectionId: null,
+    adding: false,
+    addingComputer: false,
+  });
 }
 
 export function closeSettings() {
@@ -25,7 +45,13 @@ export function closeSettings() {
 }
 
 export function showSettingsSection(section: SettingsSection) {
-  useSettingsStore.setState({ section, connectionId: null, adding: false });
+  useSettingsStore.setState({
+    section,
+    connectionId: null,
+    adding: false,
+    addingComputer: false,
+    showingList: false,
+  });
 }
 
 export function showConnection(connectionId: string | null) {
@@ -34,4 +60,8 @@ export function showConnection(connectionId: string | null) {
 
 export function showAddConnection(adding: boolean) {
   useSettingsStore.setState({ adding });
+}
+
+export function showAddComputer(addingComputer: boolean) {
+  useSettingsStore.setState({ addingComputer });
 }

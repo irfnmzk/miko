@@ -25,9 +25,6 @@ const (
 var ErrMessageFileTooLarge = problem.New("This file is larger than 25 MB, so it cannot be opened here.")
 
 func (service *Service) ReadMessageFile(ctx context.Context, sessionID string, itemID string, index int) (BotFile, error) {
-	if service.options.BotMachine == nil {
-		return BotFile{}, files.ErrNotFound
-	}
 	item, err := service.options.Store.Item(ctx, itemID)
 	if err != nil {
 		return BotFile{}, err
@@ -40,11 +37,15 @@ func (service *Service) ReadMessageFile(ctx context.Context, sessionID string, i
 	if index < 0 || index >= len(payload.Files) {
 		return BotFile{}, store.ErrNotFound
 	}
+	machine, err := service.messageFileMachine(ctx, sessionID, payload.BotID)
+	if err != nil {
+		return BotFile{}, err
+	}
 	location, err := service.messageFilePath(ctx, sessionID, payload.BotID, payload.Files[index])
 	if err != nil {
 		return BotFile{}, err
 	}
-	return service.readSmallFile(ctx, location)
+	return readSmallFile(ctx, machine, location)
 }
 
 func (service *Service) messageFilePath(ctx context.Context, sessionID string, botID string, filePath string) (string, error) {
@@ -85,25 +86,40 @@ func (service *Service) botHome(ctx context.Context, sessionID string, botID str
 	return record.Cwd, nil
 }
 
-func (service *Service) readSmallFile(ctx context.Context, location string) (BotFile, error) {
-	size, err := service.fileSize(ctx, location)
+func (service *Service) messageFileMachine(ctx context.Context, sessionID string, botID string) (harness.Machine, error) {
+	if botID == "" {
+		record, err := service.options.Store.Session(ctx, sessionID)
+		if err != nil {
+			return nil, err
+		}
+		botID = record.BotID
+	}
+	machine := service.botMachine(botID)
+	if machine == nil {
+		return nil, files.ErrNotFound
+	}
+	return machine, nil
+}
+
+func readSmallFile(ctx context.Context, machine harness.Machine, location string) (BotFile, error) {
+	size, err := fileSize(ctx, machine, location)
 	if err != nil {
 		return BotFile{}, err
 	}
 	if size > MaxMessageFileBytes {
 		return BotFile{}, ErrMessageFileTooLarge
 	}
-	content, err := service.options.BotMachine.ReadFile(ctx, location)
+	content, err := machine.ReadFile(ctx, location)
 	if err != nil {
 		return BotFile{}, err
 	}
 	return BotFile{Name: path.Base(filepath.ToSlash(location)), Content: content}, nil
 }
 
-func (service *Service) fileSize(ctx context.Context, location string) (int64, error) {
+func fileSize(ctx context.Context, machine harness.Machine, location string) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, fileSizeTimeout)
 	defer cancel()
-	process, err := service.options.BotMachine.Start(ctx, harness.MachineCommand{
+	process, err := machine.Start(ctx, harness.MachineCommand{
 		Line:      "stat -c %s -- " + shellQuote(filepath.Base(location)),
 		Directory: filepath.Dir(location),
 	})

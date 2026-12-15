@@ -25,7 +25,7 @@ export function ConnectionDetailsPage({ connectionId }: { connectionId: string }
 
   return (
     <>
-      <div className="flex items-center gap-3 px-3 sm:px-4">
+      <div className="flex items-center gap-3">
         <ConnectionIcon icon={details.connection.icon} className="size-8" />
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-base font-semibold">{details.connection.title}</h2>
@@ -36,7 +36,7 @@ export function ConnectionDetailsPage({ connectionId }: { connectionId: string }
         <ConnectionStatusLabel connection={details.connection} />
       </div>
       {page.error ? (
-        <p role="alert" className="px-3 text-sm text-destructive-foreground sm:px-4">
+        <p role="alert" className="text-sm text-destructive-foreground">
           {page.error}
         </p>
       ) : null}
@@ -54,7 +54,7 @@ export function ConnectionDetailsPage({ connectionId }: { connectionId: string }
           ))}
         </SettingsGroup>
       </SettingsSection>
-      <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4">
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" disabled={page.reconnecting} onClick={page.reconnect}>
           Reconnect
         </Button>

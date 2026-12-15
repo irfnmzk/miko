@@ -16,6 +16,7 @@ interface ComposerFormProps {
   input: ComposerInput;
   sessionId: string | null;
   picker?: ComposerModelPicker;
+  controls?: ReactNode;
   placeholder?: string;
   contextStrip?: ReactNode;
   primaryAction?: ReactNode;
@@ -31,6 +32,7 @@ export function ComposerForm({
   input,
   sessionId,
   picker,
+  controls,
   placeholder = composerPlaceholder,
   contextStrip,
   primaryAction,
@@ -101,6 +103,7 @@ export function ComposerForm({
                     className="relative flex min-w-0 flex-1 items-center justify-end gap-0.5"
                     data-chat-composer-footer-controls="true"
                   >
+                    {controls}
                     {picker ? <ProviderModelPicker picker={picker} /> : null}
                   </div>
                   {primaryAction ?? (

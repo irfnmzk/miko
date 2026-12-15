@@ -9,6 +9,7 @@ import { useBotChat } from "~/features/bots/use-bot-chat";
 import { BotComputerOverlay } from "~/features/computer/bot-computer-overlay";
 import { useCloseComputerOnLeave } from "~/features/computer/use-close-computer-on-leave";
 import { ChatCanvas } from "~/features/chat/chat-canvas";
+import { ChatComposer } from "~/features/chat/chat-composer";
 import { useElementHeight } from "~/features/chat/use-element-height";
 import { useBotActivityStore } from "~/state/bot-activity-store";
 import { useBotComputerStore } from "~/state/bot-computer-store";
@@ -28,11 +29,11 @@ export function BotChat({ bot }: { bot: Bot }) {
   useCloseComputerOnLeave(bot.id);
 
   return (
-    <SidebarInset className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
+    <SidebarInset className="h-[var(--visual-viewport-height,100svh)] min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
       <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background">
         <BotTitlebarControls />
         <div
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden"
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip"
           data-chat-column
           style={chatColumnStyle}
         >
@@ -45,6 +46,15 @@ export function BotChat({ bot }: { bot: Bot }) {
             error={chat.error}
             composerOverlay={composerOverlay}
             showActivity={showActivity}
+            composer={
+              <ChatComposer
+                key={bot.sessionId}
+                sessionId={bot.sessionId}
+                session={chat.session}
+                items={chat.items}
+                bot={bot}
+              />
+            }
           />
         </div>
         {detailsOpen ? <BotDetailsPanel bot={bot} /> : null}

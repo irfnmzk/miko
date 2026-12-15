@@ -35,7 +35,7 @@ type Options struct {
 	Store           *store.Store
 	Harnesses       []harness.Harness
 	BotHarness      harness.Harness
-	BotMachine      harness.Machine
+	BotMachine      func(botID string) harness.Machine
 	Hooks           Hooks
 	AttachmentsRoot string
 	Publisher       Publisher

@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { Item } from "~/api/types";
 import { botBubbleClassName, botBubbleTextClassName } from "~/features/chat/bot-bubble-classes";
 import { BotMessageFiles } from "~/features/chat/bot-message-files";
+import { hasMessageFiles } from "~/features/chat/message-file-kind";
 import { MessageSpeaker } from "~/features/chat/message-speaker";
 import { RoutineLabel } from "~/features/chat/routine-label";
 import { ChatMarkdown } from "~/features/markdown/chat-markdown";
@@ -52,7 +53,7 @@ export function AssistantMessageRow({
           </div>
         ),
       )}
-      {item.files && item.files.length > 0 ? <BotMessageFiles item={item} /> : null}
+      {hasMessageFiles(item) ? <BotMessageFiles item={item} /> : null}
     </div>
   );
 }

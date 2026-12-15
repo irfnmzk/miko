@@ -11,6 +11,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/connection/fakemcp"
+	"github.com/irfnmzk/miko/internal/secret"
 	"github.com/irfnmzk/miko/internal/store"
 )
 
@@ -35,7 +36,7 @@ func newFixture(t *testing.T, allowLocal bool) fixture {
 	}
 	t.Cleanup(func() { database.Close() })
 	events := &eventLog{}
-	service := NewService(Options{Store: database, Publisher: events, Home: directory, AllowLocal: allowLocal})
+	service := NewService(Options{Store: database, Publisher: events, Sealer: secret.ForHome(directory), AllowLocal: allowLocal})
 	t.Cleanup(service.Close)
 	return fixture{service: service, store: database, events: events}
 }

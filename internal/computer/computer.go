@@ -7,11 +7,10 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/irfnmzk/miko/internal/problem"
 )
 
 const (
@@ -19,9 +18,12 @@ const (
 	BoxBotsRoot   = BoxHome + "/bots"
 	Hostname      = "miko-computer"
 	dockerTimeout = time.Minute
+
+	commandNotFoundExitCode = 127
 )
 
 type Options struct {
+	SSH          *SSHTarget
 	Command      string
 	Image        string
 	Name         string
@@ -35,6 +37,7 @@ type Options struct {
 
 type Computer struct {
 	options  Options
+	runner   runner
 	ensuring sync.Mutex
 	ready    bool
 	runs     sync.Mutex
@@ -59,7 +62,18 @@ func New(options Options) *Computer {
 	if options.Processes == 0 {
 		options.Processes = 2048
 	}
-	return &Computer{options: options, running: map[string]*process{}, desktops: desktopStates{awake: map[string]time.Time{}}}
+	return &Computer{options: options, runner: runnerFor(options), running: map[string]*process{}, desktops: desktopStates{awake: map[string]time.Time{}}}
+}
+
+func runnerFor(options Options) runner {
+	if options.SSH != nil {
+		return newSSHRunner(*options.SSH, options.Command)
+	}
+	return localRunner{command: options.Command}
+}
+
+func (computer *Computer) IsRemote() bool {
+	return computer.options.SSH != nil
 }
 
 func (computer *Computer) Ensure(ctx context.Context) error {
@@ -90,6 +104,7 @@ func (computer *Computer) Close() {
 	for _, run := range running {
 		run.Kill()
 	}
+	computer.runner.close()
 }
 
 func (computer *Computer) docker(ctx context.Context, input io.Reader, arguments ...string) ([]byte, error) {
@@ -98,31 +113,47 @@ func (computer *Computer) docker(ctx context.Context, input io.Reader, arguments
 		ctx, cancel = context.WithTimeout(ctx, dockerTimeout)
 		defer cancel()
 	}
-	command := exec.CommandContext(ctx, computer.options.Command, arguments...)
-	if input != nil {
-		command.Stdin = input
-	}
-	var output, errorOutput bytes.Buffer
-	command.Stdout = &output
-	command.Stderr = &errorOutput
-	if err := command.Run(); err != nil {
-		return output.Bytes(), dockerProblem(err, errorOutput.String())
+	var output bytes.Buffer
+	errorOutput, err := computer.runner.run(ctx, input, &output, arguments)
+	if err != nil {
+		return output.Bytes(), computer.dockerProblem(err, errorOutput)
 	}
 	return output.Bytes(), nil
 }
 
-func dockerProblem(err error, errorOutput string) error {
+func (computer *Computer) stream(ctx context.Context, input io.Reader, output io.Writer, arguments ...string) error {
+	errorOutput, err := computer.runner.run(ctx, input, output, arguments)
+	if err != nil {
+		return computer.dockerProblem(err, errorOutput)
+	}
+	return nil
+}
+
+func (computer *Computer) dockerProblem(err error, errorOutput string) error {
+	if IsOffline(err) {
+		return err
+	}
 	if errors.Is(err, exec.ErrNotFound) {
-		return problem.New("Bots need Docker to run their computer. Install Docker Desktop (Windows, macOS) or Docker Engine (Linux), then send the message again.")
+		return offlineProblem(fmt.Sprintf("%s isn't installed on this machine.", computer.runtimeName()))
 	}
 	message := strings.TrimSpace(errorOutput)
+	if computer.IsRemote() && exitCodeOf(err) == commandNotFoundExitCode {
+		return offlineProblem(fmt.Sprintf("%s is not installed on %s. Install it there, then try again.", computer.options.Command, computer.options.SSH.Host))
+	}
 	if isDaemonDown(message) {
-		return problem.New("Docker is installed but not running. Start Docker, then send the message again.")
+		return offlineProblem(fmt.Sprintf("%s is installed but not running.", computer.runtimeName()))
 	}
 	if message == "" {
 		return err
 	}
 	return fmt.Errorf("%w: %s", err, message)
+}
+
+func (computer *Computer) runtimeName() string {
+	if strings.HasPrefix(filepath.Base(computer.options.Command), "podman") {
+		return "Podman"
+	}
+	return "Docker"
 }
 
 func isDaemonDown(message string) bool {

@@ -22,8 +22,9 @@ type MachineProcess interface {
 }
 
 type Machine interface {
-	Ensure(ctx context.Context) error
 	ReadFile(ctx context.Context, path string) ([]byte, error)
 	WriteFile(ctx context.Context, path string, content io.Reader) error
 	Start(ctx context.Context, command MachineCommand) (MachineProcess, error)
 }
+
+type MachineFinder func(ctx context.Context, agentSessionID string) (Machine, error)

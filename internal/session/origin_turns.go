@@ -107,10 +107,14 @@ func (service *Service) AddUserMessage(ctx context.Context, sessionID string, re
 }
 
 func (service *Service) PostBotMessage(ctx context.Context, sessionID string, botID string, text string, files []string) (store.Item, error) {
+	attachments, err := service.attachBotFiles(ctx, sessionID, botID, files)
+	if err != nil {
+		return store.Item{}, err
+	}
 	message := service.newItem(sessionID, store.ItemMessage)
 	message.Role = store.RoleAssistant
 	message.Text = strings.TrimSpace(text)
-	message.Payload = encode(messagePayload{BotID: botID, Files: files})
+	message.Payload = encode(messagePayload{BotID: botID, Attachments: attachments})
 	if err := service.addItem(ctx, message); err != nil {
 		return store.Item{}, err
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -76,6 +75,9 @@ func (kiro *Kiro) Catalog(ctx context.Context) harness.Catalog {
 		return *kiro.catalog
 	}
 	catalog := kiro.loadCatalog(ctx)
+	if !catalog.Available {
+		return catalog
+	}
 	kiro.catalog = &catalog
 	kiro.catalogAt = time.Now()
 	return catalog
@@ -110,7 +112,7 @@ func (kiro *Kiro) loadCatalog(ctx context.Context) harness.Catalog {
 func (kiro *Kiro) listModels(ctx context.Context) (modelList, error) {
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	output, err := exec.CommandContext(ctx, kiro.options.Command, "chat", "--list-models", "--format", "json").Output()
+	output, err := kiro.cli(ctx, "chat", "--list-models", "--format", "json").Output()
 	if err != nil {
 		return modelList{}, fmt.Errorf("kiro could not list models: %w", err)
 	}

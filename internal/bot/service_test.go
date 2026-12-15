@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -153,9 +152,6 @@ func TestCreatingABotGreetsWithItsContextAndTools(t *testing.T) {
 
 	created := createBot(t, test)
 
-	if _, err := os.Stat(filepath.Join(test.bots.homeOf(created.ID), "MEMORY.md")); err != nil {
-		t.Fatalf("expected MEMORY.md: %v", err)
-	}
 	prompt := test.harness.lastPrompt()
 	if !strings.Contains(prompt, "You are Homelab watch") || !strings.Contains(prompt, "Your job: not set yet.") || !strings.Contains(prompt, "You were just created") {
 		t.Fatalf("unexpected first prompt %q", prompt)
@@ -244,7 +240,7 @@ func TestMemorySavesStayOutOfTheChat(t *testing.T) {
 	test := newFixture(t)
 	created := createBot(t, test)
 	test.harness.onPrompt = func(cwd string) {
-		os.WriteFile(filepath.Join(cwd, "MEMORY.md"), []byte("- favorite color: blue\n"), 0o600)
+		test.bots.ChangeMemory(context.Background(), created.ID, "memory", []memoryOperation{{Action: "add", Content: "favorite color: blue"}})
 	}
 
 	test.sessions.SendMessage(context.Background(), created.SessionID, api.SendMessageRequest{Text: "remember my favorite color is blue"})
@@ -256,7 +252,7 @@ func TestMemorySavesStayOutOfTheChat(t *testing.T) {
 		t.Fatalf("expected the reply last, got %+v", last)
 	}
 	memory, _ := test.bots.Memory(context.Background(), created.ID)
-	if memory.Text != "- favorite color: blue\n" {
+	if memory.Text != "favorite color: blue" {
 		t.Fatalf("expected the memory to be readable, got %q", memory.Text)
 	}
 }

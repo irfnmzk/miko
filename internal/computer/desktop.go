@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"regexp"
 	"strconv"
 	"strings"
@@ -64,6 +65,10 @@ func (computer *Computer) ScreenURL(ctx context.Context, botID string, token str
 		return "", err
 	}
 	return "ws://" + address + "/websockify?token=" + token, nil
+}
+
+func (computer *Computer) DialScreen(ctx context.Context, address string) (net.Conn, error) {
+	return computer.runner.dial(ctx, address)
 }
 
 func (computer *Computer) gatewayAddress(ctx context.Context) (string, error) {

@@ -440,7 +440,7 @@ func TestMissingDockerIsExplainedToTheUser(t *testing.T) {
 	err := computer.Ensure(context.Background())
 
 	message, isProblem := problem.Message(err)
-	if !isProblem || !strings.Contains(message, "Bots need Docker") {
+	if !isProblem || message != "Docker isn't installed on this machine." {
 		t.Fatalf("expected a problem telling the user to install Docker, got %v", err)
 	}
 }
