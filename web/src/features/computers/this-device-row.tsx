@@ -15,13 +15,11 @@ export function ThisDeviceRow() {
             <span className="truncate text-sm font-medium text-foreground">
               Use this device as a computer
             </span>
-            <span className="text-xs text-muted-foreground">
-              {thisDeviceNote(device.name, device.on, device.connected)}
-            </span>
+            <span className="text-xs text-muted-foreground">{thisDeviceNote(device.status)}</span>
           </span>
           <Switch
             checked={device.on}
-            disabled={device.busy}
+            disabled={device.busy || !device.canChange}
             aria-label="Use this device as a computer"
             onCheckedChange={device.change}
           />

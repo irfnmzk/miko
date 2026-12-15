@@ -28,6 +28,8 @@ type deviceState struct {
 	HostKey    string `json:"hostKey"`
 	ComputerID string `json:"computerId"`
 	Connected  bool   `json:"connected"`
+	Checked    bool   `json:"runtimeChecked"`
+	Problem    string `json:"runtimeProblem"`
 }
 
 type deviceRequest struct {

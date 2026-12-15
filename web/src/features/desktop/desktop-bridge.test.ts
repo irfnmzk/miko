@@ -25,9 +25,25 @@ describe("desktop bridge", () => {
     expect(sent).toEqual(["wails:drag"]);
   });
 
+  it("finds the Windows app's message channel in WebView2", () => {
+    const sent: string[] = [];
+    const webview = {
+      postMessage(this: { sent: string[] }, message: string) {
+        this.sent.push(message);
+      },
+      sent,
+    };
+    const handler = findDesktopHandler({ chrome: { webview } });
+
+    handler?.send("wails:drag");
+
+    expect(sent).toEqual(["wails:drag"]);
+  });
+
   it("finds nothing in a normal browser tab", () => {
     expect(findDesktopHandler({})).toBeNull();
     expect(findDesktopHandler({ webkit: { messageHandlers: {} } })).toBeNull();
+    expect(findDesktopHandler({ chrome: {} })).toBeNull();
     expect(findDesktopHandler(null)).toBeNull();
   });
 
@@ -56,6 +72,8 @@ describe("device state", () => {
       hostKey: "ssh-ed25519 AAAA",
       computerId: "abc",
       connected: true,
+      runtimeChecked: true,
+      runtimeProblem: "",
     };
     expect(readDeviceState(detail)).toEqual(detail);
     expect(readDeviceState({ ...detail, connected: "yes" })).toBeNull();

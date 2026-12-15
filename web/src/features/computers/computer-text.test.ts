@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Computer } from "~/api/types";
-import { botNamesOn, computerAddress, thisDeviceNote } from "~/features/computers/computer-text";
+import {
+  botNamesOn,
+  canTurnOnThisDevice,
+  computerAddress,
+  thisDeviceNote,
+} from "~/features/computers/computer-text";
 import { isFormComplete, portNumber } from "~/features/computers/use-add-computer";
 
 function computerFixture(patch: Partial<Computer> = {}): Computer {
@@ -35,12 +40,35 @@ describe("computer text", () => {
   });
 
   it("says what using this device as a computer means", () => {
-    expect(thisDeviceNote("laptop", false, false)).toBe(
-      "Bots can work on laptop while this app is open. Needs Docker or Podman here.",
-    );
-    expect(thisDeviceNote("laptop", true, false)).toBe("Connecting…");
-    expect(thisDeviceNote("laptop", true, true)).toBe(
+    const ready = {
+      name: "laptop",
+      on: false,
+      connected: false,
+      runtimeChecked: true,
+      runtimeProblem: "",
+    };
+    expect(thisDeviceNote(ready)).toBe("Bots can work on laptop while this app is open.");
+    expect(thisDeviceNote({ ...ready, on: true })).toBe("Connecting…");
+    expect(thisDeviceNote({ ...ready, on: true, connected: true })).toBe(
       "Connected. Bots on laptop work while this app is open.",
+    );
+  });
+
+  it("keeps the switch off until the device can run the computer", () => {
+    const missing = {
+      name: "laptop",
+      on: false,
+      connected: false,
+      runtimeChecked: true,
+      runtimeProblem: "Docker isn't installed on this machine.",
+    };
+    expect(canTurnOnThisDevice(missing)).toBe(false);
+    expect(canTurnOnThisDevice({ ...missing, runtimeChecked: false, runtimeProblem: "" })).toBe(
+      false,
+    );
+    expect(canTurnOnThisDevice({ ...missing, runtimeProblem: "" })).toBe(true);
+    expect(thisDeviceNote(missing)).toBe(
+      "Docker isn't installed on this machine. Install Docker or Podman here to lend this device to your bots.",
     );
   });
 

@@ -23,6 +23,7 @@ type shell struct {
 	settings workspace.Settings
 	file     *savedFile
 	link     *deviceLink
+	runtime  *runtimeCheck
 	navigate func(url string)
 	announce func(state deviceState)
 	failed   chan error
@@ -35,6 +36,7 @@ type shell struct {
 func newShell(settings workspace.Settings) *shell {
 	opened := &shell{settings: settings, file: &savedFile{home: settings.Home}, failed: make(chan error, 1), navigate: func(string) {}, announce: func(deviceState) {}}
 	opened.link = &deviceLink{home: settings.Home, runtime: settings.ContainerCommand, announce: opened.announceState}
+	opened.runtime = &runtimeCheck{runtime: settings.ContainerCommand}
 	return opened
 }
 
@@ -212,6 +214,10 @@ func (opened *shell) deviceOn(payload string) error {
 	if saved.Mode != modeServer {
 		return errors.New("this app runs miko itself; its built-in computer is already this device")
 	}
+	if found := opened.runtime.refresh(context.Background()); found != "" {
+		opened.announceState()
+		return errors.New(found)
+	}
 	device := savedDevice{Server: saved.Server, ComputerID: request.ComputerID, Token: request.Token, ServerKey: request.ServerKey}
 	if err := opened.file.update(func(saved *savedSettings) { saved.Device = &device }); err != nil {
 		return err
@@ -219,6 +225,7 @@ func (opened *shell) deviceOn(payload string) error {
 	if err := opened.link.start(device, opened.forgetDevice); err != nil {
 		return err
 	}
+	log.Printf("this device is now computer %s on %s", device.ComputerID, device.Server)
 	opened.announceState()
 	return nil
 }
@@ -243,6 +250,7 @@ func (opened *shell) forgetDevice() {
 func (opened *shell) state() deviceState {
 	saved, _ := opened.file.read()
 	state := deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server, Name: machineName(), HostKey: opened.link.publicKey()}
+	state.Checked, state.Problem = opened.runtime.last()
 	if saved.Device != nil && saved.Device.Server == saved.Server {
 		state.ComputerID = saved.Device.ComputerID
 		state.Connected = opened.link.isConnected()
@@ -252,6 +260,12 @@ func (opened *shell) state() deviceState {
 
 func (opened *shell) announceState() {
 	opened.announce(opened.state())
+}
+
+func (opened *shell) recheckRuntime() {
+	opened.announceState()
+	opened.runtime.refresh(context.Background())
+	opened.announceState()
 }
 
 func (opened *shell) shutdown() {

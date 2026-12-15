@@ -4,6 +4,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -40,12 +43,27 @@ func (seen *recorder) lastState() deviceState {
 
 func newTestShell(t *testing.T) (*shell, *recorder) {
 	t.Helper()
+	return newTestShellWith(t, "miko-test-missing-docker")
+}
+
+func workingRuntime(t *testing.T) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake runtime is a shell script")
+	}
+	script := filepath.Join(t.TempDir(), "docker")
+	os.WriteFile(script, []byte("#!/bin/sh\nexit 0\n"), 0o755)
+	return script
+}
+
+func newTestShellWith(t *testing.T, containerCommand string) (*shell, *recorder) {
+	t.Helper()
 	home := t.TempDir()
 	opened := newShell(workspace.Settings{
 		Home:             home,
 		Listen:           func() (net.Listener, error) { return net.Listen("tcp", "127.0.0.1:0") },
 		KiroCommand:      "miko-test-missing-kiro",
-		ContainerCommand: "miko-test-missing-docker",
+		ContainerCommand: containerCommand,
 	})
 	seen := &recorder{}
 	opened.navigate = seen.navigate
@@ -106,7 +124,7 @@ func TestConnectingRemembersTheServerAndTrustsItsPages(t *testing.T) {
 }
 
 func TestThisDeviceCanBeTurnedOnAndOffForTheServer(t *testing.T) {
-	opened, seen := newTestShell(t)
+	opened, seen := newTestShellWith(t, workingRuntime(t))
 	opened.begin()
 	opened.connect("https://miko.example.ts.net/pair#code=abcdefghijklmnopqrstuv")
 
@@ -122,6 +140,34 @@ func TestThisDeviceCanBeTurnedOnAndOffForTheServer(t *testing.T) {
 	saved, _ := opened.file.read()
 	if saved.Device != nil || seen.lastState().ComputerID != "" {
 		t.Fatalf("expected the device to be forgotten, got %+v", saved.Device)
+	}
+}
+
+func TestADeviceWithoutItsContainerRuntimeCannotBeTurnedOn(t *testing.T) {
+	opened, seen := newTestShell(t)
+	opened.begin()
+	opened.connect("https://miko.example.ts.net/pair#code=abcdefghijklmnopqrstuv")
+
+	err := opened.deviceOn(deviceLinkPayload("laptop"))
+
+	if err == nil || !strings.Contains(err.Error(), "isn't installed on this machine") {
+		t.Fatalf("expected the missing runtime to be named, got %v", err)
+	}
+	saved, _ := opened.file.read()
+	state := seen.lastState()
+	if saved.Device != nil || !state.Checked || state.Problem == "" {
+		t.Fatalf("expected no device and the problem told to the page, got %+v and %+v", saved.Device, state)
+	}
+}
+
+func TestThePageHearsWhetherTheRuntimeWorks(t *testing.T) {
+	opened, seen := newTestShellWith(t, workingRuntime(t))
+	opened.begin()
+
+	opened.recheckRuntime()
+
+	if state := seen.lastState(); !state.Checked || state.Problem != "" {
+		t.Fatalf("expected a working runtime, got %+v", state)
 	}
 }
 

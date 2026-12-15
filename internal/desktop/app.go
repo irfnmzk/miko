@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sync/atomic"
 	"syscall"
 
@@ -17,12 +18,19 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
+const webviewFolder = "webview"
+
 func Run(settings workspace.Settings) error {
 	home, err := workspace.PrepareHome(settings.Home)
 	if err != nil {
 		return err
 	}
 	settings.Home = home
+	stopLogging, err := logToHome(home)
+	if err != nil {
+		return err
+	}
+	defer stopLogging()
 	windowKey, err := newWindowKey()
 	if err != nil {
 		return err
@@ -33,6 +41,7 @@ func Run(settings workspace.Settings) error {
 		Name:        "miko",
 		Description: "AI teammates on your own machine",
 		Linux:       application.LinuxOptions{ProgramName: "miko"},
+		Windows:     application.WindowsOptions{WebviewUserDataPath: filepath.Join(home, webviewFolder)},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               instanceID(home),
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) { bringToFront(window) },
@@ -60,7 +69,7 @@ func Run(settings workspace.Settings) error {
 	window.RegisterHook(events.Common.WindowClosing, confirmQuitWhileWorking(app, window, opened))
 	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		window.ExecJS(windowKeyScript(windowKey))
-		opened.announceState()
+		go opened.recheckRuntime()
 	})
 	reportMaximisedChanges(window)
 	go quitWhenTheWorkspaceFails(app, opened)
@@ -91,7 +100,11 @@ func confirmQuitWhileWorking(app *application.App, window *application.WebviewWi
 }
 
 func handleWindowMessage(window *application.WebviewWindow, opened *shell, windowKey string, message string, origin *application.OriginInfo) {
-	if window == nil || origin == nil || !opened.trusts(origin.Origin) {
+	if window == nil || origin == nil {
+		return
+	}
+	if !opened.trusts(origin.Origin) {
+		log.Printf("ignored a window message from %s", origin.Origin)
 		return
 	}
 	action, payload, known := parseWindowMessage(message, windowKey)

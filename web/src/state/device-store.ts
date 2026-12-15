@@ -7,6 +7,8 @@ export interface DeviceState {
   hostKey: string;
   computerId: string;
   connected: boolean;
+  runtimeChecked: boolean;
+  runtimeProblem: string;
 }
 
 interface DeviceStore {

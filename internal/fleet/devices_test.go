@@ -146,3 +146,22 @@ func TestRemovingADeviceForgetsItsToken(t *testing.T) {
 		t.Fatal("expected the token to stop working")
 	}
 }
+
+func TestADeviceWithoutDockerSaysSo(t *testing.T) {
+	test := newFixture(t, "docker")
+	ctx := context.Background()
+	hostKey := newHostKey(t)
+	created, _ := test.service.CreateDevice(ctx, api.CreateDeviceRequest{Name: "Laptop", HostKey: device.PublicKey(hostKey)})
+	endpoint := httptest.NewServer(deviceEndpoint(test.service))
+	defer endpoint.Close()
+	connected := make(chan bool, 4)
+
+	stopDevice := startDevice(t, endpoint.URL, created, filepath.Join(t.TempDir(), "docker"), connected, hostKey)
+	defer stopDevice()
+	waitForDevice(t, connected)
+	check, _ := test.service.Check(ctx, created.Computer.ID)
+
+	if check.Online || check.Message != "Docker is not installed on that device. Install it there, then try again." {
+		t.Fatalf("expected a clear message, got %+v", check)
+	}
+}

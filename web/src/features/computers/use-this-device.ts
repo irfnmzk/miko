@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { addDevice, describeError, removeComputer } from "~/api/client";
+import { canTurnOnThisDevice } from "~/features/computers/computer-text";
 import { encodeDeviceLink, sendWindowAction } from "~/features/desktop/desktop-bridge";
 import { useComputersStore } from "~/state/computers-store";
 import { isServerMode, useDeviceStore } from "~/state/device-store";
@@ -46,11 +47,19 @@ export function useThisDevice() {
     }
   }
 
+  const status = {
+    name: device?.name ?? "",
+    on,
+    connected: device?.connected ?? false,
+    runtimeChecked: device?.runtimeChecked ?? false,
+    runtimeProblem: device?.runtimeProblem ?? "",
+  };
+
   return {
     shown,
     on,
-    name: device?.name ?? "",
-    connected: device?.connected ?? false,
+    status,
+    canChange: on || canTurnOnThisDevice(status),
     busy,
     error,
     change: (wanted: boolean) => void change(wanted),

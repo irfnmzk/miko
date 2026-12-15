@@ -20,8 +20,26 @@ export function botNamesOn(computer: Computer, names: Map<string, string>): stri
   return listed.join(", ");
 }
 
-export function thisDeviceNote(name: string, on: boolean, connected: boolean): string {
-  if (!on) return `Bots can work on ${name} while this app is open. Needs Docker or Podman here.`;
-  if (connected) return `Connected. Bots on ${name} work while this app is open.`;
-  return "Connecting…";
+export interface ThisDeviceStatus {
+  name: string;
+  on: boolean;
+  connected: boolean;
+  runtimeChecked: boolean;
+  runtimeProblem: string;
+}
+
+export function canTurnOnThisDevice(status: ThisDeviceStatus): boolean {
+  return status.runtimeChecked && status.runtimeProblem === "";
+}
+
+export function thisDeviceNote(status: ThisDeviceStatus): string {
+  if (status.on) {
+    if (status.connected) return `Connected. Bots on ${status.name} work while this app is open.`;
+    return "Connecting…";
+  }
+  if (!status.runtimeChecked) return "Checking for Docker or Podman on this device…";
+  if (status.runtimeProblem !== "") {
+    return `${status.runtimeProblem} Install Docker or Podman here to lend this device to your bots.`;
+  }
+  return `Bots can work on ${status.name} while this app is open.`;
 }

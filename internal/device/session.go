@@ -18,6 +18,8 @@ type exitStatus struct {
 	Status uint32
 }
 
+const commandNotFoundExitCode = 127
+
 type session struct {
 	channel ssh.Channel
 	runtime string
@@ -97,7 +99,9 @@ func (running *session) start(ctx context.Context, payload []byte, finished chan
 	command.Stdout = running.channel
 	command.Stderr = running.channel.Stderr()
 	if err := command.Start(); err != nil {
-		return false
+		running.channel.Stderr().Write([]byte(err.Error() + "\n"))
+		go running.finish(commandNotFoundExitCode, finished)
+		return true
 	}
 	running.command = command
 	go func() {
@@ -109,8 +113,11 @@ func (running *session) start(ctx context.Context, payload []byte, finished chan
 }
 
 func (running *session) wait(command *exec.Cmd, finished chan struct{}) {
-	err := command.Wait()
-	running.channel.SendRequest("exit-status", false, ssh.Marshal(exitStatus{Status: exitCodeOf(err)}))
+	running.finish(exitCodeOf(command.Wait()), finished)
+}
+
+func (running *session) finish(status uint32, finished chan struct{}) {
+	running.channel.SendRequest("exit-status", false, ssh.Marshal(exitStatus{Status: status}))
 	running.channel.Close()
 	close(finished)
 }

@@ -3,6 +3,7 @@ import { MonitorIcon } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
 import { Spinner } from "~/components/ui/spinner";
+import { LeaveServerSection } from "~/features/auth/leave-server-section";
 import { PairingHelp } from "~/features/auth/pairing-help";
 import { useSignInForm } from "~/features/auth/use-sign-in-form";
 
@@ -65,6 +66,7 @@ export function SignInScreen() {
             </p>
           ) : null}
         </form>
+        <LeaveServerSection />
       </main>
     </div>
   );

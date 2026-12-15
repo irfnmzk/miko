@@ -139,7 +139,7 @@ func (computer *Computer) dockerProblem(err error, errorOutput string) error {
 	}
 	message := strings.TrimSpace(errorOutput)
 	if computer.IsRemote() && exitCodeOf(err) == commandNotFoundExitCode {
-		return offlineProblem(fmt.Sprintf("%s is not installed on %s. Install it there, then try again.", computer.options.Command, computer.options.SSH.Host))
+		return offlineProblem(fmt.Sprintf("%s is not installed on %s. Install it there, then try again.", computer.runtimeName(), computer.remotePlace()))
 	}
 	if isDaemonDown(message) {
 		return offlineProblem(fmt.Sprintf("%s is installed but not running.", computer.runtimeName()))
@@ -148,6 +148,13 @@ func (computer *Computer) dockerProblem(err error, errorOutput string) error {
 		return err
 	}
 	return fmt.Errorf("%w: %s", err, message)
+}
+
+func (computer *Computer) remotePlace() string {
+	if computer.options.SSH.Host == "" {
+		return "that device"
+	}
+	return computer.options.SSH.Host
 }
 
 func (computer *Computer) runtimeName() string {

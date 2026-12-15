@@ -35,14 +35,16 @@ function propertyOf(value: unknown, name: string): unknown {
   return property;
 }
 
-export function findDesktopHandler(scope: unknown): MessageHandler | null {
-  const external = propertyOf(
-    propertyOf(propertyOf(scope, "webkit"), "messageHandlers"),
-    "external",
-  );
-  const postMessage = propertyOf(external, "postMessage");
+function handlerOn(target: unknown): MessageHandler | null {
+  const postMessage = propertyOf(target, "postMessage");
   if (typeof postMessage !== "function") return null;
-  return { send: (message) => Reflect.apply(postMessage, external, [message]) };
+  return { send: (message) => Reflect.apply(postMessage, target, [message]) };
+}
+
+export function findDesktopHandler(scope: unknown): MessageHandler | null {
+  const webkit = propertyOf(propertyOf(propertyOf(scope, "webkit"), "messageHandlers"), "external");
+  const webview2 = propertyOf(propertyOf(scope, "chrome"), "webview");
+  return handlerOn(webkit) ?? handlerOn(webview2);
 }
 
 export function readWindowKey(detail: unknown): string | null {
@@ -82,9 +84,12 @@ export function readDeviceState(detail: unknown): DeviceState | null {
   const hostKey = textOf(detail, "hostKey");
   const computerId = textOf(detail, "computerId");
   const connected = propertyOf(detail, "connected");
+  const runtimeChecked = propertyOf(detail, "runtimeChecked");
+  const runtimeProblem = textOf(detail, "runtimeProblem");
   if (mode === null || server === null || name === null || hostKey === null) return null;
   if (computerId === null || typeof connected !== "boolean") return null;
-  return { mode, server, name, hostKey, computerId, connected };
+  if (typeof runtimeChecked !== "boolean" || runtimeProblem === null) return null;
+  return { mode, server, name, hostKey, computerId, connected, runtimeChecked, runtimeProblem };
 }
 
 export function encodeDeviceLink(link: {

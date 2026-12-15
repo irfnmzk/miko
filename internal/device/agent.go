@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -50,6 +51,9 @@ func (agent *Agent) Run(ctx context.Context) error {
 		served, err := agent.serveOnce(ctx)
 		if errors.Is(err, ErrForgotten) {
 			return err
+		}
+		if err != nil && ctx.Err() == nil {
+			log.Printf("device connection: %v", err)
 		}
 		if served {
 			wait = firstRetry
