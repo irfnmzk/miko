@@ -5,11 +5,11 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
-	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/secret"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -17,7 +17,6 @@ import (
 const (
 	callTimeout    = 30 * time.Second
 	checkTimeout   = 15 * time.Second
-	keyFileName    = "connections.key"
 	clientName     = "miko"
 	clientVersion  = "0.1.0"
 	maxResultBytes = 1 << 20
@@ -31,7 +30,7 @@ type Options struct {
 	Store      *store.Store
 	Sessions   *session.Service
 	Publisher  Publisher
-	Home       string
+	Sealer     *secret.Sealer
 	AllowLocal bool
 	BotChanged func(ctx context.Context, botID string, chatSessionID string)
 	Now        func() time.Time
@@ -39,7 +38,7 @@ type Options struct {
 
 type Service struct {
 	options    Options
-	sealer     *sealer
+	sealer     *secret.Sealer
 	httpClient *http.Client
 	pool       *pool
 	signIns    *signIns
@@ -52,7 +51,7 @@ func NewService(options Options) *Service {
 	}
 	service := &Service{
 		options:    options,
-		sealer:     newSealer(filepath.Join(options.Home, keyFileName)),
+		sealer:     options.Sealer,
 		httpClient: newHTTPClient(options.AllowLocal, callTimeout),
 		signIns:    newSignIns(),
 	}

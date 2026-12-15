@@ -613,20 +613,56 @@ type ComputerSetup struct {
 }
 
 type Usage struct {
-	Available bool     `json:"available"`
-	Problem   string   `json:"problem"`
-	Agent     string   `json:"agent"`
-	Plan      string   `json:"plan"`
-	ResetsOn  string   `json:"resetsOn"`
-	Used      float64  `json:"used"`
-	Included  float64  `json:"included"`
-	Percent   float64  `json:"percent"`
-	Details   []string `json:"details"`
-	CheckedAt string   `json:"checkedAt"`
-	Since     string   `json:"since"`
-	Counting  string   `json:"counting"`
-	Bots      []Spend  `json:"bots"`
-	Groups    []Spend  `json:"groups"`
+	Available bool           `json:"available"`
+	Problem   string         `json:"problem"`
+	Agent     string         `json:"agent"`
+	Plan      string         `json:"plan"`
+	ResetsOn  string         `json:"resetsOn"`
+	Used      float64        `json:"used"`
+	Included  float64        `json:"included"`
+	Percent   float64        `json:"percent"`
+	Details   []string       `json:"details"`
+	CheckedAt string         `json:"checkedAt"`
+	Since     string         `json:"since"`
+	Counting  string         `json:"counting"`
+	Bots      []Spend        `json:"bots"`
+	Groups    []Spend        `json:"groups"`
+	Accounts  []AgentAccount `json:"accounts"`
+}
+
+type AccountStatus string
+
+const (
+	AccountReady    AccountStatus = "ready"
+	AccountFull     AccountStatus = "full"
+	AccountOut      AccountStatus = "out"
+	AccountReserved AccountStatus = "reserved"
+)
+
+type AgentAccount struct {
+	ID        string        `json:"id"`
+	Label     string        `json:"label"`
+	Email     string        `json:"email"`
+	Reserved  bool          `json:"reserved"`
+	Status    AccountStatus `json:"status"`
+	Plan      string        `json:"plan"`
+	Used      float64       `json:"used"`
+	Included  float64       `json:"included"`
+	Percent   float64       `json:"percent"`
+	ResetsOn  string        `json:"resetsOn"`
+	OutUntil  string        `json:"outUntil"`
+	Problem   string        `json:"problem"`
+	CheckedAt string        `json:"checkedAt"`
+	Bots      []string      `json:"bots"`
+}
+
+type CreateAgentAccountRequest struct {
+	Label string `json:"label"`
+	Key   string `json:"key"`
+}
+
+type UpdateAgentAccountRequest struct {
+	Reserved bool `json:"reserved"`
 }
 
 type Spend struct {

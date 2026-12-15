@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/irfnmzk/miko/internal/account"
+	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/fleet"
@@ -20,6 +22,7 @@ import (
 	"github.com/irfnmzk/miko/internal/instance"
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/routine"
+	"github.com/irfnmzk/miko/internal/secret"
 	"github.com/irfnmzk/miko/internal/section"
 	"github.com/irfnmzk/miko/internal/server"
 	"github.com/irfnmzk/miko/internal/session"
@@ -45,7 +48,7 @@ type Workspace struct {
 	sessions    *session.Service
 	fleet       *fleet.Service
 	connections *connection.Service
-	agents      []*kiro.Kiro
+	agents      []*kiro.Pool
 	releases    []func()
 }
 
@@ -146,8 +149,10 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		BuiltInName:    computerName(home),
 	})
 	workspace.fleet = computers
-	botAgent := kiro.New(kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: computers.ForAgentSession})
-	workspace.agents = []*kiro.Kiro{botAgent}
+	sealer := secret.ForHome(home)
+	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: computers.ForAgentSession}
+	botAgent, accounts := startAgents(home, database, sealer, agentOptions)
+	workspace.agents = []*kiro.Pool{botAgent}
 	sessions = session.NewService(session.Options{
 		Store:           database,
 		Harnesses:       []harness.Harness{botAgent},
@@ -163,7 +168,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Store:      database,
 		Sessions:   sessions,
 		Publisher:  hub,
-		Home:       home,
+		Sealer:     sealer,
 		AllowLocal: settings.AllowLocalConnections,
 		BotChanged: func(ctx context.Context, botID string, chatSessionID string) {
 			bots.ConnectionsChanged(ctx, botID, chatSessionID)
@@ -210,6 +215,8 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		return nil, fmt.Errorf("recover interrupted turns: %w", err)
 	}
 	go routines.Run(watchContext)
+	go accounts.WatchUsage(watchContext)
+	go botAgent.WatchIdle(watchContext)
 	go sessions.WatchTakeovers(watchContext)
 	go sessions.WatchIdleBotChats(watchContext)
 	go bots.WatchTasks(watchContext)
@@ -224,12 +231,13 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Connections:   connections,
 		Fleet:         computers,
 		Setup: setup.New(setup.Options{
-			Agent:          botAgent.Readiness,
+			Agent:          accounts.Readiness(botAgent.Readiness),
 			BuiltIn:        computers.CheckBuiltIn,
 			OtherComputers: computers.OtherComputers,
 			Runtime:        settings.ContainerCommand,
 		}),
-		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Read: botAgent.Usage, Store: database}),
+		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Read: botAgent.Usage, Accounts: accountsForUsage(accounts), Store: database}),
+		Accounts:      accounts,
 		Routines:      routines,
 		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,
@@ -237,6 +245,42 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Screens:       screenTarget(bots, computers),
 		UserInterface: web.Files(),
 	}), nil
+}
+
+func startAgents(home string, database *store.Store, sealer *secret.Sealer, agentOptions kiro.Options) (*kiro.Pool, *account.Service) {
+	var accounts *account.Service
+	pool := kiro.NewPool(kiro.PoolOptions{
+		Agent:    agentOptions,
+		DataRoot: filepath.Join(home, "agent-accounts"),
+		Accounts: kiro.Accounts{
+			Place: func(ctx context.Context, owner string) (harness.Credential, error) { return accounts.Place(ctx, owner) },
+			Find: func(ctx context.Context, accountID string) (harness.Credential, bool) {
+				return accounts.Find(ctx, accountID)
+			},
+			Exhausted: func(ctx context.Context, accountID string) { accounts.MarkOutOfCredits(ctx, accountID) },
+		},
+	})
+	accounts = account.NewService(account.Options{
+		Store:     database,
+		Sealer:    sealer,
+		CheckKey:  pool.CheckKey,
+		ReadUsage: pool.AccountUsage,
+		Forget:    pool.Forget,
+	})
+	return pool, accounts
+}
+
+func accountsForUsage(accounts *account.Service) func(ctx context.Context, fresh bool) []api.AgentAccount {
+	return func(ctx context.Context, fresh bool) []api.AgentAccount {
+		if fresh {
+			accounts.Refresh(ctx)
+		}
+		listed, err := accounts.List(ctx)
+		if err != nil {
+			return nil
+		}
+		return listed
+	}
 }
 
 func (workspace *Workspace) serve(listener net.Listener) {

@@ -1,6 +1,6 @@
 import type { Spend } from "~/api/types";
 import { SettingsGroup } from "~/features/settings/settings-section";
-import { formatCredits, spendShare } from "~/features/usage/usage-text";
+import { formatCredits, spendShare } from "~/features/providers/usage-text";
 
 export function SpendList({ label, spends }: { label: string; spends: Spend[] }) {
   const largest = spends[0]?.credits ?? 0;

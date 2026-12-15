@@ -48,7 +48,14 @@ func (service *Service) hooks() Hooks {
 }
 
 func (service *Service) setupFor(ctx context.Context, record store.Session) harness.Setup {
-	return harness.Setup{Cwd: record.Cwd, ToolServers: service.hooks().ToolServers(ctx, record)}
+	return harness.Setup{Cwd: record.Cwd, ToolServers: service.hooks().ToolServers(ctx, record), Owner: ownerOf(record)}
+}
+
+func ownerOf(record store.Session) string {
+	if record.BotID != "" {
+		return record.BotID
+	}
+	return record.ID
 }
 
 func (service *Service) handoff(ctx context.Context, sessionID string, skipItemID string) string {

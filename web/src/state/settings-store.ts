@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type SettingsSection = "connections" | "computers" | "usage" | "about";
+export type SettingsSection = "connections" | "computers" | "providers" | "about";
 
 interface SettingsState {
   open: boolean;

@@ -23,12 +23,11 @@ const (
 
 func (kiro *Kiro) Readiness(ctx context.Context) harness.Readiness {
 	readiness := harness.Readiness{Name: harnessName, InstallCommand: installCommand(runtime.GOOS), SignInCommand: signInCommand}
-	command, found := kiro.command()
-	if !found {
+	if _, found := kiro.command(); !found {
 		return readiness
 	}
 	readiness.Installed = true
-	readiness.Account, readiness.SignedIn = whoami(ctx, command)
+	readiness.Account, readiness.SignedIn = kiro.whoami(ctx)
 	return readiness
 }
 
@@ -42,6 +41,15 @@ func installCommand(system string) string {
 func (kiro *Kiro) command() (string, bool) {
 	home, _ := os.UserHomeDir()
 	return findCommand(kiro.options.Command, home, runtime.GOOS)
+}
+
+func (kiro *Kiro) cli(ctx context.Context, arguments ...string) *exec.Cmd {
+	command, _ := kiro.command()
+	run := exec.CommandContext(ctx, command, arguments...)
+	if len(kiro.options.Environment) > 0 {
+		run.Env = append(os.Environ(), kiro.options.Environment...)
+	}
+	return run
 }
 
 func findCommand(name string, home string, system string) (string, bool) {
@@ -70,10 +78,10 @@ func knownLocations(name string, home string, system string) []string {
 	return []string{filepath.Join(home, ".local", "bin", name)}
 }
 
-func whoami(ctx context.Context, command string) (string, bool) {
+func (kiro *Kiro) whoami(ctx context.Context) (string, bool) {
 	ctx, cancel := context.WithTimeout(ctx, whoamiTimeout)
 	defer cancel()
-	output, err := exec.CommandContext(ctx, command, "whoami", "--format", "json").Output()
+	output, err := kiro.cli(ctx, "whoami", "--format", "json").Output()
 	if err != nil {
 		return "", false
 	}

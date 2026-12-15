@@ -3,13 +3,11 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Usage } from "~/api/types";
 import {
   creditsLeft,
-  filledWidth,
   formatCredits,
-  isRunningLow,
-  countingNote,
   leftLine,
   spendShare,
-} from "~/features/usage/usage-text";
+  usedOfIncluded,
+} from "~/features/providers/usage-text";
 
 function usageFixture(patch: Partial<Usage> = {}): Usage {
   return {
@@ -27,6 +25,7 @@ function usageFixture(patch: Partial<Usage> = {}): Usage {
     counting: "",
     bots: [],
     groups: [],
+    accounts: [],
     ...patch,
   };
 }
@@ -42,10 +41,9 @@ describe("usage text", () => {
     expect(leftLine(usageFixture({ resetsOn: "2027-01-01" }))).toContain("left · resets on");
   });
 
-  it("warns from 90% used and never overfills the bar", () => {
-    expect(isRunningLow(usageFixture())).toBe(false);
-    expect(isRunningLow(usageFixture({ percent: 92 }))).toBe(true);
-    expect(filledWidth(usageFixture({ percent: 130 }))).toBe("100%");
+  it("shows used credits out of the plan, or that they were never read", () => {
+    expect(usedOfIncluded(120, 500)).toBe("120 / 500");
+    expect(usedOfIncluded(0, 0)).toBe("Not checked yet");
   });
 });
 
@@ -53,14 +51,5 @@ describe("spending", () => {
   it("sizes each bar against the biggest spender", () => {
     expect(spendShare(5, 20)).toBe("25%");
     expect(spendShare(0, 0)).toBe("0%");
-  });
-
-  it("says when miko started counting after the month began", () => {
-    expect(countingNote(usageFixture({ since: "2026-12-01", counting: "2026-12-15" }))).toContain(
-      "earlier credits aren't split by bot",
-    );
-    expect(countingNote(usageFixture({ since: "2026-12-01", counting: "2026-11-20" }))).toContain(
-      "Credits used since",
-    );
   });
 });

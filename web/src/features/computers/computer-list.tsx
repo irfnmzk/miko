@@ -22,7 +22,7 @@ export function ComputerList() {
         </Button>
       }
     >
-      <p className="px-3 text-sm text-muted-foreground sm:px-4">
+      <p className="text-sm text-muted-foreground">
         Each bot works on one computer. Bots keep their soul, memory and job when they move; files
         and browser logins stay on the old computer.
       </p>

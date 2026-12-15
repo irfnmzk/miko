@@ -15,7 +15,10 @@ import (
 	"github.com/irfnmzk/miko/internal/harness"
 )
 
-const fakeAgentVariable = "MIKO_FAKE_ACP_AGENT"
+const (
+	fakeAgentVariable = "MIKO_FAKE_ACP_AGENT"
+	spentKey          = "spent-key"
+)
 
 func TestMain(m *testing.M) {
 	if os.Getenv(fakeAgentVariable) == "1" && len(os.Args) > 2 && os.Args[1] == "chat" && os.Args[2] == "--list-models" {
@@ -68,6 +71,7 @@ func runFakeAgent() {
 		switch message.Method {
 		case "initialize":
 			fmt.Fprintf(os.Stderr, "client capabilities %s\n", message.Params.Capabilities)
+			fmt.Fprintf(os.Stderr, "account key=%s data=%s\n", os.Getenv("KIRO_API_KEY"), os.Getenv("XDG_DATA_HOME"))
 			reply(map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{"loadSession": true}})
 		case "session/new":
 			reply(map[string]any{"sessionId": "fake-session", "configOptions": fakeConfig.options()})
@@ -88,6 +92,10 @@ func runFakeAgent() {
 			reply(map[string]any{})
 		case "session/prompt":
 			sessionID := message.Params.SessionID
+			if os.Getenv("KIRO_API_KEY") == spentKey {
+				write(map[string]any{"jsonrpc": "2.0", "id": message.ID, "error": map[string]any{"code": -32603, "message": "The monthly usage limit has been reached"}})
+				continue
+			}
 			for _, block := range message.Params.Prompt {
 				fmt.Fprintf(os.Stderr, "prompt block %s %s\n", block.Type, block.MimeType)
 			}

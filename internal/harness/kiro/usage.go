@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -22,8 +21,7 @@ var (
 )
 
 func (kiro *Kiro) Usage(ctx context.Context) (harness.Usage, error) {
-	command, found := kiro.command()
-	if !found {
+	if _, found := kiro.command(); !found {
 		return harness.Usage{}, errors.New("kiro-cli is not installed")
 	}
 	folder, err := os.MkdirTemp("", "miko-kiro-usage-")
@@ -33,7 +31,7 @@ func (kiro *Kiro) Usage(ctx context.Context) (harness.Usage, error) {
 	defer os.RemoveAll(folder)
 	ctx, cancel := context.WithTimeout(ctx, usageTimeout)
 	defer cancel()
-	run := exec.CommandContext(ctx, command, "chat", "--no-interactive", "--trust-tools=", "--trust-workspace", "/usage")
+	run := kiro.cli(ctx, "chat", "--no-interactive", "--trust-tools=", "--trust-workspace", "/usage")
 	run.Dir = folder
 	output, err := run.CombinedOutput()
 	if err != nil {

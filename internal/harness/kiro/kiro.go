@@ -15,12 +15,13 @@ import (
 )
 
 type Options struct {
-	Command   string
-	Arguments []string
-	Directory string
-	Logs      io.Writer
-	Listener  harness.Listener
-	Machines  harness.MachineFinder
+	Command     string
+	Arguments   []string
+	Directory   string
+	Environment []string
+	Logs        io.Writer
+	Listener    harness.Listener
+	Machines    harness.MachineFinder
 }
 
 type Kiro struct {
@@ -35,6 +36,7 @@ type Kiro struct {
 	catalog      *harness.Catalog
 	catalogAt    time.Time
 	terminals    *terminals
+	activity     activity
 }
 
 func New(options Options) *Kiro {
@@ -91,6 +93,8 @@ func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, se
 }
 
 func (kiro *Kiro) Prompt(ctx context.Context, harnessSessionID string, prompt harness.Prompt) (harness.StopReason, error) {
+	kiro.activity.begin()
+	defer kiro.activity.end()
 	connection, err := kiro.connection(ctx)
 	if err != nil {
 		return "", err
@@ -102,7 +106,7 @@ func (kiro *Kiro) Prompt(ctx context.Context, harnessSessionID string, prompt ha
 	params := acp.PromptParams{SessionID: harnessSessionID, Prompt: blocks}
 	var result acp.PromptResult
 	if err := connection.Call(ctx, acp.MethodSessionPrompt, params, &result); err != nil {
-		return "", fmt.Errorf("kiro prompt: %w", err)
+		return "", promptError(err)
 	}
 	return harness.StopReason(result.StopReason), nil
 }
@@ -121,12 +125,16 @@ func (kiro *Kiro) Cancel(harnessSessionID string) error {
 func (kiro *Kiro) Close(ctx context.Context) error {
 	kiro.starting.Lock()
 	defer kiro.starting.Unlock()
+	kiro.stopProcess(ctx)
+	return nil
+}
+
+func (kiro *Kiro) stopProcess(ctx context.Context) {
 	kiro.terminals.killAll()
 	if kiro.process != nil {
 		kiro.process.Stop(ctx)
 		kiro.process = nil
 	}
-	return nil
 }
 
 func (kiro *Kiro) HandleNotification(method string, params json.RawMessage) {
@@ -184,12 +192,13 @@ func allow(options []acp.PermissionOption) acp.RequestPermissionResult {
 func (kiro *Kiro) connection(ctx context.Context) (*acp.Connection, error) {
 	kiro.starting.Lock()
 	defer kiro.starting.Unlock()
+	kiro.activity.touch()
 	if kiro.process != nil && !hasExited(kiro.process) {
 		return kiro.process.Connection, nil
 	}
 	kiro.forgetResumedSessions()
 	command, _ := kiro.command()
-	process, err := acp.StartProcess(command, kiro.options.Arguments, kiro.options.Directory, kiro, kiro.options.Logs)
+	process, err := acp.StartProcess(command, kiro.options.Arguments, kiro.options.Directory, kiro.options.Environment, kiro, kiro.options.Logs)
 	if err != nil {
 		return nil, fmt.Errorf("start kiro: %w", err)
 	}

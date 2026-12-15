@@ -1,6 +1,9 @@
 package harness
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 type EventKind string
 
@@ -120,6 +123,12 @@ type ToolServer struct {
 type Setup struct {
 	Cwd         string
 	ToolServers []ToolServer
+	Owner       string
+}
+
+type Credential struct {
+	AccountID string
+	Key       string
 }
 
 type Harness interface {
@@ -133,3 +142,5 @@ type Harness interface {
 	Cancel(harnessSessionID string) error
 	Close(ctx context.Context) error
 }
+
+var ErrOutOfCredits = errors.New("this account is out of credits")

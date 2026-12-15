@@ -511,6 +511,35 @@ export interface Usage {
   counting: string;
   bots: Spend[];
   groups: Spend[];
+  accounts: AgentAccount[];
+}
+export type AccountStatus = string;
+export const AccountReady: AccountStatus = "ready";
+export const AccountFull: AccountStatus = "full";
+export const AccountOut: AccountStatus = "out";
+export const AccountReserved: AccountStatus = "reserved";
+export interface AgentAccount {
+  id: string;
+  label: string;
+  email: string;
+  reserved: boolean;
+  status: AccountStatus;
+  plan: string;
+  used: number /* float64 */;
+  included: number /* float64 */;
+  percent: number /* float64 */;
+  resetsOn: string;
+  outUntil: string;
+  problem: string;
+  checkedAt: string;
+  bots: string[];
+}
+export interface CreateAgentAccountRequest {
+  label: string;
+  key: string;
+}
+export interface UpdateAgentAccountRequest {
+  reserved: boolean;
 }
 export interface Spend {
   id: string;

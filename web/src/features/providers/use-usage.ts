@@ -39,5 +39,19 @@ export function useUsage() {
     }
   }
 
-  return { usage, loading, error, refresh: () => void refresh() };
+  async function reload() {
+    try {
+      setUsage(await getUsage(false));
+    } catch (caught) {
+      setError(describeError(caught, readFailed));
+    }
+  }
+
+  return {
+    usage,
+    loading,
+    error,
+    refresh: () => void refresh(),
+    reload: () => void reload(),
+  };
 }

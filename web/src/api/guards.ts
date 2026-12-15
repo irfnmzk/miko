@@ -1,5 +1,6 @@
 import type {
   AboutResponse,
+  AgentAccount,
   Computer,
   ComputerAccess,
   ComputerCheck,
@@ -213,7 +214,33 @@ export function isUsage(value: unknown): value is Usage {
     numbers &&
     Array.isArray(value.bots) &&
     Array.isArray(value.groups) &&
-    isStringList(value.details)
+    isStringList(value.details) &&
+    Array.isArray(value.accounts) &&
+    value.accounts.every(isAgentAccount)
+  );
+}
+
+export function isAgentAccount(value: unknown): value is AgentAccount {
+  if (!isRecord(value)) return false;
+  const stringKeys = [
+    "id",
+    "label",
+    "email",
+    "status",
+    "plan",
+    "resetsOn",
+    "outUntil",
+    "problem",
+    "checkedAt",
+  ];
+  const numbers = [value.used, value.included, value.percent].every(
+    (each) => typeof each === "number",
+  );
+  return (
+    hasStrings(value, stringKeys) &&
+    hasBooleans(value, ["reserved"]) &&
+    numbers &&
+    isStringList(value.bots)
   );
 }
 

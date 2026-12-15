@@ -1,5 +1,6 @@
 import {
   isAboutResponse,
+  isAgentAccount,
   isComputer,
   isComputerAccess,
   isComputerCheck,
@@ -28,6 +29,9 @@ import {
 } from "~/api/guards";
 import type {
   AboutResponse,
+  AgentAccount,
+  CreateAgentAccountRequest,
+  UpdateAgentAccountRequest,
   Computer,
   ComputerAccess,
   ComputerCheck,
@@ -488,4 +492,25 @@ export function getSetup(): Promise<Setup> {
 
 export function getUsage(fresh: boolean): Promise<Usage> {
   return requestJson(fresh ? "/api/usage?fresh=1" : "/api/usage", isUsage);
+}
+
+function agentAccountPath(accountId: string): string {
+  return `/api/agent-accounts/${encodeURIComponent(accountId)}`;
+}
+
+export function addAgentAccount(label: string, key: string): Promise<AgentAccount> {
+  const body: CreateAgentAccountRequest = { label, key };
+  return requestJson("/api/agent-accounts", isAgentAccount, jsonBody(body));
+}
+
+export function reserveAgentAccount(accountId: string, reserved: boolean): Promise<AgentAccount> {
+  const body: UpdateAgentAccountRequest = { reserved };
+  return requestJson(agentAccountPath(accountId), isAgentAccount, {
+    ...jsonBody(body),
+    method: "PATCH",
+  });
+}
+
+export async function removeAgentAccount(accountId: string): Promise<void> {
+  await send(agentAccountPath(accountId), { method: "DELETE" });
 }

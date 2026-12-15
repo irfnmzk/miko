@@ -22,27 +22,12 @@ export function leftLine(usage: Usage): string {
   return `${left} · resets on ${formatResetDay(usage.resetsOn)}`;
 }
 
-export function isRunningLow(usage: Usage): boolean {
-  return usage.percent >= 90;
-}
-
-export function filledWidth(usage: Usage): string {
-  return `${Math.min(Math.max(usage.percent, 0), 100)}%`;
-}
-
-export function checkedLine(checkedAt: string): string {
-  const moment = new Date(checkedAt);
-  if (Number.isNaN(moment.getTime())) return "";
-  return `Checked at ${moment.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
-}
-
 export function spendShare(credits: number, largest: number): string {
   if (largest <= 0) return "0%";
   return `${Math.round((credits / largest) * 100)}%`;
 }
 
-export function countingNote(usage: Usage): string {
-  const since = usage.since === "" ? "this billing month" : `since ${formatResetDay(usage.since)}`;
-  if (usage.counting === "" || usage.counting <= usage.since) return `Credits used ${since}.`;
-  return `miko started counting on ${formatResetDay(usage.counting)}, so earlier credits aren't split by bot.`;
+export function usedOfIncluded(used: number, included: number): string {
+  if (included === 0) return "Not checked yet";
+  return `${formatCredits(used)} / ${formatCredits(included)}`;
 }
