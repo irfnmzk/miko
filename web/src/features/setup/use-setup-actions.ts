@@ -2,7 +2,6 @@ import { useState } from "react";
 
 import { describeError } from "~/api/client";
 import { checkSetup } from "~/features/setup/use-setup-status";
-import { openSettings, showAddComputer } from "~/state/settings-store";
 
 export function useSetupActions() {
   const [checking, setChecking] = useState(false);
@@ -24,9 +23,5 @@ export function useSetupActions() {
     checking,
     error,
     checkAgain: () => void checkAgain(),
-    addComputer: () => {
-      openSettings("computers");
-      showAddComputer(true);
-    },
   };
 }

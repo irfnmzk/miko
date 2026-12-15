@@ -10,16 +10,12 @@ export function computerAdvice(setup: Setup): string {
   if (setup.computer.otherComputers > 0) {
     return "Your bots can use the computers you added.";
   }
-  return "miko can't run a computer on this system yet. Add another computer over SSH, or skip it: bots still chat and use their connections, without a browser or shell.";
+  return "miko can't run a computer on this system yet. Bots still chat and use their connections, without a browser or shell.";
 }
 
 function serverComputerAdvice(setup: Setup): string {
   if (setup.computer.otherComputers > 0) return "Your bots can use the computers you added.";
-  return "This server doesn't run a computer itself. Add one over SSH, or use your desktop app as one. Bots still chat without it.";
-}
-
-export function computerButtonLabel(setup: Setup): string {
-  return setup.computer.builtIn ? "Add another computer" : "Add a computer";
+  return "This server doesn't run a computer itself. Bots still chat without one; you can add one later in Settings → Computers.";
 }
 
 export function signInText(setup: Setup): string {

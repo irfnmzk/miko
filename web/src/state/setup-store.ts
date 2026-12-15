@@ -17,3 +17,7 @@ export function replaceSetup(setup: Setup) {
 export function isAgentReady(setup: Setup): boolean {
   return setup.agent.installed && setup.agent.signedIn;
 }
+
+export function isSetupShown(setup: Setup | null): boolean {
+  return setup === null || !isAgentReady(setup);
+}

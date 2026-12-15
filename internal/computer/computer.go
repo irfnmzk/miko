@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -133,7 +134,7 @@ func (computer *Computer) dockerProblem(err error, errorOutput string) error {
 	if IsOffline(err) {
 		return err
 	}
-	if errors.Is(err, exec.ErrNotFound) {
+	if errors.Is(err, exec.ErrNotFound) || (!computer.IsRemote() && errors.Is(err, fs.ErrNotExist)) {
 		return offlineProblem(fmt.Sprintf("%s isn't installed on this machine.", computer.runtimeName()))
 	}
 	message := strings.TrimSpace(errorOutput)
