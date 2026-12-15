@@ -1,45 +1,52 @@
 import { ArrowUpIcon } from "lucide-react";
 
 import type { Item } from "~/api/types";
-import { CardHeading } from "~/features/cards/card-heading";
+import { CardActions } from "~/features/cards/card-actions";
+import { CardButton } from "~/features/cards/card-button";
+import { isPendingCard, settledAnswer } from "~/features/cards/card-labels";
 import { CardShell } from "~/features/cards/card-shell";
-import { CardText } from "~/features/cards/card-text";
-import { ChoiceRow } from "~/features/cards/choice-row";
+import { CardStatus } from "~/features/cards/card-status";
 import { useQuestionAnswer } from "~/features/cards/use-question-answer";
 
 export function QuestionCard({ card }: { card: Item }) {
   const question = useQuestionAnswer(card);
-  const choices = card.card?.choices ?? [];
+  const answer = settledAnswer(card);
+  const settled = !isPendingCard(card);
+  const choices = settled ? [] : (card.card?.choices ?? []);
 
   return (
-    <CardShell label="Question" kind="question">
-      <CardHeading botId={card.card?.botId ?? ""} />
-      <CardText title={card.text} />
+    <CardShell
+      label={settled ? "Answered question" : "Question"}
+      kind="question"
+      text={card.text}
+      botId={card.card?.botId ?? ""}
+      sessionId={card.sessionId}
+      settled={settled}
+    >
+      {settled ? <CardStatus kind="answered" text={answer || "Answered"} /> : null}
       {choices.length > 0 ? (
-        <div className="flex flex-col gap-1.5">
+        <CardActions>
           {choices.map((choice) => (
-            <ChoiceRow
+            <CardButton
               key={choice}
-              label={choice}
               selected={question.selected === choice}
               disabled={question.answering}
-              onSelect={() => question.choose(choice)}
-            />
+              onClick={() => question.choose(choice)}
+            >
+              {choice}
+            </CardButton>
           ))}
           {question.writing ? null : (
-            <ChoiceRow
-              label="Something else…"
-              selected={false}
-              disabled={question.answering}
-              onSelect={question.startWriting}
-            />
+            <CardButton disabled={question.answering} onClick={question.startWriting}>
+              Something else…
+            </CardButton>
           )}
-        </div>
+        </CardActions>
       ) : null}
-      {question.writing ? (
+      {!settled && question.writing ? (
         <form
           onSubmit={question.submit}
-          className="flex min-h-10 items-center gap-2 rounded-xl bg-muted/60 ps-3.5 pe-1 focus-within:ring-2 focus-within:ring-ring"
+          className="flex w-full min-w-56 min-h-10 items-center gap-2 rounded-full border border-border bg-background ps-3.5 pe-1 focus-within:ring-2 focus-within:ring-ring"
         >
           <input
             autoFocus={choices.length > 0}

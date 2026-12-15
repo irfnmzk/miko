@@ -1,6 +1,7 @@
 import type { Components, ExtraProps } from "hast-util-to-jsx-runtime";
 import { lazy, Suspense } from "react";
 
+import { MentionLabel } from "~/features/bots/mention-label";
 import { classNames, hastText } from "~/features/markdown/hast-text";
 import { MarkdownCodeBlock } from "~/features/markdown/markdown-code-block";
 
@@ -23,7 +24,19 @@ function MathFormula({ tex, display }: { tex: string; display: boolean }) {
   );
 }
 
+function mentionOf(props: Record<string, unknown>): { botId: string; name: string } | null {
+  const botId = props["data-mention-bot-id"];
+  const name = props["data-mention-name"];
+  if (typeof botId !== "string" || typeof name !== "string") return null;
+  return { botId, name };
+}
+
 export const markdownComponents: Partial<Components> = {
+  span: ({ node: _node, ...props }) => {
+    const mention = mentionOf(props);
+    if (mention) return <MentionLabel botId={mention.botId} name={mention.name} />;
+    return <span {...props} />;
+  },
   a: ({ node: _node, href, children, ...props }) => {
     const local = typeof href === "string" && href.startsWith("#");
     return (

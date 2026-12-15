@@ -82,7 +82,7 @@ func newFixture(t *testing.T, reply string) fixture {
 	fake := &fakeHarness{reply: reply}
 	now := time.Date(2026, 12, 14, 7, 0, 0, 0, jakarta)
 	clock := func() time.Time { return now }
-	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, BotHarness: fake, Publisher: nopPublisher{}, ScratchRoot: filepath.Join(directory, "scratch"), Now: clock})
+	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, BotHarness: fake, Publisher: nopPublisher{}, Now: clock})
 	fake.listener = sessions.HandleHarnessEvent
 	chat, err := sessions.CreateBotChat(context.Background(), directory, "Watcher", api.SelectionRequest{})
 	if err != nil {

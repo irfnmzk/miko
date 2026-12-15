@@ -26,22 +26,43 @@ var (
 	ErrNoOpenTakeover   = errors.New("you have no open takeover request")
 )
 
-type takeoverPayload struct {
-	State api.TakeoverState `json:"state"`
+type TakeoverRequest struct {
+	ChatSessionID string
+	BotSessionID  string
+	BotID         string
+	Reason        string
 }
 
-func (service *Service) RequestTakeover(ctx context.Context, sessionID string, reason string) error {
-	if _, err := service.options.Store.Session(ctx, sessionID); err != nil {
-		return err
+type takeoverPayload struct {
+	State        api.TakeoverState `json:"state"`
+	BotID        string            `json:"botId,omitempty"`
+	BotSessionID string            `json:"botSessionId,omitempty"`
+}
+
+func takeoverBotSession(item store.Item) string {
+	if botSessionID := decodeTakeover(item.Payload).BotSessionID; botSessionID != "" {
+		return botSessionID
 	}
-	if _, err := service.settleOpenTakeovers(ctx, sessionID, api.TakeoverReplaced); err != nil {
-		return err
+	return item.SessionID
+}
+
+func (service *Service) RequestTakeover(ctx context.Context, request TakeoverRequest) ([]store.Item, error) {
+	if _, err := service.options.Store.Session(ctx, request.ChatSessionID); err != nil {
+		return nil, err
 	}
-	request := service.newItem(sessionID, store.ItemTakeover)
-	request.Role = store.RoleAssistant
-	request.Text = reason
-	request.Payload = encode(takeoverPayload{State: api.TakeoverPending})
-	return service.addItem(ctx, request)
+	replaced, err := service.settleOpenTakeovers(ctx, request.BotSessionID, api.TakeoverReplaced)
+	if err != nil {
+		return replaced, err
+	}
+	item := service.newItem(request.ChatSessionID, store.ItemTakeover)
+	item.Role = store.RoleAssistant
+	item.Text = request.Reason
+	item.Payload = encode(takeoverPayload{State: api.TakeoverPending, BotID: request.BotID, BotSessionID: request.BotSessionID})
+	if err := service.addItem(ctx, item); err != nil {
+		return replaced, err
+	}
+	service.publishSession(ctx, request.ChatSessionID)
+	return replaced, nil
 }
 
 func (service *Service) AnswerTakeover(ctx context.Context, sessionID string, itemID string, answer api.TakeoverState) error {
@@ -58,34 +79,38 @@ func (service *Service) AnswerTakeover(ctx context.Context, sessionID string, it
 	if decodeTakeover(request.Payload).State != api.TakeoverPending {
 		return ErrTakeoverAnswered
 	}
-	request.Payload = encode(takeoverPayload{State: answer})
-	request.UpdatedAt = service.options.Now()
-	if err := service.updateItem(ctx, request); err != nil {
+	if err := service.settleTakeover(ctx, request, answer); err != nil {
 		return err
 	}
-	service.continueWith(ctx, sessionID, takeoverContinuation(request.Text, answer))
+	service.publishSession(ctx, sessionID)
+	next := takeoverContinuation(request.Text, answer)
+	botSessionID := takeoverBotSession(request)
+	if botSessionID != sessionID {
+		next.text += service.groupNote(ctx, sessionID, "request")
+	}
+	service.continueWith(ctx, botSessionID, next)
 	return nil
 }
 
-func (service *Service) CancelTakeovers(ctx context.Context, sessionID string) error {
-	settled, err := service.settleOpenTakeovers(ctx, sessionID, api.TakeoverCancelled)
+func (service *Service) CancelTakeovers(ctx context.Context, botSessionID string) ([]store.Item, error) {
+	settled, err := service.settleOpenTakeovers(ctx, botSessionID, api.TakeoverCancelled)
 	if err != nil {
-		return err
+		return settled, err
 	}
 	if len(settled) == 0 {
-		return ErrNoOpenTakeover
+		return nil, ErrNoOpenTakeover
 	}
-	return nil
+	return settled, nil
 }
 
-func (service *Service) settleOpenTakeovers(ctx context.Context, sessionID string, state api.TakeoverState) ([]store.Item, error) {
-	items, err := service.options.Store.Items(ctx, sessionID)
+func (service *Service) settleOpenTakeovers(ctx context.Context, botSessionID string, state api.TakeoverState) ([]store.Item, error) {
+	items, err := service.options.Store.ItemsOfKind(ctx, store.ItemTakeover)
 	if err != nil {
 		return nil, err
 	}
 	settled := []store.Item{}
 	for _, item := range items {
-		if item.Kind != store.ItemTakeover || decodeTakeover(item.Payload).State != api.TakeoverPending {
+		if decodeTakeover(item.Payload).State != api.TakeoverPending || takeoverBotSession(item) != botSessionID {
 			continue
 		}
 		if err := service.settleTakeover(ctx, item, state); err != nil {
@@ -97,7 +122,9 @@ func (service *Service) settleOpenTakeovers(ctx context.Context, sessionID strin
 }
 
 func (service *Service) settleTakeover(ctx context.Context, request store.Item, state api.TakeoverState) error {
-	request.Payload = encode(takeoverPayload{State: state})
+	payload := decodeTakeover(request.Payload)
+	payload.State = state
+	request.Payload = encode(payload)
 	request.UpdatedAt = service.options.Now()
 	return service.updateItem(ctx, request)
 }
@@ -120,5 +147,6 @@ func decodeTakeover(payload string) takeoverPayload {
 }
 
 func toAPITakeover(payload string) *api.Takeover {
-	return &api.Takeover{State: decodeTakeover(payload).State}
+	decoded := decodeTakeover(payload)
+	return &api.Takeover{State: decoded.State, BotID: decoded.BotID}
 }

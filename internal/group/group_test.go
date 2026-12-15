@@ -201,13 +201,13 @@ func TestAfterAFreshSessionTheCatchUpRepeatsRecentMessages(t *testing.T) {
 	}
 }
 
-func TestAHandoffStartsTheTargetBot(t *testing.T) {
+func TestABotMentioningAnotherBotWakesIt(t *testing.T) {
 	test := newFixture(t)
 	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
 	group := test.addGroup(t, writer, researcher)
 	test.harness.onPrompt = func(harnessSessionID string, prompt string) {
 		if test.botOfHarnessSession(t, harnessSessionID) == researcher.ID {
-			test.groups.Handoff(context.Background(), researcher.ID, "Writer", "write the summary", []string{"pricing.md"})
+			test.groups.SendToChat(context.Background(), researcher.ID, group.ID, "@Writer please write the summary", nil)
 		}
 	}
 
@@ -215,31 +215,44 @@ func TestAHandoffStartsTheTargetBot(t *testing.T) {
 	test.waitIdle(t, writer, researcher)
 
 	prompts := test.promptsOf(t, writer)
-	if len(prompts) != 1 || !strings.Contains(prompts[0], "Researcher handed the next stage to you: write the summary") {
-		t.Fatalf("expected the writer started by the hand-off, got %v", prompts)
-	}
-	for _, post := range botPosts(test.groupMessages(t, group)) {
-		if decodeMessage(post).BotID == researcher.ID {
-			t.Fatal("a bot that handed off should not also have its reply posted")
-		}
+	if len(prompts) != 1 || !strings.Contains(prompts[0], "Researcher mentioned you in the group: @Writer please write the summary") {
+		t.Fatalf("expected the writer woken by the mention, got %v", prompts)
 	}
 }
 
-func TestTheSixthHandoffInAChainIsRefused(t *testing.T) {
+func TestABotCanWakeSeveralBotsButNotEveryone(t *testing.T) {
+	test := newFixture(t)
+	writer, researcher, designer := test.addBot(t, "Writer"), test.addBot(t, "Researcher"), test.addBot(t, "Designer")
+	group := test.addGroup(t, writer, researcher, designer)
+	test.groups.setActive(writer.ID, &activeDelivery{delivery: delivery{groupID: group.ID, reason: reasonMention}})
+
+	everyone, _ := test.groups.SendToChat(context.Background(), writer.ID, group.ID, "@everyone hello", nil)
+	both, _ := test.groups.SendToChat(context.Background(), writer.ID, group.ID, "@Researcher and @Designer, over to you. @Writer", nil)
+	test.waitIdle(t, researcher, designer)
+
+	if strings.Contains(everyone, "Woke") {
+		t.Fatalf("a bot must not wake everyone, got %q", everyone)
+	}
+	if !strings.Contains(both, "Woke Researcher, Designer") || len(test.promptsOf(t, writer)) != 0 {
+		t.Fatalf("expected both others woken and not the sender, got %q", both)
+	}
+}
+
+func TestBotWakesStopAtTheLimitUntilTheUserWritesAgain(t *testing.T) {
 	test := newFixture(t)
 	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
 	group := test.addGroup(t, writer, researcher)
 	test.send(t, group, "@writer go")
 	test.waitIdle(t, writer)
-	for index := 0; index < maxHandoffChain; index++ {
-		test.sessions.AddHandoff(context.Background(), group.SessionID, api.Handoff{FromBotID: writer.ID, ToBotID: researcher.ID}, "next")
+	for index := 0; index < maxBotWakes; index++ {
+		test.sessions.PostBotMessage(context.Background(), group.SessionID, writer.ID, "@Researcher next", nil)
 	}
 	test.groups.setActive(writer.ID, &activeDelivery{delivery: delivery{groupID: group.ID, reason: reasonMention}})
 
-	_, err := test.groups.Handoff(context.Background(), writer.ID, "Researcher", "one more", nil)
+	reply, err := test.groups.SendToChat(context.Background(), writer.ID, group.ID, "@Researcher one more", nil)
 
-	if err == nil || !strings.Contains(err.Error(), "limit") {
-		t.Fatalf("expected the chain limit, got %v", err)
+	if err != nil || !strings.Contains(reply, "limit") || strings.Contains(reply, "Woke") {
+		t.Fatalf("expected the wake limit, got %q, %v", reply, err)
 	}
 }
 

@@ -1,7 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
 
-import { serializeComposerFileLink } from "~/features/composer/composer-file-link";
-
 type WrappingMark = "bold" | "italic" | "strike";
 
 const wrappingMarks: readonly WrappingMark[] = ["bold", "italic", "strike"];
@@ -36,8 +34,6 @@ function inlineCode(text: string): string {
 
 function inlineAtom(node: JSONContent): string {
   if (node.type === "hardBreak") return "\n";
-  if (node.type === "composerMention")
-    return serializeComposerFileLink(String(node.attrs?.path ?? ""));
   if (node.type === "composerBotMention") return `@${String(node.attrs?.name ?? "")}`;
   return "";
 }

@@ -11,11 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BotsBotIdRouteImport } from './routes/bots.$botId'
-import { Route as BuildSessionIdRouteImport } from './routes/build.$sessionId'
-import { Route as DraftsDraftIdRouteImport } from './routes/drafts.$draftId'
 import { Route as GroupsGroupIdRouteImport } from './routes/groups.$groupId'
-import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessionId'
-import { Route as BuildNewDraftIdRouteImport } from './routes/build.new.$draftId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -27,98 +23,40 @@ const BotsBotIdRoute = BotsBotIdRouteImport.update({
   path: '/bots/$botId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BuildSessionIdRoute = BuildSessionIdRouteImport.update({
-  id: '/build/$sessionId',
-  path: '/build/$sessionId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DraftsDraftIdRoute = DraftsDraftIdRouteImport.update({
-  id: '/drafts/$draftId',
-  path: '/drafts/$draftId',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const GroupsGroupIdRoute = GroupsGroupIdRouteImport.update({
   id: '/groups/$groupId',
   path: '/groups/$groupId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SessionsSessionIdRoute = SessionsSessionIdRouteImport.update({
-  id: '/sessions/$sessionId',
-  path: '/sessions/$sessionId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BuildNewDraftIdRoute = BuildNewDraftIdRouteImport.update({
-  id: '/build/new/$draftId',
-  path: '/build/new/$draftId',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/bots/$botId': typeof BotsBotIdRoute
-  '/build/$sessionId': typeof BuildSessionIdRoute
-  '/drafts/$draftId': typeof DraftsDraftIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
-  '/sessions/$sessionId': typeof SessionsSessionIdRoute
-  '/build/new/$draftId': typeof BuildNewDraftIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/bots/$botId': typeof BotsBotIdRoute
-  '/build/$sessionId': typeof BuildSessionIdRoute
-  '/drafts/$draftId': typeof DraftsDraftIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
-  '/sessions/$sessionId': typeof SessionsSessionIdRoute
-  '/build/new/$draftId': typeof BuildNewDraftIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/bots/$botId': typeof BotsBotIdRoute
-  '/build/$sessionId': typeof BuildSessionIdRoute
-  '/drafts/$draftId': typeof DraftsDraftIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
-  '/sessions/$sessionId': typeof SessionsSessionIdRoute
-  '/build/new/$draftId': typeof BuildNewDraftIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/bots/$botId'
-    | '/build/$sessionId'
-    | '/drafts/$draftId'
-    | '/groups/$groupId'
-    | '/sessions/$sessionId'
-    | '/build/new/$draftId'
+  fullPaths: '/' | '/bots/$botId' | '/groups/$groupId'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/bots/$botId'
-    | '/build/$sessionId'
-    | '/drafts/$draftId'
-    | '/groups/$groupId'
-    | '/sessions/$sessionId'
-    | '/build/new/$draftId'
-  id:
-    | '__root__'
-    | '/'
-    | '/bots/$botId'
-    | '/build/$sessionId'
-    | '/drafts/$draftId'
-    | '/groups/$groupId'
-    | '/sessions/$sessionId'
-    | '/build/new/$draftId'
+  to: '/' | '/bots/$botId' | '/groups/$groupId'
+  id: '__root__' | '/' | '/bots/$botId' | '/groups/$groupId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BotsBotIdRoute: typeof BotsBotIdRoute
-  BuildSessionIdRoute: typeof BuildSessionIdRoute
-  DraftsDraftIdRoute: typeof DraftsDraftIdRoute
   GroupsGroupIdRoute: typeof GroupsGroupIdRoute
-  SessionsSessionIdRoute: typeof SessionsSessionIdRoute
-  BuildNewDraftIdRoute: typeof BuildNewDraftIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -137,39 +75,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BotsBotIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/build/$sessionId': {
-      id: '/build/$sessionId'
-      path: '/build/$sessionId'
-      fullPath: '/build/$sessionId'
-      preLoaderRoute: typeof BuildSessionIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/drafts/$draftId': {
-      id: '/drafts/$draftId'
-      path: '/drafts/$draftId'
-      fullPath: '/drafts/$draftId'
-      preLoaderRoute: typeof DraftsDraftIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/groups/$groupId': {
       id: '/groups/$groupId'
       path: '/groups/$groupId'
       fullPath: '/groups/$groupId'
       preLoaderRoute: typeof GroupsGroupIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sessions/$sessionId': {
-      id: '/sessions/$sessionId'
-      path: '/sessions/$sessionId'
-      fullPath: '/sessions/$sessionId'
-      preLoaderRoute: typeof SessionsSessionIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/build/new/$draftId': {
-      id: '/build/new/$draftId'
-      path: '/build/new/$draftId'
-      fullPath: '/build/new/$draftId'
-      preLoaderRoute: typeof BuildNewDraftIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -178,11 +88,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BotsBotIdRoute: BotsBotIdRoute,
-  BuildSessionIdRoute: BuildSessionIdRoute,
-  DraftsDraftIdRoute: DraftsDraftIdRoute,
   GroupsGroupIdRoute: GroupsGroupIdRoute,
-  SessionsSessionIdRoute: SessionsSessionIdRoute,
-  BuildNewDraftIdRoute: BuildNewDraftIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

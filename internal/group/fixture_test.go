@@ -84,6 +84,7 @@ func (hooks contextHooks) ToolServers(context.Context, store.Session) []harness.
 }
 func (hooks contextHooks) BeforeTurn(context.Context, store.Session) {}
 func (hooks contextHooks) AfterTurn(context.Context, store.Session)  {}
+func (hooks contextHooks) ChatIdle(context.Context, store.Session)   {}
 func (hooks contextHooks) PreparePrompt(ctx context.Context, turn session.Turn, prompt harness.Prompt) harness.Prompt {
 	if turn.Origin.IsGroup() {
 		prompt.Text = hooks.groups.Context(ctx, turn.Session.BotID) + prompt.Text
@@ -107,7 +108,7 @@ func newFixture(t *testing.T) fixture {
 	}
 	t.Cleanup(func() { database.Close() })
 	fake := &fakeHarness{prompts: map[string][]string{}}
-	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}, ScratchRoot: filepath.Join(directory, "scratch")})
+	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}})
 	fake.listener = sessions.HandleHarnessEvent
 	groups := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "groups")})
 	sessions.SetHooks(contextHooks{groups: groups})

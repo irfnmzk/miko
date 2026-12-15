@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/group"
@@ -19,12 +18,10 @@ import (
 	"github.com/irfnmzk/miko/internal/harness/kiro"
 	"github.com/irfnmzk/miko/internal/instance"
 	"github.com/irfnmzk/miko/internal/mcp"
-	"github.com/irfnmzk/miko/internal/project"
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/server"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
-	"github.com/irfnmzk/miko/internal/terminal"
 	"github.com/irfnmzk/miko/web"
 )
 
@@ -41,7 +38,6 @@ type Workspace struct {
 	httpServer *http.Server
 	failed     chan error
 	sessions   *session.Service
-	terminals  *terminal.Manager
 	computer   *computer.Computer
 	agents     []*kiro.Kiro
 	releases   []func()
@@ -81,7 +77,6 @@ func (workspace *Workspace) RunningTurns() int {
 
 func (workspace *Workspace) Stop(ctx context.Context) error {
 	workspace.httpServer.Shutdown(ctx)
-	workspace.terminals.CloseAll()
 	workspace.sessions.Close()
 	var closeErrors []error
 	for _, agent := range workspace.agents {
@@ -135,7 +130,6 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	hub := server.NewHub()
 	var sessions *session.Service
 	listener := func(event harness.Event) { sessions.HandleHarnessEvent(event) }
-	agent := kiro.New(kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener})
 	botComputer := computer.New(computer.Options{
 		Command:  settings.ContainerCommand,
 		Name:     computerName(home),
@@ -144,17 +138,15 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		HostRoot: filepath.Join(home, "bots"),
 	})
 	botAgent := kiro.New(kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machine: botComputer})
-	workspace.agents = []*kiro.Kiro{agent, botAgent}
+	workspace.agents = []*kiro.Kiro{botAgent}
 	workspace.computer = botComputer
 	sessions = session.NewService(session.Options{
 		Store:           database,
-		Harnesses:       []harness.Harness{agent},
+		Harnesses:       []harness.Harness{botAgent},
 		BotHarness:      botAgent,
 		BotMachine:      botComputer,
 		AttachmentsRoot: filepath.Join(home, "attachments"),
 		Publisher:       hub,
-		ScratchRoot:     filepath.Join(home, "scratch"),
-		WorktreesRoot:   filepath.Join(home, "worktrees"),
 	})
 	workspace.sessions = sessions
 	routines := routine.NewService(routine.Options{Store: database, Sessions: sessions, Publisher: hub})
@@ -166,7 +158,10 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Root:       filepath.Join(home, "groups"),
 		BotChanged: func(ctx context.Context, sessionID string) { bots.PublishBotOfSession(ctx, sessionID) },
 	})
-	sessions.SetTurnListener(groups.OnTurnFinished)
+	sessions.SetTurnListener(func(ctx context.Context, finished session.FinishedTurn) {
+		groups.OnTurnFinished(ctx, finished)
+		bots.OnTurnFinished(ctx, finished)
+	})
 	bots = bot.NewService(bot.Options{
 		Store:     database,
 		Sessions:  sessions,
@@ -196,11 +191,6 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	go sessions.WatchIdleBotChats(watchContext)
 	go bots.WatchTasks(watchContext)
 	botComputer.SetKeepAwake(sessions.BotsWithOpenTakeover)
-	userHome, err := os.UserHomeDir()
-	if err != nil {
-		return nil, fmt.Errorf("find user home: %w", err)
-	}
-	workspace.terminals = terminal.NewManager(terminalPublisher(hub))
 	return server.New(server.Dependencies{
 		ListenAddress: workspace.address,
 		AllowedHosts:  settings.AllowedHosts,
@@ -209,8 +199,6 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Routines:      routines,
 		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,
-		Terminals:     workspace.terminals,
-		Projects:      project.NewService(project.Options{Store: database, Publisher: hub, Home: userHome}),
 		Hub:           hub,
 		Screens:       screenAddress(bots, botComputer),
 		UserInterface: web.Files(),
@@ -233,17 +221,6 @@ func (workspace *Workspace) releaseAll() {
 		workspace.releases[index]()
 	}
 	workspace.releases = nil
-}
-
-func terminalPublisher(hub *server.Hub) func(info terminal.Info, removed bool) {
-	return func(info terminal.Info, removed bool) {
-		changed := server.ToAPITerminal(info)
-		if removed {
-			hub.Publish(api.Event{Type: api.EventTerminalRemoved, SessionID: info.SessionID, Terminal: &changed})
-			return
-		}
-		hub.Publish(api.Event{Type: api.EventTerminalChanged, SessionID: info.SessionID, Terminal: &changed})
-	}
 }
 
 func screenAddress(bots *bot.Service, botComputer *computer.Computer) func(ctx context.Context, botID string) (string, error) {

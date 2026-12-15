@@ -1,0 +1,203 @@
+package bot
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/store"
+)
+
+func sendAndWait(t *testing.T, test fixture, sessionID string, text string) {
+	t.Helper()
+	if _, err := test.sessions.SendMessage(context.Background(), sessionID, api.SendMessageRequest{Text: text}); err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	waitIdle(t, test, sessionID)
+}
+
+func waitForCountedTurn(t *testing.T, test fixture, botID string) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if state, _ := test.store.BotReview(context.Background(), botID); state.PendingTurns > 0 {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("the turn was not counted")
+}
+
+func reviewSession(t *testing.T, test fixture) (api.Session, bool) {
+	t.Helper()
+	sessions, err := test.sessions.Sessions(context.Background())
+	if err != nil {
+		t.Fatalf("sessions: %v", err)
+	}
+	for _, candidate := range sessions {
+		if candidate.Title == "Learning review" {
+			return candidate, true
+		}
+	}
+	return api.Session{}, false
+}
+
+func waitForReview(t *testing.T, test fixture) api.Session {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if found, ok := reviewSession(t, test); ok {
+			waitIdle(t, test, found.ID)
+			return found
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("no learning review started")
+	return api.Session{}
+}
+
+func TestTheSessionBlockCarriesSoulUserMemoryAndSkills(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	home := test.bots.homeOf(created.ID)
+	os.WriteFile(filepath.Join(home, "SOUL.md"), []byte("Dry humour, straight answers."), 0o600)
+	os.MkdirAll(filepath.Join(home, "skills", "check-disk"), 0o755)
+	os.WriteFile(filepath.Join(home, "skills", "check-disk", "SKILL.md"), []byte("---\nname: check-disk\ndescription: Use when disk space is asked\n---\nRun df -h"), 0o600)
+	if _, err := callTool(t, test, created.ID, "memory", map[string]any{"target": "user", "operations": []map[string]any{{"action": "add", "content": "User prefers replies under two lines"}}}); err != nil {
+		t.Fatalf("memory tool: %v", err)
+	}
+	test.bots.mutex.Lock()
+	delete(test.bots.injected, created.ID)
+	test.bots.mutex.Unlock()
+
+	sendAndWait(t, test, created.SessionID, "hello")
+
+	prompt := test.harness.lastPrompt()
+	for _, part := range []string{"Dry humour, straight answers.", "About the user (USER.md,", "User prefers replies under two lines", "Memory (MEMORY.md,", "- check-disk: Use when disk space is asked"} {
+		if !strings.Contains(prompt, part) {
+			t.Fatalf("expected %q in the session block:\n%s", part, prompt)
+		}
+	}
+	if strings.Index(prompt, "Dry humour") > strings.Index(prompt, "About the user") {
+		t.Fatal("expected the soul before the user profile")
+	}
+}
+
+func TestTheMemoryToolSavesEntriesAndReportsTheGauge(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+
+	reply, err := callTool(t, test, created.ID, "memory", map[string]any{"target": "memory", "operations": []map[string]any{
+		{"action": "add", "content": "The homelab runs Proxmox"},
+		{"action": "add", "content": "Backups run at 02:00"},
+	}})
+
+	saved, _ := os.ReadFile(filepath.Join(test.bots.homeOf(created.ID), "MEMORY.md"))
+	if err != nil || !strings.Contains(reply.Text, "of 4000 characters") {
+		t.Fatalf("unexpected reply %v, %v", reply, err)
+	}
+	if string(saved) != "The homelab runs Proxmox\n§\nBackups run at 02:00\n" {
+		t.Fatalf("unexpected file %q", saved)
+	}
+}
+
+func TestTenUserTurnsInTheBotChatStartALearningReview(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	for index := 0; index < reviewEveryTurns-1; index++ {
+		sendAndWait(t, test, created.SessionID, "message")
+	}
+	if _, started := reviewSession(t, test); started {
+		t.Fatal("expected no review before the tenth turn")
+	}
+
+	sendAndWait(t, test, created.SessionID, "please keep replies short from now on")
+	review := waitForReview(t, test)
+
+	items, _ := test.sessions.Items(context.Background(), review.ID)
+	prompt := test.harness.lastPrompt()
+	if !strings.Contains(prompt, "<miko_review>") || !strings.Contains(prompt, "User: please keep replies short from now on") {
+		t.Fatalf("expected the review prompt with the digest, got:\n%s", prompt)
+	}
+	for _, item := range items {
+		if item.Kind == api.ItemMessage && item.Role == "user" {
+			t.Fatal("the review must not show a user message")
+		}
+	}
+	state, _ := test.store.BotReview(context.Background(), created.ID)
+	if state.PendingTurns != 0 || state.ReviewedUntil.IsZero() {
+		t.Fatalf("expected the counter reset, got %+v", state)
+	}
+}
+
+func TestOnlyUserTurnsInTheBotsOwnChatCount(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	chat := store.Session{ID: created.SessionID, BotID: created.ID}
+	other := store.Session{ID: "run", BotID: created.ID}
+
+	test.bots.OnTurnFinished(context.Background(), session.FinishedTurn{Session: chat, Trigger: session.TriggerUser})
+	test.bots.OnTurnFinished(context.Background(), session.FinishedTurn{Session: chat, Trigger: session.TriggerGroup})
+	test.bots.OnTurnFinished(context.Background(), session.FinishedTurn{Session: chat, Trigger: "routine Morning"})
+	test.bots.OnTurnFinished(context.Background(), session.FinishedTurn{Session: other, Trigger: session.TriggerUser})
+	test.bots.OnTurnFinished(context.Background(), session.FinishedTurn{Session: chat, Trigger: session.TriggerUser, Stopped: true})
+
+	state, _ := test.store.BotReview(context.Background(), created.ID)
+	if state.PendingTurns != 2 {
+		t.Fatalf("expected 2 counted turns, got %d", state.PendingTurns)
+	}
+}
+
+func TestAnIdleChatWithNewTurnsIsReviewedBeforeCompaction(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	chat, _ := test.store.Session(context.Background(), created.SessionID)
+
+	test.bots.ChatIdle(context.Background(), chat)
+	if _, started := reviewSession(t, test); started {
+		t.Fatal("expected no review without new turns")
+	}
+	sendAndWait(t, test, created.SessionID, "my name is Irfan")
+	waitForCountedTurn(t, test, created.ID)
+	test.bots.ChatIdle(context.Background(), chat)
+
+	waitForReview(t, test)
+}
+
+func TestTheDigestKeepsOnlyNewActivity(t *testing.T) {
+	cutoff := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	at := func(minutes int) string {
+		return cutoff.Add(time.Duration(minutes) * time.Minute).Format(time.RFC3339Nano)
+	}
+	items := []api.Item{
+		{Kind: api.ItemMessage, Role: "user", Text: "old message", CreatedAt: at(-5)},
+		{Kind: api.ItemMessage, Role: "user", Text: "check the disk", CreatedAt: at(1)},
+		{Kind: api.ItemToolCall, ToolCall: &api.ToolCall{Title: "df -h"}, CreatedAt: at(2)},
+		{Kind: api.ItemMessage, Role: "assistant", Text: "42% used", CreatedAt: at(3)},
+	}
+
+	digest := reviewDigest(items, cutoff)
+
+	if strings.Contains(digest, "old message") || digest != "User: check the disk\n  (tool) df -h\nYou: 42% used" {
+		t.Fatalf("unexpected digest:\n%s", digest)
+	}
+}
+
+func TestEveryBotTurnRecordsHistoryOnTheComputer(t *testing.T) {
+	test := newComputerFixture(t)
+
+	createBot(t, test.fixture)
+
+	deadline := time.Now().Add(3 * time.Second)
+	for !test.machine.ranCommand(".miko-history") {
+		if time.Now().After(deadline) {
+			t.Fatal("expected the history command to run after the turn")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

@@ -6,7 +6,6 @@ import StarterKit from "@tiptap/starter-kit";
 
 import { ComposerBotMentionNode } from "~/features/composer/composer-bot-mention-node";
 import { ComposerCodeBlockView } from "~/features/composer/composer-code-block-view";
-import { ComposerMentionNode } from "~/features/composer/composer-mention-node";
 
 const ComposerCodeBlock = CodeBlock.extend({
   addNodeView() {
@@ -30,6 +29,5 @@ export const composerExtensions = [
   ComposerCodeBlock,
   TaskList,
   TaskItem.configure({ nested: true }),
-  ComposerMentionNode,
   ComposerBotMentionNode,
 ];

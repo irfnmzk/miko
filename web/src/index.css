@@ -1172,7 +1172,7 @@ html[data-desktop-window] [data-window-controls-clearance] {
 :root {
   color-scheme: light;
   --radius: 0.5rem;
-  --background: var(--color-zinc-25);
+  --background: var(--color-white);
   --app-chrome-background: var(--background);
   --toolbar-background: var(--app-chrome-background);
   --toolbar-foreground: var(--foreground);
@@ -1196,7 +1196,8 @@ html[data-desktop-window] [data-window-controls-clearance] {
   --secondary-label: var(--muted-foreground);
   --icon-muted: var(--muted-foreground);
 
-  --message-surface: color-mix(in srgb, var(--color-zinc-200) 55%, var(--color-zinc-100));
+  --message-surface: var(--color-zinc-200);
+  --bot-message-surface: var(--color-zinc-100);
   --message-foreground: var(--foreground);
   --message-action: var(--primary);
   --message-action-foreground: var(--primary-foreground);
@@ -1264,6 +1265,7 @@ html[data-desktop-window] [data-window-controls-clearance] {
     --accent-foreground: var(--color-neutral-100);
 
     --message-surface: color-mix(in srgb, var(--color-neutral-950) 92%, var(--color-white));
+    --bot-message-surface: var(--card);
     --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
     --error-foreground: var(--color-red-400);
     --tool-error-icon: #fca5a5;

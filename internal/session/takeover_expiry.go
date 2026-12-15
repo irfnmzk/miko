@@ -38,7 +38,8 @@ func (service *Service) ExpireTakeovers(ctx context.Context) {
 			continue
 		}
 		if service.settleTakeover(ctx, request, api.TakeoverExpired) == nil {
-			service.addNote(request.SessionID, formatNote(expiredTakeoverNote, request.Text))
+			service.publishSession(ctx, request.SessionID)
+			service.addNote(takeoverBotSession(request), formatNote(expiredTakeoverNote, request.Text))
 		}
 	}
 }
@@ -68,12 +69,23 @@ func (service *Service) BotsWithOpenTakeover(ctx context.Context) []string {
 		if decodeTakeover(request.Payload).State != api.TakeoverPending {
 			continue
 		}
-		record, err := service.options.Store.Session(ctx, request.SessionID)
-		if err != nil || record.BotID == "" || seen[record.BotID] {
+		botID := service.takeoverBot(ctx, request)
+		if botID == "" || seen[botID] {
 			continue
 		}
-		seen[record.BotID] = true
-		bots = append(bots, record.BotID)
+		seen[botID] = true
+		bots = append(bots, botID)
 	}
 	return bots
+}
+
+func (service *Service) takeoverBot(ctx context.Context, request store.Item) string {
+	if botID := decodeTakeover(request.Payload).BotID; botID != "" {
+		return botID
+	}
+	record, err := service.options.Store.Session(ctx, request.SessionID)
+	if err != nil {
+		return ""
+	}
+	return record.BotID
 }

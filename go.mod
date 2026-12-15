@@ -3,7 +3,6 @@ module github.com/irfnmzk/miko
 go 1.27.5
 
 require (
-	github.com/charmbracelet/x/xpty v0.1.4
 	github.com/coder/websocket v1.8.16
 	github.com/wailsapp/wails/v3 v3.1.0
 	modernc.org/sqlite v1.64.0
@@ -11,10 +10,6 @@ require (
 
 require (
 	github.com/BurntSushi/toml v1.6.0 // indirect
-	github.com/charmbracelet/x/conpty v0.2.0 // indirect
-	github.com/charmbracelet/x/term v0.2.2 // indirect
-	github.com/charmbracelet/x/termios v0.1.1 // indirect
-	github.com/creack/pty v1.1.24 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/fatih/structtag v1.2.0 // indirect

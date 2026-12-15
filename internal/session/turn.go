@@ -61,6 +61,7 @@ func (service *Service) runTurn(record store.Session, current *turn, message tur
 	}
 	finished := service.finishTurn(ctx, current, stopReason, err)
 	finished.Session = record
+	finished.Trigger = trigger
 	service.endTurn(ctx, record.ID)
 	service.hooks().AfterTurn(ctx, record)
 	service.publishSession(ctx, record.ID)

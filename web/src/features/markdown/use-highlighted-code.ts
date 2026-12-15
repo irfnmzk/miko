@@ -1,7 +1,7 @@
 import { getSharedHighlighter } from "@pierre/diffs";
 import { useEffect, useState } from "react";
 
-import { diffThemeName, preferredHighlighter } from "~/features/diff/diff-theme";
+import { codeThemeName, preferredHighlighter } from "~/features/markdown/code-theme";
 import { useAppearance } from "~/lib/use-appearance";
 
 const plainLanguages = new Set(["", "text", "txt", "plain", "plaintext"]);
@@ -17,7 +17,7 @@ export function useHighlightedCode(code: string, language: string): string | nul
   const [highlighted, setHighlighted] = useState<Highlighted | null>(null);
   const lang = language.toLowerCase();
   const skip = plainLanguages.has(lang) || code.length > maxHighlightedChars;
-  const theme = diffThemeName(appearance);
+  const theme = codeThemeName(appearance);
   const style = `${theme}\u0000${lang}`;
 
   useEffect(() => {

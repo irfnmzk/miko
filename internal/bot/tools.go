@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/mcp"
+	"github.com/irfnmzk/miko/internal/session"
+	"github.com/irfnmzk/miko/internal/store"
 )
 
 const (
@@ -69,6 +71,7 @@ func (box toolbox) ownTools() []mcp.Tool {
 		Description: "Withdraw your open request for the user to take over your screen, when you no longer need them: you found another way, or the user said never mind. The card closes as cancelled.",
 		InputSchema: json.RawMessage(`{"type": "object", "properties": {}}`),
 	}}
+	tools = append(tools, memoryTool())
 	tools = append(tools, screenTools()...)
 	tools = append(tools, routineTools()...)
 	tools = append(tools, taskTools()...)
@@ -79,6 +82,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 	switch name {
 	case "set_job":
 		return textOrError(box.setJob(ctx, arguments))
+	case "memory":
+		return textOrError(box.callMemory(ctx, arguments))
 	case "request_takeover":
 		return textOrError(box.requestTakeover(ctx, arguments))
 	case "cancel_takeover":
@@ -95,7 +100,7 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.callRoutineTool(ctx, name, arguments))
 	case "add_task", "update_task", "list_tasks", "request_approval", "ask_user":
 		return textOrError(box.callTaskTool(ctx, name, arguments))
-	case "send_to_chat", "handoff_to_bot", "read_chat":
+	case "send_to_chat", "read_chat":
 		return textOrError(box.callGroupTool(ctx, name, arguments))
 	}
 	return mcp.Result{}, mcp.ErrUnknownTool
@@ -176,11 +181,26 @@ func (service *Service) RequestTakeover(ctx context.Context, botID string, reaso
 		return err
 	}
 	service.wakeForTakeover(ctx, botID)
-	if err := service.options.Sessions.RequestTakeover(ctx, record.SessionID, reason); err != nil {
+	chatSessionID := service.cardChat(ctx, record)
+	replaced, err := service.options.Sessions.RequestTakeover(ctx, session.TakeoverRequest{
+		ChatSessionID: chatSessionID,
+		BotSessionID:  record.SessionID,
+		BotID:         botID,
+		Reason:        reason,
+	})
+	service.publishGroupsOfItems(ctx, replaced)
+	if err != nil {
 		return err
 	}
 	service.publish(ctx, record)
+	service.publishGroupOfChat(ctx, chatSessionID)
 	return nil
+}
+
+func (service *Service) publishGroupsOfItems(ctx context.Context, items []store.Item) {
+	for _, item := range items {
+		service.publishGroupOfChat(ctx, item.SessionID)
+	}
 }
 
 func (box toolbox) cancelTakeover(ctx context.Context) (string, error) {
@@ -188,8 +208,11 @@ func (box toolbox) cancelTakeover(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := box.service.options.Sessions.CancelTakeovers(ctx, record.SessionID); err != nil {
+	cancelled, err := box.service.options.Sessions.CancelTakeovers(ctx, record.SessionID)
+	if err != nil {
 		return "", err
 	}
+	box.service.publish(ctx, record)
+	box.service.publishGroupsOfItems(ctx, cancelled)
 	return "Withdrawn. The card is closed.", nil
 }

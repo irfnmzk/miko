@@ -4,6 +4,7 @@ import { pageVersion } from "~/features/pages/page-version";
 import { TimelineRowContent } from "~/features/chat/timeline-row-content";
 import { TimelineRowFrame } from "~/features/chat/timeline-row-frame";
 import { buildTimelineRows, timelineRowSpacing } from "~/features/chat/timeline-rows";
+import { withTimeMarkers } from "~/features/chat/time-markers";
 import { useExpandedIds } from "~/features/chat/use-expanded-ids";
 import { useFollowEnd } from "~/features/chat/use-follow-end";
 
@@ -26,7 +27,9 @@ export function MessagesTimeline({
 }: MessagesTimelineProps) {
   const { scrollRef, handleScroll } = useFollowEnd(sessionId);
   const { expandedIds, toggle } = useExpandedIds();
-  const rows = buildTimelineRows({ items, running, error, expandedIds, showActivity });
+  const rows = withTimeMarkers(
+    buildTimelineRows({ items, running, error, expandedIds, showActivity }),
+  );
   const version = pageVersion(items, running);
 
   if (rows.length === 0) return <EmptyTimeline bottomInset={bottomInset} />;

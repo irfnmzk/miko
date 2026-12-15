@@ -9,7 +9,7 @@ import (
 )
 
 func TestABotChatIdleForHalfAnHourIsCompactedOnce(t *testing.T) {
-	test, fake, _ := idleFixture(t, 30, 31*time.Minute, LocationBot)
+	test, fake, _ := idleFixture(t, 30, 31*time.Minute)
 
 	test.service.CompactIdleBotChats(context.Background())
 	test.service.CompactIdleBotChats(context.Background())
@@ -20,7 +20,7 @@ func TestABotChatIdleForHalfAnHourIsCompactedOnce(t *testing.T) {
 }
 
 func TestTheTurnAfterAnIdleCompactionIsFresh(t *testing.T) {
-	test, _, sessionID := idleFixture(t, 30, 31*time.Minute, LocationBot)
+	test, _, sessionID := idleFixture(t, 30, 31*time.Minute)
 	hooks := &recordingHooks{}
 	test.service.SetHooks(hooks)
 
@@ -34,17 +34,15 @@ func TestTheTurnAfterAnIdleCompactionIsFresh(t *testing.T) {
 
 func TestOnlyIdleAndFilledBotChatsAreCompacted(t *testing.T) {
 	cases := []struct {
-		name     string
-		percent  float64
-		idle     time.Duration
-		location string
+		name    string
+		percent float64
+		idle    time.Duration
 	}{
-		{"recent", 60, 10 * time.Minute, LocationBot},
-		{"nearly empty", 10, 2 * time.Hour, LocationBot},
-		{"coding session", 60, 2 * time.Hour, LocationScratch},
+		{"recent", 60, 10 * time.Minute},
+		{"nearly empty", 10, 2 * time.Hour},
 	}
 	for _, testCase := range cases {
-		test, fake, _ := idleFixture(t, testCase.percent, testCase.idle, testCase.location)
+		test, fake, _ := idleFixture(t, testCase.percent, testCase.idle)
 		test.service.CompactIdleBotChats(context.Background())
 		if fake.commandCount() != 0 {
 			t.Errorf("%s: expected no compact, got %v", testCase.name, fake.commands)
@@ -53,7 +51,7 @@ func TestOnlyIdleAndFilledBotChatsAreCompacted(t *testing.T) {
 }
 
 func TestABotChatIsCompactedAgainAfterANewTurnAndAnotherIdleStretch(t *testing.T) {
-	test, fake, sessionID := idleFixture(t, 30, 31*time.Minute, LocationBot)
+	test, fake, sessionID := idleFixture(t, 30, 31*time.Minute)
 	test.service.CompactIdleBotChats(context.Background())
 
 	sendAndWait(t, test, sessionID, "back again")
@@ -69,7 +67,7 @@ func TestABotChatIsCompactedAgainAfterANewTurnAndAnotherIdleStretch(t *testing.T
 }
 
 func TestAMessageSentDuringCompactionWaitsForIt(t *testing.T) {
-	test, fake, sessionID := idleFixture(t, 30, 31*time.Minute, LocationBot)
+	test, fake, sessionID := idleFixture(t, 30, 31*time.Minute)
 	gate := make(chan struct{})
 	fake.mutex.Lock()
 	fake.commandGate = gate
@@ -101,7 +99,7 @@ func TestAMessageSentDuringCompactionWaitsForIt(t *testing.T) {
 }
 
 func TestACompactionDoesNotStartWhileATurnRuns(t *testing.T) {
-	test, fake, sessionID := idleFixture(t, 30, 31*time.Minute, LocationBot)
+	test, fake, sessionID := idleFixture(t, 30, 31*time.Minute)
 	fake.release = make(chan struct{})
 	if _, err := test.service.SendMessage(context.Background(), sessionID, api.SendMessageRequest{Text: "busy"}); err != nil {
 		t.Fatalf("send: %v", err)
@@ -115,5 +113,30 @@ func TestACompactionDoesNotStartWhileATurnRuns(t *testing.T) {
 
 	if fake.commandCount() != 0 {
 		t.Fatalf("expected no compact during a turn, got %v", fake.commands)
+	}
+}
+
+func TestTheChatIsAnnouncedIdleBeforeItIsCompacted(t *testing.T) {
+	test, _, sessionID := idleFixture(t, 30, 31*time.Minute)
+	hooks := &recordingHooks{}
+	test.service.SetHooks(hooks)
+
+	test.service.CompactIdleBotChats(context.Background())
+
+	if len(hooks.idleChats) != 1 || hooks.idleChats[0] != sessionID {
+		t.Fatalf("expected the idle hook once for the chat, got %v", hooks.idleChats)
+	}
+}
+
+func TestAFinishedTurnCarriesItsTrigger(t *testing.T) {
+	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
+	chat := botChat(t, test)
+	finished := make(chan FinishedTurn, 1)
+	test.service.SetTurnListener(func(_ context.Context, turn FinishedTurn) { finished <- turn })
+
+	sendAndWait(t, test, chat.ID, "hi")
+
+	if turn := <-finished; turn.Trigger != TriggerUser {
+		t.Fatalf("expected the user trigger, got %q", turn.Trigger)
 	}
 }

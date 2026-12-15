@@ -2,53 +2,32 @@ import {
   isAttachment,
   isBot,
   isBotList,
-  isFileContent,
-  isFileIndex,
-  isFileListing,
-  isFolderListing,
   isGroup,
   isGroupList,
   isHarnessCatalogList,
   isItem,
   isItemList,
-  isProject,
-  isProjectList,
   isRoutineList,
-  isSaveFileConflict,
   isSession,
-  isSessionDiff,
   isSessionList,
-  isTerminal,
-  isTerminalList,
 } from "~/api/guards";
 import type {
-  AddProjectRequest,
   AnswerCardRequest,
   AnswerTakeoverRequest,
   Attachment,
   Bot,
   CreateBotRequest,
   CreateGroupRequest,
-  CreateSessionRequest,
   ErrorResponse,
-  FileContent,
-  FileIndex,
-  FileListing,
-  FolderListing,
   Group,
   HarnessCatalog,
   HoldScreenRequest,
   Item,
-  Project,
-  SaveFileRequest,
   RunCommandRequest,
   SelectionRequest,
   SendMessageRequest,
   Session,
-  OpenTerminalRequest,
-  SessionDiff,
   TakeoverState,
-  Terminal,
   UpdateBotRequest,
   UpdateGroupRequest,
   Routine,
@@ -112,10 +91,6 @@ function sessionPath(sessionId: string): string {
   return `/api/sessions/${encodeURIComponent(sessionId)}`;
 }
 
-function projectPath(projectId: string): string {
-  return `/api/projects/${encodeURIComponent(projectId)}`;
-}
-
 export function describeError(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message.length > 0) return error.message;
   return fallback;
@@ -123,10 +98,6 @@ export function describeError(error: unknown, fallback: string): string {
 
 export function listSessions(): Promise<Session[]> {
   return requestJson("/api/sessions", isSessionList);
-}
-
-export function createSession(request: CreateSessionRequest): Promise<Session> {
-  return requestJson("/api/sessions", isSession, jsonBody(request));
 }
 
 export function listItems(sessionId: string): Promise<Item[]> {
@@ -208,15 +179,12 @@ export async function runSessionCommand(sessionId: string, name: string): Promis
   await send(`${sessionPath(sessionId)}/commands`, jsonBody(body));
 }
 
-export function attachmentUrl(attachmentId: string): string {
-  return `/api/attachments/${encodeURIComponent(attachmentId)}`;
+export function messageFileUrl(sessionId: string, itemId: string, index: number): string {
+  return `${sessionPath(sessionId)}/items/${encodeURIComponent(itemId)}/files/${index}`;
 }
 
-export function getSessionDiff(sessionId: string, scope: string): Promise<SessionDiff> {
-  return requestJson(
-    `${sessionPath(sessionId)}/diff?scope=${encodeURIComponent(scope)}`,
-    isSessionDiff,
-  );
+export function attachmentUrl(attachmentId: string): string {
+  return `/api/attachments/${encodeURIComponent(attachmentId)}`;
 }
 
 export function answerCard(sessionId: string, itemId: string, answer: string): Promise<Item> {
@@ -253,93 +221,6 @@ export async function holdBotScreen(botId: string, held: boolean): Promise<void>
 
 export async function cancelTurn(sessionId: string): Promise<void> {
   await send(`${sessionPath(sessionId)}/cancel`, { method: "POST" });
-}
-
-export function listProjects(): Promise<Project[]> {
-  return requestJson("/api/projects", isProjectList);
-}
-
-export function addProject(path: string): Promise<Project> {
-  const body: AddProjectRequest = { path };
-  return requestJson("/api/projects", isProject, jsonBody(body));
-}
-
-export async function removeProject(projectId: string): Promise<void> {
-  await send(projectPath(projectId), { method: "DELETE" });
-}
-
-export function initializeProjectGit(projectId: string): Promise<Project> {
-  return requestJson(`${projectPath(projectId)}/git-init`, isProject, { method: "POST" });
-}
-
-export function listFolders(path: string): Promise<FolderListing> {
-  return requestJson(`/api/folders?path=${encodeURIComponent(path)}`, isFolderListing);
-}
-
-function sessionFilePath(sessionId: string, route: string, path: string): string {
-  return `${sessionPath(sessionId)}/${route}?path=${encodeURIComponent(path)}`;
-}
-
-export function listFiles(sessionId: string, path: string): Promise<FileListing> {
-  return requestJson(sessionFilePath(sessionId, "files", path), isFileListing);
-}
-
-export function readFile(sessionId: string, path: string): Promise<FileContent> {
-  return requestJson(sessionFilePath(sessionId, "file", path), isFileContent);
-}
-
-export function getFileIndex(sessionId: string): Promise<FileIndex> {
-  return requestJson(`${sessionPath(sessionId)}/file-index`, isFileIndex);
-}
-
-export type SaveFileResult =
-  | { kind: "saved"; file: FileContent }
-  | { kind: "conflict"; current: FileContent };
-
-async function readConflict(response: Response): Promise<SaveFileResult> {
-  const body: unknown = await response.json();
-  if (!isSaveFileConflict(body)) {
-    throw new ApiError(response.status, "Unexpected conflict response");
-  }
-  return { kind: "conflict", current: body.current };
-}
-
-export async function saveFile(
-  sessionId: string,
-  path: string,
-  request: SaveFileRequest,
-): Promise<SaveFileResult> {
-  const response = await fetch(sessionFilePath(sessionId, "file", path), {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-  });
-  if (response.status === 409) return readConflict(response);
-  if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
-  const body: unknown = await response.json();
-  if (!isFileContent(body)) throw new ApiError(response.status, "Unexpected save response");
-  return { kind: "saved", file: body };
-}
-
-function terminalPath(terminalId: string): string {
-  return `/api/terminals/${encodeURIComponent(terminalId)}`;
-}
-
-export function listTerminals(sessionId: string): Promise<Terminal[]> {
-  return requestJson(`${sessionPath(sessionId)}/terminals`, isTerminalList);
-}
-
-export function openTerminal(sessionId: string, request: OpenTerminalRequest): Promise<Terminal> {
-  return requestJson(`${sessionPath(sessionId)}/terminals`, isTerminal, jsonBody(request));
-}
-
-export async function closeTerminal(terminalId: string): Promise<void> {
-  await send(terminalPath(terminalId), { method: "DELETE" });
-}
-
-export function terminalStreamUrl(terminalId: string): string {
-  const protocol = location.protocol === "https:" ? "wss" : "ws";
-  return `${protocol}://${location.host}${terminalPath(terminalId)}/stream`;
 }
 
 function botPath(botId: string): string {

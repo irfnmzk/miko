@@ -6,7 +6,7 @@ import type {
   ComposerCommandItem,
   MentionTarget,
 } from "~/features/composer/composer-command-items";
-import { insertBotMention, insertMention } from "~/features/composer/composer-editor-state";
+import { insertBotMention } from "~/features/composer/composer-editor-state";
 import {
   type ComposerAttachment,
   readyAttachmentIds,
@@ -59,7 +59,6 @@ export function useComposerInput(options: ComposerInputOptions) {
   const files = useComposerAttachments(options.onError);
   const [sending, setSending] = useState(false);
   const menu = useComposerMenu({
-    sessionId: options.sessionId,
     slashCommands: options.slashCommands,
     mentionTargets: options.mentionTargets,
   });
@@ -93,10 +92,6 @@ export function useComposerInput(options: ComposerInputOptions) {
   async function selectItem(editor: Editor, item: ComposerCommandItem) {
     const trigger = menu.trigger;
     if (trigger === null) return;
-    if (item.type === "path") {
-      insertMention(editor, trigger, item.path);
-      return;
-    }
     if (item.type === "bot") {
       insertBotMention(editor, trigger, item.botId, item.name);
       return;

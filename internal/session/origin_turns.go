@@ -25,6 +25,7 @@ func (origin Origin) IsGroup() bool {
 
 type FinishedTurn struct {
 	Session   store.Session
+	Trigger   string
 	Origin    Origin
 	LastReply *store.Item
 	Stopped   bool
@@ -114,17 +115,6 @@ func (service *Service) PostBotMessage(ctx context.Context, sessionID string, bo
 	}
 	service.publishSession(ctx, sessionID)
 	return message, nil
-}
-
-func (service *Service) AddHandoff(ctx context.Context, sessionID string, handoff api.Handoff, text string) (store.Item, error) {
-	record := service.newItem(sessionID, store.ItemHandoff)
-	record.Text = strings.TrimSpace(text)
-	record.Payload = encode(handoff)
-	if err := service.addItem(ctx, record); err != nil {
-		return store.Item{}, err
-	}
-	service.publishSession(ctx, sessionID)
-	return record, nil
 }
 
 func (service *Service) ReplaceWithNotice(ctx context.Context, record store.Item, text string) error {

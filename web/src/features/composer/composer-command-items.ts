@@ -1,5 +1,4 @@
 import type { SlashCommand } from "~/api/types";
-import { fileName, rankFilePaths } from "~/features/files/file-path-ranking";
 import {
   insertRankedSearchResult,
   normalizeSearchQuery,
@@ -8,7 +7,6 @@ import {
 } from "~/features/files/search-ranking";
 
 export type ComposerCommandItem =
-  | { id: string; type: "path"; path: string; label: string; description: string }
   | { id: string; type: "slash-command"; name: string; label: string; description: string }
   | { id: string; type: "bot"; botId: string; name: string; label: string; description: string };
 
@@ -56,8 +54,6 @@ export function botCommandItems(
     }));
 }
 
-const pathItemLimit = 50;
-
 const commandTiers = {
   exactBase: 0,
   prefixBase: 2,
@@ -75,20 +71,6 @@ const descriptionTiers = {
   fuzzyBase: 200,
   boundaryMarkers: [" ", "-", "_"],
 };
-
-function parentDirectory(path: string): string {
-  return path.slice(0, Math.max(0, path.lastIndexOf("/")));
-}
-
-export function pathCommandItems(paths: readonly string[], query: string): ComposerCommandItem[] {
-  return rankFilePaths(paths, query, pathItemLimit).map((path) => ({
-    id: `path:${path}`,
-    type: "path",
-    path,
-    label: fileName(path).normalize("NFC"),
-    description: parentDirectory(path).normalize("NFC"),
-  }));
-}
 
 function slashCommandScore(command: SlashCommand, query: string): number | null {
   const scores = [

@@ -143,7 +143,7 @@ func TestALongCardIsSentBackToBeShortened(t *testing.T) {
 
 func TestTheSessionBlockTellsTheBotWhenToAsk(t *testing.T) {
 	block := sessionBlock(promptInput{Name: "Miko", Now: time.Now(), Trigger: "user"})
-	for _, rule := range []string{"request_approval", "paying for anything", "sending anything outside", "ask_user", "Cards do not expire", "Your open tasks:\n(none)", "under 15 words", "first line"} {
+	for _, rule := range []string{"request_approval", "paying for anything", "sending anything outside", "ask_user", "Cards do not expire", "Your open tasks:\n(none)", "under 15 words", "text messaging app"} {
 		if !strings.Contains(block, rule) {
 			t.Fatalf("expected the rules to mention %q", rule)
 		}
@@ -174,4 +174,12 @@ func promptCount(test fixture) int {
 	test.harness.mutex.Lock()
 	defer test.harness.mutex.Unlock()
 	return len(test.harness.prompts)
+}
+
+func TestEveryTurnRemindsTheBotToTextShort(t *testing.T) {
+	block := turnBlock(promptInput{Name: "Miko", Now: time.Now(), Trigger: "user"}, false)
+
+	if !strings.Contains(block, "short text message") {
+		t.Fatalf("expected the turn block to remind the bot to text short, got %q", block)
+	}
 }

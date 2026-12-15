@@ -20,7 +20,6 @@ import (
 )
 
 const (
-	memoryLimit     = 4 << 10
 	memoryFileName  = "MEMORY.md"
 	toolServerName  = "miko"
 	lastReplyLength = 300
@@ -52,13 +51,15 @@ type Service struct {
 	waking           map[string]bool
 	injectedRoutines map[string]string
 	injected         map[string]int
+	memoryMutex      sync.Mutex
+	reviewing        map[string]bool
 }
 
 func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injectedRoutines: map[string]string{}, injected: map[string]int{}}
+	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injectedRoutines: map[string]string{}, injected: map[string]int{}, reviewing: map[string]bool{}}
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {
@@ -200,7 +201,7 @@ func (service *Service) Memory(ctx context.Context, id string) (api.BotMemory, e
 		return api.BotMemory{}, err
 	}
 	text := service.readMemory(ctx, id)
-	return api.BotMemory{Text: text, Bytes: len(text), Limit: memoryLimit}, nil
+	return api.BotMemory{Text: text, Bytes: len(text), Limit: memoryCharLimit}, nil
 }
 
 func (service *Service) addJobVersion(ctx context.Context, record store.Bot, text string, source string) (int, error) {
