@@ -6,6 +6,7 @@ import { ContextMenuPopup } from "~/components/ui/context-menu-popup";
 import { BotRowIndicator } from "~/features/bots/bot-row-indicator";
 import { GroupAvatars } from "~/features/groups/group-avatars";
 import { GroupMenuItems } from "~/features/groups/group-menu-items";
+import { GroupRowMenu } from "~/features/groups/group-row-menu";
 import { sidebarRowSurfaceClassName } from "~/features/sidebar/sidebar-row-classes";
 import { chatTime } from "~/lib/chat-time";
 import { cn } from "~/lib/utils";
@@ -37,6 +38,7 @@ export function GroupRow({
               "flex min-w-0 items-center gap-2.5 px-(--sidebar-row-content-inset)",
               preview === "" ? "h-9" : "h-13",
               "max-md:h-18 max-md:gap-3",
+              "md:group-hover/group-row:pe-8 md:group-has-[[data-popup-open]]/group-row:pe-8 md:pointer-coarse:pe-8",
             )}
           >
             <GroupAvatars
@@ -70,9 +72,12 @@ export function GroupRow({
                 </span>
               )}
             </span>
-            <BotRowIndicator running={busy} unread={false} needsYou={group.needsYou} />
+            <span className="flex shrink-0 items-center md:group-hover/group-row:hidden md:group-has-[[data-popup-open]]/group-row:hidden md:pointer-coarse:hidden">
+              <BotRowIndicator running={busy} unread={false} needsYou={group.needsYou} />
+            </span>
           </div>
         </Link>
+        <GroupRowMenu group={group} />
       </ContextMenu.Trigger>
       <ContextMenuPopup>
         <GroupMenuItems group={group} />

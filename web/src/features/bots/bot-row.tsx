@@ -48,6 +48,7 @@ export function BotRow({
               "flex min-w-0 items-center gap-2.5 px-(--sidebar-row-content-inset)",
               preview === "" ? "h-9" : "h-13",
               "max-md:h-18 max-md:gap-3",
+              "md:group-hover/bot-row:pe-8 md:group-has-[[data-popup-open]]/bot-row:pe-8 md:pointer-coarse:pe-8",
             )}
           >
             <BotAvatar
@@ -83,7 +84,7 @@ export function BotRow({
                 </span>
               )}
             </span>
-            <span className="flex shrink-0 items-center transition-opacity md:group-hover/bot-row:opacity-0 md:pointer-coarse:opacity-0">
+            <span className="flex shrink-0 items-center md:group-hover/bot-row:hidden md:group-has-[[data-popup-open]]/bot-row:hidden md:pointer-coarse:hidden">
               <BotRowIndicator running={bot.running} unread={unread} needsYou={bot.needsYou} />
             </span>
           </div>
