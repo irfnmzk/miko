@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -28,19 +29,30 @@ type fakeHarness struct {
 	commands    []string
 	prompts     []harness.Prompt
 	commandGate chan struct{}
+	owners      []string
+	creditsOut  bool
+	accountOut  bool
 }
 
 func (fake *fakeHarness) NewSession(ctx context.Context, setup harness.Setup) (string, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	fake.newSessions++
-	return "harness-session", nil
+	fake.owners = append(fake.owners, setup.Owner)
+	fake.accountOut = false
+	if fake.newSessions == 1 {
+		return "harness-session", nil
+	}
+	return fmt.Sprintf("harness-session-%d", fake.newSessions), nil
 }
 
 func (fake *fakeHarness) ResumeSession(ctx context.Context, harnessSessionID string, setup harness.Setup) error {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	fake.resumed = append(fake.resumed, harnessSessionID)
+	if fake.accountOut {
+		return errors.New("account out of credits")
+	}
 	return nil
 }
 
@@ -83,6 +95,12 @@ func (fake *fakeHarness) commandCount() int {
 func (fake *fakeHarness) Prompt(ctx context.Context, harnessSessionID string, prompt harness.Prompt) (harness.StopReason, error) {
 	fake.mutex.Lock()
 	fake.prompts = append(fake.prompts, prompt)
+	if fake.creditsOut {
+		fake.creditsOut = false
+		fake.accountOut = true
+		fake.mutex.Unlock()
+		return "", fmt.Errorf("kiro prompt: %w", harness.ErrOutOfCredits)
+	}
 	fake.mutex.Unlock()
 	for _, event := range fake.events {
 		event.HarnessSessionID = harnessSessionID
@@ -270,6 +288,39 @@ func TestAFailedPromptIsReported(t *testing.T) {
 	errors := itemsOfKind(turnFinishes(t, test, created.ID), api.ItemError)
 	if len(errors) != 1 || !strings.Contains(errors[0].Text, "kiro crashed") {
 		t.Fatalf("expected one error item, got %+v", errors)
+	}
+}
+
+func TestATurnThatRunsOutOfCreditsMovesToAnotherAccount(t *testing.T) {
+	test := newFixture(t, &fakeHarness{reply: []string{"ok"}, creditsOut: true})
+	ctx := context.Background()
+	created := newChat(t, test, api.SelectionRequest{})
+
+	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "hi"})
+
+	items := turnFinishes(t, test, created.ID)
+	notices := itemsOfKind(items, api.ItemNotice)
+	if len(notices) != 1 || notices[0].Text != outOfCreditsNotice {
+		t.Fatalf("expected one notice about the move, got %+v", notices)
+	}
+	if failures := itemsOfKind(items, api.ItemError); len(failures) != 0 {
+		t.Fatalf("expected no error, got %+v", failures)
+	}
+	if reply := assistantReplyIsSaved(t, test, created.ID); reply != "ok" || test.harness.newSessions != 2 {
+		t.Fatalf("expected the reply from a second session, got %q after %d sessions", reply, test.harness.newSessions)
+	}
+}
+
+func TestTheHarnessIsToldWhoOwnsTheSession(t *testing.T) {
+	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
+	ctx := context.Background()
+	created := newChat(t, test, api.SelectionRequest{})
+
+	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "hi"})
+	turnFinishes(t, test, created.ID)
+
+	if len(test.harness.owners) != 1 || test.harness.owners[0] != created.ID {
+		t.Fatalf("expected the chat to own its session, got %v", test.harness.owners)
 	}
 }
 

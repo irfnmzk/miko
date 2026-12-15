@@ -20,8 +20,6 @@ type recordingMachine struct {
 	reportedSize int
 }
 
-func (machine *recordingMachine) Ensure(context.Context) error { return nil }
-
 func (machine *recordingMachine) ReadFile(_ context.Context, path string) ([]byte, error) {
 	machine.mutex.Lock()
 	defer machine.mutex.Unlock()
@@ -143,7 +141,7 @@ func TestABotChatCopiesTheFileOntoTheComputer(t *testing.T) {
 	fake := &fakeHarness{reply: []string{"ok"}}
 	test := newFixture(t, fake)
 	machine := &recordingMachine{files: map[string]string{}}
-	test.service.options.BotMachine = machine
+	test.service.options.BotMachine = func(string) harness.Machine { return machine }
 	chat := botChat(t, test)
 	report := upload(t, test, "sales data.csv", "text/csv", "a,b\n1,2\n")
 

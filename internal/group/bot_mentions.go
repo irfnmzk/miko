@@ -21,6 +21,7 @@ func (service *Service) wakeMentioned(ctx context.Context, record store.Group, b
 	}
 	used := service.botWakesBefore(ctx, record, message.ID)
 	result := wakeResult{}
+	attachments := decodeMessage(message).Attachments
 	for _, target := range targets {
 		if used >= maxBotWakes {
 			result.limited = true
@@ -33,6 +34,7 @@ func (service *Service) wakeMentioned(ctx context.Context, record store.Group, b
 			triggerItemID: message.ID,
 			fromBotID:     botID,
 			request:       message.Text,
+			attachments:   attachments,
 		})
 		result.woken = append(result.woken, target.Name)
 	}

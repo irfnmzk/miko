@@ -3,13 +3,19 @@ package server
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"time"
 
 	"github.com/coder/websocket"
 )
 
-type ScreenFinder func(ctx context.Context, botID string) (string, error)
+type ScreenTarget struct {
+	URL  string
+	Dial func(ctx context.Context, network string, address string) (net.Conn, error)
+}
+
+type ScreenFinder func(ctx context.Context, botID string) (ScreenTarget, error)
 
 const (
 	screenSubprotocol       = "binary"
@@ -28,7 +34,7 @@ func (server *Server) streamScreen(writer http.ResponseWriter, request *http.Req
 	}
 	ctx, cancel := context.WithCancel(request.Context())
 	defer cancel()
-	upstream, _, err := websocket.Dial(ctx, target, &websocket.DialOptions{Subprotocols: []string{screenSubprotocol}})
+	upstream, _, err := websocket.Dial(ctx, target.URL, screenDialOptions(target))
 	if err != nil {
 		writeError(writer, errors.New("the bot's screen is not reachable yet; try again in a moment"))
 		return
@@ -48,6 +54,14 @@ func (server *Server) streamScreen(writer http.ResponseWriter, request *http.Req
 	go relayScreen(ctx, cancel, viewer, upstream)
 	relayScreen(ctx, cancel, upstream, viewer)
 	viewer.Close(websocket.StatusNormalClosure, "screen closed")
+}
+
+func screenDialOptions(target ScreenTarget) *websocket.DialOptions {
+	options := &websocket.DialOptions{Subprotocols: []string{screenSubprotocol}}
+	if target.Dial != nil {
+		options.HTTPClient = &http.Client{Transport: &http.Transport{DialContext: target.Dial}}
+	}
+	return options
 }
 
 func (server *Server) keepScreenAwake(ctx context.Context, botID string) {

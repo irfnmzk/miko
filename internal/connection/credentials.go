@@ -51,11 +51,11 @@ func (service *Service) sealCredentials(value credentials) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("encode credentials: %w", err)
 	}
-	return service.sealer.seal(plaintext)
+	return service.sealer.Seal(plaintext)
 }
 
 func (service *Service) openCredentials(ciphertext []byte) (credentials, error) {
-	plaintext, err := service.sealer.open(ciphertext)
+	plaintext, err := service.sealer.Open(ciphertext)
 	if err != nil {
 		return credentials{}, err
 	}

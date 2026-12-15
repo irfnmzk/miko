@@ -22,7 +22,6 @@ import (
 )
 
 const (
-	memoryFileName   = "MEMORY.md"
 	toolServerName   = "miko"
 	lastReplyLength  = 300
 	unnamedBotName   = "New bot"
@@ -40,6 +39,8 @@ type Options struct {
 	Root        string
 	ToolsURL    string
 	Machine     harness.Machine
+	Reach       func(ctx context.Context, botID string) error
+	MoveState   func(botID string) *api.BotMove
 	Screen      ScreenControl
 	Routines    *routine.Service
 	Groups      *group.Service
@@ -58,6 +59,7 @@ type Service struct {
 	injectedConnections map[string]string
 	injected            map[string]int
 	memoryMutex         sync.Mutex
+	importMutex         sync.Mutex
 	reviewing           map[string]bool
 	letters             map[string][]letter
 	answering           map[string]*letter
@@ -80,11 +82,6 @@ func (service *Service) Create(ctx context.Context, request api.CreateBotRequest
 	home := service.homeOf(id)
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return api.Bot{}, err
-	}
-	if service.options.Machine == nil {
-		if err := os.WriteFile(filepath.Join(home, memoryFileName), nil, 0o600); err != nil {
-			return api.Bot{}, err
-		}
 	}
 	selection := api.SelectionRequest{Harness: request.Harness, Model: request.Model, ModelOptions: request.ModelOptions}
 	chat, err := service.options.Sessions.CreateBotChat(ctx, home, name, selection)
@@ -241,7 +238,7 @@ func (service *Service) Memory(ctx context.Context, id string) (api.BotMemory, e
 	if _, err := service.options.Store.Bot(ctx, id); err != nil {
 		return api.BotMemory{}, err
 	}
-	text := service.readMemory(ctx, id)
+	text := service.identityText(ctx, id, identityMemory)
 	return api.BotMemory{Text: text, Bytes: len(text), Limit: memoryCharLimit}, nil
 }
 
@@ -292,6 +289,8 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		Job:         toAPIJob(job),
 		Running:     service.options.Sessions.IsRunning(record.SessionID),
 		Computer:    service.computerState(record.ID),
+		ComputerID:  service.computerID(ctx, record.ID),
+		Move:        service.moveState(record.ID),
 		LastReply:   reply.text,
 		LastReplyAt: reply.at,
 		WorkingIn:   service.workingIn(record.ID),
@@ -300,6 +299,26 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		CreatedAt:   record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:   record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
+}
+
+func (service *Service) computerID(ctx context.Context, botID string) string {
+	computerID, _ := service.options.Store.BotComputer(ctx, botID)
+	return computerID
+}
+
+func (service *Service) moveState(botID string) *api.BotMove {
+	if service.options.MoveState == nil {
+		return nil
+	}
+	return service.options.MoveState(botID)
+}
+
+func (service *Service) IsBusy(ctx context.Context, botID string) bool {
+	record, err := service.options.Store.Bot(ctx, botID)
+	if err != nil {
+		return false
+	}
+	return service.options.Sessions.IsRunning(record.SessionID)
 }
 
 func (service *Service) workingIn(botID string) string {
@@ -347,16 +366,6 @@ func toAPIJob(job store.Job) api.Job {
 
 func (service *Service) homeOf(id string) string {
 	return filepath.Join(service.options.Root, id, "home")
-}
-
-func (service *Service) readMemory(ctx context.Context, id string) string {
-	memoryPath := filepath.Join(service.homeOf(id), memoryFileName)
-	if service.options.Machine == nil {
-		content, _ := os.ReadFile(memoryPath)
-		return string(content)
-	}
-	content, _ := service.options.Machine.ReadFile(ctx, memoryPath)
-	return string(content)
 }
 
 func (service *Service) toolServer(botID string) harness.ToolServer {

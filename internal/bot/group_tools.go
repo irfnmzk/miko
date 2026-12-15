@@ -13,7 +13,7 @@ var sendToChatSchema = json.RawMessage(`{
   "properties": {
     "chat": {"type": "string", "description": "The group chat's name or id."},
     "text": {"type": "string", "description": "The message, short and plain."},
-    "files": {"type": "array", "items": {"type": "string"}, "description": "Optional paths of files on your computer to point the group to. Never paste file contents into text."}
+    "files": {"type": "array", "items": {"type": "string"}, "description": "Optional files on your computer to attach (paths in your home or under /home/miko, up to 25 MB each, at most 10). Every member gets its own copy, even on another computer. Never paste file contents into text."}
   },
   "required": ["chat", "text"]
 }`)

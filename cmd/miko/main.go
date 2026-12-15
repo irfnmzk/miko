@@ -55,6 +55,8 @@ func defaultHome() string {
 	return filepath.Join(userHome, ".miko")
 }
 
+const shutdownTimeout = 15 * time.Second
+
 func run(settings configuration) error {
 	running, err := workspace.Start(workspace.Settings{
 		Home:                  settings.home,
@@ -76,9 +78,18 @@ func run(settings configuration) error {
 	case failure = <-running.Failed():
 	case <-interrupted.Done():
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	return errors.Join(failure, stopEverything(running))
+}
+
+func stopEverything(running *workspace.Workspace) error {
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	return errors.Join(failure, running.Stop(ctx))
+	stopErr := running.Stop(ctx)
+	computerErr := running.StopComputer(ctx)
+	if computerErr != nil {
+		computerErr = fmt.Errorf("stop computer: %w", computerErr)
+	}
+	return errors.Join(stopErr, computerErr)
 }
 
 func listenOn(address string) func() (net.Listener, error) {

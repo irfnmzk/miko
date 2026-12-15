@@ -194,6 +194,8 @@ type Bot struct {
 	Job         Job           `json:"job"`
 	Running     bool          `json:"running"`
 	Computer    ComputerState `json:"computer"`
+	ComputerID  string        `json:"computerId"`
+	Move        *BotMove      `json:"move,omitempty"`
 	LastReply   string        `json:"lastReply"`
 	LastReplyAt string        `json:"lastReplyAt"`
 	WorkingIn   string        `json:"workingIn"`
@@ -366,6 +368,7 @@ const (
 	EventGroupRemoved       EventType = "group.removed"
 	EventSectionsChanged    EventType = "sections.changed"
 	EventConnectionsChanged EventType = "connections.changed"
+	EventComputersChanged   EventType = "computers.changed"
 )
 
 type Event struct {
@@ -516,4 +519,154 @@ type AboutResponse struct {
 	Version  string `json:"version"`
 	Revision string `json:"revision"`
 	BuiltAt  string `json:"builtAt"`
+}
+
+type ComputerKind string
+
+const (
+	ComputerBuiltIn ComputerKind = "built-in"
+	ComputerSSH     ComputerKind = "ssh"
+)
+
+type Computer struct {
+	ID          string       `json:"id"`
+	Name        string       `json:"name"`
+	Kind        ComputerKind `json:"kind"`
+	Host        string       `json:"host"`
+	Port        int          `json:"port"`
+	User        string       `json:"user"`
+	Runtime     string       `json:"runtime"`
+	Fingerprint string       `json:"fingerprint"`
+	BotIDs      []string     `json:"botIds"`
+	CreatedAt   string       `json:"createdAt"`
+}
+
+type ComputerAccess struct {
+	PublicKey string `json:"publicKey"`
+	Command   string `json:"command"`
+}
+
+type ScanComputerRequest struct {
+	Host string `json:"host"`
+	Port int    `json:"port"`
+}
+
+type ScanComputerResponse struct {
+	HostKey     string `json:"hostKey"`
+	Fingerprint string `json:"fingerprint"`
+}
+
+type CreateComputerRequest struct {
+	Name    string `json:"name"`
+	Host    string `json:"host"`
+	Port    int    `json:"port"`
+	User    string `json:"user"`
+	Runtime string `json:"runtime"`
+	HostKey string `json:"hostKey"`
+}
+
+type ComputerCheck struct {
+	Online  bool   `json:"online"`
+	Message string `json:"message"`
+}
+
+type MoveStep string
+
+const (
+	MovePreparing MoveStep = "preparing"
+	MoveCopying   MoveStep = "copying"
+	MoveFailed    MoveStep = "failed"
+)
+
+type BotMove struct {
+	ComputerID string   `json:"computerId"`
+	Step       MoveStep `json:"step"`
+	Error      string   `json:"error"`
+	CanForce   bool     `json:"canForce"`
+}
+
+type MoveBotRequest struct {
+	ComputerID string `json:"computerId"`
+	Force      bool   `json:"force"`
+}
+
+type Setup struct {
+	System   string        `json:"system"`
+	Agent    AgentSetup    `json:"agent"`
+	Computer ComputerSetup `json:"computer"`
+}
+
+type AgentSetup struct {
+	Name           string `json:"name"`
+	Installed      bool   `json:"installed"`
+	SignedIn       bool   `json:"signedIn"`
+	Account        string `json:"account"`
+	InstallCommand string `json:"installCommand"`
+	SignInCommand  string `json:"signInCommand"`
+}
+
+type ComputerSetup struct {
+	Ready          bool   `json:"ready"`
+	Message        string `json:"message"`
+	Runtime        string `json:"runtime"`
+	OtherComputers int    `json:"otherComputers"`
+}
+
+type Usage struct {
+	Available bool           `json:"available"`
+	Problem   string         `json:"problem"`
+	Agent     string         `json:"agent"`
+	Plan      string         `json:"plan"`
+	ResetsOn  string         `json:"resetsOn"`
+	Used      float64        `json:"used"`
+	Included  float64        `json:"included"`
+	Percent   float64        `json:"percent"`
+	Details   []string       `json:"details"`
+	CheckedAt string         `json:"checkedAt"`
+	Since     string         `json:"since"`
+	Counting  string         `json:"counting"`
+	Bots      []Spend        `json:"bots"`
+	Groups    []Spend        `json:"groups"`
+	Accounts  []AgentAccount `json:"accounts"`
+}
+
+type AccountStatus string
+
+const (
+	AccountReady    AccountStatus = "ready"
+	AccountFull     AccountStatus = "full"
+	AccountOut      AccountStatus = "out"
+	AccountReserved AccountStatus = "reserved"
+)
+
+type AgentAccount struct {
+	ID        string        `json:"id"`
+	Label     string        `json:"label"`
+	Email     string        `json:"email"`
+	Reserved  bool          `json:"reserved"`
+	Status    AccountStatus `json:"status"`
+	Plan      string        `json:"plan"`
+	Used      float64       `json:"used"`
+	Included  float64       `json:"included"`
+	Percent   float64       `json:"percent"`
+	ResetsOn  string        `json:"resetsOn"`
+	OutUntil  string        `json:"outUntil"`
+	Problem   string        `json:"problem"`
+	CheckedAt string        `json:"checkedAt"`
+	Bots      []string      `json:"bots"`
+}
+
+type CreateAgentAccountRequest struct {
+	Label string `json:"label"`
+	Key   string `json:"key"`
+}
+
+type UpdateAgentAccountRequest struct {
+	Reserved bool `json:"reserved"`
+}
+
+type Spend struct {
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
+	Credits float64 `json:"credits"`
 }

@@ -21,6 +21,9 @@ func (service *Service) handleContextEvent(event harness.Event) bool {
 	case harness.EventContextUsage:
 		service.options.Store.SetContextPercent(context.Background(), event.HarnessSessionID, event.ContextPercent)
 		return true
+	case harness.EventTurnCost:
+		service.recordTurnCost(event)
+		return true
 	}
 	return false
 }

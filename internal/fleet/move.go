@@ -1,0 +1,192 @@
+package fleet
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+
+	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/computer"
+	"github.com/irfnmzk/miko/internal/problem"
+)
+
+var errOldComputerUnreachable = errors.New("old computer unreachable")
+
+type move struct {
+	botID      string
+	fromID     string
+	computerID string
+	force      bool
+}
+
+func (service *Service) Move(ctx context.Context, botID string, computerID string, force bool) error {
+	currentID, err := service.options.Store.BotComputer(ctx, botID)
+	if err != nil {
+		return err
+	}
+	if currentID == computerID {
+		service.DismissMove(ctx, botID)
+		return nil
+	}
+	if _, err := service.options.Store.Computer(ctx, computerID); err != nil {
+		return err
+	}
+	if service.botBusy(ctx, botID) {
+		return problem.New("The bot is working. Move it when it's done.")
+	}
+	if !service.startMove(botID, computerID) {
+		return problem.New("The bot is already moving.")
+	}
+	service.botChanged(ctx, botID)
+	go service.runMove(move{botID: botID, fromID: currentID, computerID: computerID, force: force})
+	return nil
+}
+
+func (service *Service) MoveState(botID string) *api.BotMove {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	state, moving := service.moves[botID]
+	if !moving {
+		return nil
+	}
+	copied := state
+	return &copied
+}
+
+func (service *Service) DismissMove(ctx context.Context, botID string) {
+	service.mutex.Lock()
+	state, moving := service.moves[botID]
+	failed := moving && state.Step == api.MoveFailed
+	if failed {
+		delete(service.moves, botID)
+	}
+	service.mutex.Unlock()
+	if failed {
+		service.botChanged(ctx, botID)
+	}
+}
+
+func (service *Service) RefuseWhileMoving(ctx context.Context, sessionID string) error {
+	record, err := service.options.Store.Session(ctx, sessionID)
+	if err != nil || record.BotID == "" || !service.isMoving(record.BotID) {
+		return nil
+	}
+	return problem.New("This bot is moving to another computer. Send your message when the move is done.")
+}
+
+func (service *Service) isMoving(botID string) bool {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	state, moving := service.moves[botID]
+	return moving && state.Step != api.MoveFailed
+}
+
+func (service *Service) startMove(botID string, computerID string) bool {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	if state, moving := service.moves[botID]; moving && state.Step != api.MoveFailed {
+		return false
+	}
+	service.moves[botID] = api.BotMove{ComputerID: computerID, Step: api.MovePreparing}
+	return true
+}
+
+func (service *Service) runMove(job move) {
+	ctx := service.watching
+	err := service.carryOut(ctx, job)
+	service.mutex.Lock()
+	if err == nil {
+		delete(service.moves, job.botID)
+	} else {
+		service.moves[job.botID] = api.BotMove{
+			ComputerID: job.computerID,
+			Step:       api.MoveFailed,
+			Error:      describe(err),
+			CanForce:   errors.Is(err, errOldComputerUnreachable),
+		}
+	}
+	service.mutex.Unlock()
+	service.botChanged(ctx, job.botID)
+}
+
+func (service *Service) carryOut(ctx context.Context, job move) error {
+	destination, err := service.computer(ctx, job.computerID)
+	if err != nil {
+		return err
+	}
+	if err := destination.Ensure(ctx); err != nil {
+		return problem.New(fmt.Sprintf("The new computer can't be reached: %s", describe(err)))
+	}
+	source, err := service.computer(ctx, job.fromID)
+	if err != nil {
+		return err
+	}
+	service.setMoveStep(ctx, job.botID, api.MoveCopying)
+	if err := service.copyHome(ctx, job.botID, source, destination, job.force); err != nil {
+		return err
+	}
+	if err := service.options.Store.SetBotComputer(ctx, job.botID, job.computerID); err != nil {
+		return err
+	}
+	service.publishChanged()
+	return nil
+}
+
+func (service *Service) setMoveStep(ctx context.Context, botID string, step api.MoveStep) {
+	service.mutex.Lock()
+	state := service.moves[botID]
+	state.Step = step
+	service.moves[botID] = state
+	service.mutex.Unlock()
+	service.botChanged(ctx, botID)
+}
+
+func (service *Service) copyHome(ctx context.Context, botID string, source *computer.Computer, destination *computer.Computer, force bool) error {
+	if err := source.Ensure(ctx); err != nil {
+		if force {
+			return nil
+		}
+		message := fmt.Sprintf("The bot's current computer can't be reached (%s). Move anyway to start with an empty home folder; its soul, memory and job come along.", describe(err))
+		return fmt.Errorf("%w: %w", errOldComputerUnreachable, problem.New(message))
+	}
+	reader, writer := io.Pipe()
+	exported := make(chan error, 1)
+	go func() {
+		err := source.ExportBotHome(ctx, botID, writer)
+		writer.CloseWithError(err)
+		exported <- err
+	}()
+	importErr := destination.ImportBotHome(ctx, botID, reader)
+	reader.CloseWithError(importErr)
+	if err := <-exported; err != nil {
+		return fmt.Errorf("move the bot's home: %w", err)
+	}
+	if importErr != nil {
+		return fmt.Errorf("move the bot's home: %w", importErr)
+	}
+	return nil
+}
+
+func (service *Service) botBusy(ctx context.Context, botID string) bool {
+	service.mutex.Lock()
+	busy := service.hooks.botBusy
+	service.mutex.Unlock()
+	return busy != nil && busy(ctx, botID)
+}
+
+func (service *Service) botChanged(ctx context.Context, botID string) {
+	service.mutex.Lock()
+	changed := service.hooks.botChanged
+	service.mutex.Unlock()
+	if changed != nil {
+		changed(ctx, botID)
+	}
+}
+
+func describe(err error) string {
+	if message, known := problem.Message(err); known {
+		return message
+	}
+	return err.Error()
+}

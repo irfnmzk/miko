@@ -83,14 +83,13 @@ func (registry *terminals) killSession(sessionID string) {
 }
 
 func (kiro *Kiro) handleMachineRequest(ctx context.Context, method string, params json.RawMessage) (any, error) {
-	machine := kiro.options.Machine
 	switch method {
 	case methodShellType:
 		return map[string]string{"shellType": "bash"}, nil
 	case acp.MethodReadTextFile:
-		return readTextFile(ctx, machine, params)
+		return kiro.readTextFile(ctx, params)
 	case acp.MethodWriteTextFile:
-		return writeTextFile(ctx, machine, params)
+		return kiro.writeTextFile(ctx, params)
 	case acp.MethodTerminalCreate:
 		return kiro.createTerminal(ctx, params)
 	case acp.MethodTerminalOutput:
@@ -105,10 +104,14 @@ func (kiro *Kiro) handleMachineRequest(ctx context.Context, method string, param
 	return nil, fmt.Errorf("unsupported request %s", method)
 }
 
-func readTextFile(ctx context.Context, machine harness.Machine, params json.RawMessage) (any, error) {
+func (kiro *Kiro) readTextFile(ctx context.Context, params json.RawMessage) (any, error) {
 	var request acp.ReadTextFileParams
 	if err := json.Unmarshal(params, &request); err != nil {
 		return nil, fmt.Errorf("decode read request: %w", err)
+	}
+	machine, err := kiro.options.Machines(ctx, request.SessionID)
+	if err != nil {
+		return nil, err
 	}
 	content, err := machine.ReadFile(ctx, request.Path)
 	if err != nil {
@@ -133,10 +136,14 @@ func selectLines(content string, firstLine int, limit int) string {
 	return strings.Join(lines[start:end], "")
 }
 
-func writeTextFile(ctx context.Context, machine harness.Machine, params json.RawMessage) (any, error) {
+func (kiro *Kiro) writeTextFile(ctx context.Context, params json.RawMessage) (any, error) {
 	var request acp.WriteTextFileParams
 	if err := json.Unmarshal(params, &request); err != nil {
 		return nil, fmt.Errorf("decode write request: %w", err)
+	}
+	machine, err := kiro.options.Machines(ctx, request.SessionID)
+	if err != nil {
+		return nil, err
 	}
 	if err := machine.WriteFile(ctx, request.Path, strings.NewReader(request.Content)); err != nil {
 		return nil, err
@@ -149,7 +156,11 @@ func (kiro *Kiro) createTerminal(ctx context.Context, params json.RawMessage) (a
 	if err := json.Unmarshal(params, &request); err != nil {
 		return nil, fmt.Errorf("decode terminal request: %w", err)
 	}
-	process, err := kiro.options.Machine.Start(ctx, harness.MachineCommand{
+	machine, err := kiro.options.Machines(ctx, request.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	process, err := machine.Start(ctx, harness.MachineCommand{
 		Line:        commandLine(request.Command, request.Args),
 		Directory:   request.Cwd,
 		Environment: environment(request.Env),

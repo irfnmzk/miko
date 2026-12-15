@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { settingsCrumbs } from "~/features/settings/settings-breadcrumb";
+import { phoneHeading, settingsCrumbs } from "~/features/settings/settings-breadcrumb";
 
 const linear = { title: "Linear" };
 
@@ -16,5 +16,23 @@ describe("settingsCrumbs", () => {
     const crumbs = settingsCrumbs("connections", linear);
     expect(crumbs.map((crumb) => crumb.label)).toEqual(["Settings", "Connections", "Linear"]);
     expect(crumbs[1]?.target).toBe("section");
+  });
+});
+
+describe("phoneHeading", () => {
+  it("goes back to the list from a section", () => {
+    expect(phoneHeading("computers", undefined)).toEqual({
+      title: "Computers",
+      backLabel: "Settings",
+      backTo: "list",
+    });
+  });
+
+  it("goes back to the section from a connection", () => {
+    expect(phoneHeading("connections", linear)).toEqual({
+      title: "Linear",
+      backLabel: "Connections",
+      backTo: "section",
+    });
   });
 });

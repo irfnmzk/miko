@@ -161,6 +161,8 @@ export interface Bot {
   job: Job;
   running: boolean;
   computer: ComputerState;
+  computerId: string;
+  move?: BotMove;
   lastReply: string;
   lastReplyAt: string;
   workingIn: string;
@@ -308,6 +310,7 @@ export const EventGroupChanged: EventType = "group.changed";
 export const EventGroupRemoved: EventType = "group.removed";
 export const EventSectionsChanged: EventType = "sections.changed";
 export const EventConnectionsChanged: EventType = "connections.changed";
+export const EventComputersChanged: EventType = "computers.changed";
 export interface Event {
   type: EventType;
   sessionId?: string;
@@ -420,4 +423,126 @@ export interface AboutResponse {
   version: string;
   revision: string;
   builtAt: string;
+}
+export type ComputerKind = string;
+export const ComputerBuiltIn: ComputerKind = "built-in";
+export const ComputerSSH: ComputerKind = "ssh";
+export interface Computer {
+  id: string;
+  name: string;
+  kind: ComputerKind;
+  host: string;
+  port: number /* int */;
+  user: string;
+  runtime: string;
+  fingerprint: string;
+  botIds: string[];
+  createdAt: string;
+}
+export interface ComputerAccess {
+  publicKey: string;
+  command: string;
+}
+export interface ScanComputerRequest {
+  host: string;
+  port: number /* int */;
+}
+export interface ScanComputerResponse {
+  hostKey: string;
+  fingerprint: string;
+}
+export interface CreateComputerRequest {
+  name: string;
+  host: string;
+  port: number /* int */;
+  user: string;
+  runtime: string;
+  hostKey: string;
+}
+export interface ComputerCheck {
+  online: boolean;
+  message: string;
+}
+export type MoveStep = string;
+export const MovePreparing: MoveStep = "preparing";
+export const MoveCopying: MoveStep = "copying";
+export const MoveFailed: MoveStep = "failed";
+export interface BotMove {
+  computerId: string;
+  step: MoveStep;
+  error: string;
+  canForce: boolean;
+}
+export interface MoveBotRequest {
+  computerId: string;
+  force: boolean;
+}
+export interface Setup {
+  system: string;
+  agent: AgentSetup;
+  computer: ComputerSetup;
+}
+export interface AgentSetup {
+  name: string;
+  installed: boolean;
+  signedIn: boolean;
+  account: string;
+  installCommand: string;
+  signInCommand: string;
+}
+export interface ComputerSetup {
+  ready: boolean;
+  message: string;
+  runtime: string;
+  otherComputers: number /* int */;
+}
+export interface Usage {
+  available: boolean;
+  problem: string;
+  agent: string;
+  plan: string;
+  resetsOn: string;
+  used: number /* float64 */;
+  included: number /* float64 */;
+  percent: number /* float64 */;
+  details: string[];
+  checkedAt: string;
+  since: string;
+  counting: string;
+  bots: Spend[];
+  groups: Spend[];
+  accounts: AgentAccount[];
+}
+export type AccountStatus = string;
+export const AccountReady: AccountStatus = "ready";
+export const AccountFull: AccountStatus = "full";
+export const AccountOut: AccountStatus = "out";
+export const AccountReserved: AccountStatus = "reserved";
+export interface AgentAccount {
+  id: string;
+  label: string;
+  email: string;
+  reserved: boolean;
+  status: AccountStatus;
+  plan: string;
+  used: number /* float64 */;
+  included: number /* float64 */;
+  percent: number /* float64 */;
+  resetsOn: string;
+  outUntil: string;
+  problem: string;
+  checkedAt: string;
+  bots: string[];
+}
+export interface CreateAgentAccountRequest {
+  label: string;
+  key: string;
+}
+export interface UpdateAgentAccountRequest {
+  reserved: boolean;
+}
+export interface Spend {
+  id: string;
+  name: string;
+  credits: number /* float64 */;
 }

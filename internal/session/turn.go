@@ -2,13 +2,17 @@ package session
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/store"
 )
 
-const stoppedNotice = "Stopped."
+const (
+	stoppedNotice      = "Stopped."
+	outOfCreditsNotice = "This account ran out of credits, so the chat moved to another account."
+)
 
 type turn struct {
 	mutex            sync.Mutex
@@ -75,6 +79,19 @@ func (service *Service) promptHarness(ctx context.Context, record store.Session,
 	if err != nil {
 		return "", err
 	}
+	notes := service.takeNotes(record.ID)
+	stopReason, err := service.promptOnce(ctx, record, current, prompt, notes, trigger, userItemID)
+	if !errors.Is(err, harness.ErrOutOfCredits) {
+		return stopReason, err
+	}
+	service.moveToAnotherAccount(ctx, current)
+	if latest, readErr := service.options.Store.Session(ctx, record.ID); readErr == nil {
+		record = latest
+	}
+	return service.promptOnce(ctx, record, current, prompt, notes, trigger, userItemID)
+}
+
+func (service *Service) promptOnce(ctx context.Context, record store.Session, current *turn, prompt harness.Prompt, notes []string, trigger string, userItemID string) (harness.StopReason, error) {
 	harnessSessionID, fresh, handoff, err := service.prepareHarnessSession(ctx, record, userItemID)
 	if err != nil {
 		return "", err
@@ -88,9 +105,16 @@ func (service *Service) promptHarness(ctx context.Context, record store.Session,
 		return "", err
 	}
 	fresh = fresh || service.takeCompacted(harnessSessionID)
-	turnContext := Turn{Session: record, Fresh: fresh, Handoff: handoff, Trigger: trigger, Notes: service.takeNotes(record.ID), Origin: current.originOf()}
+	turnContext := Turn{Session: record, Fresh: fresh, Handoff: handoff, Trigger: trigger, Notes: notes, Origin: current.originOf()}
 	prompt = service.hooks().PreparePrompt(ctx, turnContext, prompt)
 	return agent.Prompt(ctx, harnessSessionID, prompt)
+}
+
+func (service *Service) moveToAnotherAccount(ctx context.Context, current *turn) {
+	current.mutex.Lock()
+	service.closeStreaming(ctx, current)
+	current.mutex.Unlock()
+	service.addNotice(ctx, current.sessionID, store.ItemNotice, outOfCreditsNotice)
 }
 
 func (service *Service) HandleHarnessEvent(event harness.Event) {

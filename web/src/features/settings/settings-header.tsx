@@ -1,9 +1,7 @@
-import { Dialog } from "@base-ui/react/dialog";
-import { XIcon } from "lucide-react";
 import { Fragment } from "react";
 
-import { Button } from "~/components/ui/button";
 import { settingsCrumbs } from "~/features/settings/settings-breadcrumb";
+import { SettingsCloseButton } from "~/features/settings/settings-close-button";
 import { cn } from "~/lib/utils";
 import { useConnectionsStore } from "~/state/connections-store";
 import { showConnection, useSettingsStore } from "~/state/settings-store";
@@ -53,13 +51,7 @@ export function SettingsHeader() {
           })}
         </ol>
       </nav>
-      <Dialog.Close
-        aria-label="Close settings"
-        className="ms-auto"
-        render={<Button size="icon-sm" variant="ghost" />}
-      >
-        <XIcon />
-      </Dialog.Close>
+      <SettingsCloseButton />
     </header>
   );
 }

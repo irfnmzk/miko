@@ -1,4 +1,4 @@
-package connection
+package secret
 
 import (
 	"crypto/aes"
@@ -7,22 +7,26 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 )
 
-const keySize = 32
+const (
+	keySize     = 32
+	keyFileName = "connections.key"
+)
 
-type sealer struct {
+type Sealer struct {
 	keyPath string
 	mutex   sync.Mutex
 	aead    cipher.AEAD
 }
 
-func newSealer(keyPath string) *sealer {
-	return &sealer{keyPath: keyPath}
+func ForHome(home string) *Sealer {
+	return &Sealer{keyPath: filepath.Join(home, keyFileName)}
 }
 
-func (sealer *sealer) seal(plaintext []byte) ([]byte, error) {
+func (sealer *Sealer) Seal(plaintext []byte) ([]byte, error) {
 	aead, err := sealer.cipher()
 	if err != nil {
 		return nil, err
@@ -34,7 +38,7 @@ func (sealer *sealer) seal(plaintext []byte) ([]byte, error) {
 	return aead.Seal(nonce, nonce, plaintext, nil), nil
 }
 
-func (sealer *sealer) open(ciphertext []byte) ([]byte, error) {
+func (sealer *Sealer) Open(ciphertext []byte) ([]byte, error) {
 	aead, err := sealer.cipher()
 	if err != nil {
 		return nil, err
@@ -50,7 +54,7 @@ func (sealer *sealer) open(ciphertext []byte) ([]byte, error) {
 	return plaintext, nil
 }
 
-func (sealer *sealer) cipher() (cipher.AEAD, error) {
+func (sealer *Sealer) cipher() (cipher.AEAD, error) {
 	sealer.mutex.Lock()
 	defer sealer.mutex.Unlock()
 	if sealer.aead != nil {
@@ -72,7 +76,7 @@ func (sealer *sealer) cipher() (cipher.AEAD, error) {
 	return aead, nil
 }
 
-func (sealer *sealer) loadOrCreateKey() ([]byte, error) {
+func (sealer *Sealer) loadOrCreateKey() ([]byte, error) {
 	key, err := os.ReadFile(sealer.keyPath)
 	if err == nil && len(key) == keySize {
 		return key, nil

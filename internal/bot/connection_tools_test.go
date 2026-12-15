@@ -11,6 +11,7 @@ import (
 	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/connection/fakemcp"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/secret"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -33,7 +34,7 @@ func newConnectionFixture(t *testing.T) connectionFixture {
 	fake.listener = sessions.HandleHarnessEvent
 	var bots *Service
 	connections := connection.NewService(connection.Options{
-		Store: database, Sessions: sessions, Publisher: nopPublisher{}, Home: directory, AllowLocal: true,
+		Store: database, Sessions: sessions, Publisher: nopPublisher{}, Sealer: secret.ForHome(directory), AllowLocal: true,
 		BotChanged: func(ctx context.Context, botID string, chatSessionID string) {
 			bots.ConnectionsChanged(ctx, botID, chatSessionID)
 		},

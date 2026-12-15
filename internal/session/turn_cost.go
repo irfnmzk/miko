@@ -1,0 +1,38 @@
+package session
+
+import (
+	"context"
+	"log"
+
+	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/store"
+)
+
+func (service *Service) recordTurnCost(event harness.Event) {
+	ctx := context.Background()
+	record, err := service.options.Store.SessionByHarnessSessionID(ctx, event.HarnessSessionID)
+	if err != nil {
+		log.Printf("record turn cost: %v", err)
+		return
+	}
+	cost := store.TurnCost{
+		SessionID: record.ID,
+		BotID:     record.BotID,
+		GroupID:   service.groupOfTurn(event.HarnessSessionID),
+		Credits:   event.Credits,
+		CreatedAt: service.options.Now(),
+	}
+	if err := service.options.Store.AddTurnCost(ctx, cost); err != nil {
+		log.Print(err)
+	}
+}
+
+func (service *Service) groupOfTurn(harnessSessionID string) string {
+	current := service.turnFor(harnessSessionID)
+	if current == nil {
+		return ""
+	}
+	current.mutex.Lock()
+	defer current.mutex.Unlock()
+	return current.origin.GroupID
+}

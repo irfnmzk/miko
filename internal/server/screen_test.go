@@ -47,9 +47,9 @@ func newScreenServer(t *testing.T, finder ScreenFinder) string {
 func TestTheScreenIsRelayedBothWaysWithoutShowingItsToken(t *testing.T) {
 	screen := newFakeScreen(t)
 	var askedFor string
-	base := newScreenServer(t, func(_ context.Context, botID string) (string, error) {
+	base := newScreenServer(t, func(_ context.Context, botID string) (ScreenTarget, error) {
 		askedFor = botID
-		return strings.Replace(screen.URL, "http", "ws", 1) + "/websockify?token=secret-token", nil
+		return ScreenTarget{URL: strings.Replace(screen.URL, "http", "ws", 1) + "/websockify?token=secret-token"}, nil
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -72,8 +72,8 @@ func TestTheScreenIsRelayedBothWaysWithoutShowingItsToken(t *testing.T) {
 }
 
 func TestAScreenThatCannotStartIsReportedBeforeUpgrading(t *testing.T) {
-	base := newScreenServer(t, func(context.Context, string) (string, error) {
-		return "", errors.New("Docker is installed but not running")
+	base := newScreenServer(t, func(context.Context, string) (ScreenTarget, error) {
+		return ScreenTarget{}, errors.New("Docker is installed but not running")
 	})
 
 	response, err := http.Get(strings.Replace(base, "ws", "http", 1) + "/api/bots/bot1/screen")
@@ -89,8 +89,8 @@ func TestAScreenThatCannotStartIsReportedBeforeUpgrading(t *testing.T) {
 
 func TestOtherWebsitesCannotWatchABotsScreen(t *testing.T) {
 	screen := newFakeScreen(t)
-	base := newScreenServer(t, func(context.Context, string) (string, error) {
-		return strings.Replace(screen.URL, "http", "ws", 1) + "/websockify?token=secret-token", nil
+	base := newScreenServer(t, func(context.Context, string) (ScreenTarget, error) {
+		return ScreenTarget{URL: strings.Replace(screen.URL, "http", "ws", 1) + "/websockify?token=secret-token"}, nil
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

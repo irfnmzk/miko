@@ -1,5 +1,12 @@
 import type {
   AboutResponse,
+  AgentAccount,
+  Computer,
+  ComputerAccess,
+  ComputerCheck,
+  ScanComputerResponse,
+  Setup,
+  Usage,
   Connection,
   ConnectionDetails,
   ConnectResponse,
@@ -171,6 +178,86 @@ export function isRoutine(value: unknown): value is Routine {
 
 export function isRoutineList(value: unknown): value is Routine[] {
   return Array.isArray(value) && value.every(isRoutine);
+}
+
+export function isComputer(value: unknown): value is Computer {
+  if (!isRecord(value)) return false;
+  const stringKeys = ["id", "name", "kind", "host", "user", "runtime", "fingerprint", "createdAt"];
+  return (
+    hasStrings(value, stringKeys) && typeof value.port === "number" && isStringList(value.botIds)
+  );
+}
+
+export function isSetup(value: unknown): value is Setup {
+  if (!isRecord(value) || typeof value.system !== "string") return false;
+  const agent = value.agent;
+  const computer = value.computer;
+  return (
+    isRecord(agent) &&
+    hasStrings(agent, ["name", "account", "installCommand", "signInCommand"]) &&
+    hasBooleans(agent, ["installed", "signedIn"]) &&
+    isRecord(computer) &&
+    hasStrings(computer, ["message", "runtime"]) &&
+    hasBooleans(computer, ["ready"])
+  );
+}
+
+export function isUsage(value: unknown): value is Usage {
+  if (!isRecord(value)) return false;
+  const stringKeys = ["problem", "agent", "plan", "resetsOn", "checkedAt", "since", "counting"];
+  const numbers = [value.used, value.included, value.percent].every(
+    (each) => typeof each === "number",
+  );
+  return (
+    hasStrings(value, stringKeys) &&
+    hasBooleans(value, ["available"]) &&
+    numbers &&
+    Array.isArray(value.bots) &&
+    Array.isArray(value.groups) &&
+    isStringList(value.details) &&
+    Array.isArray(value.accounts) &&
+    value.accounts.every(isAgentAccount)
+  );
+}
+
+export function isAgentAccount(value: unknown): value is AgentAccount {
+  if (!isRecord(value)) return false;
+  const stringKeys = [
+    "id",
+    "label",
+    "email",
+    "status",
+    "plan",
+    "resetsOn",
+    "outUntil",
+    "problem",
+    "checkedAt",
+  ];
+  const numbers = [value.used, value.included, value.percent].every(
+    (each) => typeof each === "number",
+  );
+  return (
+    hasStrings(value, stringKeys) &&
+    hasBooleans(value, ["reserved"]) &&
+    numbers &&
+    isStringList(value.bots)
+  );
+}
+
+export function isComputerList(value: unknown): value is Computer[] {
+  return Array.isArray(value) && value.every(isComputer);
+}
+
+export function isComputerAccess(value: unknown): value is ComputerAccess {
+  return isRecord(value) && hasStrings(value, ["publicKey", "command"]);
+}
+
+export function isScanComputerResponse(value: unknown): value is ScanComputerResponse {
+  return isRecord(value) && hasStrings(value, ["hostKey", "fingerprint"]);
+}
+
+export function isComputerCheck(value: unknown): value is ComputerCheck {
+  return isRecord(value) && hasStrings(value, ["message"]) && hasBooleans(value, ["online"]);
 }
 
 export function isConnection(value: unknown): value is Connection {

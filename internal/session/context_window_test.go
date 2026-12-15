@@ -52,6 +52,11 @@ func botChat(t *testing.T, test fixture) store.Session {
 	if err != nil {
 		t.Fatalf("create bot chat: %v", err)
 	}
+	botID := "bot-" + chat.ID
+	if err := test.service.options.Store.CreateBot(context.Background(), store.Bot{ID: botID, Name: "Bot", SessionID: chat.ID}); err != nil {
+		t.Fatalf("create bot: %v", err)
+	}
+	chat.BotID = botID
 	return chat
 }
 

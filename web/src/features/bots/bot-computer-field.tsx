@@ -1,0 +1,62 @@
+import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { ChevronDownIcon } from "lucide-react";
+
+import type { Bot } from "~/api/types";
+import { Button } from "~/components/ui/button";
+import { MenuPopup } from "~/components/ui/menu-popup";
+import { MenuRadioItem } from "~/components/ui/menu-radio-item";
+import { BotField } from "~/features/bots/bot-field";
+import { BotMoveStatus } from "~/features/bots/bot-move-status";
+import { useMoveBot } from "~/features/bots/use-move-bot";
+import { useComputersStore } from "~/state/computers-store";
+
+export function BotComputerField({ bot }: { bot: Bot }) {
+  const computers = useComputersStore((state) => state.computers);
+  const moving = useMoveBot(bot);
+  const current = computers.find((computer) => computer.id === bot.computerId);
+
+  return (
+    <BotField label="Computer">
+      <MenuPrimitive.Root modal={false}>
+        <MenuPrimitive.Trigger
+          disabled={moving.moving}
+          render={<Button type="button" variant="outline" className="justify-between" />}
+        >
+          <span className="truncate">{current?.name ?? "Unknown computer"}</span>
+          <ChevronDownIcon />
+        </MenuPrimitive.Trigger>
+        <MenuPopup align="start">
+          <MenuPrimitive.RadioGroup
+            value={bot.computerId}
+            onValueChange={(value: unknown) => {
+              if (typeof value === "string") moving.choose(value);
+            }}
+          >
+            {computers.map((computer) => (
+              <MenuRadioItem key={computer.id} value={computer.id} closeOnClick>
+                {computer.name}
+              </MenuRadioItem>
+            ))}
+          </MenuPrimitive.RadioGroup>
+        </MenuPopup>
+      </MenuPrimitive.Root>
+      {moving.move ? (
+        <BotMoveStatus
+          move={moving.move}
+          computers={computers}
+          onForce={moving.forceMove}
+          onDismiss={moving.dismiss}
+        />
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Moving copies the bot's home folder. Browser logins stay behind.
+        </p>
+      )}
+      {moving.error ? (
+        <p role="alert" className="text-xs text-destructive-foreground">
+          {moving.error}
+        </p>
+      ) : null}
+    </BotField>
+  );
+}
