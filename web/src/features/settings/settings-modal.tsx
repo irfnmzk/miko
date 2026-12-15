@@ -4,6 +4,7 @@ import { dialogBackdropClassName } from "~/components/ui/dialog-styles";
 import { ComputersPage } from "~/features/computers/computers-page";
 import { ConnectionsPage } from "~/features/connections/connections-page";
 import { AboutPage } from "~/features/settings/about-page";
+import { UsagePage } from "~/features/usage/usage-page";
 import { SettingsHeader } from "~/features/settings/settings-header";
 import { SettingsList } from "~/features/settings/settings-list";
 import { SettingsPhoneHeader } from "~/features/settings/settings-phone-header";
@@ -14,6 +15,7 @@ import { closeSettings, type SettingsSection, useSettingsStore } from "~/state/s
 function SettingsPage({ section }: { section: SettingsSection }) {
   if (section === "connections") return <ConnectionsPage />;
   if (section === "computers") return <ComputersPage />;
+  if (section === "usage") return <UsagePage />;
   return <AboutPage />;
 }
 

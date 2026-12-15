@@ -5,6 +5,7 @@ import type {
   ComputerCheck,
   ScanComputerResponse,
   Setup,
+  Usage,
   Connection,
   ConnectionDetails,
   ConnectResponse,
@@ -197,6 +198,22 @@ export function isSetup(value: unknown): value is Setup {
     isRecord(computer) &&
     hasStrings(computer, ["message", "runtime"]) &&
     hasBooleans(computer, ["ready"])
+  );
+}
+
+export function isUsage(value: unknown): value is Usage {
+  if (!isRecord(value)) return false;
+  const stringKeys = ["problem", "agent", "plan", "resetsOn", "checkedAt", "since", "counting"];
+  const numbers = [value.used, value.included, value.percent].every(
+    (each) => typeof each === "number",
+  );
+  return (
+    hasStrings(value, stringKeys) &&
+    hasBooleans(value, ["available"]) &&
+    numbers &&
+    Array.isArray(value.bots) &&
+    Array.isArray(value.groups) &&
+    isStringList(value.details)
   );
 }
 

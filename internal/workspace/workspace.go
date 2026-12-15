@@ -25,6 +25,7 @@ import (
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/setup"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/usage"
 	"github.com/irfnmzk/miko/web"
 )
 
@@ -228,6 +229,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 			OtherComputers: computers.OtherComputers,
 			Runtime:        settings.ContainerCommand,
 		}),
+		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Read: botAgent.Usage, Store: database}),
 		Routines:      routines,
 		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,

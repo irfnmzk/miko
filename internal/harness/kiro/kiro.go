@@ -147,6 +147,10 @@ func (kiro *Kiro) HandleNotification(method string, params json.RawMessage) {
 	if kiro.isReplaying(notification.SessionID) {
 		return
 	}
+	if event, known := sessionInfoEvent(notification.SessionID, notification.Update); known {
+		kiro.options.Listener(event)
+		return
+	}
 	if event, known := translateUpdate(notification.SessionID, notification.Update); known {
 		kiro.options.Listener(event)
 	}

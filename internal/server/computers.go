@@ -87,3 +87,7 @@ func (server *Server) dismissMove(writer http.ResponseWriter, request *http.Requ
 func (server *Server) setupStatus(writer http.ResponseWriter, request *http.Request) {
 	writeJSON(writer, http.StatusOK, server.setup.Status(request.Context()))
 }
+
+func (server *Server) currentUsage(writer http.ResponseWriter, request *http.Request) {
+	writeJSON(writer, http.StatusOK, server.usage.Current(request.Context(), request.URL.Query().Get("fresh") == "1"))
+}

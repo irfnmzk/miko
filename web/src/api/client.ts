@@ -6,6 +6,7 @@ import {
   isComputerList,
   isScanComputerResponse,
   isSetup,
+  isUsage,
   isConnectResponse,
   isConnectionDetails,
   isConnectionList,
@@ -35,6 +36,7 @@ import type {
   ScanComputerRequest,
   ScanComputerResponse,
   Setup,
+  Usage,
   Connection,
   ConnectionDetails,
   ConnectRequest,
@@ -482,4 +484,8 @@ export async function dismissMove(botId: string): Promise<void> {
 
 export function getSetup(): Promise<Setup> {
   return requestJson("/api/setup", isSetup);
+}
+
+export function getUsage(fresh: boolean): Promise<Usage> {
+  return requestJson(fresh ? "/api/usage?fresh=1" : "/api/usage", isUsage);
 }

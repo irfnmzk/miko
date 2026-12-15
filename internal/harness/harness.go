@@ -11,6 +11,7 @@ const (
 	EventPlan         EventKind = "plan"
 	EventCompacted    EventKind = "compacted"
 	EventContextUsage EventKind = "context_usage"
+	EventTurnCost     EventKind = "turn_cost"
 )
 
 type StopReason string
@@ -50,6 +51,7 @@ type Event struct {
 	ToolCall         *ToolCall
 	Plan             []PlanEntry
 	ContextPercent   float64
+	Credits          float64
 }
 
 type Listener func(Event)

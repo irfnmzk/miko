@@ -496,3 +496,24 @@ export interface ComputerSetup {
   runtime: string;
   otherComputers: number /* int */;
 }
+export interface Usage {
+  available: boolean;
+  problem: string;
+  agent: string;
+  plan: string;
+  resetsOn: string;
+  used: number /* float64 */;
+  included: number /* float64 */;
+  percent: number /* float64 */;
+  details: string[];
+  checkedAt: string;
+  since: string;
+  counting: string;
+  bots: Spend[];
+  groups: Spend[];
+}
+export interface Spend {
+  id: string;
+  name: string;
+  credits: number /* float64 */;
+}

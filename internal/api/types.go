@@ -611,3 +611,26 @@ type ComputerSetup struct {
 	Runtime        string `json:"runtime"`
 	OtherComputers int    `json:"otherComputers"`
 }
+
+type Usage struct {
+	Available bool     `json:"available"`
+	Problem   string   `json:"problem"`
+	Agent     string   `json:"agent"`
+	Plan      string   `json:"plan"`
+	ResetsOn  string   `json:"resetsOn"`
+	Used      float64  `json:"used"`
+	Included  float64  `json:"included"`
+	Percent   float64  `json:"percent"`
+	Details   []string `json:"details"`
+	CheckedAt string   `json:"checkedAt"`
+	Since     string   `json:"since"`
+	Counting  string   `json:"counting"`
+	Bots      []Spend  `json:"bots"`
+	Groups    []Spend  `json:"groups"`
+}
+
+type Spend struct {
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
+	Credits float64 `json:"credits"`
+}
