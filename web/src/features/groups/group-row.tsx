@@ -4,10 +4,9 @@ import { Link } from "@tanstack/react-router";
 import type { Bot, Group } from "~/api/types";
 import { ContextMenuPopup } from "~/components/ui/context-menu-popup";
 import { BotRowIndicator } from "~/features/bots/bot-row-indicator";
-import { GroupAvatars } from "~/features/groups/group-avatars";
-import { groupRowAvatarClasses } from "~/features/groups/group-row-avatar-classes";
 import { GroupMenuItems } from "~/features/groups/group-menu-items";
 import { GroupRowMenu } from "~/features/groups/group-row-menu";
+import { GroupAvatars } from "~/features/groups/group-avatars";
 import { sidebarRowSurfaceClassName } from "~/features/sidebar/sidebar-row-classes";
 import { chatTime } from "~/lib/chat-time";
 import { cn } from "~/lib/utils";
@@ -25,7 +24,6 @@ export function GroupRow({
   isActive: boolean;
   busy: boolean;
 }) {
-  const avatarClasses = groupRowAvatarClasses(members.length, preview === "");
   return (
     <ContextMenu.Root>
       <ContextMenu.Trigger render={<li className="group/group-row relative list-none" />}>
@@ -45,8 +43,8 @@ export function GroupRow({
           >
             <GroupAvatars
               members={members}
-              className={avatarClasses.className}
-              avatarClassName={avatarClasses.avatarClassName}
+              className="max-md:-space-x-4"
+              avatarClassName="ring-sidebar max-md:size-8"
             />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex min-w-0 items-center gap-1.5">
