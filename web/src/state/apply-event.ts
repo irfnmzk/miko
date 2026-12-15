@@ -2,6 +2,7 @@ import type { Event } from "~/api/types";
 import {
   EventBotChanged,
   EventBotRemoved,
+  EventConnectionsChanged,
   EventGroupChanged,
   EventGroupRemoved,
   EventItemAdded,
@@ -15,6 +16,7 @@ import { removeBotFromStore, upsertBot } from "~/state/bots-store";
 import { removeGroupFromStore, upsertGroup } from "~/state/groups-store";
 import { replaceRoutines } from "~/state/routines-store";
 import { replaceSections } from "~/state/sections-store";
+import { refreshConnections } from "~/state/sync";
 import { appendItemText, upsertItem, upsertSession } from "~/state/sessions-store";
 
 function applyItemEvent(event: Event) {
@@ -60,6 +62,10 @@ function applySectionsEvent(event: Event) {
   }
 }
 
+function applyConnectionsEvent(event: Event) {
+  if (event.type === EventConnectionsChanged) void refreshConnections();
+}
+
 export function applyEvent(event: Event) {
   if (event.type === EventSessionChanged && event.session) {
     upsertSession(event.session);
@@ -70,4 +76,5 @@ export function applyEvent(event: Event) {
   applyGroupEvent(event);
   applyRoutinesEvent(event);
   applySectionsEvent(event);
+  applyConnectionsEvent(event);
 }

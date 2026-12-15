@@ -28,27 +28,30 @@ const (
 	ItemBotMessage ItemKind = "bot_message"
 	ItemApproval   ItemKind = "approval"
 	ItemQuestion   ItemKind = "question"
+	ItemConnection ItemKind = "connection"
+	ItemSignIn     ItemKind = "sign_in"
 )
 
 type Item struct {
-	ID          string       `json:"id"`
-	SessionID   string       `json:"sessionId"`
-	Kind        ItemKind     `json:"kind"`
-	Role        string       `json:"role"`
-	Text        string       `json:"text"`
-	ToolCall    *ToolCall    `json:"toolCall,omitempty"`
-	Attachments []Attachment `json:"attachments,omitempty"`
-	Plan        []PlanEntry  `json:"plan,omitempty"`
-	Takeover    *Takeover    `json:"takeover,omitempty"`
-	Routine     string       `json:"routine,omitempty"`
-	BotID       string       `json:"botId,omitempty"`
-	Files       []string     `json:"files,omitempty"`
-	Origin      *TurnOrigin  `json:"origin,omitempty"`
-	Handoff     *Handoff     `json:"handoff,omitempty"`
-	BotMessage  *BotMessage  `json:"botMessage,omitempty"`
-	Card        *Card        `json:"card,omitempty"`
-	CreatedAt   string       `json:"createdAt"`
-	UpdatedAt   string       `json:"updatedAt"`
+	ID          string          `json:"id"`
+	SessionID   string          `json:"sessionId"`
+	Kind        ItemKind        `json:"kind"`
+	Role        string          `json:"role"`
+	Text        string          `json:"text"`
+	ToolCall    *ToolCall       `json:"toolCall,omitempty"`
+	Attachments []Attachment    `json:"attachments,omitempty"`
+	Plan        []PlanEntry     `json:"plan,omitempty"`
+	Takeover    *Takeover       `json:"takeover,omitempty"`
+	Routine     string          `json:"routine,omitempty"`
+	BotID       string          `json:"botId,omitempty"`
+	Files       []string        `json:"files,omitempty"`
+	Origin      *TurnOrigin     `json:"origin,omitempty"`
+	Handoff     *Handoff        `json:"handoff,omitempty"`
+	BotMessage  *BotMessage     `json:"botMessage,omitempty"`
+	Card        *Card           `json:"card,omitempty"`
+	Connection  *ConnectionCard `json:"connection,omitempty"`
+	CreatedAt   string          `json:"createdAt"`
+	UpdatedAt   string          `json:"updatedAt"`
 }
 
 type TurnOrigin struct {
@@ -93,13 +96,26 @@ const (
 	CardAllowed  CardState = "allowed"
 	CardDenied   CardState = "denied"
 	CardAnswered CardState = "answered"
+	CardDone     CardState = "done"
+	CardSkipped  CardState = "skipped"
 )
 
 type Card struct {
-	State   CardState `json:"state"`
-	Choices []string  `json:"choices"`
-	Answer  string    `json:"answer"`
-	BotID   string    `json:"botId"`
+	State     CardState   `json:"state"`
+	Choices   []string    `json:"choices"`
+	Answer    string      `json:"answer"`
+	BotID     string      `json:"botId"`
+	Tool      string      `json:"tool,omitempty"`
+	Arguments string      `json:"arguments,omitempty"`
+	SignIn    *SignInLink `json:"signIn,omitempty"`
+	Icon      string      `json:"icon,omitempty"`
+}
+
+type SignInLink struct {
+	Service string `json:"service"`
+	URL     string `json:"url"`
+	Domain  string `json:"domain"`
+	Reason  string `json:"reason"`
 }
 
 type AnswerCardRequest struct {
@@ -339,16 +355,17 @@ type ErrorResponse struct {
 type EventType string
 
 const (
-	EventSessionChanged  EventType = "session.changed"
-	EventItemAdded       EventType = "item.added"
-	EventItemUpdated     EventType = "item.updated"
-	EventItemDelta       EventType = "item.delta"
-	EventBotChanged      EventType = "bot.changed"
-	EventBotRemoved      EventType = "bot.removed"
-	EventRoutinesChanged EventType = "routines.changed"
-	EventGroupChanged    EventType = "group.changed"
-	EventGroupRemoved    EventType = "group.removed"
-	EventSectionsChanged EventType = "sections.changed"
+	EventSessionChanged     EventType = "session.changed"
+	EventItemAdded          EventType = "item.added"
+	EventItemUpdated        EventType = "item.updated"
+	EventItemDelta          EventType = "item.delta"
+	EventBotChanged         EventType = "bot.changed"
+	EventBotRemoved         EventType = "bot.removed"
+	EventRoutinesChanged    EventType = "routines.changed"
+	EventGroupChanged       EventType = "group.changed"
+	EventGroupRemoved       EventType = "group.removed"
+	EventSectionsChanged    EventType = "sections.changed"
+	EventConnectionsChanged EventType = "connections.changed"
 )
 
 type Event struct {
@@ -364,4 +381,139 @@ type Event struct {
 	GroupID   string    `json:"groupId,omitempty"`
 	ItemID    string    `json:"itemId,omitempty"`
 	Text      string    `json:"text,omitempty"`
+}
+
+type ConnectionStatus string
+
+const (
+	ConnectionConnected   ConnectionStatus = "connected"
+	ConnectionNeedsSignIn ConnectionStatus = "needs_sign_in"
+	ConnectionError       ConnectionStatus = "error"
+)
+
+type ConnectionAuthKind string
+
+const (
+	ConnectionAuthNone  ConnectionAuthKind = "none"
+	ConnectionAuthOAuth ConnectionAuthKind = "oauth"
+)
+
+type ToolRule string
+
+const (
+	ToolAsk   ToolRule = "ask"
+	ToolAllow ToolRule = "allow"
+	ToolBlock ToolRule = "block"
+)
+
+type Connection struct {
+	ID           string             `json:"id"`
+	Name         string             `json:"name"`
+	Title        string             `json:"title"`
+	URL          string             `json:"url"`
+	Domain       string             `json:"domain"`
+	Icon         string             `json:"icon"`
+	Website      string             `json:"website"`
+	AuthKind     ConnectionAuthKind `json:"authKind"`
+	Status       ConnectionStatus   `json:"status"`
+	LastError    string             `json:"lastError"`
+	ToolCount    int                `json:"toolCount"`
+	ChangedTools int                `json:"changedTools"`
+	BotIDs       []string           `json:"botIds"`
+}
+
+type ConnectionTool struct {
+	Name         string   `json:"name"`
+	Title        string   `json:"title"`
+	Description  string   `json:"description"`
+	WriteLooking bool     `json:"writeLooking"`
+	Rule         ToolRule `json:"rule"`
+	Changed      bool     `json:"changed"`
+}
+
+type ConnectionDetails struct {
+	Connection Connection       `json:"connection"`
+	Tools      []ConnectionTool `json:"tools"`
+}
+
+type ConnectionCardKind string
+
+const (
+	ConnectionCardConnect ConnectionCardKind = "connect"
+	ConnectionCardAccess  ConnectionCardKind = "access"
+)
+
+type ConnectionCardState string
+
+const (
+	ConnectionCardPending   ConnectionCardState = "pending"
+	ConnectionCardConnected ConnectionCardState = "connected"
+	ConnectionCardAllowed   ConnectionCardState = "allowed"
+	ConnectionCardDenied    ConnectionCardState = "denied"
+	ConnectionCardDismissed ConnectionCardState = "dismissed"
+)
+
+type ConnectionCard struct {
+	ProposalID   string              `json:"proposalId"`
+	Kind         ConnectionCardKind  `json:"kind"`
+	State        ConnectionCardState `json:"state"`
+	BotID        string              `json:"botId"`
+	Title        string              `json:"title"`
+	Icon         string              `json:"icon"`
+	Domain       string              `json:"domain"`
+	AuthKind     ConnectionAuthKind  `json:"authKind"`
+	Reason       string              `json:"reason"`
+	FoundAt      string              `json:"foundAt"`
+	ConnectionID string              `json:"connectionId"`
+}
+
+type ServerCheck struct {
+	URL      string             `json:"url"`
+	Title    string             `json:"title"`
+	Icon     string             `json:"icon"`
+	Domain   string             `json:"domain"`
+	AuthKind ConnectionAuthKind `json:"authKind"`
+}
+
+type CheckServerRequest struct {
+	URL string `json:"url"`
+}
+
+type ConnectRequest struct {
+	URL    string `json:"url"`
+	Origin string `json:"origin"`
+}
+
+type ConnectResponse struct {
+	Connection   *Connection `json:"connection,omitempty"`
+	AuthorizeURL string      `json:"authorizeUrl,omitempty"`
+	SignInID     string      `json:"signInId,omitempty"`
+}
+
+type ReconnectRequest struct {
+	Origin string `json:"origin"`
+}
+
+type SetToolRuleRequest struct {
+	Rule ToolRule `json:"rule"`
+}
+
+type SignInStatus string
+
+const (
+	SignInWaiting  SignInStatus = "waiting"
+	SignInFinished SignInStatus = "finished"
+	SignInFailed   SignInStatus = "failed"
+)
+
+type SignInState struct {
+	Status     SignInStatus `json:"status"`
+	Error      string       `json:"error,omitempty"`
+	Connection *Connection  `json:"connection,omitempty"`
+}
+
+type AboutResponse struct {
+	Version  string `json:"version"`
+	Revision string `json:"revision"`
+	BuiltAt  string `json:"builtAt"`
 }

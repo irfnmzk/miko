@@ -1,6 +1,7 @@
 import type { Item } from "~/api/types";
 import {
   ItemApproval,
+  ItemConnection,
   ItemBotMessage,
   ItemError,
   ItemHandoff,
@@ -9,6 +10,7 @@ import {
   ItemNotice,
   ItemPlan,
   ItemQuestion,
+  ItemSignIn,
   ItemTakeover,
   ItemThought,
   ItemToolCall,
@@ -99,7 +101,9 @@ export function splitTurns(items: Item[]): Turn[] {
   return turns;
 }
 
-const unfoldedKinds = new Set([ItemError, ItemNotice, ItemTakeover, ItemApproval, ItemQuestion]);
+const cardKinds = new Set([ItemApproval, ItemQuestion, ItemConnection, ItemSignIn]);
+
+const unfoldedKinds = new Set([ItemError, ItemNotice, ItemTakeover, ...cardKinds]);
 
 function staysOutsideFold(item: Item): boolean {
   if (unfoldedKinds.has(item.kind) || isRoutineResult(item)) return true;
@@ -163,6 +167,8 @@ function itemRow(item: Item, context: TurnContext): TimelineRow | null {
       return { kind: "bot-message", id: item.id, item };
     case ItemApproval:
     case ItemQuestion:
+    case ItemConnection:
+    case ItemSignIn:
       return { kind: "card", id: item.id, item };
     case ItemError:
       return { kind: "error", id: item.id, error: item.text };
@@ -224,8 +230,7 @@ function isShownWithoutActivity(item: Item): boolean {
     item.kind === ItemError ||
     item.kind === ItemTakeover ||
     item.kind === ItemHandoff ||
-    item.kind === ItemApproval ||
-    item.kind === ItemQuestion
+    cardKinds.has(item.kind)
   );
 }
 

@@ -1,4 +1,10 @@
 import {
+  isAboutResponse,
+  isConnectResponse,
+  isConnectionDetails,
+  isConnectionList,
+  isServerCheck,
+  isSignInState,
   isAttachment,
   isBot,
   isBotList,
@@ -14,6 +20,16 @@ import {
   isSessionList,
 } from "~/api/guards";
 import type {
+  AboutResponse,
+  Connection,
+  ConnectionDetails,
+  ConnectRequest,
+  ConnectResponse,
+  ReconnectRequest,
+  ServerCheck,
+  SetToolRuleRequest,
+  SignInState,
+  ToolRule,
   AnswerCardRequest,
   AnswerTakeoverRequest,
   Attachment,
@@ -321,4 +337,90 @@ export function renameSection(sectionId: string, name: string): Promise<Section>
 
 export async function deleteSection(sectionId: string): Promise<void> {
   await send(sectionPath(sectionId), { method: "DELETE" });
+}
+
+function connectionPath(connectionId: string): string {
+  return `/api/connections/${encodeURIComponent(connectionId)}`;
+}
+
+function pageOrigin(): string {
+  return window.location.origin;
+}
+
+export function listConnections(): Promise<Connection[]> {
+  return requestJson("/api/connections", isConnectionList);
+}
+
+export function connectionDetails(connectionId: string): Promise<ConnectionDetails> {
+  return requestJson(connectionPath(connectionId), isConnectionDetails);
+}
+
+export function checkServer(url: string): Promise<ServerCheck> {
+  return requestJson("/api/connections/check", isServerCheck, jsonBody({ url }));
+}
+
+export function addConnection(url: string): Promise<ConnectResponse> {
+  const body: ConnectRequest = { url, origin: pageOrigin() };
+  return requestJson("/api/connections", isConnectResponse, jsonBody(body));
+}
+
+export async function removeConnection(connectionId: string): Promise<void> {
+  await send(connectionPath(connectionId), { method: "DELETE" });
+}
+
+export function reconnectConnection(connectionId: string): Promise<ConnectResponse> {
+  const body: ReconnectRequest = { origin: pageOrigin() };
+  return requestJson(
+    `${connectionPath(connectionId)}/reconnect`,
+    isConnectResponse,
+    jsonBody(body),
+  );
+}
+
+export async function setToolRule(
+  connectionId: string,
+  tool: string,
+  rule: ToolRule,
+): Promise<void> {
+  const body: SetToolRuleRequest = { rule };
+  const path = `${connectionPath(connectionId)}/tools/${encodeURIComponent(tool)}`;
+  await send(path, { ...jsonBody(body), method: "PUT" });
+}
+
+export async function setConnectionGrant(
+  connectionId: string,
+  botId: string,
+  granted: boolean,
+): Promise<void> {
+  const path = `${connectionPath(connectionId)}/bots/${encodeURIComponent(botId)}`;
+  await send(path, { method: granted ? "PUT" : "DELETE" });
+}
+
+function proposalPath(proposalId: string): string {
+  return `/api/connection-proposals/${encodeURIComponent(proposalId)}`;
+}
+
+export function connectProposal(proposalId: string): Promise<ConnectResponse> {
+  const body: ConnectRequest = { url: "", origin: pageOrigin() };
+  return requestJson(`${proposalPath(proposalId)}/connect`, isConnectResponse, jsonBody(body));
+}
+
+export async function allowProposal(proposalId: string): Promise<void> {
+  await send(`${proposalPath(proposalId)}/allow`, { method: "POST" });
+}
+
+export async function dismissProposal(proposalId: string): Promise<void> {
+  await send(`${proposalPath(proposalId)}/dismiss`, { method: "POST" });
+}
+
+export async function dismissConnectionCard(itemId: string): Promise<void> {
+  await send(`/api/connection-cards/${encodeURIComponent(itemId)}/dismiss`, { method: "POST" });
+}
+
+export function signInState(signInId: string): Promise<SignInState> {
+  return requestJson(`/api/connections/sign-ins/${encodeURIComponent(signInId)}`, isSignInState);
+}
+
+export function aboutMiko(): Promise<AboutResponse> {
+  return requestJson("/api/about", isAboutResponse);
 }

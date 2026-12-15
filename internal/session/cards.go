@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -15,6 +16,8 @@ const (
 	TriggerCardAnswered = "the user answered your card"
 	approvalAllow       = "allow"
 	approvalDeny        = "deny"
+	signInDone          = "done"
+	signInSkip          = "skip"
 	maxAnswerCharacters = 2000
 )
 
@@ -26,18 +29,34 @@ type CardRequest struct {
 	BotID         string
 	Text          string
 	Choices       []string
+	ToolCall      *HeldToolCall
+	SignIn        *api.SignInLink
 }
 
+type HeldToolCall struct {
+	Tool      string          `json:"tool"`
+	Arguments json.RawMessage `json:"arguments"`
+	Icon      string          `json:"icon,omitempty"`
+}
+
+type ToolCallRunner func(ctx context.Context, botID string, call HeldToolCall) string
+
 type cardPayload struct {
-	State        api.CardState `json:"state"`
-	Choices      []string      `json:"choices,omitempty"`
-	Answer       string        `json:"answer,omitempty"`
-	BotID        string        `json:"botId,omitempty"`
-	BotSessionID string        `json:"botSessionId,omitempty"`
+	State        api.CardState   `json:"state"`
+	Choices      []string        `json:"choices,omitempty"`
+	Answer       string          `json:"answer,omitempty"`
+	BotID        string          `json:"botId,omitempty"`
+	BotSessionID string          `json:"botSessionId,omitempty"`
+	ToolCall     *HeldToolCall   `json:"toolCall,omitempty"`
+	SignIn       *api.SignInLink `json:"signIn,omitempty"`
 }
 
 func (service *Service) RequestApproval(ctx context.Context, request CardRequest) (store.Item, error) {
 	return service.addCard(ctx, store.ItemApproval, request)
+}
+
+func (service *Service) RequestSignIn(ctx context.Context, request CardRequest) (store.Item, error) {
+	return service.addCard(ctx, store.ItemSignIn, request)
 }
 
 func (service *Service) AskUser(ctx context.Context, request CardRequest) (store.Item, error) {
@@ -56,6 +75,8 @@ func (service *Service) addCard(ctx context.Context, kind store.ItemKind, reques
 		Choices:      request.Choices,
 		BotID:        request.BotID,
 		BotSessionID: request.BotSessionID,
+		ToolCall:     request.ToolCall,
+		SignIn:       request.SignIn,
 	})
 	if err := service.addItem(ctx, card); err != nil {
 		return store.Item{}, err
@@ -69,7 +90,7 @@ func (service *Service) AnswerCard(ctx context.Context, chatSessionID string, it
 	if err != nil {
 		return store.Item{}, err
 	}
-	if card.SessionID != chatSessionID || (card.Kind != store.ItemApproval && card.Kind != store.ItemQuestion) {
+	if card.SessionID != chatSessionID || !isAnswerableCard(card.Kind) {
 		return store.Item{}, store.ErrNotFound
 	}
 	payload := decodeCard(card.Payload)
@@ -85,11 +106,36 @@ func (service *Service) AnswerCard(ctx context.Context, chatSessionID string, it
 		return store.Item{}, err
 	}
 	service.publishSession(ctx, chatSessionID)
+	if payload.State == api.CardAllowed && payload.ToolCall != nil {
+		go service.runHeldToolCall(card, payload)
+		return card, nil
+	}
 	service.continueWith(ctx, payload.BotSessionID, service.cardContinuation(ctx, card, payload))
 	return card, nil
 }
 
+func (service *Service) SetToolCallRunner(runner ToolCallRunner) {
+	service.toolCallRunner = runner
+}
+
+func (service *Service) runHeldToolCall(card store.Item, payload cardPayload) {
+	ctx := context.Background()
+	result := "miko cannot run outside tools right now."
+	if service.toolCallRunner != nil {
+		result = service.toolCallRunner(ctx, payload.BotID, *payload.ToolCall)
+	}
+	note := fmt.Sprintf("The user allowed: %s\nmiko ran it for you. The result:\n%s", card.Text, result)
+	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, note))
+}
+
+func isAnswerableCard(kind store.ItemKind) bool {
+	return kind == store.ItemApproval || kind == store.ItemQuestion || kind == store.ItemSignIn
+}
+
 func settleCard(payload *cardPayload, kind store.ItemKind, answer string) error {
+	if kind == store.ItemSignIn {
+		return settleSignIn(payload, answer)
+	}
 	if kind == store.ItemApproval {
 		switch answer {
 		case approvalAllow:
@@ -112,12 +158,27 @@ func settleCard(payload *cardPayload, kind store.ItemKind, answer string) error 
 	return nil
 }
 
-func (service *Service) cardContinuation(ctx context.Context, card store.Item, payload cardPayload) continuation {
-	text := cardAnswerNote(card.Text, payload)
-	if card.SessionID != payload.BotSessionID {
-		text += service.groupNote(ctx, card.SessionID, "card")
+func settleSignIn(payload *cardPayload, answer string) error {
+	switch answer {
+	case signInDone:
+		payload.State = api.CardDone
+	case signInSkip:
+		payload.State = api.CardSkipped
+	default:
+		return problem.New("Answer done or skip.")
 	}
-	return continuation{trigger: TriggerCardAnswered, text: text}
+	return nil
+}
+
+func (service *Service) cardContinuation(ctx context.Context, card store.Item, payload cardPayload) continuation {
+	return service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, cardAnswerNote(card.Text, payload))
+}
+
+func (service *Service) continuationWithNote(ctx context.Context, chatSessionID string, botSessionID string, note string) continuation {
+	if chatSessionID != botSessionID {
+		note += service.groupNote(ctx, chatSessionID, "card")
+	}
+	return continuation{trigger: TriggerCardAnswered, text: note}
 }
 
 func cardAnswerNote(text string, payload cardPayload) string {
@@ -126,6 +187,10 @@ func cardAnswerNote(text string, payload cardPayload) string {
 		return fmt.Sprintf("The user allowed: %s\nGo ahead with it.", text)
 	case api.CardDenied:
 		return fmt.Sprintf("The user denied: %s\nDo not do it. Continue without it, or tell the user what you need instead.", text)
+	case api.CardDone:
+		return fmt.Sprintf("The user says they finished: %s\nTry again what needed it.", text)
+	case api.CardSkipped:
+		return fmt.Sprintf("The user skipped: %s\nContinue without it, or tell the user what you need it for.", text)
 	}
 	return fmt.Sprintf("You asked the user: %s\nThey answered: %s", text, payload.Answer)
 }
@@ -142,8 +207,10 @@ func isPendingCard(item store.Item) bool {
 	switch item.Kind {
 	case store.ItemTakeover:
 		return decodeTakeover(item.Payload).State == api.TakeoverPending
-	case store.ItemApproval, store.ItemQuestion:
+	case store.ItemApproval, store.ItemQuestion, store.ItemSignIn:
 		return decodeCard(item.Payload).State == api.CardPending
+	case store.ItemConnection:
+		return decodeConnectionCard(item.Payload).State == api.ConnectionCardPending
 	}
 	return false
 }
@@ -160,5 +227,19 @@ func toAPICard(payload string) *api.Card {
 	if choices == nil {
 		choices = []string{}
 	}
-	return &api.Card{State: decoded.State, Choices: choices, Answer: decoded.Answer, BotID: decoded.BotID}
+	card := &api.Card{State: decoded.State, Choices: choices, Answer: decoded.Answer, BotID: decoded.BotID, SignIn: decoded.SignIn}
+	if decoded.ToolCall != nil {
+		card.Tool = decoded.ToolCall.Tool
+		card.Arguments = indentedArguments(decoded.ToolCall.Arguments)
+		card.Icon = decoded.ToolCall.Icon
+	}
+	return card
+}
+
+func indentedArguments(arguments json.RawMessage) string {
+	var indented bytes.Buffer
+	if err := json.Indent(&indented, arguments, "", "  "); err != nil {
+		return string(arguments)
+	}
+	return indented.String()
 }

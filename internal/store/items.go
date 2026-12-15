@@ -23,6 +23,8 @@ const (
 	ItemBotMessage ItemKind = "bot_message"
 	ItemApproval   ItemKind = "approval"
 	ItemQuestion   ItemKind = "question"
+	ItemConnection ItemKind = "connection"
+	ItemSignIn     ItemKind = "sign_in"
 )
 
 type Role string

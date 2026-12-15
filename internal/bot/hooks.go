@@ -32,17 +32,18 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 	}
 	job, _ := service.options.Store.CurrentJob(ctx, botID)
 	input := promptInput{
-		Name:       record.Name,
-		Home:       service.workingHome(botID),
-		JobVersion: job.Version,
-		Job:        job.Text,
-		Now:        service.options.Now(),
-		Trigger:    turn.Trigger,
-		Handoff:    turn.Handoff,
-		Routines:   service.routinesText(ctx, botID),
-		Notes:      turn.Notes,
-		Groups:     service.groupsLine(ctx, botID),
-		Tasks:      service.tasksText(ctx, botID),
+		Name:        record.Name,
+		Home:        service.workingHome(botID),
+		JobVersion:  job.Version,
+		Job:         job.Text,
+		Now:         service.options.Now(),
+		Trigger:     turn.Trigger,
+		Handoff:     turn.Handoff,
+		Routines:    service.routinesText(ctx, botID),
+		Notes:       turn.Notes,
+		Groups:      service.groupsLine(ctx, botID),
+		Tasks:       service.tasksText(ctx, botID),
+		Connections: service.connectionsText(ctx, botID),
 	}
 	if turn.Fresh || !service.knowsJob(botID) {
 		service.addSelfKnowledge(ctx, botID, &input)
@@ -64,12 +65,15 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 	service.injected[botID] = job.Version
 	lastRoutines, routinesKnown := service.injectedRoutines[turn.Session.ID]
 	service.injectedRoutines[turn.Session.ID] = input.Routines
+	lastConnections, connectionsKnown := service.injectedConnections[turn.Session.ID]
+	service.injectedConnections[turn.Session.ID] = input.Connections
 	service.mutex.Unlock()
 	if turn.Fresh || !known {
 		prompt.Text = sessionBlock(input) + prompt.Text
 		return prompt
 	}
 	input.RoutinesChanged = routinesKnown && lastRoutines != input.Routines
+	input.ConnectionsChanged = connectionsKnown && lastConnections != input.Connections
 	prompt.Text = turnBlock(input, job.Version != lastInjected) + prompt.Text
 	return prompt
 }

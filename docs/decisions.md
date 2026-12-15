@@ -4,6 +4,11 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-15 | Dependencies: Go `github.com/modelcontextprotocol/go-sdk` (MCP client and OAuth client) and `golang.org/x/oauth2` (its token types) | The official SDK tracks the spec; a hand-written OAuth flow is easy to get wrong |
+| 2026-12-15 | Outside MCP servers reach bots only through `find_tools` and `use_tool`, never as listed tools | A hundred connected servers would fill the bot's context; three tools do not |
+| 2026-12-15 | miko keeps no catalog of MCP servers; the bot finds the URL and proposes it, the user clicks Connect | A curated list goes stale; the user's click is the trust decision |
+| 2026-12-15 | Only servers that connect without typed secrets: no auth, or OAuth with dynamic client registration. Others go through Composio (`connect.composio.dev/mcp`), itself a DCR server | Users never paste client IDs, secrets or keys |
+| 2026-12-15 | Tool rules (ask, allow, block) are per connection, not per bot; a changed tool description blocks the tool until reviewed | Simple settings; a server cannot slip new instructions to the bot unseen |
 | 2026-12-15 | Sidebar is one list of bots and groups: Pinned, the user's sections, then Other; tabs filter by tag. A section is made from a chat's menu ("New section…"), as Grok Bot does | Folders as the only order felt odd beside a newest-first chat list; Grok Bot groups bots in sections the same way |
 | 2026-12-15 | A bot's tag is the existing `bots.label` column, one per bot | Already stored and in the API; one tag keeps the tabs simple |
 | 2026-12-15 | New bot needs no dialog: it starts as "New bot", asks for its name and renames itself with `set_name`. New group is a draft chat with a "To:" bar; the group is made by its first message | Fewer forms before the first message, like most chat apps |

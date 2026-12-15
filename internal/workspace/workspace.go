@@ -13,6 +13,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/computer"
+	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
@@ -27,21 +28,23 @@ import (
 )
 
 type Settings struct {
-	Home             string
-	Listen           func() (net.Listener, error)
-	AllowedHosts     []string
-	KiroCommand      string
-	ContainerCommand string
+	Home                  string
+	Listen                func() (net.Listener, error)
+	AllowedHosts          []string
+	KiroCommand           string
+	ContainerCommand      string
+	AllowLocalConnections bool
 }
 
 type Workspace struct {
-	address    string
-	httpServer *http.Server
-	failed     chan error
-	sessions   *session.Service
-	computer   *computer.Computer
-	agents     []*kiro.Kiro
-	releases   []func()
+	address     string
+	httpServer  *http.Server
+	failed      chan error
+	sessions    *session.Service
+	computer    *computer.Computer
+	connections *connection.Service
+	agents      []*kiro.Kiro
+	releases    []func()
 }
 
 func PrepareHome(path string) (string, error) {
@@ -83,6 +86,7 @@ func (workspace *Workspace) Stop(ctx context.Context) error {
 	for _, agent := range workspace.agents {
 		closeErrors = append(closeErrors, agent.Close(ctx))
 	}
+	workspace.connections.Close()
 	workspace.computer.Close()
 	workspace.releaseAll()
 	return errors.Join(closeErrors...)
@@ -152,6 +156,17 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	workspace.sessions = sessions
 	routines := routine.NewService(routine.Options{Store: database, Sessions: sessions, Publisher: hub})
 	var bots *bot.Service
+	connections := connection.NewService(connection.Options{
+		Store:      database,
+		Sessions:   sessions,
+		Publisher:  hub,
+		Home:       home,
+		AllowLocal: settings.AllowLocalConnections,
+		BotChanged: func(ctx context.Context, botID string, chatSessionID string) {
+			bots.ConnectionsChanged(ctx, botID, chatSessionID)
+		},
+	})
+	workspace.connections = connections
 	groups := group.NewService(group.Options{
 		Store:      database,
 		Sessions:   sessions,
@@ -164,14 +179,15 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		bots.OnTurnFinished(ctx, finished)
 	})
 	bots = bot.NewService(bot.Options{
-		Store:     database,
-		Sessions:  sessions,
-		Publisher: hub,
-		Root:      filepath.Join(home, "bots"),
-		ToolsURL:  "http://" + loopbackAddress(workspace.address) + "/mcp",
-		Machine:   botComputer,
-		Routines:  routines,
-		Groups:    groups,
+		Store:       database,
+		Sessions:    sessions,
+		Publisher:   hub,
+		Root:        filepath.Join(home, "bots"),
+		ToolsURL:    "http://" + loopbackAddress(workspace.address) + "/mcp",
+		Machine:     botComputer,
+		Routines:    routines,
+		Groups:      groups,
+		Connections: connections,
 		Screen: bot.ScreenControl{
 			Look:  botComputer.LookAtScreen,
 			Act:   botComputer.ActOnScreen,
@@ -184,6 +200,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	workspace.onRelease(stopWatching)
 	go botComputer.WatchDesktops(watchContext)
 	sessions.SetHooks(bots)
+	sessions.SetToolCallRunner(bots.RunApprovedToolCall)
 	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {
 		return nil, fmt.Errorf("recover interrupted turns: %w", err)
 	}
@@ -198,6 +215,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Bots:          bots,
 		Groups:        groups,
 		Sections:      section.NewService(section.Options{Store: database, Publisher: hub}),
+		Connections:   connections,
 		Routines:      routines,
 		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,
