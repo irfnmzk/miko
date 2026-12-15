@@ -8,6 +8,7 @@ interface SettingsState {
   connectionId: string | null;
   adding: boolean;
   addingComputer: boolean;
+  showingList: boolean;
 }
 
 export const useSettingsStore = create<SettingsState>(() => ({
@@ -16,12 +17,23 @@ export const useSettingsStore = create<SettingsState>(() => ({
   connectionId: null,
   adding: false,
   addingComputer: false,
+  showingList: true,
 }));
 
-export function openSettings(section: SettingsSection = "connections") {
+export function openSettings(section?: SettingsSection) {
   useSettingsStore.setState({
     open: true,
-    section,
+    section: section ?? "connections",
+    connectionId: null,
+    adding: false,
+    addingComputer: false,
+    showingList: section === undefined,
+  });
+}
+
+export function showSettingsList() {
+  useSettingsStore.setState({
+    showingList: true,
     connectionId: null,
     adding: false,
     addingComputer: false,
@@ -33,7 +45,13 @@ export function closeSettings() {
 }
 
 export function showSettingsSection(section: SettingsSection) {
-  useSettingsStore.setState({ section, connectionId: null, adding: false, addingComputer: false });
+  useSettingsStore.setState({
+    section,
+    connectionId: null,
+    adding: false,
+    addingComputer: false,
+    showingList: false,
+  });
 }
 
 export function showConnection(connectionId: string | null) {

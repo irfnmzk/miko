@@ -55,11 +55,12 @@ export function ComposerComputerPicker({ bot }: { bot: Bot }) {
           failed={failed || notSetUp}
           builtIn={current?.kind === ComputerBuiltIn}
         />
-        <span className="min-w-0 truncate" data-composer-control-label>
+        <span className="min-w-0 truncate max-sm:sr-only" data-composer-control-label>
           {label}
         </span>
       </MenuPrimitive.Trigger>
       <MenuPopup align="end" side="top" className="max-w-72">
+        <p className="px-2 py-1.5 text-xs text-muted-foreground sm:hidden">{label}</p>
         {failed && moving.move ? (
           <>
             <p className="px-2 py-1.5 text-xs text-destructive-foreground">{moving.move.error}</p>
