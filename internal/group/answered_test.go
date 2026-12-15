@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/irfnmzk/miko/internal/api"
@@ -113,4 +114,47 @@ func contains(values []string, wanted string) bool {
 		}
 	}
 	return false
+}
+
+type groupEvents struct {
+	mutex  sync.Mutex
+	events []api.Event
+}
+
+func (recorder *groupEvents) Publish(event api.Event) {
+	recorder.mutex.Lock()
+	defer recorder.mutex.Unlock()
+	recorder.events = append(recorder.events, event)
+}
+
+func (recorder *groupEvents) lastWaiting(groupID string) []string {
+	recorder.mutex.Lock()
+	defer recorder.mutex.Unlock()
+	for index := len(recorder.events) - 1; index >= 0; index-- {
+		event := recorder.events[index]
+		if event.Type == api.EventGroupChanged && event.GroupID == groupID && event.Group != nil {
+			return event.Group.WaitingBotIDs
+		}
+	}
+	return nil
+}
+
+func TestDroppingAnsweredTagsTellsTheAppTheBotIsFree(t *testing.T) {
+	test := newFixture(t)
+	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
+	group := test.addGroup(t, writer, researcher)
+	recorder := &groupEvents{}
+	test.groups.options.Publisher = recorder
+	test.harness.onPrompt = func(harnessSessionID string, _ string) {
+		if test.botOfHarnessSession(t, harnessSessionID) == writer.ID {
+			test.groups.SendToChat(context.Background(), writer.ID, group.ID, "done", nil)
+		}
+	}
+
+	test.queueBehindABusyWriter(t, group, writer, "@writer a", "@writer b", "@writer c")
+	test.waitIdle(t, writer)
+
+	if waiting := recorder.lastWaiting(group.ID); len(waiting) != 0 {
+		t.Fatalf("expected the last group update to show nobody waiting, got %v", waiting)
+	}
 }

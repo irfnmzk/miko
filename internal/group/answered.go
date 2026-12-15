@@ -1,12 +1,13 @@
 package group
 
 import (
+	"context"
 	"slices"
 
 	"github.com/irfnmzk/miko/internal/session"
 )
 
-func (service *Service) dropAnswered(botID string, finished session.FinishedTurn) {
+func (service *Service) dropAnswered(ctx context.Context, botID string, finished session.FinishedTurn) {
 	if finished.Stopped || finished.Failed {
 		return
 	}
@@ -14,10 +15,12 @@ func (service *Service) dropAnswered(botID string, finished session.FinishedTurn
 	if !found {
 		return
 	}
-	service.dropShownDeliveries(botID, current.groupID, current.shown)
+	if service.dropShownDeliveries(botID, current.groupID, current.shown) > 0 {
+		service.publish(ctx, current.groupID)
+	}
 }
 
-func (service *Service) dropShownDeliveries(botID string, groupID string, shown []string) {
+func (service *Service) dropShownDeliveries(botID string, groupID string, shown []string) int {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 	kept := []delivery{}
@@ -26,7 +29,9 @@ func (service *Service) dropShownDeliveries(botID string, groupID string, shown 
 			kept = append(kept, queued)
 		}
 	}
+	dropped := len(service.queues[botID]) - len(kept)
 	service.queues[botID] = kept
+	return dropped
 }
 
 func wasAnswered(queued delivery, groupID string, shown []string) bool {

@@ -112,7 +112,7 @@ func (service *Service) OnTurnFinished(ctx context.Context, finished session.Fin
 		return
 	}
 	if finished.Origin.IsGroup() {
-		service.dropAnswered(botID, finished)
+		service.dropAnswered(ctx, botID, finished)
 		service.completeDelivery(ctx, botID, finished)
 		service.botChanged(ctx, finished.Session.ID)
 	}
