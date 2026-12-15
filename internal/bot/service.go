@@ -53,13 +53,15 @@ type Service struct {
 	injected         map[string]int
 	memoryMutex      sync.Mutex
 	reviewing        map[string]bool
+	letters          map[string][]letter
+	answering        map[string]*letter
 }
 
 func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injectedRoutines: map[string]string{}, injected: map[string]int{}, reviewing: map[string]bool{}}
+	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injectedRoutines: map[string]string{}, injected: map[string]int{}, reviewing: map[string]bool{}, letters: map[string][]letter{}, answering: map[string]*letter{}}
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {
@@ -238,6 +240,7 @@ func (service *Service) PublishBotOfSession(ctx context.Context, sessionID strin
 func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 	job, _ := service.options.Store.CurrentJob(ctx, record.ID)
 	reply := service.lastReply(ctx, record)
+	waiting := service.waitingFor(ctx, record)
 	return api.Bot{
 		ID:          record.ID,
 		Name:        record.Name,
@@ -252,7 +255,8 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		LastReply:   reply.text,
 		LastReplyAt: reply.at,
 		WorkingIn:   service.workingIn(record.ID),
-		NeedsYou:    service.options.Sessions.HasPendingCard(ctx, record.SessionID),
+		NeedsYou:    len(waiting) > 0,
+		Waiting:     waiting,
 		CreatedAt:   record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:   record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}

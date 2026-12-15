@@ -71,7 +71,7 @@ func (box toolbox) ownTools() []mcp.Tool {
 		Description: "Withdraw your open request for the user to take over your screen, when you no longer need them: you found another way, or the user said never mind. The card closes as cancelled.",
 		InputSchema: json.RawMessage(`{"type": "object", "properties": {}}`),
 	}}
-	tools = append(tools, memoryTool())
+	tools = append(tools, memoryTool(), messageBotTool())
 	tools = append(tools, screenTools()...)
 	tools = append(tools, routineTools()...)
 	tools = append(tools, taskTools()...)
@@ -84,6 +84,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.setJob(ctx, arguments))
 	case "memory":
 		return textOrError(box.callMemory(ctx, arguments))
+	case "message_bot":
+		return textOrError(box.callMessageBot(ctx, arguments))
 	case "request_takeover":
 		return textOrError(box.requestTakeover(ctx, arguments))
 	case "cancel_takeover":

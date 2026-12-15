@@ -25,6 +25,7 @@ export const ItemError: ItemKind = "error";
 export const ItemTakeover: ItemKind = "takeover";
 export const ItemOrigin: ItemKind = "origin";
 export const ItemHandoff: ItemKind = "handoff";
+export const ItemBotMessage: ItemKind = "bot_message";
 export const ItemApproval: ItemKind = "approval";
 export const ItemQuestion: ItemKind = "question";
 export interface Item {
@@ -42,6 +43,7 @@ export interface Item {
   files?: string[];
   origin?: TurnOrigin;
   handoff?: Handoff;
+  botMessage?: BotMessage;
   card?: Card;
   createdAt: string;
   updatedAt: string;
@@ -53,6 +55,25 @@ export interface TurnOrigin {
 export interface Handoff {
   fromBotId: string;
   toBotId: string;
+}
+export interface WaitingItem {
+  itemId: string;
+  sessionId: string;
+  groupId: string;
+  groupName: string;
+  kind: ItemKind;
+  text: string;
+}
+export type BotMessageDirection = string;
+export const BotMessageSent: BotMessageDirection = "sent";
+export const BotMessageReceived: BotMessageDirection = "received";
+export const BotMessageReply: BotMessageDirection = "reply";
+export const BotMessageAnswered: BotMessageDirection = "answered";
+export interface BotMessage {
+  fromBotId: string;
+  toBotId: string;
+  direction: BotMessageDirection;
+  automatic?: boolean;
 }
 export type CardState = string;
 export const CardPending: CardState = "pending";
@@ -128,6 +149,7 @@ export interface Bot {
   lastReplyAt: string;
   workingIn: string;
   needsYou: boolean;
+  waiting: WaitingItem[];
   createdAt: string;
   updatedAt: string;
 }
@@ -227,6 +249,7 @@ export interface Group {
   lastSpeakerId: string;
   lastMessageAt: string;
   needsYou: boolean;
+  waiting: WaitingItem[];
   createdAt: string;
   updatedAt: string;
 }

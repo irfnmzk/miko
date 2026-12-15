@@ -176,11 +176,17 @@ func (service *Service) toAPI(ctx context.Context, record store.Group) api.Group
 		members = append(members, member.ID)
 	}
 	last := service.lastMessage(ctx, record)
+	waiting := service.options.Sessions.WaitingItems(ctx, record.SessionID, "")
+	for index := range waiting {
+		waiting[index].GroupID = record.ID
+		waiting[index].GroupName = record.Name
+	}
 	return api.Group{
 		LastMessage:   last.text,
 		LastSpeakerID: last.speakerID,
 		LastMessageAt: last.at,
-		NeedsYou:      service.options.Sessions.HasPendingCard(ctx, record.SessionID),
+		NeedsYou:      len(waiting) > 0,
+		Waiting:       waiting,
 		ID:            record.ID,
 		Name:          record.Name,
 		SessionID:     record.SessionID,

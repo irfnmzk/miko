@@ -26,5 +26,9 @@ export function useFollowEnd(sessionId: string) {
     followingRef.current = isNearEnd(element);
   }
 
-  return { scrollRef, handleScroll };
+  function stopFollowing() {
+    followingRef.current = false;
+  }
+
+  return { scrollRef, handleScroll, stopFollowing };
 }

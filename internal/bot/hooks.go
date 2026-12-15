@@ -121,4 +121,5 @@ func (service *Service) addSelfKnowledge(ctx context.Context, botID string, inpu
 	input.User = bookSection(userBook, service.readBook(ctx, botID, userBook), "who the user is and how they want you to work")
 	input.Memory = bookSection(notesBook, service.readBook(ctx, botID, notesBook), "facts true in every conversation")
 	input.Skills = skillsIndex(service.skills(ctx, botID))
+	input.Teammates = service.teammatesSection(ctx, botID)
 }
