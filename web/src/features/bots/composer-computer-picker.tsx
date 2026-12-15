@@ -83,7 +83,7 @@ export function ComposerComputerPicker({ bot }: { bot: Bot }) {
             </MenuRadioItem>
           ))}
         </MenuPrimitive.RadioGroup>
-        <MenuSeparator />
+        {computers.length > 0 ? <MenuSeparator /> : null}
         <MenuItem onClick={() => openSettings("computers")}>Manage computers…</MenuItem>
       </MenuPopup>
     </MenuPrimitive.Root>

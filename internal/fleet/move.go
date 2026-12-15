@@ -118,12 +118,7 @@ func (service *Service) carryOut(ctx context.Context, job move) error {
 	if err := destination.Ensure(ctx); err != nil {
 		return problem.New(fmt.Sprintf("The new computer can't be reached: %s", describe(err)))
 	}
-	source, err := service.computer(ctx, job.fromID)
-	if err != nil {
-		return err
-	}
-	service.setMoveStep(ctx, job.botID, api.MoveCopying)
-	if err := service.copyHome(ctx, job.botID, source, destination, job.force); err != nil {
+	if err := service.bringHome(ctx, job, destination); err != nil {
 		return err
 	}
 	if err := service.options.Store.SetBotComputer(ctx, job.botID, job.computerID); err != nil {
@@ -131,6 +126,18 @@ func (service *Service) carryOut(ctx context.Context, job move) error {
 	}
 	service.publishChanged()
 	return nil
+}
+
+func (service *Service) bringHome(ctx context.Context, job move, destination *computer.Computer) error {
+	source, err := service.computer(ctx, job.fromID)
+	if errors.Is(err, errBuiltInOff) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	service.setMoveStep(ctx, job.botID, api.MoveCopying)
+	return service.copyHome(ctx, job.botID, source, destination, job.force)
 }
 
 func (service *Service) setMoveStep(ctx context.Context, botID string, step api.MoveStep) {

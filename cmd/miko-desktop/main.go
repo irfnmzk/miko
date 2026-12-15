@@ -21,7 +21,7 @@ func main() {
 }
 
 func readSettings() workspace.Settings {
-	var settings workspace.Settings
+	settings := workspace.Settings{BuiltInComputer: true}
 	var listen string
 	flag.StringVar(&settings.Home, "home", defaultHome(), "folder where miko keeps its state")
 	flag.StringVar(&listen, "listen", "", "address to listen on; empty keeps the port saved in the home, or picks a free one")

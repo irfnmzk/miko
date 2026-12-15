@@ -24,7 +24,7 @@ func newAttachmentServer(t *testing.T) *httptest.Server {
 	t.Cleanup(func() { database.Close() })
 	hub := NewHub()
 	sessions := session.NewService(session.Options{Store: database, Publisher: hub, AttachmentsRoot: filepath.Join(directory, "attachments")})
-	httpServer := httptest.NewServer(New(Dependencies{Sessions: sessions, Hub: hub, Tools: http.NotFoundHandler()}))
+	httpServer := httptest.NewServer(New(Dependencies{Sessions: sessions, Hub: hub}))
 	t.Cleanup(httpServer.Close)
 	return httpServer
 }

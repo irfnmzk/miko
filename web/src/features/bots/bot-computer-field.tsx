@@ -22,7 +22,7 @@ export function BotComputerField({ bot }: { bot: Bot }) {
           disabled={moving.moving}
           render={<Button type="button" variant="outline" className="justify-between" />}
         >
-          <span className="truncate">{current?.name ?? "Unknown computer"}</span>
+          <span className="truncate">{current?.name ?? "No computer"}</span>
           <ChevronDownIcon />
         </MenuPrimitive.Trigger>
         <MenuPopup align="start">

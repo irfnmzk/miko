@@ -11,14 +11,11 @@ import (
 	"os/signal"
 	"sync/atomic"
 	"syscall"
-	"time"
 
 	"github.com/irfnmzk/miko/internal/workspace"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
-
-const shutdownTimeout = 15 * time.Second
 
 func Run(settings workspace.Settings) error {
 	home, err := workspace.PrepareHome(settings.Home)
@@ -26,14 +23,11 @@ func Run(settings workspace.Settings) error {
 		return err
 	}
 	settings.Home = home
-	if settings.Listen == nil {
-		settings.Listen = ListenOnSavedPort(home)
-	}
 	windowKey, err := newWindowKey()
 	if err != nil {
 		return err
 	}
-	var running *workspace.Workspace
+	opened := newShell(settings)
 	var window *application.WebviewWindow
 	app := application.New(application.Options{
 		Name:        "miko",
@@ -43,40 +37,46 @@ func Run(settings workspace.Settings) error {
 			UniqueID:               instanceID(home),
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) { bringToFront(window) },
 		},
-		OnShutdown: func() { stopEverything(running) },
+		OnShutdown: opened.shutdown,
 		RawMessageHandler: func(_ application.Window, message string, origin *application.OriginInfo) {
-			handleWindowMessage(window, running, windowKey, message, origin)
+			handleWindowMessage(window, opened, windowKey, message, origin)
 		},
 	})
-	running, err = workspace.Start(settings)
+	startAddress, err := opened.begin()
 	if err != nil {
 		return err
 	}
-	log.Printf("miko is running at http://%s (home %s)", running.Address(), home)
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "miko",
 		Width:     1280,
 		Height:    820,
 		MinWidth:  360,
 		MinHeight: 480,
-		URL:       "http://" + running.Address(),
+		URL:       startAddress,
 		Frameless: true,
 	})
-	window.RegisterHook(events.Common.WindowClosing, confirmQuitWhileWorking(app, window, running))
+	opened.navigate = func(address string) { window.SetURL(address) }
+	opened.announce = func(state deviceState) { window.ExecJS(deviceStateScript(state)) }
+	window.RegisterHook(events.Common.WindowClosing, confirmQuitWhileWorking(app, window, opened))
 	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		window.ExecJS(windowKeyScript(windowKey))
+		opened.announceState()
 	})
 	reportMaximisedChanges(window)
-	go quitWhenTheWorkspaceFails(app, running)
+	go quitWhenTheWorkspaceFails(app, opened)
 	go quitOnSignal(app)
 	return app.Run()
 }
 
-func confirmQuitWhileWorking(app *application.App, window *application.WebviewWindow, running *workspace.Workspace) func(event *application.WindowEvent) {
+func confirmQuitWhileWorking(app *application.App, window *application.WebviewWindow, opened *shell) func(event *application.WindowEvent) {
 	var confirmed atomic.Bool
 	return func(event *application.WindowEvent) {
+		running := opened.workspace()
+		if running == nil || confirmed.Load() {
+			return
+		}
 		working := running.RunningTurns()
-		if confirmed.Load() || working == 0 {
+		if working == 0 {
 			return
 		}
 		event.Cancel()
@@ -90,11 +90,11 @@ func confirmQuitWhileWorking(app *application.App, window *application.WebviewWi
 	}
 }
 
-func handleWindowMessage(window *application.WebviewWindow, running *workspace.Workspace, windowKey string, message string, origin *application.OriginInfo) {
-	if window == nil || running == nil || origin == nil || !fromMikoPage(origin.Origin, running.Address()) {
+func handleWindowMessage(window *application.WebviewWindow, opened *shell, windowKey string, message string, origin *application.OriginInfo) {
+	if window == nil || origin == nil || !opened.trusts(origin.Origin) {
 		return
 	}
-	action, known := parseWindowMessage(message, windowKey)
+	action, payload, known := parseWindowMessage(message, windowKey)
 	if !known {
 		return
 	}
@@ -107,6 +107,19 @@ func handleWindowMessage(window *application.WebviewWindow, running *workspace.W
 		go window.Close()
 	case actionReportState:
 		window.ExecJS(windowStateScript(window.IsMaximised()))
+	case actionDeviceOn:
+		go turnDeviceOn(opened, payload)
+	case actionDeviceOff:
+		go opened.deviceOff()
+	case actionLeaveServer:
+		go opened.leaveServer()
+	}
+}
+
+func turnDeviceOn(opened *shell, payload string) {
+	if err := opened.deviceOn(payload); err != nil {
+		log.Printf("use this device as a computer: %v", err)
+		opened.announceState()
 	}
 }
 
@@ -117,22 +130,8 @@ func reportMaximisedChanges(window *application.WebviewWindow) {
 	window.OnWindowEvent(events.Common.WindowRestore, report)
 }
 
-func stopEverything(running *workspace.Workspace) {
-	if running == nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-	if err := running.Stop(ctx); err != nil {
-		log.Printf("stop workspace: %v", err)
-	}
-	if err := running.StopComputer(ctx); err != nil {
-		log.Printf("stop computer: %v", err)
-	}
-}
-
-func quitWhenTheWorkspaceFails(app *application.App, running *workspace.Workspace) {
-	err := <-running.Failed()
+func quitWhenTheWorkspaceFails(app *application.App, opened *shell) {
+	err := <-opened.failed
 	log.Printf("workspace stopped: %v", err)
 	app.Quit()
 }

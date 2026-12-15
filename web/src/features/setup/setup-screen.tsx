@@ -4,7 +4,7 @@ import type { Setup } from "~/api/types";
 import { Button } from "~/components/ui/button";
 import { CommandBox } from "~/features/setup/command-box";
 import { SetupStep } from "~/features/setup/setup-step";
-import { computerAdvice, signInText } from "~/features/setup/setup-text";
+import { computerAdvice, computerButtonLabel, signInText } from "~/features/setup/setup-text";
 import { useSetupActions } from "~/features/setup/use-setup-actions";
 
 export function SetupScreen({ setup }: { setup: Setup }) {
@@ -41,7 +41,7 @@ export function SetupScreen({ setup }: { setup: Setup }) {
               <div>
                 <Button type="button" size="sm" variant="outline" onClick={actions.addComputer}>
                   <ServerIcon />
-                  Add another computer
+                  {computerButtonLabel(setup)}
                 </Button>
               </div>
             )}

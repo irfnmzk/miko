@@ -1,10 +1,14 @@
 import {
   isAboutResponse,
   isAgentAccount,
+  isAuthSessionList,
+  isAuthStatus,
+  isPairingCode,
   isComputer,
   isComputerAccess,
   isComputerCheck,
   isComputerList,
+  isDeviceComputer,
   isScanComputerResponse,
   isSetup,
   isUsage,
@@ -30,12 +34,17 @@ import {
 import type {
   AboutResponse,
   AgentAccount,
+  AuthSession,
+  AuthStatus,
+  PairingCode,
   CreateAgentAccountRequest,
   UpdateAgentAccountRequest,
   Computer,
   ComputerAccess,
   ComputerCheck,
   CreateComputerRequest,
+  CreateDeviceRequest,
+  DeviceComputer,
   MoveBotRequest,
   ScanComputerRequest,
   ScanComputerResponse,
@@ -73,6 +82,7 @@ import type {
   Section,
   UpdateRoutineRequest,
 } from "~/api/types";
+import { markSignedOut } from "~/state/auth-store";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -100,6 +110,7 @@ async function readErrorMessage(response: Response): Promise<string> {
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(path, init);
+  if (response.status === 401) markSignedOut();
   if (!response.ok) {
     throw new ApiError(response.status, await readErrorMessage(response));
   }
@@ -301,6 +312,14 @@ export function createBot(request: CreateBotRequest): Promise<Bot> {
   return requestJson("/api/bots", isBot, jsonBody(request));
 }
 
+export async function createFirstBot(request: CreateBotRequest): Promise<Bot | null> {
+  const response = await send("/api/bots/first", jsonBody(request));
+  if (response.status === 204) return null;
+  const body: unknown = await response.json();
+  if (!isBot(body)) throw new ApiError(response.status, "Unexpected response from /api/bots/first");
+  return body;
+}
+
 export function updateBot(botId: string, request: UpdateBotRequest): Promise<Bot> {
   return requestJson(botPath(botId), isBot, { ...jsonBody(request), method: "PATCH" });
 }
@@ -466,6 +485,10 @@ export function addComputer(request: CreateComputerRequest): Promise<Computer> {
   return requestJson("/api/computers", isComputer, jsonBody(request));
 }
 
+export function addDevice(request: CreateDeviceRequest): Promise<DeviceComputer> {
+  return requestJson("/api/computers/devices", isDeviceComputer, jsonBody(request));
+}
+
 export async function removeComputer(computerId: string): Promise<void> {
   await send(computerPath(computerId), { method: "DELETE" });
 }
@@ -513,4 +536,36 @@ export function reserveAgentAccount(accountId: string, reserved: boolean): Promi
 
 export async function removeAgentAccount(accountId: string): Promise<void> {
   await send(agentAccountPath(accountId), { method: "DELETE" });
+}
+
+export function readAuthStatus(): Promise<AuthStatus> {
+  return requestJson("/api/auth/status", isAuthStatus);
+}
+
+export function pairThisDevice(code: string, name: string): Promise<AuthStatus> {
+  return requestJson("/api/auth/pair", isAuthStatus, jsonBody({ code, name }));
+}
+
+export async function signOut(): Promise<void> {
+  await send("/api/auth/sign-out", { method: "POST" });
+}
+
+export function listAuthSessions(): Promise<AuthSession[]> {
+  return requestJson("/api/auth/sessions", isAuthSessionList);
+}
+
+export async function revokeAuthSession(sessionId: string): Promise<void> {
+  await send(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+}
+
+export function makePairingCode(): Promise<PairingCode> {
+  return requestJson("/api/auth/pairing-codes", isPairingCode, { method: "POST" });
+}
+
+export async function runMikoHere(): Promise<void> {
+  await send("/api/desktop/run-here", { method: "POST" });
+}
+
+export async function connectToServer(link: string): Promise<void> {
+  await send("/api/desktop/connect", jsonBody({ link }));
 }

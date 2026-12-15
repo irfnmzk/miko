@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Setup } from "~/api/types";
-import { computerAdvice, signInText } from "~/features/setup/setup-text";
+import { computerAdvice, computerButtonLabel, signInText } from "~/features/setup/setup-text";
 import { isAgentReady } from "~/state/setup-store";
 
 function setupFixture(patch: Partial<Setup> = {}): Setup {
@@ -16,6 +16,7 @@ function setupFixture(patch: Partial<Setup> = {}): Setup {
       signInCommand: "kiro-cli login",
     },
     computer: {
+      builtIn: true,
       ready: false,
       message: "Docker is installed but not running.",
       runtime: "docker",
@@ -60,5 +61,15 @@ describe("setup", () => {
     signedIn.agent.signedIn = true;
     signedIn.agent.account = "you@example.com";
     expect(signInText(signedIn)).toBe("Signed in as you@example.com.");
+  });
+
+  it("asks a server without a built-in computer to add one", () => {
+    const setup = setupFixture({
+      computer: { builtIn: false, ready: false, message: "", runtime: "docker", otherComputers: 0 },
+    });
+    expect(computerAdvice(setup)).toBe(
+      "This server doesn't run a computer itself. Add one over SSH, or use your desktop app as one. Bots still chat without it.",
+    );
+    expect(computerButtonLabel(setup)).toBe("Add a computer");
   });
 });

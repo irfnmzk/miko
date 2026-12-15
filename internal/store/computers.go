@@ -19,11 +19,12 @@ type Computer struct {
 	Username  string
 	HostKey   string
 	Runtime   string
+	TokenHash string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-const computerColumns = `id, name, kind, host, port, username, host_key, runtime, created_at, updated_at`
+const computerColumns = `id, name, kind, host, port, username, host_key, runtime, token_hash, created_at, updated_at`
 
 func (store *Store) Computers(ctx context.Context) ([]Computer, error) {
 	rows, err := store.database.QueryContext(ctx, `SELECT `+computerColumns+` FROM computers ORDER BY created_at`)
@@ -53,10 +54,24 @@ func (store *Store) Computer(ctx context.Context, id string) (Computer, error) {
 	return computer, nil
 }
 
+func (store *Store) ComputerByToken(ctx context.Context, tokenHash string) (Computer, error) {
+	if tokenHash == "" {
+		return Computer{}, ErrNotFound
+	}
+	computer, err := scanComputer(store.database.QueryRowContext(ctx, `SELECT `+computerColumns+` FROM computers WHERE token_hash = ?`, tokenHash))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Computer{}, ErrNotFound
+	}
+	if err != nil {
+		return Computer{}, fmt.Errorf("read computer by token: %w", err)
+	}
+	return computer, nil
+}
+
 func (store *Store) CreateComputer(ctx context.Context, computer Computer) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO computers (`+computerColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		computer.ID, computer.Name, computer.Kind, computer.Host, computer.Port, computer.Username, computer.HostKey, computer.Runtime,
+		`INSERT INTO computers (`+computerColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		computer.ID, computer.Name, computer.Kind, computer.Host, computer.Port, computer.Username, computer.HostKey, computer.Runtime, computer.TokenHash,
 		formatTime(computer.CreatedAt), formatTime(computer.UpdatedAt),
 	)
 	if err != nil {
@@ -121,7 +136,7 @@ func (store *Store) SessionByHarnessSessionID(ctx context.Context, harnessSessio
 func scanComputer(row rowScanner) (Computer, error) {
 	var computer Computer
 	var createdAt, updatedAt string
-	err := row.Scan(&computer.ID, &computer.Name, &computer.Kind, &computer.Host, &computer.Port, &computer.Username, &computer.HostKey, &computer.Runtime, &createdAt, &updatedAt)
+	err := row.Scan(&computer.ID, &computer.Name, &computer.Kind, &computer.Host, &computer.Port, &computer.Username, &computer.HostKey, &computer.Runtime, &computer.TokenHash, &createdAt, &updatedAt)
 	if err != nil {
 		return Computer{}, err
 	}

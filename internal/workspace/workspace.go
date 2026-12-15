@@ -13,6 +13,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/account"
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/auth"
 	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/fleet"
@@ -38,12 +39,15 @@ type Settings struct {
 	AllowedHosts          []string
 	KiroCommand           string
 	ContainerCommand      string
+	BuiltInComputer       bool
 	AllowLocalConnections bool
 }
 
 type Workspace struct {
 	address     string
 	httpServer  *http.Server
+	toolsServer *http.Server
+	auth        *auth.Service
 	failed      chan error
 	sessions    *session.Service
 	fleet       *fleet.Service
@@ -80,12 +84,22 @@ func (workspace *Workspace) Failed() <-chan error {
 	return workspace.failed
 }
 
+func (workspace *Workspace) NewPairingCode(ctx context.Context) (string, error) {
+	code, _, err := workspace.auth.NewPairingCode(ctx)
+	return code, err
+}
+
+func (workspace *Workspace) HasSignIns(ctx context.Context) bool {
+	return workspace.auth.HasSessions(ctx)
+}
+
 func (workspace *Workspace) RunningTurns() int {
 	return workspace.sessions.RunningTurns()
 }
 
 func (workspace *Workspace) Stop(ctx context.Context) error {
 	workspace.httpServer.Shutdown(ctx)
+	workspace.toolsServer.Shutdown(ctx)
 	workspace.sessions.Close()
 	var closeErrors []error
 	for _, agent := range workspace.agents {
@@ -127,16 +141,30 @@ func (workspace *Workspace) start(settings Settings) error {
 		return fmt.Errorf("open kiro log: %w", err)
 	}
 	workspace.onRelease(func() { kiroLogs.Close() })
-	handler, err := workspace.assemble(settings, home, database, kiroLogs)
+	toolsListener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return fmt.Errorf("listen for bot tools: %w", err)
+	}
+	workspace.onRelease(func() { toolsListener.Close() })
+	handler, tools, err := workspace.assemble(settings, home, database, kiroLogs, "http://"+toolsListener.Addr().String()+"/mcp")
 	if err != nil {
 		return err
 	}
 	workspace.httpServer = &http.Server{Handler: handler}
-	go workspace.serve(listener)
+	workspace.toolsServer = &http.Server{Handler: toolsOnly(tools)}
+	go workspace.serve(workspace.httpServer, listener)
+	go workspace.serve(workspace.toolsServer, toolsListener)
 	return nil
 }
 
-func (workspace *Workspace) assemble(settings Settings, home string, database *store.Store, kiroLogs *os.File) (http.Handler, error) {
+func toolsOnly(tools http.Handler) http.Handler {
+	routes := http.NewServeMux()
+	routes.Handle("POST /mcp", tools)
+	routes.Handle("GET /mcp", tools)
+	return routes
+}
+
+func (workspace *Workspace) assemble(settings Settings, home string, database *store.Store, kiroLogs *os.File, toolsURL string) (http.Handler, http.Handler, error) {
 	hub := server.NewHub()
 	var sessions *session.Service
 	listener := func(event harness.Event) { sessions.HandleHarnessEvent(event) }
@@ -147,6 +175,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		HostRoot:       filepath.Join(home, "bots"),
 		BuiltInCommand: settings.ContainerCommand,
 		BuiltInName:    computerName(home),
+		BuiltInOff:     !settings.BuiltInComputer,
 	})
 	workspace.fleet = computers
 	sealer := secret.ForHome(home)
@@ -191,10 +220,11 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Sessions:    sessions,
 		Publisher:   hub,
 		Root:        filepath.Join(home, "bots"),
-		ToolsURL:    "http://" + loopbackAddress(workspace.address) + "/mcp",
+		ToolsURL:    toolsURL,
 		Machine:     computers,
 		Reach:       computers.Reach,
 		MoveState:   computers.MoveState,
+		HomeOfNew:   computers.DefaultComputer,
 		Routines:    routines,
 		Groups:      groups,
 		Connections: connections,
@@ -212,7 +242,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	sessions.SetHooks(bots)
 	sessions.SetToolCallRunner(bots.RunApprovedToolCall)
 	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {
-		return nil, fmt.Errorf("recover interrupted turns: %w", err)
+		return nil, nil, fmt.Errorf("recover interrupted turns: %w", err)
 	}
 	go routines.Run(watchContext)
 	go accounts.WatchUsage(watchContext)
@@ -222,6 +252,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	go bots.WatchTasks(watchContext)
 	computers.SetKeepAwake(sessions.BotsWithOpenTakeover)
 	computers.StartBuiltIn()
+	workspace.auth = auth.NewService(auth.Options{Store: database})
 	return server.New(server.Dependencies{
 		ListenAddress: workspace.address,
 		AllowedHosts:  settings.AllowedHosts,
@@ -233,18 +264,19 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Setup: setup.New(setup.Options{
 			Agent:          accounts.Readiness(botAgent.Readiness),
 			BuiltIn:        computers.CheckBuiltIn,
+			BuiltInOn:      computers.BuiltInOn(),
 			OtherComputers: computers.OtherComputers,
 			Runtime:        settings.ContainerCommand,
 		}),
 		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Read: botAgent.Usage, Accounts: accountsForUsage(accounts), Store: database}),
 		Accounts:      accounts,
+		Auth:          workspace.auth,
 		Routines:      routines,
-		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,
 		Hub:           hub,
 		Screens:       screenTarget(bots, computers),
 		UserInterface: web.Files(),
-	}), nil
+	}), mcp.NewServer("miko", bots.ResolveTools), nil
 }
 
 func startAgents(home string, database *store.Store, sealer *secret.Sealer, agentOptions kiro.Options) (*kiro.Pool, *account.Service) {
@@ -283,10 +315,14 @@ func accountsForUsage(accounts *account.Service) func(ctx context.Context, fresh
 	}
 }
 
-func (workspace *Workspace) serve(listener net.Listener) {
-	err := workspace.httpServer.Serve(listener)
-	if !errors.Is(err, http.ErrServerClosed) {
-		workspace.failed <- fmt.Errorf("serve http: %w", err)
+func (workspace *Workspace) serve(httpServer *http.Server, listener net.Listener) {
+	err := httpServer.Serve(listener)
+	if errors.Is(err, http.ErrServerClosed) {
+		return
+	}
+	select {
+	case workspace.failed <- fmt.Errorf("serve http: %w", err):
+	default:
 	}
 }
 
@@ -318,15 +354,4 @@ func screenTarget(bots *bot.Service, computers *fleet.Service) server.ScreenFind
 func computerName(home string) string {
 	digest := sha256.Sum256([]byte(home))
 	return "miko-computer-" + hex.EncodeToString(digest[:4])
-}
-
-func loopbackAddress(listen string) string {
-	host, port, err := net.SplitHostPort(listen)
-	if err != nil {
-		return listen
-	}
-	if host == "" || host == "0.0.0.0" || host == "::" {
-		host = "127.0.0.1"
-	}
-	return net.JoinHostPort(host, port)
 }

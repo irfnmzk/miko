@@ -39,7 +39,7 @@ func newFakeScreen(t *testing.T) *httptest.Server {
 
 func newScreenServer(t *testing.T, finder ScreenFinder) string {
 	t.Helper()
-	server := httptest.NewServer(New(Dependencies{Hub: NewHub(), Tools: http.NotFoundHandler(), Screens: finder}))
+	server := httptest.NewServer(New(Dependencies{Hub: NewHub(), Screens: finder}))
 	t.Cleanup(server.Close)
 	return strings.Replace(server.URL, "http", "ws", 1)
 }

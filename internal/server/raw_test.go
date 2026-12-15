@@ -32,7 +32,7 @@ func newRawServer(t *testing.T) (*httptest.Server, store.Session) {
 	if err != nil {
 		t.Fatalf("create group chat: %v", err)
 	}
-	httpServer := httptest.NewServer(New(Dependencies{Sessions: sessions, Hub: hub, Tools: http.NotFoundHandler()}))
+	httpServer := httptest.NewServer(New(Dependencies{Sessions: sessions, Hub: hub}))
 	t.Cleanup(httpServer.Close)
 	return httpServer, created
 }

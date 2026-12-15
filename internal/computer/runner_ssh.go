@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/irfnmzk/miko/internal/problem"
 )
 
 const (
@@ -27,6 +29,7 @@ type SSHTarget struct {
 	User    string
 	HostKey string
 	Signer  ssh.Signer
+	Dial    func(ctx context.Context) (net.Conn, error)
 }
 
 func (target SSHTarget) address() string {
@@ -191,6 +194,9 @@ func (remote *sshRunner) connect(ctx context.Context) (*ssh.Client, error) {
 }
 
 func (remote *sshRunner) offline(err error) error {
+	if message, known := problem.Message(err); known {
+		return offlineProblem(message)
+	}
 	return offlineProblem(fmt.Sprintf("Can't reach the computer at %s: %v", remote.target.Host, err))
 }
 
@@ -212,6 +218,14 @@ func (remote *sshRunner) keepAlive(client *ssh.Client) {
 			return
 		}
 	}
+}
+
+func (target SSHTarget) connect(ctx context.Context) (net.Conn, error) {
+	if target.Dial != nil {
+		return target.Dial(ctx)
+	}
+	var dialer net.Dialer
+	return dialer.DialContext(ctx, "tcp", target.address())
 }
 
 func DialSSH(ctx context.Context, target SSHTarget) (*ssh.Client, error) {
@@ -241,8 +255,7 @@ func FetchHostKey(ctx context.Context, target SSHTarget) (string, error) {
 func dialWithHostKeyCheck(ctx context.Context, target SSHTarget, check ssh.HostKeyCallback) (*ssh.Client, error) {
 	ctx, cancel := context.WithTimeout(ctx, sshDialTimeout)
 	defer cancel()
-	var dialer net.Dialer
-	connection, err := dialer.DialContext(ctx, "tcp", target.address())
+	connection, err := target.connect(ctx)
 	if err != nil {
 		return nil, err
 	}

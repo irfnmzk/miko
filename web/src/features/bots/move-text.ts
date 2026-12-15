@@ -20,10 +20,14 @@ export function movingPlaceholder(bot: Bot): string | null {
 
 export function computerChipText(bot: Bot, computers: Computer[], notSetUp = false): string {
   const nameOf = (computerId: string) =>
-    computers.find((computer) => computer.id === computerId)?.name ?? "Computer";
-  if (bot.move !== undefined && isMoving(bot)) return `Moving to ${nameOf(bot.move.computerId)}…`;
-  if (notSetUp) return `${nameOf(bot.computerId)} · not set up`;
-  return nameOf(bot.computerId);
+    computers.find((computer) => computer.id === computerId)?.name ?? null;
+  if (bot.move !== undefined && isMoving(bot)) {
+    return `Moving to ${nameOf(bot.move.computerId) ?? "another computer"}…`;
+  }
+  const current = nameOf(bot.computerId);
+  if (current === null) return "No computer";
+  if (notSetUp) return `${current} · not set up`;
+  return current;
 }
 
 export function isOnUnreadyBuiltIn(bot: Bot, builtInReady: boolean | null): boolean {

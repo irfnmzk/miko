@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Computer } from "~/api/types";
-import { botNamesOn, computerAddress } from "~/features/computers/computer-text";
+import { botNamesOn, computerAddress, thisDeviceNote } from "~/features/computers/computer-text";
 import { isFormComplete, portNumber } from "~/features/computers/use-add-computer";
 
 function computerFixture(patch: Partial<Computer> = {}): Computer {
@@ -25,6 +25,22 @@ describe("computer text", () => {
     expect(computerAddress(computerFixture())).toBe("zuck@laptop.local · Podman");
     expect(computerAddress(computerFixture({ port: 2222, runtime: "docker" }))).toBe(
       "zuck@laptop.local:2222 · Docker",
+    );
+  });
+
+  it("describes a desktop app's computer without an address", () => {
+    expect(computerAddress(computerFixture({ kind: "device" }))).toBe(
+      "A desktop app, while it's open",
+    );
+  });
+
+  it("says what using this device as a computer means", () => {
+    expect(thisDeviceNote("laptop", false, false)).toBe(
+      "Bots can work on laptop while this app is open. Needs Docker or Podman here.",
+    );
+    expect(thisDeviceNote("laptop", true, false)).toBe("Connecting…");
+    expect(thisDeviceNote("laptop", true, true)).toBe(
+      "Connected. Bots on laptop work while this app is open.",
     );
   });
 

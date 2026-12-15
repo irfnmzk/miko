@@ -3,6 +3,8 @@ package bot
 import (
 	"context"
 	"log"
+
+	"github.com/irfnmzk/miko/internal/computer"
 )
 
 const historyCommand = `set -e
@@ -16,7 +18,7 @@ func (service *Service) recordHistory(ctx context.Context, botID string) {
 	if service.options.Machine == nil {
 		return
 	}
-	if _, err := service.runInHome(ctx, botID, historyCommand); err != nil {
+	if _, err := service.runInHome(ctx, botID, historyCommand); err != nil && !computer.IsOffline(err) {
 		log.Printf("record history for bot %s: %v", botID, err)
 	}
 }

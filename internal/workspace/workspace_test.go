@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,7 +31,7 @@ func stop(t *testing.T, running *Workspace) {
 	}
 }
 
-func TestAStartedWorkspaceAnswersOnTheAddressItListensOn(t *testing.T) {
+func TestTheApiNeedsASignIn(t *testing.T) {
 	running, err := Start(testSettings(t.TempDir()))
 	if err != nil {
 		t.Fatalf("start: %v", err)
@@ -42,8 +44,44 @@ func TestAStartedWorkspaceAnswersOnTheAddressItListensOn(t *testing.T) {
 		t.Fatalf("get sessions: %v", err)
 	}
 	response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200, got %d", response.StatusCode)
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", response.StatusCode)
+	}
+}
+
+func TestAPairingCodeOpensTheApi(t *testing.T) {
+	running, err := Start(testSettings(t.TempDir()))
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	defer stop(t, running)
+	if running.HasSignIns(context.Background()) {
+		t.Fatal("expected a new workspace to have no sign-ins")
+	}
+	code, err := running.NewPairingCode(context.Background())
+	if err != nil {
+		t.Fatalf("new pairing code: %v", err)
+	}
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+	base := "http://" + running.Address()
+
+	paired, err := client.Post(base+"/api/auth/pair", "application/json", strings.NewReader(`{"code":"`+code+`","name":"Test"}`))
+	if err != nil {
+		t.Fatalf("pair: %v", err)
+	}
+	paired.Body.Close()
+	response, err := client.Get(base + "/api/sessions")
+	if err != nil {
+		t.Fatalf("get sessions: %v", err)
+	}
+	response.Body.Close()
+
+	if paired.StatusCode != http.StatusOK || response.StatusCode != http.StatusOK {
+		t.Fatalf("expected pairing to open the api, got %d then %d", paired.StatusCode, response.StatusCode)
+	}
+	if !running.HasSignIns(context.Background()) {
+		t.Fatal("expected the sign-in to be kept")
 	}
 }
 

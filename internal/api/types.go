@@ -526,6 +526,7 @@ type ComputerKind string
 const (
 	ComputerBuiltIn ComputerKind = "built-in"
 	ComputerSSH     ComputerKind = "ssh"
+	ComputerDevice  ComputerKind = "device"
 )
 
 type Computer struct {
@@ -606,6 +607,7 @@ type AgentSetup struct {
 }
 
 type ComputerSetup struct {
+	BuiltIn        bool   `json:"builtIn"`
 	Ready          bool   `json:"ready"`
 	Message        string `json:"message"`
 	Runtime        string `json:"runtime"`
@@ -669,4 +671,38 @@ type Spend struct {
 	ID      string  `json:"id"`
 	Name    string  `json:"name"`
 	Credits float64 `json:"credits"`
+}
+
+type AuthStatus struct {
+	SignedIn     bool `json:"signedIn"`
+	DesktopSetup bool `json:"desktopSetup"`
+}
+
+type PairRequest struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+type PairingCode struct {
+	Code      string `json:"code"`
+	ExpiresAt string `json:"expiresAt"`
+}
+
+type AuthSession struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	CreatedAt  string `json:"createdAt"`
+	LastSeenAt string `json:"lastSeenAt"`
+	Current    bool   `json:"current"`
+}
+
+type CreateDeviceRequest struct {
+	Name    string `json:"name"`
+	HostKey string `json:"hostKey"`
+}
+
+type DeviceComputer struct {
+	Computer  Computer `json:"computer"`
+	Token     string   `json:"token"`
+	ServerKey string   `json:"serverKey"`
 }

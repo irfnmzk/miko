@@ -11,6 +11,7 @@ import (
 type Options struct {
 	Agent          func(ctx context.Context) harness.Readiness
 	BuiltIn        func(ctx context.Context) api.ComputerCheck
+	BuiltInOn      bool
 	OtherComputers func(ctx context.Context) int
 	Runtime        string
 	System         string
@@ -32,7 +33,6 @@ func New(options Options) *Service {
 
 func (service *Service) Status(ctx context.Context) api.Setup {
 	agent := service.options.Agent(ctx)
-	builtIn := service.options.BuiltIn(ctx)
 	return api.Setup{
 		System: service.options.System,
 		Agent: api.AgentSetup{
@@ -43,11 +43,19 @@ func (service *Service) Status(ctx context.Context) api.Setup {
 			InstallCommand: agent.InstallCommand,
 			SignInCommand:  agent.SignInCommand,
 		},
-		Computer: api.ComputerSetup{
-			Ready:          builtIn.Online,
-			Message:        builtIn.Message,
-			Runtime:        service.options.Runtime,
-			OtherComputers: service.options.OtherComputers(ctx),
-		},
+		Computer: service.computer(ctx),
 	}
+}
+
+func (service *Service) computer(ctx context.Context) api.ComputerSetup {
+	others := service.options.OtherComputers(ctx)
+	setup := api.ComputerSetup{BuiltIn: service.options.BuiltInOn, Runtime: service.options.Runtime, OtherComputers: others}
+	if !service.options.BuiltInOn {
+		setup.Ready = others > 0
+		return setup
+	}
+	builtIn := service.options.BuiltIn(ctx)
+	setup.Ready = builtIn.Online
+	setup.Message = builtIn.Message
+	return setup
 }

@@ -1,0 +1,71 @@
+import { MonitorIcon } from "lucide-react";
+
+import { Button } from "~/components/ui/button";
+import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
+import { Spinner } from "~/components/ui/spinner";
+import { PairingHelp } from "~/features/auth/pairing-help";
+import { useSignInForm } from "~/features/auth/use-sign-in-form";
+
+export function SignInScreen() {
+  const form = useSignInForm();
+
+  return (
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-background text-foreground [-webkit-app-region:no-drag]">
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-16 sm:px-6">
+        <header className="flex flex-col gap-2">
+          <h1 className="text-xl font-semibold">
+            {form.desktopSetup ? "Set up miko" : "Sign in to miko"}
+          </h1>
+          <PairingHelp desktopSetup={form.desktopSetup} />
+        </header>
+        {form.desktopSetup ? (
+          <section className="flex flex-col gap-2">
+            <h2 className="text-sm font-medium">Run on this computer</h2>
+            <p className="text-sm text-muted-foreground">
+              Bots, chats and their computer live here. miko stops when you quit the app.
+            </p>
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={form.signingIn}
+                onClick={form.runHere}
+              >
+                <MonitorIcon />
+                Run on this computer
+              </Button>
+            </div>
+          </section>
+        ) : null}
+        <form className="flex flex-col gap-3" onSubmit={form.submit}>
+          {form.desktopSetup ? <h2 className="text-sm font-medium">Connect to a server</h2> : null}
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">Pairing link</span>
+            <InputGroup>
+              <InputGroupInput
+                autoFocus={!form.desktopSetup}
+                value={form.link}
+                placeholder="https://…/pair#code=…"
+                spellCheck={false}
+                autoCapitalize="off"
+                autoComplete="off"
+                onChange={(event) => form.setLink(event.currentTarget.value)}
+              />
+            </InputGroup>
+          </label>
+          <div>
+            <Button type="submit" disabled={form.signingIn || form.link.trim() === ""}>
+              {form.signingIn ? <Spinner /> : null}
+              {form.desktopSetup ? "Connect" : "Sign in"}
+            </Button>
+          </div>
+          {form.problem ? (
+            <p role="alert" className="text-sm text-destructive-foreground">
+              {form.problem}
+            </p>
+          ) : null}
+        </form>
+      </main>
+    </div>
+  );
+}
