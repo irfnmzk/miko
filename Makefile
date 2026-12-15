@@ -10,7 +10,7 @@ web-install:
 dev:
 	@mkdir -p $(DEV_HOME)
 	@trap 'kill 0' EXIT; \
-	MIKO_HOME=$(DEV_HOME) go run ./cmd/miko --allow-host "$(MIKO_ALLOW_HOST)" & \
+	MIKO_HOME=$(DEV_HOME) go run ./cmd/miko --allow-host "$(MIKO_ALLOW_HOST)" --allow-local-connections & \
 	cd web && pnpm run dev
 
 check:

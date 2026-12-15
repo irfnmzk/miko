@@ -18,11 +18,12 @@ import (
 )
 
 type configuration struct {
-	home             string
-	listen           string
-	allowHosts       string
-	kiroCommand      string
-	containerCommand string
+	home                  string
+	listen                string
+	allowHosts            string
+	kiroCommand           string
+	containerCommand      string
+	allowLocalConnections bool
 }
 
 func main() {
@@ -38,6 +39,7 @@ func readConfiguration() configuration {
 	flag.StringVar(&settings.allowHosts, "allow-host", "", "extra host names the web interface answers, comma separated, such as the name tailscale serve gives this machine")
 	flag.StringVar(&settings.kiroCommand, "kiro", "kiro-cli", "kiro-cli executable")
 	flag.StringVar(&settings.containerCommand, "container", "docker", "container command that runs the bots' computer (docker or podman)")
+	flag.BoolVar(&settings.allowLocalConnections, "allow-local-connections", false, "let bots connect to MCP servers on this machine over plain http, for development")
 	flag.Parse()
 	return settings
 }
@@ -55,11 +57,12 @@ func defaultHome() string {
 
 func run(settings configuration) error {
 	running, err := workspace.Start(workspace.Settings{
-		Home:             settings.home,
-		Listen:           listenOn(settings.listen),
-		AllowedHosts:     strings.Split(settings.allowHosts, ","),
-		KiroCommand:      settings.kiroCommand,
-		ContainerCommand: settings.containerCommand,
+		Home:                  settings.home,
+		Listen:                listenOn(settings.listen),
+		AllowedHosts:          strings.Split(settings.allowHosts, ","),
+		KiroCommand:           settings.kiroCommand,
+		ContainerCommand:      settings.containerCommand,
+		AllowLocalConnections: settings.allowLocalConnections,
 	})
 	if err != nil {
 		return err

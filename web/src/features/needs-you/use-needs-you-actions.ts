@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { WaitingItem } from "~/api/types";
-import { answerCard, answerTakeover } from "~/api/client";
+import { answerCard, answerTakeover, dismissConnectionCard } from "~/api/client";
 import { dismissAnswer } from "~/features/needs-you/dismiss-answer";
 import { focusItem } from "~/state/focus-item-store";
 
@@ -25,6 +25,10 @@ export function useNeedsYouActions(botId: string | null) {
     try {
       if (answer.kind === "takeover") {
         await answerTakeover(item.sessionId, item.itemId, answer.answer);
+        return;
+      }
+      if (answer.kind === "connection") {
+        await dismissConnectionCard(item.itemId);
         return;
       }
       await answerCard(item.sessionId, item.itemId, answer.answer);

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Card, Item } from "~/api/types";
-import { chosenApproval, isPendingCard, settledAnswer } from "~/features/cards/card-labels";
+import {
+  chosenApproval,
+  connectionCardStatus,
+  isPendingCard,
+  settledAnswer,
+  signInCardStatus,
+} from "~/features/cards/card-labels";
 
 function card(kind: string, patch: Partial<Card>, text = "Send the invoice"): Item {
   return {
@@ -34,5 +40,26 @@ describe("card labels", () => {
     expect(settledAnswer(card("question", { choices, state: "answered", answer: "Team" }))).toBe(
       "Team",
     );
+  });
+});
+
+describe("connectionCardStatus", () => {
+  it("has no settled line while the card waits", () => {
+    expect(connectionCardStatus("pending")).toBeNull();
+  });
+
+  it("shows connected and dismissed cards plainly", () => {
+    expect(connectionCardStatus("connected")).toEqual({ kind: "positive", text: "Connected" });
+    expect(connectionCardStatus("dismissed")).toEqual({ kind: "negative", text: "Not now" });
+  });
+});
+
+describe("signInCardStatus", () => {
+  it("shows a finished sign-in as signed in", () => {
+    expect(signInCardStatus("done")).toEqual({ kind: "positive", text: "Signed in" });
+  });
+
+  it("shows a skipped sign-in as skipped", () => {
+    expect(signInCardStatus("skipped")).toEqual({ kind: "negative", text: "Skipped" });
   });
 });

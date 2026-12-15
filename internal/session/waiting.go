@@ -26,5 +26,8 @@ func cardBotID(item store.Item) string {
 	if item.Kind == store.ItemTakeover {
 		return decodeTakeover(item.Payload).BotID
 	}
+	if item.Kind == store.ItemConnection {
+		return decodeConnectionCard(item.Payload).BotID
+	}
 	return decodeCard(item.Payload).BotID
 }

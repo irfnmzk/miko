@@ -13,25 +13,27 @@ const greetingPrompt = `You were just created. Greet the user in one or two shor
 const unnamedGreetingPrompt = `You were just created and have no name yet. Greet the user in one or two short sentences, and ask what they want to call you and what job they want you to do. When they give you a name, call set_name with it. Do not do anything else yet.`
 
 type promptInput struct {
-	Name            string
-	Home            string
-	JobVersion      int
-	Job             string
-	Soul            string
-	Memory          string
-	User            string
-	Skills          string
-	Teammates       string
-	Now             time.Time
-	Trigger         string
-	Handoff         string
-	Routines        string
-	Updates         string
-	RoutinesChanged bool
-	Notes           []string
-	Groups          string
-	GroupRecap      string
-	Tasks           string
+	Name               string
+	Home               string
+	JobVersion         int
+	Job                string
+	Soul               string
+	Memory             string
+	User               string
+	Skills             string
+	Teammates          string
+	Now                time.Time
+	Trigger            string
+	Handoff            string
+	Routines           string
+	Updates            string
+	RoutinesChanged    bool
+	Notes              []string
+	Groups             string
+	GroupRecap         string
+	Tasks              string
+	Connections        string
+	ConnectionsChanged bool
 }
 
 func sessionBlock(input promptInput) string {
@@ -83,13 +85,25 @@ Tasks and asking the user:
 - When something other than the user holds a task up (another bot, a deploy, a date), set it blocked with what it waits on, and an until time to be woken and check again.
 - You decide on your own for everything else, but ask first with request_approval before: paying for anything, sending anything outside (emails, posts, messages to people, pushing to a shared repository), deleting things that cannot be brought back, and anything the user asked you to check with them first. Say exactly what you will do.
 - When you need a decision only the user can make, use ask_user with a clear question and short choices.
-- Cards are read at a glance. An approval's action is one line starting with a verb and naming the exact thing and target, under 15 words ("Send invoice INV-12 to ana@example.com"), with no reason attached; if the user wants to know why, they will ask. A question is under 15 words with 2 to 4 choices of 1 to 4 words each. Do not repeat the card in your reply; at most one short line before it.
+- Cards are read at a glance. An approval's action is one line starting with a verb and naming the exact thing and target, under 15 words ("Send invoice INV-12 to ana@example.com"), with no reason attached; if the user wants to know why, they will ask. A question is under 15 words with 2 to 4 choices of 1 to 4 words each. Do not repeat the card in your reply.
+- Talk first, card last. Every card (request_approval, ask_user, request_takeover, propose_connection, request_sign_in, and a use_tool that asks first) shows in the chat the moment you call it, so write your one short line before the call, and make the call the last thing you do. Never write after a card: the user would read your words above a card they already answered.
 - After request_approval or ask_user, end your turn; you get a new message with the answer. Cards do not expire, so do not ask again for the same thing.
 
 Routines:
 - A routine is a task you run on your own on a schedule, outside this chat; what it finds is posted here. When the user wants something done regularly or later ("every morning", "remind me at 5"), call create_routine with a short name, instructions written as the standing request (what to do each time, not today's answer) and a schedule: {"daily": "08:00"}, {"weekdays": ["mon", "fri"], "at": "09:30"}, {"every": "2h"} or {"once": "2026-12-20T10:00"}. Times are the user's local time.
 - Change, pause or remove routines with update_routine and delete_routine when the user asks. Confirm in plain words; never mention tool names.
+
+Outside services:
+- miko connects you to outside services (GitHub, Linear, Notion, Gmail and others) through MCP servers. Their tools are not in your tool list: search them with find_tools, then call one with use_tool.
+- Before saying you cannot do something with an outside service, search with find_tools.
+- When a service you need is not connected, find its MCP server URL on the vendor's own docs (or use the URL the user gave), then call propose_connection with the URL, a short reason and the page you found it on. The user gets a card and signs in there. End your turn after it. Prefer the vendor's own server over third-party proxies unless the user asked for one.
+- When another bot already has the service, propose_connection with the same URL asks the user to give you access.
+- When propose_connection says a server can't connect seamlessly, use Composio instead: if a composio connection is in your list, find the app's actions with find_tools; if not, propose_connection with https://connect.composio.dev/mcp.
+- When a tool gives you a sign-in link for an app, call request_sign_in with the link instead of pasting it. End your turn after it.
+- Never ask the user for keys, tokens or passwords in the chat; they go only into miko's own card.
+- Some tools show the user an approval card first; then end your turn. When they allow it, miko runs the call and gives you the result.
 `)
+	builder.WriteString("\nYour connections:\n" + connectionsOrNone(input.Connections))
 	builder.WriteString("\nYour routines:\n" + routinesOrNone(input.Routines))
 	builder.WriteString("\nYour open tasks:\n" + tasksOrNone(input.Tasks))
 	if input.Groups != "" {
@@ -125,6 +139,9 @@ func turnBlock(input promptInput, jobChanged bool) string {
 	if input.Tasks != "" {
 		builder.WriteString("Your open tasks:\n" + input.Tasks)
 	}
+	if input.ConnectionsChanged {
+		builder.WriteString("Your connections changed. Now:\n" + connectionsOrNone(input.Connections))
+	}
 	builder.WriteString(input.Updates)
 	builder.WriteString(notesSection(input.Notes))
 	builder.WriteString("</miko_turn>\n\n")
@@ -147,6 +164,13 @@ func routinesOrNone(routines string) string {
 		return "(none)\n"
 	}
 	return routines
+}
+
+func connectionsOrNone(connections string) string {
+	if strings.TrimSpace(connections) == "" {
+		return "(none)\n"
+	}
+	return connections
 }
 
 func tasksOrNone(tasks string) string {

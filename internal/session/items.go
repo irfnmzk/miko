@@ -90,8 +90,11 @@ func toAPIItem(record store.Item) api.Item {
 	case store.ItemBotMessage:
 		item.BotMessage = &api.BotMessage{}
 		json.Unmarshal([]byte(record.Payload), item.BotMessage)
-	case store.ItemApproval, store.ItemQuestion:
+	case store.ItemApproval, store.ItemQuestion, store.ItemSignIn:
 		item.Card = toAPICard(record.Payload)
+	case store.ItemConnection:
+		card := decodeConnectionCard(record.Payload).ConnectionCard
+		item.Connection = &card
 	}
 	return item
 }

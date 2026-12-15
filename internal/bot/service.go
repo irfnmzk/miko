@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/problem"
@@ -33,38 +34,40 @@ type Publisher interface {
 }
 
 type Options struct {
-	Store     *store.Store
-	Sessions  *session.Service
-	Publisher Publisher
-	Root      string
-	ToolsURL  string
-	Machine   harness.Machine
-	Screen    ScreenControl
-	Routines  *routine.Service
-	Groups    *group.Service
-	Now       func() time.Time
+	Store       *store.Store
+	Sessions    *session.Service
+	Publisher   Publisher
+	Root        string
+	ToolsURL    string
+	Machine     harness.Machine
+	Screen      ScreenControl
+	Routines    *routine.Service
+	Groups      *group.Service
+	Connections *connection.Service
+	Now         func() time.Time
 }
 
 type Service struct {
-	options          Options
-	mutex            sync.Mutex
-	tokens           map[string]string
-	screenTokens     map[string]string
-	screenHolds      map[string]time.Time
-	waking           map[string]bool
-	injectedRoutines map[string]string
-	injected         map[string]int
-	memoryMutex      sync.Mutex
-	reviewing        map[string]bool
-	letters          map[string][]letter
-	answering        map[string]*letter
+	options             Options
+	mutex               sync.Mutex
+	tokens              map[string]string
+	screenTokens        map[string]string
+	screenHolds         map[string]time.Time
+	waking              map[string]bool
+	injectedRoutines    map[string]string
+	injectedConnections map[string]string
+	injected            map[string]int
+	memoryMutex         sync.Mutex
+	reviewing           map[string]bool
+	letters             map[string][]letter
+	answering           map[string]*letter
 }
 
 func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injectedRoutines: map[string]string{}, injected: map[string]int{}, reviewing: map[string]bool{}, letters: map[string][]letter{}, answering: map[string]*letter{}}
+	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injectedRoutines: map[string]string{}, injectedConnections: map[string]string{}, injected: map[string]int{}, reviewing: map[string]bool{}, letters: map[string][]letter{}, answering: map[string]*letter{}}
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {

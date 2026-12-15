@@ -2,6 +2,7 @@ import { Sidebar } from "~/components/ui/sidebar";
 import { BotsSidebarContent } from "~/features/bots/bots-sidebar-content";
 import { SidebarBrandHeader } from "~/features/sidebar/sidebar-brand-header";
 import { NewChatButton } from "~/features/sidebar/new-chat-button";
+import { SettingsButton } from "~/features/settings/settings-button";
 import { useCloseSidebarOnNavigate } from "~/features/sidebar/use-close-sidebar-on-navigate";
 import { type SidebarView, useSidebarViewStore } from "~/state/sidebar-view-store";
 
@@ -21,6 +22,7 @@ export function AppSidebar() {
         action={view === "bots" ? <NewChatButton /> : undefined}
       />
       <BotsSidebarContent key={view} hidden={view === "hidden-bots"} />
+      <SettingsButton />
     </Sidebar>
   );
 }

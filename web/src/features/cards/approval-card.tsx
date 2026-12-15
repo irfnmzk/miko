@@ -4,12 +4,17 @@ import { CardButton } from "~/features/cards/card-button";
 import { chosenApproval } from "~/features/cards/card-labels";
 import { CardShell } from "~/features/cards/card-shell";
 import { CardStatus } from "~/features/cards/card-status";
+import { ToolArguments } from "~/features/cards/tool-arguments";
+import { ConnectionIcon } from "~/features/connections/connection-icon";
+import { useBotActivityStore } from "~/state/bot-activity-store";
 import { useAnswerCard } from "~/features/cards/use-answer-card";
 
 export function ApprovalCard({ card }: { card: Item }) {
   const { answering, answer } = useAnswerCard(card);
   const chosen = chosenApproval(card);
   const settled = chosen !== null;
+  const showActivity = useBotActivityStore((state) => state.show);
+  const tool = card.card?.tool ?? "";
 
   return (
     <CardShell
@@ -19,7 +24,13 @@ export function ApprovalCard({ card }: { card: Item }) {
       botId={card.card?.botId ?? ""}
       sessionId={card.sessionId}
       settled={settled}
+      icon={
+        tool !== "" ? <ConnectionIcon icon={card.card?.icon ?? ""} className="size-5" /> : undefined
+      }
     >
+      {showActivity && card.card?.arguments ? (
+        <ToolArguments arguments={card.card.arguments} />
+      ) : null}
       {chosen === "allow" ? <CardStatus kind="positive" text="Allowed" /> : null}
       {chosen === "deny" ? <CardStatus kind="negative" text="Denied" /> : null}
       {settled ? null : (

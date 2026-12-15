@@ -16,7 +16,7 @@ const (
 	maxCardText    = 120
 	maxCardChoices = 4
 	maxChoiceText  = 40
-	cardEndTurn    = "The user sees your card. End your turn now without another message; you get a new message when they answer. The card does not expire."
+	cardEndTurn    = "The user sees your card. End your turn now and write nothing more; you get a new message when they answer. The card does not expire."
 )
 
 var addTaskSchema = json.RawMessage(`{
@@ -63,8 +63,8 @@ func taskTools() []mcp.Tool {
 		{Name: "add_task", Description: "Add a task to your private task list: work you have taken on and not finished. Only you see the list; it is shown to you at the start of every turn.", InputSchema: addTaskSchema},
 		{Name: "update_task", Description: "Change one of your tasks: mark it done or dropped, update its notes, or set it blocked on something other than the user, optionally with a time to check again.", InputSchema: updateTaskSchema},
 		{Name: "list_tasks", Description: "List your recent tasks, including finished ones.", InputSchema: listTasksSchema},
-		{Name: "request_approval", Description: "Ask the user to allow one action before you do it. Shows Allow and Deny on a card. Use it for payments, sending anything outside (emails, posts, messages to people, pushing to a shared repository), deleting things, and anything the user asked to check first.", InputSchema: requestApprovalSchema},
-		{Name: "ask_user", Description: "Ask the user a question you cannot answer yourself, with optional choices. Shows a card; use it when you need a decision, not for small talk.", InputSchema: askUserSchema},
+		{Name: "request_approval", Description: "Ask the user to allow one action before you do it. Shows Allow and Deny on a card. Use it for payments, sending anything outside (emails, posts, messages to people, pushing to a shared repository), deleting things, and anything the user asked to check first. Write your short message first; call this last and end your turn.", InputSchema: requestApprovalSchema},
+		{Name: "ask_user", Description: "Ask the user a question you cannot answer yourself, with optional choices. Shows a card; use it when you need a decision, not for small talk. Write your short message first; call this last and end your turn.", InputSchema: askUserSchema},
 	}
 }
 

@@ -28,6 +28,8 @@ export const ItemHandoff: ItemKind = "handoff";
 export const ItemBotMessage: ItemKind = "bot_message";
 export const ItemApproval: ItemKind = "approval";
 export const ItemQuestion: ItemKind = "question";
+export const ItemConnection: ItemKind = "connection";
+export const ItemSignIn: ItemKind = "sign_in";
 export interface Item {
   id: string;
   sessionId: string;
@@ -45,6 +47,7 @@ export interface Item {
   handoff?: Handoff;
   botMessage?: BotMessage;
   card?: Card;
+  connection?: ConnectionCard;
   createdAt: string;
   updatedAt: string;
 }
@@ -80,11 +83,23 @@ export const CardPending: CardState = "pending";
 export const CardAllowed: CardState = "allowed";
 export const CardDenied: CardState = "denied";
 export const CardAnswered: CardState = "answered";
+export const CardDone: CardState = "done";
+export const CardSkipped: CardState = "skipped";
 export interface Card {
   state: CardState;
   choices: string[];
   answer: string;
   botId: string;
+  tool?: string;
+  arguments?: string;
+  signIn?: SignInLink;
+  icon?: string;
+}
+export interface SignInLink {
+  service: string;
+  url: string;
+  domain: string;
+  reason: string;
 }
 export interface AnswerCardRequest {
   answer: string;
@@ -292,6 +307,7 @@ export const EventRoutinesChanged: EventType = "routines.changed";
 export const EventGroupChanged: EventType = "group.changed";
 export const EventGroupRemoved: EventType = "group.removed";
 export const EventSectionsChanged: EventType = "sections.changed";
+export const EventConnectionsChanged: EventType = "connections.changed";
 export interface Event {
   type: EventType;
   sessionId?: string;
@@ -305,4 +321,103 @@ export interface Event {
   groupId?: string;
   itemId?: string;
   text?: string;
+}
+export type ConnectionStatus = string;
+export const ConnectionConnected: ConnectionStatus = "connected";
+export const ConnectionNeedsSignIn: ConnectionStatus = "needs_sign_in";
+export const ConnectionError: ConnectionStatus = "error";
+export type ConnectionAuthKind = string;
+export const ConnectionAuthNone: ConnectionAuthKind = "none";
+export const ConnectionAuthOAuth: ConnectionAuthKind = "oauth";
+export type ToolRule = string;
+export const ToolAsk: ToolRule = "ask";
+export const ToolAllow: ToolRule = "allow";
+export const ToolBlock: ToolRule = "block";
+export interface Connection {
+  id: string;
+  name: string;
+  title: string;
+  url: string;
+  domain: string;
+  icon: string;
+  website: string;
+  authKind: ConnectionAuthKind;
+  status: ConnectionStatus;
+  lastError: string;
+  toolCount: number /* int */;
+  changedTools: number /* int */;
+  botIds: string[];
+}
+export interface ConnectionTool {
+  name: string;
+  title: string;
+  description: string;
+  writeLooking: boolean;
+  rule: ToolRule;
+  changed: boolean;
+}
+export interface ConnectionDetails {
+  connection: Connection;
+  tools: ConnectionTool[];
+}
+export type ConnectionCardKind = string;
+export const ConnectionCardConnect: ConnectionCardKind = "connect";
+export const ConnectionCardAccess: ConnectionCardKind = "access";
+export type ConnectionCardState = string;
+export const ConnectionCardPending: ConnectionCardState = "pending";
+export const ConnectionCardConnected: ConnectionCardState = "connected";
+export const ConnectionCardAllowed: ConnectionCardState = "allowed";
+export const ConnectionCardDenied: ConnectionCardState = "denied";
+export const ConnectionCardDismissed: ConnectionCardState = "dismissed";
+export interface ConnectionCard {
+  proposalId: string;
+  kind: ConnectionCardKind;
+  state: ConnectionCardState;
+  botId: string;
+  title: string;
+  icon: string;
+  domain: string;
+  authKind: ConnectionAuthKind;
+  reason: string;
+  foundAt: string;
+  connectionId: string;
+}
+export interface ServerCheck {
+  url: string;
+  title: string;
+  icon: string;
+  domain: string;
+  authKind: ConnectionAuthKind;
+}
+export interface CheckServerRequest {
+  url: string;
+}
+export interface ConnectRequest {
+  url: string;
+  origin: string;
+}
+export interface ConnectResponse {
+  connection?: Connection;
+  authorizeUrl?: string;
+  signInId?: string;
+}
+export interface ReconnectRequest {
+  origin: string;
+}
+export interface SetToolRuleRequest {
+  rule: ToolRule;
+}
+export type SignInStatus = string;
+export const SignInWaiting: SignInStatus = "waiting";
+export const SignInFinished: SignInStatus = "finished";
+export const SignInFailed: SignInStatus = "failed";
+export interface SignInState {
+  status: SignInStatus;
+  error?: string;
+  connection?: Connection;
+}
+export interface AboutResponse {
+  version: string;
+  revision: string;
+  builtAt: string;
 }

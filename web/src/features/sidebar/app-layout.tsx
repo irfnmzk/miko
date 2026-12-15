@@ -10,6 +10,7 @@ import { RenameGroupDialog } from "~/features/groups/rename-group-dialog";
 import { useNewBotShortcut } from "~/features/bots/use-new-bot-shortcut";
 import { useNewBotStarter } from "~/features/bots/use-new-bot-starter";
 import { PageDialog } from "~/features/pages/page-dialog";
+import { SettingsModal } from "~/features/settings/settings-modal";
 import { AppSidebar } from "~/features/sidebar/app-sidebar";
 import { SidebarControl } from "~/features/sidebar/sidebar-control";
 import { useWorkspaceConnection } from "~/features/sidebar/use-workspace-connection";
@@ -30,6 +31,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <DeleteBotDialog />
       <BotSettingsDialog />
       <PageDialog />
+      <SettingsModal />
       <DesktopWindowFrame />
     </SidebarProvider>
   );

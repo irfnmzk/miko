@@ -1,4 +1,10 @@
 import type {
+  AboutResponse,
+  Connection,
+  ConnectionDetails,
+  ConnectResponse,
+  ServerCheck,
+  SignInState,
   Group,
   Section,
   Attachment,
@@ -165,4 +171,35 @@ export function isRoutine(value: unknown): value is Routine {
 
 export function isRoutineList(value: unknown): value is Routine[] {
   return Array.isArray(value) && value.every(isRoutine);
+}
+
+export function isConnection(value: unknown): value is Connection {
+  if (!isRecord(value)) return false;
+  const stringKeys = ["id", "name", "title", "url", "domain", "icon", "status", "authKind"];
+  return hasStrings(value, stringKeys) && Array.isArray(value.botIds);
+}
+
+export function isConnectionList(value: unknown): value is Connection[] {
+  return Array.isArray(value) && value.every(isConnection);
+}
+
+export function isConnectionDetails(value: unknown): value is ConnectionDetails {
+  return isRecord(value) && isConnection(value.connection) && Array.isArray(value.tools);
+}
+
+export function isServerCheck(value: unknown): value is ServerCheck {
+  return isRecord(value) && hasStrings(value, ["url", "title", "icon", "domain", "authKind"]);
+}
+
+export function isConnectResponse(value: unknown): value is ConnectResponse {
+  if (!isRecord(value)) return false;
+  return value.connection === undefined || isConnection(value.connection);
+}
+
+export function isSignInState(value: unknown): value is SignInState {
+  return isRecord(value) && hasStrings(value, ["status"]);
+}
+
+export function isAboutResponse(value: unknown): value is AboutResponse {
+  return isRecord(value) && hasStrings(value, ["version", "revision", "builtAt"]);
 }

@@ -1,5 +1,21 @@
-import type { Item } from "~/api/types";
-import { CardAllowed, CardDenied, CardPending } from "~/api/types";
+import type { CardState, ConnectionCardState, Item } from "~/api/types";
+import {
+  CardAllowed,
+  CardDenied,
+  CardDone,
+  CardPending,
+  CardSkipped,
+  ConnectionCardAllowed,
+  ConnectionCardConnected,
+  ConnectionCardDenied,
+  ConnectionCardDismissed,
+} from "~/api/types";
+import type { CardStatusKind } from "~/features/cards/card-status";
+
+export interface SettledStatus {
+  kind: CardStatusKind;
+  text: string;
+}
 
 export type ApprovalAnswer = "allow" | "deny";
 
@@ -17,4 +33,21 @@ export function chosenApproval(item: Item): ApprovalAnswer | null {
 export function settledAnswer(item: Item): string | null {
   if (isPendingCard(item)) return null;
   return item.card?.answer ?? "";
+}
+
+const connectionStatuses: Record<string, SettledStatus> = {
+  [ConnectionCardConnected]: { kind: "positive", text: "Connected" },
+  [ConnectionCardAllowed]: { kind: "positive", text: "Allowed" },
+  [ConnectionCardDenied]: { kind: "negative", text: "Denied" },
+  [ConnectionCardDismissed]: { kind: "negative", text: "Not now" },
+};
+
+export function connectionCardStatus(state: ConnectionCardState): SettledStatus | null {
+  return connectionStatuses[state] ?? null;
+}
+
+export function signInCardStatus(state: CardState | undefined): SettledStatus | null {
+  if (state === CardDone) return { kind: "positive", text: "Signed in" };
+  if (state === CardSkipped) return { kind: "negative", text: "Skipped" };
+  return null;
 }
