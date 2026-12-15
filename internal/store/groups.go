@@ -12,17 +12,19 @@ type Group struct {
 	ID        string
 	Name      string
 	SessionID string
+	SectionID string
+	Pinned    bool
 	BotIDs    []string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-const groupColumns = `id, name, session_id, created_at, updated_at`
+const groupColumns = `id, name, session_id, section_id, pinned, created_at, updated_at`
 
 func (store *Store) CreateGroup(ctx context.Context, group Group) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO groups (`+groupColumns+`) VALUES (?, ?, ?, ?, ?)`,
-		group.ID, group.Name, group.SessionID, formatTime(group.CreatedAt), formatTime(group.UpdatedAt),
+		`INSERT INTO groups (`+groupColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		group.ID, group.Name, group.SessionID, group.SectionID, group.Pinned, formatTime(group.CreatedAt), formatTime(group.UpdatedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("create group: %w", err)
@@ -105,6 +107,14 @@ func (store *Store) RenameGroup(ctx context.Context, id string, name string, upd
 	result, err := store.database.ExecContext(ctx, `UPDATE groups SET name = ?, updated_at = ? WHERE id = ?`, name, formatTime(updatedAt), id)
 	if err != nil {
 		return fmt.Errorf("rename group %s: %w", id, err)
+	}
+	return requireChange(result)
+}
+
+func (store *Store) PlaceGroup(ctx context.Context, id string, sectionID string, pinned bool, updatedAt time.Time) error {
+	result, err := store.database.ExecContext(ctx, `UPDATE groups SET section_id = ?, pinned = ?, updated_at = ? WHERE id = ?`, sectionID, pinned, formatTime(updatedAt), id)
+	if err != nil {
+		return fmt.Errorf("place group %s: %w", id, err)
 	}
 	return requireChange(result)
 }
@@ -194,7 +204,7 @@ func (store *Store) withMembers(ctx context.Context, group Group) (Group, error)
 func scanGroup(row rowScanner) (Group, error) {
 	var group Group
 	var createdAt, updatedAt string
-	if err := row.Scan(&group.ID, &group.Name, &group.SessionID, &createdAt, &updatedAt); err != nil {
+	if err := row.Scan(&group.ID, &group.Name, &group.SessionID, &group.SectionID, &group.Pinned, &createdAt, &updatedAt); err != nil {
 		return Group{}, err
 	}
 	group.CreatedAt = parseTime(createdAt)

@@ -8,11 +8,13 @@ import {
   EventItemDelta,
   EventItemUpdated,
   EventRoutinesChanged,
+  EventSectionsChanged,
   EventSessionChanged,
 } from "~/api/types";
 import { removeBotFromStore, upsertBot } from "~/state/bots-store";
 import { removeGroupFromStore, upsertGroup } from "~/state/groups-store";
 import { replaceRoutines } from "~/state/routines-store";
+import { replaceSections } from "~/state/sections-store";
 import { appendItemText, upsertItem, upsertSession } from "~/state/sessions-store";
 
 function applyItemEvent(event: Event) {
@@ -52,6 +54,12 @@ function applyRoutinesEvent(event: Event) {
   }
 }
 
+function applySectionsEvent(event: Event) {
+  if (event.type === EventSectionsChanged) {
+    replaceSections(event.sections ?? []);
+  }
+}
+
 export function applyEvent(event: Event) {
   if (event.type === EventSessionChanged && event.session) {
     upsertSession(event.session);
@@ -61,4 +69,5 @@ export function applyEvent(event: Event) {
   applyBotEvent(event);
   applyGroupEvent(event);
   applyRoutinesEvent(event);
+  applySectionsEvent(event);
 }

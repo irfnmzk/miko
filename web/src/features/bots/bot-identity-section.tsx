@@ -54,6 +54,15 @@ export function BotIdentitySection({ bot }: { bot: Bot }) {
           </BotField>
         </div>
       </div>
+      <BotField label="Tag">
+        <InlineTextField
+          key={bot.label}
+          label="Tag"
+          value={bot.label}
+          placeholder="coding, research…"
+          onSave={(label) => save({ label })}
+        />
+      </BotField>
       {error ? (
         <p role="alert" className="text-xs text-destructive-foreground">
           {error}

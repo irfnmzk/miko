@@ -12,6 +12,7 @@ import (
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/routine"
+	"github.com/irfnmzk/miko/internal/section"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -19,6 +20,7 @@ import (
 type Server struct {
 	bots          *bot.Service
 	groups        *group.Service
+	sections      *section.Service
 	routines      *routine.Service
 	sessions      *session.Service
 	screens       ScreenFinder
@@ -31,6 +33,7 @@ type Dependencies struct {
 	Routines      *routine.Service
 	Bots          *bot.Service
 	Groups        *group.Service
+	Sections      *section.Service
 	Tools         http.Handler
 	Sessions      *session.Service
 	Hub           *Hub
@@ -39,7 +42,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sessions: dependencies.Sessions, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, sessions: dependencies.Sessions, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -56,6 +59,10 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("PATCH /api/groups/{id}", server.updateGroup)
 	routes.HandleFunc("DELETE /api/groups/{id}", server.deleteGroup)
 	routes.HandleFunc("POST /api/groups/{id}/messages", server.sendGroupMessage)
+	routes.HandleFunc("GET /api/sections", server.listSections)
+	routes.HandleFunc("POST /api/sections", server.createSection)
+	routes.HandleFunc("PATCH /api/sections/{id}", server.renameSection)
+	routes.HandleFunc("DELETE /api/sections/{id}", server.deleteSection)
 	routes.HandleFunc("GET /api/bots", server.listBots)
 	routes.HandleFunc("GET /api/bots/{id}/screen", server.streamScreen)
 	routes.HandleFunc("PUT /api/bots/{id}/screen-control", server.holdScreen)

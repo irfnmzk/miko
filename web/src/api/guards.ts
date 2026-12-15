@@ -1,5 +1,6 @@
 import type {
   Group,
+  Section,
   Attachment,
   Bot,
   Event,
@@ -146,6 +147,14 @@ export function isGroup(value: unknown): value is Group {
 
 export function isGroupList(value: unknown): value is Group[] {
   return Array.isArray(value) && value.every(isGroup);
+}
+
+export function isSection(value: unknown): value is Section {
+  return isRecord(value) && hasStrings(value, ["id", "name", "createdAt"]);
+}
+
+export function isSectionList(value: unknown): value is Section[] {
+  return Array.isArray(value) && value.every(isSection);
 }
 
 export function isRoutine(value: unknown): value is Routine {

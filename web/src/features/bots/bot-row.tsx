@@ -5,7 +5,6 @@ import type { Bot } from "~/api/types";
 import { ContextMenuPopup } from "~/components/ui/context-menu-popup";
 import { BotAvatar } from "~/features/bots/bot-avatar";
 import { BotMenuItems } from "~/features/bots/bot-menu-items";
-import { BotPinIndicator } from "~/features/bots/bot-pin-indicator";
 import { BotRowIndicator } from "~/features/bots/bot-row-indicator";
 import { BotRowMenu } from "~/features/bots/bot-row-menu";
 import { replyPreview } from "~/features/bots/reply-preview";
@@ -49,6 +48,7 @@ export function BotRow({
               "flex min-w-0 items-center gap-2.5 px-(--sidebar-row-content-inset)",
               preview === "" ? "h-9" : "h-13",
               "max-md:h-18 max-md:gap-3",
+              "md:group-hover/bot-row:pe-8 md:group-has-[[data-popup-open]]/bot-row:pe-8 md:pointer-coarse:pe-8",
             )}
           >
             <BotAvatar
@@ -66,7 +66,11 @@ export function BotRow({
                 >
                   {bot.name}
                 </span>
-                {bot.pinned ? <BotPinIndicator bot={bot} /> : null}
+                {bot.label.trim() === "" ? null : (
+                  <span className="shrink-0 truncate text-xs text-sidebar-muted-foreground/75 max-w-24">
+                    {bot.label}
+                  </span>
+                )}
                 <span className="ms-auto shrink-0 text-xs text-sidebar-muted-foreground md:hidden">
                   {time}
                 </span>
@@ -80,7 +84,7 @@ export function BotRow({
                 </span>
               )}
             </span>
-            <span className="flex shrink-0 items-center transition-opacity md:group-hover/bot-row:opacity-0 md:pointer-coarse:opacity-0">
+            <span className="flex shrink-0 items-center md:group-hover/bot-row:hidden md:group-has-[[data-popup-open]]/bot-row:hidden md:pointer-coarse:hidden">
               <BotRowIndicator running={bot.running} unread={unread} needsYou={bot.needsYou} />
             </span>
           </div>

@@ -19,6 +19,7 @@ import (
 	"github.com/irfnmzk/miko/internal/instance"
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/routine"
+	"github.com/irfnmzk/miko/internal/section"
 	"github.com/irfnmzk/miko/internal/server"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
@@ -196,6 +197,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		AllowedHosts:  settings.AllowedHosts,
 		Bots:          bots,
 		Groups:        groups,
+		Sections:      section.NewService(section.Options{Store: database, Publisher: hub}),
 		Routines:      routines,
 		Tools:         mcp.NewServer("miko", bots.ResolveTools),
 		Sessions:      sessions,

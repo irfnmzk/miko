@@ -5,6 +5,8 @@ export function groupFixture(patch: Partial<Group> = {}): Group {
     id: "group",
     name: "Launch",
     sessionId: "group-session",
+    sectionId: "",
+    pinned: false,
     botIds: [],
     waitingBotIds: [],
     lastMessage: "",

@@ -9,7 +9,7 @@ import { upsertGroup } from "~/state/groups-store";
 export function useGroupMembership(group: Group) {
   const bots = useBotsStore((state) => state.bots);
   const [error, setError] = useState<string | null>(null);
-  const candidates: Bot[] = bots.filter((bot) => !group.botIds.includes(bot.id));
+  const candidates: Bot[] = bots.filter((bot) => !bot.hidden && !group.botIds.includes(bot.id));
 
   async function save(botIds: string[]) {
     setError(null);

@@ -26,6 +26,14 @@ var setJobSchema = json.RawMessage(`{
   "required": ["job"]
 }`)
 
+var setNameSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "name": {"type": "string", "description": "Your new name, as the user wants to call you."}
+  },
+  "required": ["name"]
+}`)
+
 var requestTakeoverSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
@@ -63,6 +71,10 @@ func (box toolbox) ownTools() []mcp.Tool {
 		Description: "Save your job: what the user wants you to do for them, in plain words. Call it when the user first tells you your job and whenever they change how you should work from now on. Pass the complete job each time. It takes effect immediately.",
 		InputSchema: setJobSchema,
 	}, {
+		Name:        "set_name",
+		Description: "Change your name. Call it when the user gives you a name or asks you to change it. It shows in the user's sidebar at once.",
+		InputSchema: setNameSchema,
+	}, {
 		Name:        "request_takeover",
 		Description: requestTakeoverDescription,
 		InputSchema: requestTakeoverSchema,
@@ -82,6 +94,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 	switch name {
 	case "set_job":
 		return textOrError(box.setJob(ctx, arguments))
+	case "set_name":
+		return textOrError(box.setName(ctx, arguments))
 	case "memory":
 		return textOrError(box.callMemory(ctx, arguments))
 	case "message_bot":
@@ -136,6 +150,41 @@ func (box toolbox) setJob(ctx context.Context, arguments json.RawMessage) (strin
 		return "", err
 	}
 	return "Saved. This is your job from now on.", nil
+}
+
+func (box toolbox) setName(ctx context.Context, arguments json.RawMessage) (string, error) {
+	var input struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(arguments, &input); err != nil {
+		return "", errors.New("arguments must be an object with a name string")
+	}
+	name, err := box.service.SetName(ctx, box.botID, input.Name)
+	if err != nil {
+		return "", err
+	}
+	return "Saved. Your name is " + name + " from now on.", nil
+}
+
+func (service *Service) SetName(ctx context.Context, botID string, requested string) (string, error) {
+	name, err := checkBotName(requested)
+	if err != nil {
+		return "", err
+	}
+	record, err := service.options.Store.Bot(ctx, botID)
+	if err != nil {
+		return "", err
+	}
+	if record.Name == name {
+		return name, nil
+	}
+	record.Name = name
+	record.UpdatedAt = service.options.Now()
+	if err := service.options.Store.UpdateBot(ctx, record); err != nil {
+		return "", err
+	}
+	service.publish(ctx, record)
+	return name, nil
 }
 
 func (service *Service) SetJob(ctx context.Context, botID string, job string) error {
