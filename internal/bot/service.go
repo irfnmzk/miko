@@ -53,13 +53,15 @@ type Service struct {
 	injected         map[string]int
 	memoryMutex      sync.Mutex
 	reviewing        map[string]bool
+	letters          map[string][]letter
+	answering        map[string]*letter
 }
 
 func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injectedRoutines: map[string]string{}, injected: map[string]int{}, reviewing: map[string]bool{}}
+	return &Service{options: options, tokens: map[string]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injectedRoutines: map[string]string{}, injected: map[string]int{}, reviewing: map[string]bool{}, letters: map[string][]letter{}, answering: map[string]*letter{}}
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {

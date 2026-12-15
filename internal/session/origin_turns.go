@@ -28,6 +28,7 @@ type FinishedTurn struct {
 	Trigger   string
 	Origin    Origin
 	LastReply *store.Item
+	Replies   []store.Item
 	Stopped   bool
 	Failed    bool
 }

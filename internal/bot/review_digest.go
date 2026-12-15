@@ -76,12 +76,30 @@ func digestLine(item api.Item, limit int) string {
 			return ""
 		}
 		return "  (tool) " + shorten(item.ToolCall.Title, digestOlderChars)
+	case api.ItemBotMessage:
+		return botMessageLine(item, limit)
 	case api.ItemApproval, api.ItemQuestion:
 		return cardLine(item)
 	case api.ItemError:
 		return "  (error) " + shorten(item.Text, digestOlderChars)
 	}
 	return ""
+}
+
+func botMessageLine(item api.Item, limit int) string {
+	if item.BotMessage == nil {
+		return ""
+	}
+	label := map[api.BotMessageDirection]string{
+		api.BotMessageSent:     "You messaged another bot",
+		api.BotMessageReceived: "Another bot messaged you",
+		api.BotMessageReply:    "Another bot answered you",
+		api.BotMessageAnswered: "You answered another bot",
+	}[item.BotMessage.Direction]
+	if label == "" {
+		return ""
+	}
+	return label + ": " + shorten(item.Text, limit)
 }
 
 func cardLine(item api.Item) string {
