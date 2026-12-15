@@ -1,11 +1,12 @@
 import type * as React from "react";
 
+import { ResizeHandle } from "~/components/ui/resize-handle";
 import { useSidebar } from "~/components/ui/sidebar-context";
 import { SidebarSheet } from "~/components/ui/sidebar-sheet";
 import { cn } from "~/lib/utils";
 
 function Sidebar({ className, children, ...props }: React.ComponentProps<"div">) {
-  const { open, isMobile, openMobile, setOpenMobile } = useSidebar();
+  const { open, isMobile, openMobile, setOpenMobile, width } = useSidebar();
   const state = open ? "expanded" : "collapsed";
   if (isMobile) {
     return (
@@ -45,6 +46,19 @@ function Sidebar({ className, children, ...props }: React.ComponentProps<"div">)
         >
           {children}
         </div>
+        {open ? (
+          <ResizeHandle
+            edge="right"
+            handlers={width.handlers}
+            label="Resize sidebar"
+            tabIndex={0}
+            onKeyDown={width.onKeyDown}
+            onDoubleClick={width.reset}
+            aria-valuenow={width.width}
+            aria-valuemin={width.minWidth}
+            aria-valuemax={width.maxWidth}
+          />
+        ) : null}
       </div>
     </div>
   );

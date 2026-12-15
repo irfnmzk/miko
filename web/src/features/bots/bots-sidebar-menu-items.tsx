@@ -1,7 +1,7 @@
 import { ArrowLeftIcon, EyeIcon, PlusIcon } from "lucide-react";
 
 import { MenuItem } from "~/components/ui/menu-item";
-import { openCreateBotDialog } from "~/state/bot-dialogs-store";
+import { startNewBot } from "~/state/new-chat-store";
 import { showSidebarView } from "~/state/sidebar-view-store";
 
 export function BotsSidebarMenuItems({
@@ -21,7 +21,7 @@ export function BotsSidebarMenuItems({
   }
   return (
     <>
-      <MenuItem onClick={openCreateBotDialog}>
+      <MenuItem onClick={startNewBot}>
         <PlusIcon />
         New bot
       </MenuItem>

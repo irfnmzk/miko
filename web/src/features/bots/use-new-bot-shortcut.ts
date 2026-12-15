@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import { isModShortcut, platformIsMac } from "~/lib/mod-shortcut";
-import { openCreateBotDialog } from "~/state/bot-dialogs-store";
+import { startNewBot } from "~/state/new-chat-store";
 
 export function useNewBotShortcut() {
   useEffect(() => {
@@ -9,7 +9,7 @@ export function useNewBotShortcut() {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || !isModShortcut(event, "n", mac)) return;
       event.preventDefault();
-      openCreateBotDialog();
+      startNewBot();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);

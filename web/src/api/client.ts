@@ -8,6 +8,8 @@ import {
   isItem,
   isItemList,
   isRoutineList,
+  isSection,
+  isSectionList,
   isSession,
   isSessionList,
 } from "~/api/guards";
@@ -18,6 +20,7 @@ import type {
   Bot,
   CreateBotRequest,
   CreateGroupRequest,
+  CreateSectionRequest,
   ErrorResponse,
   Group,
   HarnessCatalog,
@@ -31,6 +34,7 @@ import type {
   UpdateBotRequest,
   UpdateGroupRequest,
   Routine,
+  Section,
   UpdateRoutineRequest,
 } from "~/api/types";
 
@@ -296,4 +300,25 @@ export function sendGroupMessage(
 ): Promise<Item> {
   const body: SendMessageRequest = { text, attachmentIds };
   return requestJson(`${groupPath(groupId)}/messages`, isItem, jsonBody(body));
+}
+
+function sectionPath(sectionId: string): string {
+  return `/api/sections/${encodeURIComponent(sectionId)}`;
+}
+
+export function listSections(): Promise<Section[]> {
+  return requestJson("/api/sections", isSectionList);
+}
+
+export function createSection(name: string): Promise<Section> {
+  const body: CreateSectionRequest = { name };
+  return requestJson("/api/sections", isSection, jsonBody(body));
+}
+
+export function renameSection(sectionId: string, name: string): Promise<Section> {
+  return requestJson(sectionPath(sectionId), isSection, { ...jsonBody({ name }), method: "PATCH" });
+}
+
+export async function deleteSection(sectionId: string): Promise<void> {
+  await send(sectionPath(sectionId), { method: "DELETE" });
 }

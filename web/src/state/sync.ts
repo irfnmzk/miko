@@ -1,6 +1,7 @@
-import { listBots, listGroups, listItems, listSessions } from "~/api/client";
+import { listBots, listGroups, listItems, listSections, listSessions } from "~/api/client";
 import { replaceBots } from "~/state/bots-store";
 import { replaceGroups } from "~/state/groups-store";
+import { replaceSections } from "~/state/sections-store";
 import { loadedItemSessionIds, replaceItems, replaceSessions } from "~/state/sessions-store";
 
 export async function refreshSessions() {
@@ -15,6 +16,10 @@ export async function refreshGroups() {
   replaceGroups(await listGroups());
 }
 
+export async function refreshSidebarSections() {
+  replaceSections(await listSections());
+}
+
 export async function refreshItems(sessionId: string) {
   replaceItems(sessionId, await listItems(sessionId));
 }
@@ -24,6 +29,7 @@ export async function refreshEverything() {
     refreshSessions(),
     refreshBots(),
     refreshGroups(),
+    refreshSidebarSections(),
     ...loadedItemSessionIds().map(refreshItems),
   ]);
 }

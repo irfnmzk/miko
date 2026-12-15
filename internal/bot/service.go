@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,9 +21,11 @@ import (
 )
 
 const (
-	memoryFileName  = "MEMORY.md"
-	toolServerName  = "miko"
-	lastReplyLength = 300
+	memoryFileName   = "MEMORY.md"
+	toolServerName   = "miko"
+	lastReplyLength  = 300
+	unnamedBotName   = "New bot"
+	maxBotNameLength = 60
 )
 
 type Publisher interface {
@@ -65,10 +68,7 @@ func NewService(options Options) *Service {
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {
-	name := strings.TrimSpace(request.Name)
-	if name == "" {
-		return api.Bot{}, problem.New("Give the bot a name.")
-	}
+	name, greeting := nameAndGreeting(request.Name)
 	picture, err := checkPicture(request.Picture)
 	if err != nil {
 		return api.Bot{}, err
@@ -95,10 +95,40 @@ func (service *Service) Create(ctx context.Context, request api.CreateBotRequest
 		return api.Bot{}, err
 	}
 	created := service.publish(ctx, record)
-	if err := service.options.Sessions.StartHiddenTurn(ctx, chat.ID, session.TriggerCreated, greetingPrompt); err != nil {
+	if err := service.options.Sessions.StartHiddenTurn(ctx, chat.ID, session.TriggerCreated, greeting); err != nil {
 		return api.Bot{}, err
 	}
 	return created, nil
+}
+
+func nameAndGreeting(requested string) (string, string) {
+	name := strings.TrimSpace(requested)
+	if name == "" {
+		return unnamedBotName, unnamedGreetingPrompt
+	}
+	return name, greetingPrompt
+}
+
+func checkBotName(requested string) (string, error) {
+	name := strings.TrimSpace(requested)
+	if name == "" {
+		return "", problem.New("Give the bot a name.")
+	}
+	if len([]rune(name)) > maxBotNameLength {
+		return "", problem.New("Keep the bot name under 60 characters.")
+	}
+	return name, nil
+}
+
+func checkSection(ctx context.Context, records *store.Store, sectionID string) error {
+	if sectionID == "" {
+		return nil
+	}
+	_, err := records.Section(ctx, sectionID)
+	if errors.Is(err, store.ErrNotFound) {
+		return problem.New("That section no longer exists.")
+	}
+	return err
 }
 
 func (service *Service) List(ctx context.Context) ([]api.Bot, error) {
@@ -119,9 +149,9 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 		return api.Bot{}, err
 	}
 	if request.Name != nil {
-		name := strings.TrimSpace(*request.Name)
-		if name == "" {
-			return api.Bot{}, problem.New("Give the bot a name.")
+		name, err := checkBotName(*request.Name)
+		if err != nil {
+			return api.Bot{}, err
 		}
 		record.Name = name
 	}
@@ -140,6 +170,12 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 	}
 	if request.Hidden != nil {
 		record.Hidden = *request.Hidden
+	}
+	if request.SectionID != nil {
+		if err := checkSection(ctx, service.options.Store, *request.SectionID); err != nil {
+			return api.Bot{}, err
+		}
+		record.SectionID = *request.SectionID
 	}
 	record.UpdatedAt = service.options.Now()
 	if err := service.options.Store.UpdateBot(ctx, record); err != nil {
@@ -249,6 +285,7 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		SessionID:   record.SessionID,
 		Pinned:      record.Pinned,
 		Hidden:      record.Hidden,
+		SectionID:   record.SectionID,
 		Job:         toAPIJob(job),
 		Running:     service.options.Sessions.IsRunning(record.SessionID),
 		Computer:    service.computerState(record.ID),

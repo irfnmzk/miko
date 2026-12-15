@@ -39,10 +39,12 @@ func (service *Service) Context(ctx context.Context, botID string) string {
 	if len(items) > 0 {
 		service.options.Store.SetGroupCursor(ctx, record.ID, botID, items[len(items)-1].ID)
 	}
+	section, shown := service.unseenSection(ctx, unseen)
+	service.markActive(botID, record.ID, func(active *activeDelivery) { active.shown = shown })
 	var builder strings.Builder
 	fmt.Fprintf(&builder, "<miko_chat id=%q name=%q kind=\"group\">\n", record.ID, record.Name)
 	builder.WriteString("Members:\n" + service.memberLines(ctx, record, botID))
-	builder.WriteString(service.unseenSection(ctx, unseen))
+	builder.WriteString(section)
 	builder.WriteString(service.taskLine(ctx, current))
 	builder.WriteString(groupRules(record.ID))
 	builder.WriteString("</miko_chat>\n\n")
@@ -96,8 +98,9 @@ func (service *Service) jobSummary(ctx context.Context, botID string) string {
 	return shorten(firstLine, jobSummaryLength)
 }
 
-func (service *Service) unseenSection(ctx context.Context, unseen []store.Item) string {
+func (service *Service) unseenSection(ctx context.Context, unseen []store.Item) (string, []string) {
 	lines := []string{}
+	shown := []string{}
 	used := 0
 	for index := len(unseen) - 1; index >= 0 && len(lines) < packetMessages; index-- {
 		line := service.chatLine(ctx, unseen[index])
@@ -106,9 +109,10 @@ func (service *Service) unseenSection(ctx context.Context, unseen []store.Item) 
 		}
 		used += len(line)
 		lines = append(lines, line)
+		shown = append(shown, unseen[index].ID)
 	}
 	if len(lines) == 0 {
-		return "No new messages since you last looked.\n"
+		return "No new messages since you last looked.\n", shown
 	}
 	var builder strings.Builder
 	fmt.Fprintf(&builder, "New since you last looked (%d):\n", len(lines))
@@ -118,7 +122,7 @@ func (service *Service) unseenSection(ctx context.Context, unseen []store.Item) 
 	for index := len(lines) - 1; index >= 0; index-- {
 		builder.WriteString(lines[index])
 	}
-	return builder.String()
+	return builder.String(), shown
 }
 
 func (service *Service) chatLine(ctx context.Context, item store.Item) string {

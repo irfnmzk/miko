@@ -142,6 +142,7 @@ export interface Bot {
   sessionId: string;
   pinned: boolean;
   hidden: boolean;
+  sectionId: string;
   job: Job;
   running: boolean;
   computer: ComputerState;
@@ -166,6 +167,7 @@ export interface UpdateBotRequest {
   label?: string;
   pinned?: boolean;
   hidden?: boolean;
+  sectionId?: string;
 }
 export interface BotMemory {
   text: string;
@@ -243,6 +245,8 @@ export interface Group {
   id: string;
   name: string;
   sessionId: string;
+  sectionId: string;
+  pinned: boolean;
   botIds: string[];
   waitingBotIds: string[];
   lastMessage: string;
@@ -260,6 +264,19 @@ export interface CreateGroupRequest {
 export interface UpdateGroupRequest {
   name?: string;
   botIds?: string[];
+  sectionId?: string;
+  pinned?: boolean;
+}
+export interface Section {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+export interface CreateSectionRequest {
+  name: string;
+}
+export interface UpdateSectionRequest {
+  name: string;
 }
 export interface ErrorResponse {
   error: string;
@@ -274,6 +291,7 @@ export const EventBotRemoved: EventType = "bot.removed";
 export const EventRoutinesChanged: EventType = "routines.changed";
 export const EventGroupChanged: EventType = "group.changed";
 export const EventGroupRemoved: EventType = "group.removed";
+export const EventSectionsChanged: EventType = "sections.changed";
 export interface Event {
   type: EventType;
   sessionId?: string;
@@ -282,6 +300,7 @@ export interface Event {
   bot?: Bot;
   botId?: string;
   routines?: Routine[];
+  sections?: Section[];
   group?: Group;
   groupId?: string;
   itemId?: string;

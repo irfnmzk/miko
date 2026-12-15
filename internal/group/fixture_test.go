@@ -2,6 +2,7 @@ package group
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ type fakeHarness struct {
 	reply    func(prompt string) string
 	onPrompt func(harnessSessionID string, prompt string)
 	gate     chan struct{}
+	failWhen func(prompt string) bool
 }
 
 func (fake *fakeHarness) ID() string { return "kiro" }
@@ -43,13 +45,16 @@ func (fake *fakeHarness) Close(context.Context) error                           
 func (fake *fakeHarness) Prompt(ctx context.Context, harnessSessionID string, prompt harness.Prompt) (harness.StopReason, error) {
 	fake.mutex.Lock()
 	fake.prompts[harnessSessionID] = append(fake.prompts[harnessSessionID], prompt.Text)
-	reply, onPrompt, gate := fake.reply, fake.onPrompt, fake.gate
+	reply, onPrompt, gate, failWhen := fake.reply, fake.onPrompt, fake.gate, fake.failWhen
 	fake.mutex.Unlock()
 	if onPrompt != nil {
 		onPrompt(harnessSessionID, prompt.Text)
 	}
 	if gate != nil {
 		<-gate
+	}
+	if failWhen != nil && failWhen(prompt.Text) {
+		return harness.StopEndTurn, errors.New("the model failed")
 	}
 	text := "ok"
 	if reply != nil {

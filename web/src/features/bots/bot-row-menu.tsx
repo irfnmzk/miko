@@ -16,7 +16,7 @@ export function BotRowMenu({ bot }: { bot: Bot }) {
       >
         <EllipsisIcon />
       </Menu.Trigger>
-      <MenuPopup align="end">
+      <MenuPopup align="start">
         <BotMenuItems bot={bot} />
       </MenuPopup>
     </Menu.Root>

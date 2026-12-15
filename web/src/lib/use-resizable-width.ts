@@ -11,6 +11,12 @@ export interface ResizableWidthOptions {
   readonly minWidth: number;
   readonly maxWidth: number;
   readonly edge: "left" | "right";
+  readonly property?: string;
+  readonly hostOf?: (handle: HTMLElement) => HTMLElement | null;
+}
+
+function parentOf(handle: HTMLElement): HTMLElement | null {
+  return handle.parentElement;
 }
 
 export function useResizableWidth({
@@ -19,6 +25,8 @@ export function useResizableWidth({
   minWidth,
   maxWidth,
   edge,
+  property = resizableWidthProperty,
+  hostOf = parentOf,
 }: ResizableWidthOptions) {
   const [storedWidth, setStoredWidth] = useState(() =>
     readStoredSize(window.localStorage, storageKey),
@@ -34,23 +42,23 @@ export function useResizableWidth({
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) =>
     drag.begin(event, (start) => {
-      const host = start.currentTarget.parentElement;
+      const host = hostOf(start.currentTarget);
       host?.style.setProperty("transition-property", "none");
       return {
         size: width,
         edge,
         bounds,
         resize(nextWidth) {
-          host?.style.setProperty(resizableWidthProperty, `${nextWidth}px`);
+          host?.style.setProperty(property, `${nextWidth}px`);
           return nextWidth;
         },
         finish(finalWidth, moved) {
           if (moved) commitWidth(finalWidth);
-          else host?.style.setProperty(resizableWidthProperty, `${width}px`);
+          else host?.style.setProperty(property, `${width}px`);
         },
         cleanup(committed) {
           host?.style.removeProperty("transition-property");
-          if (!committed) host?.style.setProperty(resizableWidthProperty, `${width}px`);
+          if (!committed) host?.style.setProperty(property, `${width}px`);
         },
       };
     });

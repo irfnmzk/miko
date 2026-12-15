@@ -174,6 +174,7 @@ type Bot struct {
 	SessionID   string        `json:"sessionId"`
 	Pinned      bool          `json:"pinned"`
 	Hidden      bool          `json:"hidden"`
+	SectionID   string        `json:"sectionId"`
 	Job         Job           `json:"job"`
 	Running     bool          `json:"running"`
 	Computer    ComputerState `json:"computer"`
@@ -195,11 +196,12 @@ type CreateBotRequest struct {
 }
 
 type UpdateBotRequest struct {
-	Name    *string     `json:"name,omitempty"`
-	Picture *BotPicture `json:"picture,omitempty"`
-	Label   *string     `json:"label,omitempty"`
-	Pinned  *bool       `json:"pinned,omitempty"`
-	Hidden  *bool       `json:"hidden,omitempty"`
+	Name      *string     `json:"name,omitempty"`
+	Picture   *BotPicture `json:"picture,omitempty"`
+	Label     *string     `json:"label,omitempty"`
+	Pinned    *bool       `json:"pinned,omitempty"`
+	Hidden    *bool       `json:"hidden,omitempty"`
+	SectionID *string     `json:"sectionId,omitempty"`
 }
 
 type BotMemory struct {
@@ -291,6 +293,8 @@ type Group struct {
 	ID            string        `json:"id"`
 	Name          string        `json:"name"`
 	SessionID     string        `json:"sessionId"`
+	SectionID     string        `json:"sectionId"`
+	Pinned        bool          `json:"pinned"`
 	BotIDs        []string      `json:"botIds"`
 	WaitingBotIDs []string      `json:"waitingBotIds"`
 	LastMessage   string        `json:"lastMessage"`
@@ -308,8 +312,24 @@ type CreateGroupRequest struct {
 }
 
 type UpdateGroupRequest struct {
-	Name   *string  `json:"name,omitempty"`
-	BotIDs []string `json:"botIds,omitempty"`
+	Name      *string  `json:"name,omitempty"`
+	BotIDs    []string `json:"botIds,omitempty"`
+	SectionID *string  `json:"sectionId,omitempty"`
+	Pinned    *bool    `json:"pinned,omitempty"`
+}
+
+type Section struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	CreatedAt string `json:"createdAt"`
+}
+
+type CreateSectionRequest struct {
+	Name string `json:"name"`
+}
+
+type UpdateSectionRequest struct {
+	Name string `json:"name"`
 }
 
 type ErrorResponse struct {
@@ -328,6 +348,7 @@ const (
 	EventRoutinesChanged EventType = "routines.changed"
 	EventGroupChanged    EventType = "group.changed"
 	EventGroupRemoved    EventType = "group.removed"
+	EventSectionsChanged EventType = "sections.changed"
 )
 
 type Event struct {
@@ -338,6 +359,7 @@ type Event struct {
 	Bot       *Bot      `json:"bot,omitempty"`
 	BotID     string    `json:"botId,omitempty"`
 	Routines  []Routine `json:"routines,omitempty"`
+	Sections  []Section `json:"sections,omitempty"`
 	Group     *Group    `json:"group,omitempty"`
 	GroupID   string    `json:"groupId,omitempty"`
 	ItemID    string    `json:"itemId,omitempty"`

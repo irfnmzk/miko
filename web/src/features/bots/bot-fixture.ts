@@ -9,6 +9,7 @@ export function botFixture(patch: Partial<Bot> = {}): Bot {
     sessionId: "session",
     pinned: false,
     hidden: false,
+    sectionId: "",
     job: { version: 0, text: "", source: "", createdAt: "" },
     running: false,
     computer: "sleeping",
