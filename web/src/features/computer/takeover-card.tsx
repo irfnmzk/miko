@@ -1,9 +1,55 @@
 import type { Item } from "~/api/types";
-import { PendingTakeoverCard } from "~/features/computer/pending-takeover-card";
-import { isPendingTakeover } from "~/features/computer/pending-takeover";
-import { SettledTakeoverRow } from "~/features/computer/settled-takeover-row";
+import { ComputerAwake, TakeoverDone, TakeoverSkipped } from "~/api/types";
+import { CardActions } from "~/features/cards/card-actions";
+import { CardButton } from "~/features/cards/card-button";
+import { CardShell } from "~/features/cards/card-shell";
+import { CardStatus } from "~/features/cards/card-status";
+import { BotComputerPreview } from "~/features/computer/bot-computer-preview";
+import { isPendingTakeover, settledTakeoverLabel } from "~/features/computer/pending-takeover";
+import { useAnswerTakeover } from "~/features/computer/use-answer-takeover";
+import { openBotComputer } from "~/state/bot-computer-store";
+import { useBot, useBotOfSession } from "~/state/bots-store";
 
 export function TakeoverCard({ item }: { item: Item }) {
-  if (isPendingTakeover(item)) return <PendingTakeoverCard request={item} />;
-  return <SettledTakeoverRow request={item} />;
+  const botId = item.takeover?.botId ?? "";
+  const owner = useBot(botId);
+  const chatBot = useBotOfSession(item.sessionId);
+  const bot = botId === "" ? chatBot : owner;
+  const { answering, answer } = useAnswerTakeover(item);
+  const pending = isPendingTakeover(item);
+  const status = settledTakeoverLabel(item);
+
+  return (
+    <CardShell
+      label={pending ? "Your bot needs you on its computer" : "Computer request"}
+      kind="takeover"
+      text={item.text}
+      botId={botId}
+      sessionId={item.sessionId}
+      settled={!pending}
+    >
+      {pending && bot ? (
+        <div className="w-80 max-w-full">
+          <BotComputerPreview bot={bot} />
+        </div>
+      ) : null}
+      {pending ? (
+        <CardActions>
+          {bot?.computer === ComputerAwake ? (
+            <CardButton primary disabled={false} onClick={() => openBotComputer(bot.id, true)}>
+              Take control
+            </CardButton>
+          ) : null}
+          <CardButton disabled={answering} onClick={() => void answer(TakeoverDone)}>
+            I’m done
+          </CardButton>
+          <CardButton disabled={answering} onClick={() => void answer(TakeoverSkipped)}>
+            Skip
+          </CardButton>
+        </CardActions>
+      ) : (
+        <CardStatus kind={status === "Done" ? "positive" : "negative"} text={status} />
+      )}
+    </CardShell>
+  );
 }

@@ -12,7 +12,7 @@ func TestTheSessionsModelIsAppliedBeforeEachPrompt(t *testing.T) {
 	fake := &fakeHarness{reply: []string{"ok"}}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch, Model: "claude-opus-5.5", ModelOptions: map[string]string{"reasoningEffort": "max"}})
+	created := newChat(t, test, api.SelectionRequest{Model: "claude-opus-5.5", ModelOptions: map[string]string{"reasoningEffort": "max"}})
 
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "hi"})
 	turnFinishes(t, test, created.ID)
@@ -25,7 +25,7 @@ func TestTheSessionsModelIsAppliedBeforeEachPrompt(t *testing.T) {
 func TestTheModelCanChangeButTheAgentIsLockedAfterTheFirstMessage(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "hi"})
 	turnFinishes(t, test, created.ID)
 
@@ -42,7 +42,7 @@ func TestCompactNeedsAStartedSession(t *testing.T) {
 	fake := &fakeHarness{reply: []string{"ok"}}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 
 	early := test.service.RunCommand(ctx, created.ID, "compact")
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "hi"})

@@ -11,11 +11,11 @@ import (
 type reason string
 
 const (
-	reasonMention  reason = "mention"
-	reasonEveryone reason = "everyone"
-	reasonFollowUp reason = "follow-up"
-	reasonFirst    reason = "first member"
-	reasonHandoff  reason = "handoff"
+	reasonMention    reason = "mention"
+	reasonEveryone   reason = "everyone"
+	reasonFollowUp   reason = "follow-up"
+	reasonFirst      reason = "first member"
+	reasonBotMention reason = "bot mention"
 )
 
 const everyoneMention = "everyone"

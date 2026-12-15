@@ -32,3 +32,11 @@ func TestAFreshSessionHearsWhatTheBotSaidInItsGroups(t *testing.T) {
 		t.Fatalf("expected the group recap in the session block:\n%s", block)
 	}
 }
+
+func TestTheBotIsToldTheFullPathOfItsHome(t *testing.T) {
+	block := sessionBlock(promptInput{Name: "Miko", Home: "/home/miko/bots/abc/home", Now: time.Now(), Trigger: "user"})
+
+	if !strings.Contains(block, "Your home folder is /home/miko/bots/abc/home. It is ~ in your shell") {
+		t.Fatalf("expected the home path in the block, got %q", block)
+	}
+}

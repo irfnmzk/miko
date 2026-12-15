@@ -160,7 +160,7 @@ func newFixture(t *testing.T, fake *fakeHarness) fixture {
 	}
 	t.Cleanup(func() { database.Close() })
 	events := &eventLog{}
-	service := NewService(Options{Store: database, Harnesses: []harness.Harness{fake}, AttachmentsRoot: filepath.Join(directory, "attachments"), Publisher: events, ScratchRoot: filepath.Join(directory, "scratch"), WorktreesRoot: filepath.Join(directory, "worktrees")})
+	service := NewService(Options{Store: database, Harnesses: []harness.Harness{fake}, AttachmentsRoot: filepath.Join(directory, "attachments"), Publisher: events})
 	fake.listener = service.HandleHarnessEvent
 	return fixture{service: service, harness: fake, events: events, store: database}
 }
@@ -207,23 +207,10 @@ func itemsOfKind(items []api.Item, kind api.ItemKind) []api.Item {
 	return matching
 }
 
-func TestAScratchSessionGetsItsOwnFolder(t *testing.T) {
-	test := newFixture(t, &fakeHarness{})
-
-	created, err := test.service.CreateSession(context.Background(), api.CreateSessionRequest{Location: LocationScratch})
-
-	if err != nil {
-		t.Fatalf("create: %v", err)
-	}
-	if created.Location != LocationScratch || !strings.HasSuffix(created.Cwd, created.ID) {
-		t.Fatalf("unexpected session %+v", created)
-	}
-}
-
 func TestSendingAMessageSavesTheStreamedReply(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"Hel", "lo"}})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 
 	if _, err := test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "say hello"}); err != nil {
 		t.Fatalf("send: %v", err)
@@ -237,25 +224,11 @@ func TestSendingAMessageSavesTheStreamedReply(t *testing.T) {
 	}
 }
 
-func TestTheFirstMessageBecomesTheTitle(t *testing.T) {
-	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
-	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
-
-	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "Fix the login bug\nmore detail here"})
-	assistantReplyIsSaved(t, test, created.ID)
-
-	sessions, _ := test.service.Sessions(ctx)
-	if sessions[0].Title != "Fix the login bug" {
-		t.Fatalf("unexpected title %q", sessions[0].Title)
-	}
-}
-
 func TestASecondMessageWaitsForTheRunningTurn(t *testing.T) {
 	fake := &fakeHarness{reply: []string{"done"}, release: make(chan struct{})}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "first"})
 
 	_, err := test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "second"})
@@ -270,7 +243,7 @@ func TestASecondMessageWaitsForTheRunningTurn(t *testing.T) {
 func TestALaterTurnResumesTheSameHarnessSession(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "first"})
 	assistantReplyIsSaved(t, test, created.ID)
 	waitUntil(t, func() bool { sessions, _ := test.service.Sessions(ctx); return !sessions[0].Running })
@@ -290,7 +263,7 @@ func TestALaterTurnResumesTheSameHarnessSession(t *testing.T) {
 func TestAFailedPromptIsReported(t *testing.T) {
 	test := newFixture(t, &fakeHarness{promptErr: errors.New("kiro crashed")})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "hi"})
 
@@ -302,7 +275,7 @@ func TestAFailedPromptIsReported(t *testing.T) {
 
 func TestEmptyMessagesAreRefused(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
-	created, _ := test.service.CreateSession(context.Background(), api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 
 	_, err := test.service.SendMessage(context.Background(), created.ID, api.SendMessageRequest{Text: "   "})
 
@@ -324,7 +297,7 @@ func TestToolCallsBecomeItemsBetweenTheText(t *testing.T) {
 	}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "write a.txt"})
 	items := turnFinishes(t, test, created.ID)
@@ -352,7 +325,7 @@ func TestStoppingATurnFailsItsOpenToolCalls(t *testing.T) {
 	}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "run something long"})
 	waitUntil(t, func() bool {
 		items, _ := test.service.Items(ctx, created.ID)
@@ -376,7 +349,7 @@ func TestStoppingATurnFailsItsOpenToolCalls(t *testing.T) {
 func TestATurnCutShortByARestartIsMarkedInterrupted(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	moment := time.Now()
 	test.store.AddItem(ctx, store.Item{ID: "call", SessionID: created.ID, Kind: store.ItemToolCall, Payload: `{"id":"call","status":"in_progress"}`, CreatedAt: moment, UpdatedAt: moment})
 	test.store.SetTurnRunning(ctx, created.ID, true)
@@ -399,7 +372,7 @@ func TestTurnsRunningAtShutdownAreLeftForRecovery(t *testing.T) {
 	fake := &fakeHarness{release: make(chan struct{})}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "long task"})
 
 	test.service.Close()
@@ -419,7 +392,7 @@ func TestRunningTurnsCountsOnlyTurnsStillWorking(t *testing.T) {
 	fake := &fakeHarness{reply: []string{"done"}, release: make(chan struct{})}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "work"})
 
 	runningWhileWorking := test.service.RunningTurns()

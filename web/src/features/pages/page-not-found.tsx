@@ -1,11 +1,16 @@
 import { FileXIcon } from "lucide-react";
 
+import { botBubbleClassName } from "~/features/chat/bot-bubble-classes";
+import { cn } from "~/lib/utils";
+
 export function PageNotFound({ file }: { file: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
-      <FileXIcon className="size-3.5 shrink-0" />
+    <div
+      className={cn(botBubbleClassName, "flex items-center gap-2 text-sm text-muted-foreground")}
+    >
+      <FileXIcon aria-hidden className="size-4 shrink-0" />
       <span className="shrink-0">Page not found</span>
-      <span className="min-w-0 truncate font-mono">{file}</span>
+      <span className="min-w-0 truncate font-mono text-xs">{file}</span>
     </div>
   );
 }

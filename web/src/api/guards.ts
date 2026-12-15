@@ -3,24 +3,14 @@ import type {
   Attachment,
   Bot,
   Event,
-  FileContent,
-  FileEntry,
-  FileIndex,
-  FileListing,
-  FolderListing,
   HarnessCatalog,
   HarnessChoice,
   HarnessModel,
   HarnessOption,
   Item,
   Job,
-  Project,
   Routine,
-  SaveFileConflict,
   Session,
-  SessionDiff,
-  Terminal,
-  TerminalControl,
 } from "~/api/types";
 
 type UnknownRecord = Record<string, unknown>;
@@ -39,17 +29,7 @@ function hasBooleans(record: UnknownRecord, keys: string[]): boolean {
 
 export function isSession(value: unknown): value is Session {
   if (!isRecord(value)) return false;
-  const stringKeys = [
-    "id",
-    "title",
-    "location",
-    "cwd",
-    "projectId",
-    "branch",
-    "baseBranch",
-    "createdAt",
-    "updatedAt",
-  ];
+  const stringKeys = ["id", "title", "location", "cwd", "createdAt", "updatedAt"];
   return hasStrings(value, stringKeys) && hasBooleans(value, ["running"]);
 }
 
@@ -64,30 +44,6 @@ export function isAttachment(value: unknown): value is Attachment {
   return hasStrings(value, ["id", "name", "mimeType"]) && typeof value.size === "number";
 }
 
-export function isProject(value: unknown): value is Project {
-  if (!isRecord(value)) return false;
-  const stringKeys = ["id", "name", "path", "currentBranch", "createdAt"];
-  return (
-    hasStrings(value, stringKeys) &&
-    hasBooleans(value, ["isRepository", "hasCommits"]) &&
-    typeof value.sessionCount === "number"
-  );
-}
-
-function isFolder(value: unknown): boolean {
-  if (!isRecord(value)) return false;
-  return hasStrings(value, ["name", "path"]) && hasBooleans(value, ["isRepository"]);
-}
-
-export function isFolderListing(value: unknown): value is FolderListing {
-  if (!isRecord(value)) return false;
-  return (
-    hasStrings(value, ["path", "parent"]) &&
-    Array.isArray(value.folders) &&
-    value.folders.every(isFolder)
-  );
-}
-
 export function isEvent(value: unknown): value is Event {
   if (!isRecord(value)) return false;
   return hasStrings(value, ["type"]);
@@ -99,77 +55,6 @@ export function isSessionList(value: unknown): value is Session[] {
 
 export function isItemList(value: unknown): value is Item[] {
   return Array.isArray(value) && value.every(isItem);
-}
-
-export function isProjectList(value: unknown): value is Project[] {
-  return Array.isArray(value) && value.every(isProject);
-}
-
-export function isSessionDiff(value: unknown): value is SessionDiff {
-  if (!isRecord(value)) return false;
-  return (
-    hasStrings(value, ["scope", "baseRef", "patch"]) &&
-    hasBooleans(value, ["isRepository", "truncated"])
-  );
-}
-
-function isFileEntry(value: unknown): value is FileEntry {
-  if (!isRecord(value)) return false;
-  return (
-    hasStrings(value, ["name", "path"]) &&
-    hasBooleans(value, ["isDirectory"]) &&
-    typeof value.size === "number"
-  );
-}
-
-export function isFileListing(value: unknown): value is FileListing {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value.path === "string" &&
-    Array.isArray(value.entries) &&
-    value.entries.every(isFileEntry)
-  );
-}
-
-export function isFileContent(value: unknown): value is FileContent {
-  if (!isRecord(value)) return false;
-  return (
-    hasStrings(value, ["path", "content", "revision"]) &&
-    hasBooleans(value, ["editable"]) &&
-    typeof value.size === "number"
-  );
-}
-
-export function isSaveFileConflict(value: unknown): value is SaveFileConflict {
-  if (!isRecord(value)) return false;
-  return typeof value.error === "string" && isFileContent(value.current);
-}
-
-export function isFileIndex(value: unknown): value is FileIndex {
-  if (!isRecord(value)) return false;
-  return Array.isArray(value.paths) && value.paths.every((path) => typeof path === "string");
-}
-
-export function isTerminal(value: unknown): value is Terminal {
-  if (!isRecord(value)) return false;
-  return (
-    hasStrings(value, ["id", "sessionId", "title", "createdAt"]) &&
-    hasBooleans(value, ["running"]) &&
-    typeof value.exitCode === "number"
-  );
-}
-
-export function isTerminalList(value: unknown): value is Terminal[] {
-  return Array.isArray(value) && value.every(isTerminal);
-}
-
-export function isTerminalControl(value: unknown): value is TerminalControl {
-  if (!isRecord(value)) return false;
-  const optionalNumbers = ["columns", "rows", "exitCode"];
-  return (
-    typeof value.type === "string" &&
-    optionalNumbers.every((key) => value[key] === undefined || typeof value[key] === "number")
-  );
 }
 
 function isHarnessChoice(value: unknown): value is HarnessChoice {

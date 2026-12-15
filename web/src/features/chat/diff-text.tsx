@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
 import type { Diff } from "~/api/types";
-import { Button } from "~/components/ui/button";
 import { type DiffLine, diffLineCounts, diffLines } from "~/features/chat/diff-lines";
 import { monoClassName } from "~/features/chat/work-log-classes";
 import { cn } from "~/lib/utils";
@@ -18,21 +17,13 @@ const linePrefixes: Record<DiffLine["kind"], string> = {
   addition: "+",
 };
 
-export function DiffText({
-  diff,
-  fileLink,
-  onOpenDiff,
-}: {
-  diff: Diff;
-  fileLink: ReactNode;
-  onOpenDiff?: () => void;
-}) {
+export function DiffText({ diff, pathLabel }: { diff: Diff; pathLabel: ReactNode }) {
   const lines = diffLines(diff);
   const counts = diffLineCounts(lines);
   return (
     <div className="space-y-1">
       <div className="flex items-baseline gap-2">
-        {fileLink}
+        {pathLabel}
         <span
           className="shrink-0"
           role="group"
@@ -45,11 +36,6 @@ export function DiffText({
             -{counts.deletions}
           </span>
         </span>
-        {onOpenDiff ? (
-          <Button size="xs" variant="outline" className="shrink-0" onClick={onOpenDiff}>
-            Open diff
-          </Button>
-        ) : null}
       </div>
       <pre className={cn("max-h-80 overflow-auto", monoClassName)}>
         {lines.map((line) => (

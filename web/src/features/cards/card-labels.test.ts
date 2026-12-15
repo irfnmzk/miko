@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Card, Item } from "~/api/types";
-import { isPendingCard, settledCardLabel } from "~/features/cards/card-labels";
+import { chosenApproval, isPendingCard, settledAnswer } from "~/features/cards/card-labels";
 
 function card(kind: string, patch: Partial<Card>, text = "Send the invoice"): Item {
   return {
@@ -22,15 +22,17 @@ describe("card labels", () => {
     expect(isPendingCard(card("approval", { state: "allowed" }))).toBe(false);
   });
 
-  it("sums up an answered card in one line", () => {
-    expect(settledCardLabel(card("approval", { state: "allowed" }))).toBe(
-      "Allowed: Send the invoice",
+  it("knows which approval button was pressed", () => {
+    expect(chosenApproval(card("approval", {}))).toBeNull();
+    expect(chosenApproval(card("approval", { state: "allowed" }))).toBe("allow");
+    expect(chosenApproval(card("approval", { state: "denied" }))).toBe("deny");
+  });
+
+  it("keeps the answer of a settled question", () => {
+    const choices = ["Team", "Solo"];
+    expect(settledAnswer(card("question", { choices }))).toBeNull();
+    expect(settledAnswer(card("question", { choices, state: "answered", answer: "Team" }))).toBe(
+      "Team",
     );
-    expect(settledCardLabel(card("approval", { state: "denied" }))).toBe(
-      "Denied: Send the invoice",
-    );
-    expect(
-      settledCardLabel(card("question", { state: "answered", answer: "Team" }, "Which plan?")),
-    ).toBe("Which plan? → Team");
   });
 });

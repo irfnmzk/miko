@@ -36,3 +36,7 @@ func botOfBoxPath(boxPath string) (string, bool) {
 	botID, _, _ := strings.Cut(relative, "/")
 	return botID, botIDPattern.MatchString(botID)
 }
+
+func BotHome(botID string) string {
+	return path.Join(BoxBotsRoot, botID, "home")
+}

@@ -27,6 +27,7 @@ type Hooks interface {
 	BeforeTurn(ctx context.Context, record store.Session)
 	PreparePrompt(ctx context.Context, turn Turn, prompt harness.Prompt) harness.Prompt
 	AfterTurn(ctx context.Context, record store.Session)
+	ChatIdle(ctx context.Context, record store.Session)
 }
 
 type noHooks struct{}
@@ -37,6 +38,7 @@ func (noHooks) PreparePrompt(_ context.Context, _ Turn, prompt harness.Prompt) h
 	return prompt
 }
 func (noHooks) AfterTurn(context.Context, store.Session) {}
+func (noHooks) ChatIdle(context.Context, store.Session)  {}
 
 func (service *Service) hooks() Hooks {
 	if service.options.Hooks == nil {

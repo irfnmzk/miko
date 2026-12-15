@@ -12,7 +12,7 @@ import (
 
 func pendingTakeover(t *testing.T, test fixture, sessionID string) api.Item {
 	t.Helper()
-	if err := test.service.RequestTakeover(context.Background(), sessionID, "Sign in to GitHub"); err != nil {
+	if _, err := test.service.RequestTakeover(context.Background(), soloTakeover(sessionID, "Sign in to GitHub")); err != nil {
 		t.Fatalf("request takeover: %v", err)
 	}
 	requests := itemsOfKind(turnFinishes(t, test, sessionID), api.ItemTakeover)
@@ -20,6 +20,10 @@ func pendingTakeover(t *testing.T, test fixture, sessionID string) api.Item {
 		t.Fatalf("expected one takeover item, got %d", len(requests))
 	}
 	return requests[0]
+}
+
+func soloTakeover(sessionID string, reason string) TakeoverRequest {
+	return TakeoverRequest{ChatSessionID: sessionID, BotSessionID: sessionID, Reason: reason}
 }
 
 func promptCount(fake *fakeHarness) int {
@@ -36,7 +40,7 @@ func lastPrompt(fake *fakeHarness) string {
 
 func TestATakeoverRequestIsSavedAsAPendingCardWithItsReason(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
-	created, _ := test.service.CreateSession(context.Background(), api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 
 	request := pendingTakeover(t, test, created.ID)
 
@@ -48,7 +52,7 @@ func TestATakeoverRequestIsSavedAsAPendingCardWithItsReason(t *testing.T) {
 func TestAnsweringDoneMarksTheCardAndContinuesTheBotWithoutAChatMessage(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"signed in, carrying on"}})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 
 	if err := test.service.AnswerTakeover(ctx, created.ID, request.ID, api.TakeoverDone); err != nil {
@@ -73,7 +77,7 @@ func TestAnsweringDoneMarksTheCardAndContinuesTheBotWithoutAChatMessage(t *testi
 func TestSkippingTellsTheBotNotToAssumeTheStepWasDone(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 
 	test.service.AnswerTakeover(ctx, created.ID, request.ID, api.TakeoverSkipped)
@@ -88,7 +92,7 @@ func TestSkippingTellsTheBotNotToAssumeTheStepWasDone(t *testing.T) {
 func TestATakeoverIsAnsweredOnlyOnce(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 	test.service.AnswerTakeover(ctx, created.ID, request.ID, api.TakeoverDone)
 	turnFinishes(t, test, created.ID)
@@ -104,7 +108,7 @@ func TestAnAnswerWhileTheBotIsStillWorkingContinuesAfterThatTurnEnds(t *testing.
 	release := make(chan struct{})
 	test := newFixture(t, &fakeHarness{release: release})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "still going"})
 	waitUntil(t, func() bool { return promptCount(test.harness) == 1 })
@@ -124,8 +128,8 @@ func TestAnAnswerWhileTheBotIsStillWorkingContinuesAfterThatTurnEnds(t *testing.
 func TestOnlyTakeoverItemsOfThisSessionCanBeAnswered(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
-	other, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
+	other := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 
 	err := test.service.AnswerTakeover(ctx, other.ID, request.ID, api.TakeoverDone)
@@ -147,10 +151,10 @@ func takeoverStates(t *testing.T, test fixture, sessionID string) []api.Takeover
 func TestANewTakeoverRequestReplacesTheOpenOne(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
-	test.service.RequestTakeover(ctx, created.ID, "Sign in to GitHub")
+	created := newChat(t, test, api.SelectionRequest{})
+	test.service.RequestTakeover(ctx, soloTakeover(created.ID, "Sign in to GitHub"))
 
-	test.service.RequestTakeover(ctx, created.ID, "Solve the captcha")
+	test.service.RequestTakeover(ctx, soloTakeover(created.ID, "Solve the captcha"))
 
 	states := takeoverStates(t, test, created.ID)
 	if len(states) != 2 || states[0] != api.TakeoverReplaced || states[1] != api.TakeoverPending {
@@ -161,10 +165,10 @@ func TestANewTakeoverRequestReplacesTheOpenOne(t *testing.T) {
 func TestCancellingClosesTheRequestWithoutWakingTheBot(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	request := pendingTakeover(t, test, created.ID)
 
-	err := test.service.CancelTakeovers(ctx, created.ID)
+	_, err := test.service.CancelTakeovers(ctx, created.ID)
 
 	if err != nil || takeoverStates(t, test, created.ID)[0] != api.TakeoverCancelled || promptCount(test.harness) != 0 {
 		t.Fatalf("expected a cancelled card and no turn, got %v and %d prompts", err, promptCount(test.harness))
@@ -172,7 +176,7 @@ func TestCancellingClosesTheRequestWithoutWakingTheBot(t *testing.T) {
 	if err := test.service.AnswerTakeover(ctx, created.ID, request.ID, api.TakeoverDone); !errors.Is(err, ErrTakeoverAnswered) {
 		t.Fatalf("a cancelled request cannot be answered, got %v", err)
 	}
-	if err := test.service.CancelTakeovers(ctx, created.ID); !errors.Is(err, ErrNoOpenTakeover) {
+	if _, err := test.service.CancelTakeovers(ctx, created.ID); !errors.Is(err, ErrNoOpenTakeover) {
 		t.Fatalf("expected no open request left, got %v", err)
 	}
 }
@@ -184,7 +188,7 @@ func TestAnUnansweredRequestExpiresAfterThirtyMinutesAndTheBotHearsOfIt(t *testi
 	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 	test.service.options.Now = func() time.Time { return now }
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	pendingTakeover(t, test, created.ID)
 
 	now = now.Add(29 * time.Minute)
@@ -212,13 +216,52 @@ func TestOnlyBotsWithAnOpenTakeoverAreKeptAwake(t *testing.T) {
 	closed := botChat(t, test)
 	test.store.LinkSessionToBot(ctx, open.ID, "bot-open")
 	test.store.LinkSessionToBot(ctx, closed.ID, "bot-closed")
-	test.service.RequestTakeover(ctx, open.ID, "Sign in")
-	test.service.RequestTakeover(ctx, closed.ID, "Sign in")
+	test.service.RequestTakeover(ctx, soloTakeover(open.ID, "Sign in"))
+	test.service.RequestTakeover(ctx, soloTakeover(closed.ID, "Sign in"))
 	test.service.CancelTakeovers(ctx, closed.ID)
 
 	bots := test.service.BotsWithOpenTakeover(ctx)
 
 	if len(bots) != 1 || bots[0] != "bot-open" {
 		t.Fatalf("expected only bot-open, got %v", bots)
+	}
+}
+
+func TestAGroupTakeoverShowsInTheGroupAndResumesTheBotChat(t *testing.T) {
+	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
+	ctx := context.Background()
+	chat := botChat(t, test)
+	group, _ := test.service.CreateGroupChat(ctx, t.TempDir(), "Team")
+	request := TakeoverRequest{ChatSessionID: group.ID, BotSessionID: chat.ID, BotID: "bot", Reason: "Sign in to GitHub"}
+
+	test.service.RequestTakeover(ctx, request)
+	shown := itemsOfKind(turnFinishes(t, test, group.ID), api.ItemTakeover)
+	if len(shown) != 1 || shown[0].Takeover.BotID != "bot" || len(itemsOfKind(turnFinishes(t, test, chat.ID), api.ItemTakeover)) != 0 {
+		t.Fatalf("expected the request in the group only, got %+v", shown)
+	}
+	if err := test.service.AnswerTakeover(ctx, group.ID, shown[0].ID, api.TakeoverDone); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	turnFinishes(t, test, chat.ID)
+
+	if prompt := lastPrompt(test.harness); !strings.Contains(prompt, "Sign in to GitHub") || !strings.Contains(prompt, "group Team") {
+		t.Fatalf("expected the bot chat to resume with a group note, got %q", prompt)
+	}
+	if bots := test.service.BotsWithOpenTakeover(ctx); len(bots) != 0 {
+		t.Fatalf("expected no open request after the answer, got %v", bots)
+	}
+}
+
+func TestANewRequestReplacesTheBotsOpenOneInAnotherChat(t *testing.T) {
+	test := newFixture(t, &fakeHarness{})
+	ctx := context.Background()
+	chat := botChat(t, test)
+	group, _ := test.service.CreateGroupChat(ctx, t.TempDir(), "Team")
+	test.service.RequestTakeover(ctx, TakeoverRequest{ChatSessionID: group.ID, BotSessionID: chat.ID, Reason: "Sign in"})
+
+	test.service.RequestTakeover(ctx, soloTakeover(chat.ID, "Solve the captcha"))
+
+	if states := takeoverStates(t, test, group.ID); len(states) != 1 || states[0] != api.TakeoverReplaced {
+		t.Fatalf("expected the group request replaced, got %v", states)
 	}
 }

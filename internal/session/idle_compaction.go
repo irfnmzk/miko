@@ -62,6 +62,7 @@ func (service *Service) compactIdleChat(ctx context.Context, record store.Sessio
 	if !offersCommand(agent.Catalog(ctx), compactionCommand) {
 		return
 	}
+	service.hooks().ChatIdle(ctx, record)
 	finished, started := service.beginCompaction(record.ID)
 	if !started {
 		return

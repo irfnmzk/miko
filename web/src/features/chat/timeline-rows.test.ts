@@ -176,7 +176,7 @@ describe("buildTimelineRows with bot activity shown", () => {
     const items = [
       item("message", { role: "user", text: "book the table" }),
       item("tool_call", { toolCall: toolCall("completed") }),
-      item("takeover", { text: "Sign in", takeover: { state: "pending" } }),
+      item("takeover", { text: "Sign in", takeover: { state: "pending", botId: "" } }),
     ];
     expect(botRowKinds(items, false, false)).toEqual(["user", "takeover"]);
   });
@@ -185,7 +185,7 @@ describe("buildTimelineRows with bot activity shown", () => {
     const items = [
       item("message", { role: "user", text: "book the table" }),
       item("tool_call", { toolCall: toolCall("completed") }),
-      item("takeover", { text: "Sign in", takeover: { state: "done" } }),
+      item("takeover", { text: "Sign in", takeover: { state: "done", botId: "" } }),
       item("message", { role: "assistant", text: "booked" }),
     ];
     expect(botRowKinds(items, false, true)).toEqual(["user", "turn-fold", "takeover", "assistant"]);
@@ -210,6 +210,32 @@ describe("buildTimelineRows for group work", () => {
       item("message", { role: "assistant", text: "Done" }),
     ];
     expect(rowKinds(items)).toEqual(["origin", "turn-fold", "assistant"]);
+  });
+
+  it("leaves the origin line out of a bot chat with activity hidden", () => {
+    const items = [
+      item("message", { role: "user", text: "hi" }),
+      item("message", { role: "assistant", text: "hello" }),
+      item("origin", { text: "summarize the table" }),
+      item("notice", { text: "Replied in Team." }),
+    ];
+    expect(botRowKinds(items, false, false)).toEqual(["user", "assistant"]);
+  });
+
+  it("says where the bot is working while a group turn runs", () => {
+    const items = [
+      item("origin", { text: "summarize the table", origin: { groupId: "g", groupName: "Team" } }),
+    ];
+    const rows = buildTimelineRows({
+      items,
+      running: true,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: false,
+    });
+    expect(rows).toEqual([
+      { kind: "replying", id: "replying-indicator-row", step: "", place: "Team" },
+    ]);
   });
 
   it("shows hand-offs between the bots' messages in a group", () => {
@@ -262,6 +288,7 @@ describe("buildTimelineRows plan step", () => {
       kind: "replying",
       id: "replying-indicator-row",
       step: "Step 2 of 3",
+      place: "",
     });
   });
 });

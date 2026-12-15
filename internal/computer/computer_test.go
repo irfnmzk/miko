@@ -361,7 +361,7 @@ func TestACommandRunsInItsFolderWithItsEnvironment(t *testing.T) {
 		t.Fatalf("expected output and exit code 3, got %q and %d", process.Output(), process.ExitCode())
 	}
 	call := fake.calls()[len(fake.calls())-1]
-	if !strings.HasPrefix(call, "exec --env KIRO_SESSION_ID=s1 --env MIKO_BOT_ID=abc miko-computer-test setsid --wait bash -c") || !strings.Contains(call, "miko-run make test /home/miko/bots/abc/home ") {
+	if !strings.HasPrefix(call, "exec --env KIRO_SESSION_ID=s1 --env MIKO_BOT_ID=abc --env HOME=/home/miko/bots/abc/home miko-computer-test setsid --wait bash -c") || !strings.Contains(call, "miko-run make test /home/miko/bots/abc/home ") {
 		t.Fatalf("unexpected exec call %q", call)
 	}
 }
@@ -383,6 +383,38 @@ func TestOnlyCommandsInABotsFolderAreToldWhichBotTheyBelongTo(t *testing.T) {
 		if found != (expected != "") {
 			t.Errorf("%s: expected found=%v", boxPath, expected != "")
 		}
+	}
+}
+
+func TestABotsCommandHasItsOwnHomeEvenInsideAClone(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.running()
+
+	process, err := fake.computer.Start(context.Background(), harness.MachineCommand{Line: "ls ~", Directory: "/home/user/.miko/bots/abc/home/repos/site"})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	process.ExitCode()
+
+	call := fake.calls()[len(fake.calls())-1]
+	if !strings.Contains(call, "--env HOME=/home/miko/bots/abc/home ") {
+		t.Fatalf("expected the bot's home as HOME, got %q", call)
+	}
+}
+
+func TestACommandOutsideEveryBotKeepsTheComputersHome(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.running()
+
+	process, err := fake.computer.Start(context.Background(), harness.MachineCommand{Line: "ls ~", Directory: "/tmp"})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	process.ExitCode()
+
+	call := fake.calls()[len(fake.calls())-1]
+	if strings.Contains(call, "HOME=") {
+		t.Fatalf("expected no HOME override, got %q", call)
 	}
 }
 

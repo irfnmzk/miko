@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -14,8 +15,9 @@ import (
 )
 
 type recordingMachine struct {
-	mutex sync.Mutex
-	files map[string]string
+	mutex        sync.Mutex
+	files        map[string]string
+	reportedSize int
 }
 
 func (machine *recordingMachine) Ensure(context.Context) error { return nil }
@@ -41,9 +43,40 @@ func (machine *recordingMachine) WriteFile(_ context.Context, path string, conte
 	return nil
 }
 
-func (machine *recordingMachine) Start(context.Context, harness.MachineCommand) (harness.MachineProcess, error) {
-	return nil, os.ErrInvalid
+func (machine *recordingMachine) Start(_ context.Context, command harness.MachineCommand) (harness.MachineProcess, error) {
+	name, isStat := strings.CutPrefix(command.Line, "stat -c %s -- ")
+	if !isStat {
+		return nil, os.ErrInvalid
+	}
+	machine.mutex.Lock()
+	defer machine.mutex.Unlock()
+	content, found := machine.files[filepath.Join(command.Directory, strings.Trim(name, "'"))]
+	if !found {
+		return finishedProcess{exitCode: 1}, nil
+	}
+	size := len(content)
+	if machine.reportedSize > 0 {
+		size = machine.reportedSize
+	}
+	return finishedProcess{output: strconv.Itoa(size) + "\n"}, nil
 }
+
+type finishedProcess struct {
+	output   string
+	exitCode int
+}
+
+func (process finishedProcess) Output() []byte { return []byte(process.output) }
+
+func (process finishedProcess) Done() <-chan struct{} {
+	done := make(chan struct{})
+	close(done)
+	return done
+}
+
+func (process finishedProcess) ExitCode() int { return process.exitCode }
+
+func (process finishedProcess) Kill() {}
 
 func upload(t *testing.T, test fixture, name string, mimeType string, content string) api.Attachment {
 	t.Helper()
@@ -83,7 +116,7 @@ func TestASessionPromptListsTheFileOnTheHostAndShowsTheImage(t *testing.T) {
 	fake := &fakeHarness{reply: []string{"ok"}}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	report := upload(t, test, "report.pdf", "application/pdf", "pdf-bytes")
 	shot := upload(t, test, "shot.png", "image/png", "png-bytes")
 
@@ -130,7 +163,7 @@ func TestABotChatCopiesTheFileOntoTheComputer(t *testing.T) {
 
 func TestAMessageWithAnUnknownAttachmentIsRefused(t *testing.T) {
 	test := newFixture(t, &fakeHarness{})
-	created, _ := test.service.CreateSession(context.Background(), api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 
 	_, err := test.service.SendMessage(context.Background(), created.ID, api.SendMessageRequest{AttachmentIDs: []string{"0123456789abcdef01234567"}})
 
@@ -141,7 +174,7 @@ func TestAFreshKiroSessionHearsWhichFilesWereAttachedEarlier(t *testing.T) {
 	fake := &fakeHarness{reply: []string{"ok"}}
 	test := newFixture(t, fake)
 	ctx := context.Background()
-	created, _ := test.service.CreateSession(ctx, api.CreateSessionRequest{Location: LocationScratch})
+	created := newChat(t, test, api.SelectionRequest{})
 	report := upload(t, test, "report.pdf", "application/pdf", "pdf-bytes")
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{AttachmentIDs: []string{report.ID}})
 	turnFinishes(t, test, created.ID)

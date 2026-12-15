@@ -18,7 +18,7 @@ import {
 
 export function BotComputerOverlay({ bot }: { bot: Bot }) {
   const control = useBotComputerStore((state) => state.control);
-  const pendingTakeover = usePendingTakeover(bot.sessionId);
+  const pendingTakeover = usePendingTakeover(bot);
   useEscapeToClose(closeBotComputer, !control);
   useHoldScreen(bot.id, control);
 

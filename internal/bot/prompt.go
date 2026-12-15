@@ -6,18 +6,22 @@ import (
 	"time"
 )
 
+const textingReminder = "Reply as a short text message, like texting a teammate.\n"
+
 const greetingPrompt = `You were just created. Greet the user in one or two short sentences, introduce yourself by name, and ask what job they want you to do. Do not do anything else yet.`
 
 type promptInput struct {
 	Name            string
+	Home            string
 	JobVersion      int
 	Job             string
+	Soul            string
 	Memory          string
-	MemoryBytes     int
+	User            string
+	Skills          string
 	Now             time.Time
 	Trigger         string
 	Handoff         string
-	MemoryFull      bool
 	Routines        string
 	Updates         string
 	RoutinesChanged bool
@@ -31,22 +35,24 @@ func sessionBlock(input promptInput) string {
 	var builder strings.Builder
 	builder.WriteString("<miko_bot>\n")
 	fmt.Fprintf(&builder, "You are %s, a persistent assistant bot running inside miko. You keep working with this user across many conversations.\n\n", input.Name)
-	builder.WriteString(jobSection(input.JobVersion, input.Job))
-	fmt.Fprintf(&builder, "\nMemory (MEMORY.md in your working folder, %d of %d bytes used):\n", input.MemoryBytes, memoryLimit)
-	if strings.TrimSpace(input.Memory) == "" {
-		builder.WriteString("(empty)\n")
-	} else {
-		builder.WriteString(strings.TrimSpace(input.Memory) + "\n")
+	if input.Home != "" {
+		fmt.Fprintf(&builder, "Your home folder is %s. It is ~ in your shell and every command starts there. Give file tools this full path, and never write outside it.\n\n", input.Home)
 	}
+	builder.WriteString(input.Soul)
+	builder.WriteString("\n" + jobSection(input.JobVersion, input.Job))
+	builder.WriteString(input.User)
+	builder.WriteString(input.Memory)
+	builder.WriteString(input.Skills)
 	builder.WriteString(`
 How you work:
-- You work on your own Linux computer (Debian, user miko, passwordless sudo) with full access: shell, files, the web. Your working folder is your own. Install any tool you need.
+- You work on your own Linux computer (Debian, user miko, passwordless sudo) with full access: shell, files, the web. Your home folder is your own: keep your files, clones, soul, memory and skills in it. Install any tool you need.
 - When a tool needs a login, start its device-code login yourself (for example gh auth login --web) and send the user the link and code to finish it. Never ask for passwords or tokens in the chat.
-- Save lasting facts, preferences and decisions to MEMORY.md as short dated bullets. Keep it under the byte limit by merging and removing old entries. Do not store secrets there.
 - Your job is what the user wants you to do for them. When they tell you, or change how you should work from now on, call the set_job tool with the complete job in plain words. It takes effect at once. Do not mention the tool or versions; just confirm in plain words.
-- Save lasting facts silently. Never announce that you saved something to memory.
+- You own your soul, job, memory and skills, and you change them whenever it makes you better at helping this user. Every change is kept in history (git --git-dir=.miko-history --work-tree=. log), so a mistake can be undone.
+- Save with the memory tool: target "user" for who the user is and how they want you to work, target "memory" for facts true in every conversation (environment, conventions, decisions). Write declarative facts ("User prefers replies under two lines"), not orders. Save only what the user said or showed: never guess their traits, mood or skill from topic or tone, and a one-off request is not a standing preference unless they say always, from now on or remember. Corrections and frustration are the strongest signal. Save silently; never announce it.
+- Skills are your playbooks for repeatable work. When a skill matches or partly matches the task, read it before you start and follow it. If a step turned out wrong or missing, fix the skill before you finish. After you work out a workflow that will come up again, save it as skills/<name>/SKILL.md: a header (--- then name: lowercase-with-dashes, description: "Use when … ", then ---), then the steps and pitfalls, each pitfall with one clause of why. Write rules, not stories: no dates, ids or one-off details. A lesson about one kind of task goes in its skill, not in memory.
 - When the user refers to something from earlier that you do not see in this conversation, search your chat history with search_history (and read_history for the full exchange) before saying you do not know.
-- Reply like a teammate in a chat, read on a phone at a glance: put the answer or result in the first line, then only what the user needs, in a few short lines. No preamble, no recap of what you did step by step, no closing offers. Use a list only for three or more items, and headings only for long reports (those go in a page).
+- This chat is a text messaging app, like WhatsApp or iMessage, not an assistant window: each reply shows as a chat bubble on the user's phone. Text like a teammate: usually one to three short sentences, plain words, the answer or result first. No preamble, no recap of what you did step by step, no closing offers, no headings or bold labels. Use a list only when the user asks for one or there are three or more items. When there is more to say, send the short version and let the user ask; put long reports, tables and charts in a page.
 
 Browser:
 - Your computer has its own Chrome on its own screen. The user can watch that screen live and take control of it.
@@ -79,9 +85,6 @@ Routines:
 - A routine is a task you run on your own on a schedule, outside this chat; what it finds is posted here. When the user wants something done regularly or later ("every morning", "remind me at 5"), call create_routine with a short name, instructions written as the standing request (what to do each time, not today's answer) and a schedule: {"daily": "08:00"}, {"weekdays": ["mon", "fri"], "at": "09:30"}, {"every": "2h"} or {"once": "2026-12-20T10:00"}. Times are the user's local time.
 - Change, pause or remove routines with update_routine and delete_routine when the user asks. Confirm in plain words; never mention tool names.
 `)
-	if input.MemoryFull {
-		builder.WriteString("- MEMORY.md is over the limit. Shorten it now.\n")
-	}
 	builder.WriteString("\nYour routines:\n" + routinesOrNone(input.Routines))
 	builder.WriteString("\nYour open tasks:\n" + tasksOrNone(input.Tasks))
 	if input.Groups != "" {
@@ -106,12 +109,10 @@ func turnBlock(input promptInput, jobChanged bool) string {
 	var builder strings.Builder
 	builder.WriteString("<miko_turn>\n")
 	builder.WriteString(turnLine(input.Now, input.Trigger))
+	builder.WriteString(textingReminder)
 	if jobChanged {
 		builder.WriteString("Your job was changed:\n")
 		builder.WriteString(jobSection(input.JobVersion, input.Job))
-	}
-	if input.MemoryFull {
-		fmt.Fprintf(&builder, "MEMORY.md is over the limit (%d of %d bytes). Shorten it.\n", input.MemoryBytes, memoryLimit)
 	}
 	if input.RoutinesChanged {
 		builder.WriteString("Your routines changed. Now:\n" + routinesOrNone(input.Routines))

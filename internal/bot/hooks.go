@@ -31,21 +31,21 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		return prompt
 	}
 	job, _ := service.options.Store.CurrentJob(ctx, botID)
-	memory := service.readMemory(ctx, botID)
 	input := promptInput{
-		Name:        record.Name,
-		JobVersion:  job.Version,
-		Job:         job.Text,
-		Memory:      memory,
-		MemoryBytes: len(memory),
-		MemoryFull:  len(memory) > memoryLimit,
-		Now:         service.options.Now(),
-		Trigger:     turn.Trigger,
-		Handoff:     turn.Handoff,
-		Routines:    service.routinesText(ctx, botID),
-		Notes:       turn.Notes,
-		Groups:      service.groupsLine(ctx, botID),
-		Tasks:       service.tasksText(ctx, botID),
+		Name:       record.Name,
+		Home:       service.workingHome(botID),
+		JobVersion: job.Version,
+		Job:        job.Text,
+		Now:        service.options.Now(),
+		Trigger:    turn.Trigger,
+		Handoff:    turn.Handoff,
+		Routines:   service.routinesText(ctx, botID),
+		Notes:      turn.Notes,
+		Groups:     service.groupsLine(ctx, botID),
+		Tasks:      service.tasksText(ctx, botID),
+	}
+	if turn.Fresh || !service.knowsJob(botID) {
+		service.addSelfKnowledge(ctx, botID, &input)
 	}
 	if turn.Fresh {
 		input.GroupRecap = service.groupRecap(ctx, botID)
@@ -75,9 +75,11 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 }
 
 func (service *Service) AfterTurn(ctx context.Context, record store.Session) {
-	if record.BotID != "" {
-		service.PublishBotOfSession(ctx, record.ID)
+	if record.BotID == "" {
+		return
 	}
+	service.PublishBotOfSession(ctx, record.ID)
+	go service.recordHistory(context.WithoutCancel(ctx), record.BotID)
 }
 
 func (service *Service) groupsLine(ctx context.Context, botID string) string {
@@ -105,4 +107,18 @@ func (service *Service) groupRecap(ctx context.Context, botID string) string {
 		return ""
 	}
 	return service.options.Groups.Recap(ctx, botID)
+}
+
+func (service *Service) knowsJob(botID string) bool {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	_, known := service.injected[botID]
+	return known
+}
+
+func (service *Service) addSelfKnowledge(ctx context.Context, botID string, input *promptInput) {
+	input.Soul = service.soulSection(ctx, botID)
+	input.User = bookSection(userBook, service.readBook(ctx, botID, userBook), "who the user is and how they want you to work")
+	input.Memory = bookSection(notesBook, service.readBook(ctx, botID, notesBook), "facts true in every conversation")
+	input.Skills = skillsIndex(service.skills(ctx, botID))
 }

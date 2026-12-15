@@ -11,7 +11,6 @@ import { DeleteGroupDialog } from "~/features/groups/delete-group-dialog";
 import { RenameGroupDialog } from "~/features/groups/rename-group-dialog";
 import { useNewBotShortcut } from "~/features/bots/use-new-bot-shortcut";
 import { PageDialog } from "~/features/pages/page-dialog";
-import { AddProjectDialog } from "~/features/projects/add-project-dialog";
 import { AppSidebar } from "~/features/sidebar/app-sidebar";
 import { SidebarControl } from "~/features/sidebar/sidebar-control";
 import { useWorkspaceConnection } from "~/features/sidebar/use-workspace-connection";
@@ -25,7 +24,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <AppSidebar />
       {children}
       <SidebarControl />
-      <AddProjectDialog />
       <CreateBotDialog />
       <CreateGroupDialog />
       <RenameGroupDialog />
