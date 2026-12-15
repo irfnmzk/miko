@@ -13,8 +13,15 @@ import (
 
 type recordingHooks struct {
 	noHooks
-	mutex sync.Mutex
-	turns []Turn
+	mutex     sync.Mutex
+	turns     []Turn
+	idleChats []string
+}
+
+func (hooks *recordingHooks) ChatIdle(_ context.Context, record store.Session) {
+	hooks.mutex.Lock()
+	defer hooks.mutex.Unlock()
+	hooks.idleChats = append(hooks.idleChats, record.ID)
 }
 
 func (hooks *recordingHooks) PreparePrompt(_ context.Context, turn Turn, prompt harness.Prompt) harness.Prompt {

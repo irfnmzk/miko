@@ -115,3 +115,28 @@ func TestACompactionDoesNotStartWhileATurnRuns(t *testing.T) {
 		t.Fatalf("expected no compact during a turn, got %v", fake.commands)
 	}
 }
+
+func TestTheChatIsAnnouncedIdleBeforeItIsCompacted(t *testing.T) {
+	test, _, sessionID := idleFixture(t, 30, 31*time.Minute)
+	hooks := &recordingHooks{}
+	test.service.SetHooks(hooks)
+
+	test.service.CompactIdleBotChats(context.Background())
+
+	if len(hooks.idleChats) != 1 || hooks.idleChats[0] != sessionID {
+		t.Fatalf("expected the idle hook once for the chat, got %v", hooks.idleChats)
+	}
+}
+
+func TestAFinishedTurnCarriesItsTrigger(t *testing.T) {
+	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
+	chat := botChat(t, test)
+	finished := make(chan FinishedTurn, 1)
+	test.service.SetTurnListener(func(_ context.Context, turn FinishedTurn) { finished <- turn })
+
+	sendAndWait(t, test, chat.ID, "hi")
+
+	if turn := <-finished; turn.Trigger != TriggerUser {
+		t.Fatalf("expected the user trigger, got %q", turn.Trigger)
+	}
+}

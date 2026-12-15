@@ -158,7 +158,10 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Root:       filepath.Join(home, "groups"),
 		BotChanged: func(ctx context.Context, sessionID string) { bots.PublishBotOfSession(ctx, sessionID) },
 	})
-	sessions.SetTurnListener(groups.OnTurnFinished)
+	sessions.SetTurnListener(func(ctx context.Context, finished session.FinishedTurn) {
+		groups.OnTurnFinished(ctx, finished)
+		bots.OnTurnFinished(ctx, finished)
+	})
 	bots = bot.NewService(bot.Options{
 		Store:     database,
 		Sessions:  sessions,

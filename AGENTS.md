@@ -6,7 +6,7 @@ miko runs AI teammates on your own machines. One Go binary, `miko`, is the **wor
 
 miko is bots only. Two things live in a workspace:
 
-- **Bot**: a persistent teammate with memory, routines, tasks and its own desktop on the bots' **computer**: one Docker container per workspace, where all its commands and files live (`/home/miko/bots/<id>/home/`). kiro runs on the host; miko carries out the bot's file and shell requests inside the computer. The bot installs its own tools, keeps its own clones there and pushes from them. It never edits its own instructions or config without the user's approval.
+- **Bot**: a persistent teammate with memory, routines, tasks and its own desktop on the bots' **computer**: one Docker container per workspace, where all its commands and files live (`/home/miko/bots/<id>/home/`). kiro runs on the host; miko carries out the bot's file and shell requests inside the computer. The bot installs its own tools, keeps its own clones there and pushes from them. It owns its soul, job, memory and skills and changes them on its own; every change is kept in a git history in its home.
 - **Group**: a chat with several bots. Each bot stays one mind: its group work runs in its own chat's kiro session.
 
 The code calls every chat a **session**: bot chats, group chats and routine runs share one session engine (`internal/session`).

@@ -25,6 +25,7 @@ func (origin Origin) IsGroup() bool {
 
 type FinishedTurn struct {
 	Session   store.Session
+	Trigger   string
 	Origin    Origin
 	LastReply *store.Item
 	Stopped   bool

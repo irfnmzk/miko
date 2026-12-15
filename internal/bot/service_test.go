@@ -95,6 +95,7 @@ func newFixture(t *testing.T) fixture {
 	fake.listener = sessions.HandleHarnessEvent
 	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp"})
 	sessions.SetHooks(bots)
+	sessions.SetTurnListener(bots.OnTurnFinished)
 	return fixture{bots: bots, sessions: sessions, harness: fake, store: database}
 }
 

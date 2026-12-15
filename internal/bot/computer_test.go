@@ -16,8 +16,9 @@ import (
 )
 
 type memoryMachine struct {
-	mutex sync.Mutex
-	files map[string]string
+	mutex    sync.Mutex
+	files    map[string]string
+	commands []string
 }
 
 func (machine *memoryMachine) Ensure(context.Context) error { return nil }
@@ -43,8 +44,36 @@ func (machine *memoryMachine) WriteFile(_ context.Context, path string, content 
 	return nil
 }
 
-func (machine *memoryMachine) Start(context.Context, harness.MachineCommand) (harness.MachineProcess, error) {
-	return nil, os.ErrInvalid
+func (machine *memoryMachine) Start(_ context.Context, command harness.MachineCommand) (harness.MachineProcess, error) {
+	machine.mutex.Lock()
+	defer machine.mutex.Unlock()
+	machine.commands = append(machine.commands, command.Line)
+	return doneProcess{}, nil
+}
+
+type doneProcess struct{}
+
+func (doneProcess) Output() []byte { return nil }
+
+func (doneProcess) Done() <-chan struct{} {
+	done := make(chan struct{})
+	close(done)
+	return done
+}
+
+func (doneProcess) ExitCode() int { return 0 }
+
+func (doneProcess) Kill() {}
+
+func (machine *memoryMachine) ranCommand(fragment string) bool {
+	machine.mutex.Lock()
+	defer machine.mutex.Unlock()
+	for _, line := range machine.commands {
+		if strings.Contains(line, fragment) {
+			return true
+		}
+	}
+	return false
 }
 
 type computerFixture struct {
