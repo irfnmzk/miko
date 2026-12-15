@@ -78,7 +78,7 @@ func digestLine(item api.Item, limit int) string {
 		return "  (tool) " + shorten(item.ToolCall.Title, digestOlderChars)
 	case api.ItemBotMessage:
 		return botMessageLine(item, limit)
-	case api.ItemApproval, api.ItemQuestion:
+	case api.ItemApproval, api.ItemQuestion, api.ItemSignIn:
 		return cardLine(item)
 	case api.ItemError:
 		return "  (error) " + shorten(item.Text, digestOlderChars)

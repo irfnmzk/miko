@@ -9,6 +9,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/bot"
+	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/routine"
@@ -21,6 +22,7 @@ type Server struct {
 	bots          *bot.Service
 	groups        *group.Service
 	sections      *section.Service
+	connections   *connection.Service
 	routines      *routine.Service
 	sessions      *session.Service
 	screens       ScreenFinder
@@ -34,6 +36,7 @@ type Dependencies struct {
 	Bots          *bot.Service
 	Groups        *group.Service
 	Sections      *section.Service
+	Connections   *connection.Service
 	Tools         http.Handler
 	Sessions      *session.Service
 	Hub           *Hub
@@ -42,7 +45,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, sessions: dependencies.Sessions, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, sessions: dependencies.Sessions, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -77,6 +80,22 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/bots/{id}/jobs", server.listJobs)
 	routes.HandleFunc("POST /api/bots/{id}/jobs/{version}/restore", server.restoreJob)
 	routes.HandleFunc("GET /api/bots/{id}/memory", server.botMemory)
+	routes.HandleFunc("GET /api/about", server.about)
+	routes.HandleFunc("GET /api/connections", server.listConnections)
+	routes.HandleFunc("POST /api/connections", server.addConnection)
+	routes.HandleFunc("POST /api/connections/check", server.checkServer)
+	routes.HandleFunc("GET /api/connections/oauth/callback", server.finishSignIn)
+	routes.HandleFunc("GET /api/connections/sign-ins/{id}", server.signInState)
+	routes.HandleFunc("GET /api/connections/{id}", server.connectionDetails)
+	routes.HandleFunc("DELETE /api/connections/{id}", server.removeConnection)
+	routes.HandleFunc("POST /api/connections/{id}/reconnect", server.reconnect)
+	routes.HandleFunc("PUT /api/connections/{id}/tools/{tool}", server.setToolRule)
+	routes.HandleFunc("PUT /api/connections/{id}/bots/{botId}", server.grantConnection)
+	routes.HandleFunc("DELETE /api/connections/{id}/bots/{botId}", server.revokeConnection)
+	routes.HandleFunc("POST /api/connection-proposals/{id}/connect", server.connectProposal)
+	routes.HandleFunc("POST /api/connection-proposals/{id}/allow", server.allowProposal)
+	routes.HandleFunc("POST /api/connection-proposals/{id}/dismiss", server.dismissProposal)
+	routes.HandleFunc("POST /api/connection-cards/{itemId}/dismiss", server.dismissConnectionCard)
 	if dependencies.Tools != nil {
 		routes.Handle("POST /mcp", dependencies.Tools)
 		routes.Handle("GET /mcp", dependencies.Tools)

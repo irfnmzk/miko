@@ -11,6 +11,14 @@ describe("dismissAnswer", () => {
     expect(dismissAnswer("takeover")).toEqual({ kind: "takeover", answer: "skipped" });
   });
 
+  it("dismisses a connection card through the connection api", () => {
+    expect(dismissAnswer("connection")).toEqual({ kind: "connection" });
+  });
+
+  it("skips a sign-in card", () => {
+    expect(dismissAnswer("sign_in")).toEqual({ kind: "card", answer: "skip" });
+  });
+
   it("answers a question as dismissed", () => {
     expect(dismissAnswer("question")).toEqual({ kind: "card", answer: dismissedQuestionAnswer });
   });

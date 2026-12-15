@@ -42,7 +42,7 @@ var requestTakeoverSchema = json.RawMessage(`{
   "required": ["reason"]
 }`)
 
-const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person should do: signing in, a password, a captcha, 2FA, a passkey or a payment. Shows a card in the chat. Never ask the user to type passwords or codes in the chat. After calling it, stop and end your turn; you get a new message when the user is done or skips. Only one request is open at a time: asking again replaces the open one. A request expires unanswered after 30 minutes."
+const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person should do: signing in, a password, a captcha, 2FA, a passkey or a payment. Shows a card in the chat. Never ask the user to type passwords or codes in the chat. Write your short message first and call this last; after calling it, stop and end your turn; you get a new message when the user is done or skips. Only one request is open at a time: asking again replaces the open one. A request expires unanswered after 30 minutes."
 
 type toolbox struct {
 	service *Service
@@ -87,6 +87,7 @@ func (box toolbox) ownTools() []mcp.Tool {
 	tools = append(tools, screenTools()...)
 	tools = append(tools, routineTools()...)
 	tools = append(tools, taskTools()...)
+	tools = append(tools, connectionTools()...)
 	return append(tools, historyTools()...)
 }
 
@@ -118,6 +119,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.callTaskTool(ctx, name, arguments))
 	case "send_to_chat", "read_chat":
 		return textOrError(box.callGroupTool(ctx, name, arguments))
+	case "find_tools", "use_tool", "propose_connection", "request_sign_in":
+		return box.callConnectionTool(ctx, name, arguments)
 	}
 	return mcp.Result{}, mcp.ErrUnknownTool
 }
