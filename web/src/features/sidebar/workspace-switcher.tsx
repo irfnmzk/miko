@@ -1,6 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { ChevronDownIcon, PlusIcon, Trash2Icon } from "lucide-react";
 
+import { MikoLogo } from "~/components/icons/miko-logo";
 import { MenuItem } from "~/components/ui/menu-item";
 import { MenuPopup } from "~/components/ui/menu-popup";
 import { MenuRadioItem } from "~/components/ui/menu-radio-item";
@@ -17,6 +18,7 @@ export function WorkspaceSwitcher({ className }: { className: string }) {
     <Menu.Root>
       <Menu.Trigger aria-label={`${switcher.title}, switch workspace`} className={className}>
         <span className="inline-flex min-w-0 items-center gap-1 text-sm font-medium tracking-tight">
+          <MikoLogo className="mr-1 size-5 rounded-[5px]" />
           <span className="truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1">
             {switcher.title}
           </span>

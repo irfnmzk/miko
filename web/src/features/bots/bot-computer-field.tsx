@@ -53,7 +53,7 @@ export function BotComputerField({ bot }: { bot: Bot }) {
         />
       ) : (
         <p className="text-xs text-muted-foreground">
-          Moving copies the bot's home folder. Browser logins stay behind.
+          Moving saves the bot's home folder and restores it there. Browser logins stay behind.
         </p>
       )}
       {moving.error ? (

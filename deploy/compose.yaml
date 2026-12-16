@@ -2,12 +2,14 @@ services:
   miko:
     image: ghcr.io/irfnmzk/miko:latest
     restart: unless-stopped
+    init: true
     ports:
       - "127.0.0.1:7420:7420"
     environment:
       MIKO_URL: https://miko.example.ts.net
     dns:
       - 100.100.100.100
+      - 8.8.8.8
     volumes:
       - miko:/data
 

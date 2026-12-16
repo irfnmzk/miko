@@ -19,10 +19,11 @@ import (
 )
 
 const (
-	minimumParticipants = 3
-	maximumMembers      = 10
-	maxNameLength       = 60
-	lastMessageLength   = 200
+	minimumPeople     = 2
+	minimumBotsAlone  = 2
+	maximumMembers    = 10
+	maxNameLength     = 60
+	lastMessageLength = 200
 )
 
 type Publisher interface {
@@ -70,7 +71,7 @@ func (service *Service) Create(ctx context.Context, request api.CreateGroupReque
 	}
 	name := strings.TrimSpace(request.Name)
 	if name == "" {
-		name = defaultName(members)
+		name = defaultName(service.participantNames(ctx, members, people, ownerID))
 	}
 	if len([]rune(name)) > maxNameLength {
 		return api.Group{}, problem.New("Keep the group name under 60 characters.")
@@ -240,8 +241,8 @@ func (service *Service) checkMembers(ctx context.Context, ids []string, people i
 	if len(members) > maximumMembers {
 		return nil, problem.New("A group can have up to 10 bots.")
 	}
-	if len(members) == 0 || len(members)+people < minimumParticipants {
-		return nil, problem.New("A group needs at least one bot and two others: bots or people.")
+	if people < minimumPeople && len(members) < minimumBotsAlone {
+		return nil, problem.New("Add at least one other person, or two bots. To talk with one bot, use its own chat.")
 	}
 	return members, nil
 }
@@ -311,11 +312,26 @@ func (service *Service) liveMembers(ctx context.Context, record store.Group) []s
 	return members
 }
 
-func defaultName(members []store.Bot) string {
-	names := make([]string, 0, len(members))
-	for _, member := range members {
-		names = append(names, member.Name)
+func (service *Service) participantNames(ctx context.Context, members []store.Bot, people []string, ownerID string) []string {
+	names := []string{}
+	for _, bot := range members {
+		names = append(names, bot.Name)
 	}
+	if len(names) > 0 {
+		return names
+	}
+	for _, personID := range people {
+		if personID == ownerID {
+			continue
+		}
+		if record, err := service.options.Store.Member(ctx, personID); err == nil {
+			names = append(names, record.Name)
+		}
+	}
+	return names
+}
+
+func defaultName(names []string) string {
 	name := strings.Join(names, ", ")
 	if len([]rune(name)) > maxNameLength {
 		return string([]rune(name)[:maxNameLength-1]) + "…"

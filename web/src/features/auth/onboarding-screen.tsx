@@ -1,4 +1,5 @@
 import type { Me } from "~/api/types";
+import { MikoLogo } from "~/components/icons/miko-logo";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
 import { Spinner } from "~/components/ui/spinner";
@@ -11,6 +12,7 @@ export function OnboardingScreen({ me }: { me: Me }) {
     <div className="fixed inset-0 z-40 overflow-y-auto bg-background text-foreground [-webkit-app-region:no-drag]">
       <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-16 sm:px-6">
         <header className="flex flex-col gap-2">
+          <MikoLogo className="mb-2 size-10" />
           <h1 className="text-xl font-semibold">Welcome to miko</h1>
           <p className="text-sm text-muted-foreground">
             {me.workspaceName === ""

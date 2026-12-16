@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"log"
@@ -108,6 +109,9 @@ func (service *Service) Add(ctx context.Context, request api.CreateAgentAccountR
 	}
 	accounts, err := service.options.Store.AgentAccounts(ctx)
 	if err != nil {
+		return api.AgentAccount{}, err
+	}
+	if err := service.refuseSameKey(accounts, key); err != nil {
 		return api.AgentAccount{}, err
 	}
 	email, err := service.options.CheckKey(ctx, key)
@@ -272,6 +276,19 @@ func (service *Service) one(ctx context.Context, accountID string) (api.AgentAcc
 
 func (service *Service) today() string {
 	return service.options.Now().Format(dayLayout)
+}
+
+func (service *Service) refuseSameKey(accounts []store.AgentAccount, key string) error {
+	for _, account := range accounts {
+		existing, err := service.options.Sealer.Open(account.SealedKey)
+		if err != nil {
+			return fmt.Errorf("open key of account %s: %w", account.Label, err)
+		}
+		if subtle.ConstantTimeCompare(existing, []byte(key)) == 1 {
+			return problem.New(fmt.Sprintf("This key is already added as %s.", account.Label))
+		}
+	}
+	return nil
 }
 
 func refuseDuplicate(accounts []store.AgentAccount, label string, email string) error {

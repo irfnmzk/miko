@@ -51,20 +51,10 @@ func TestEveryoneMentionReachesAllUnlessABotIsNamedEveryone(t *testing.T) {
 	}
 }
 
-func TestNoMentionFollowsTheLastSpeakerElseTheFirstMember(t *testing.T) {
-	team := members("writer", "researcher")
+func TestAMessageWithNoMentionRoutesToNobody(t *testing.T) {
+	recipients := route("hello", members("writer", "researcher"))
 
-	following := route("and yearly?", team, "researcher")
-	fresh := route("hello", team, "")
-	gone := route("hello", team, "removed-bot")
-
-	if len(following) != 1 || following[0].bot.ID != "researcher" || following[0].reason != reasonFollowUp {
-		t.Fatalf("expected the researcher, got %v", following)
-	}
-	if len(fresh) != 1 || fresh[0].bot.ID != "writer" || fresh[0].reason != reasonFirst {
-		t.Fatalf("expected the first member, got %v", fresh)
-	}
-	if len(gone) != 1 || gone[0].bot.ID != "writer" {
-		t.Fatalf("expected the first member when the last speaker left, got %v", gone)
+	if len(recipients) != 0 {
+		t.Fatalf("expected no recipients, got %v", recipients)
 	}
 }

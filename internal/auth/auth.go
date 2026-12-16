@@ -120,15 +120,16 @@ func (service *Service) newMember(ctx context.Context, role string) (string, err
 	now := service.options.Now()
 	limits := store.DefaultMemberLimits
 	member := store.Member{
-		ID:            id,
-		Role:          role,
-		CreditLimit:   limits.CreditLimit,
-		BotLimit:      limits.BotLimit,
-		CPULimit:      limits.CPULimit,
-		MemoryLimitMB: limits.MemoryLimitMB,
-		ComputerLimit: limits.ComputerLimit,
-		CreatedAt:     now,
-		UpdatedAt:     now,
+		ID:             id,
+		Role:           role,
+		CreditLimit:    limits.CreditLimit,
+		BotLimit:       limits.BotLimit,
+		CPULimit:       limits.CPULimit,
+		MemoryLimitMB:  limits.MemoryLimitMB,
+		ComputerLimit:  limits.ComputerLimit,
+		StorageLimitMB: limits.StorageLimitMB,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
 	if err := service.options.Store.CreateMember(ctx, member); err != nil {
 		return "", err

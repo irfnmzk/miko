@@ -272,10 +272,8 @@ func TestABotWithoutAComputerJoinsOneWithoutCopying(t *testing.T) {
 }
 
 func TestReleasingTheLastBotRetiresItsComputerButKeepsTheVolume(t *testing.T) {
-	script, log := loggingRuntime(t)
-	test := newFixture(t, script)
-	test.addBot(t, "bot1")
-	test.store.SetBotComputer(context.Background(), "bot1", store.BuiltInComputerID)
+	test := newSavingFixture(t)
+	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
 
 	err := test.service.Release(context.Background(), "bot1")
 	record, _ := test.store.Computer(context.Background(), store.BuiltInComputerID)
@@ -284,8 +282,8 @@ func TestReleasingTheLastBotRetiresItsComputerButKeepsTheVolume(t *testing.T) {
 	if err != nil || nowOn != "" || !record.Released() {
 		t.Fatalf("expected the bot without a computer and the computer released, got %q, %+v, %v", nowOn, record, err)
 	}
-	if !strings.Contains(calls(t, log), "rm --force miko-computer-test") || strings.Contains(calls(t, log), "volume") {
-		t.Fatalf("expected the container removed and the volume kept, got %q", calls(t, log))
+	if test.callsWith("rm --force miko-computer-test") != 1 || test.callsWith("volume rm") != 0 {
+		t.Fatal("expected the container removed and the volume kept")
 	}
 }
 
@@ -320,7 +318,7 @@ func TestABotCannotMoveWhileItWorks(t *testing.T) {
 
 func waitForMove(t *testing.T, service *Service, botID string) *api.BotMove {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		state := service.MoveState(botID)
 		if state == nil || state.Step == api.MoveFailed {

@@ -15,10 +15,11 @@ function meFixture(patch: Partial<Me> = {}): Me {
       cpus: 0,
       memoryMb: 0,
       computers: 0,
+      storageMb: 0,
       unlimited: true,
       creditsResets: "",
     },
-    usage: { credits: 0, bots: 0, cpus: 0, memoryMb: 0, computers: 0 },
+    usage: { credits: 0, bots: 0, cpus: 0, memoryMb: 0, computers: 0, storageBytes: 0 },
     ...patch,
   };
 }

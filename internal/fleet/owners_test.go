@@ -16,7 +16,7 @@ func (test fixture) addMember(t *testing.T, id string, role string) context.Cont
 	now := time.Now()
 	limits := store.DefaultMemberLimits
 	person := store.Member{ID: id, Name: id, Role: role, BotLimit: limits.BotLimit, CPULimit: limits.CPULimit,
-		MemoryLimitMB: limits.MemoryLimitMB, ComputerLimit: limits.ComputerLimit, CreatedAt: now, UpdatedAt: now}
+		MemoryLimitMB: limits.MemoryLimitMB, ComputerLimit: limits.ComputerLimit, StorageLimitMB: limits.StorageLimitMB, CreatedAt: now, UpdatedAt: now}
 	if err := test.store.CreateMember(context.Background(), person); err != nil {
 		t.Fatalf("create member: %v", err)
 	}
@@ -93,12 +93,11 @@ func TestABotCannotMoveToAnotherMembersComputer(t *testing.T) {
 }
 
 func TestTheOwnerCanDeleteAMembersComputerAndItsBotsLoseIt(t *testing.T) {
-	script, _ := loggingRuntime(t)
-	test := newFixture(t, script)
-	test.sizeLocal(t, 32, 65536)
-	owner := test.addMember(t, "irfan", store.RoleOwner)
+	saving := newSavingFixture(t)
+	test := saving.fixture
+	owner := member.WithCurrent(context.Background(), store.Member{ID: "irfan", Role: store.RoleOwner})
 	rina := test.addMember(t, "rina", store.RoleMember)
-	test.addBot(t, "scout")
+	saving.addBotOn(t, "scout", "rina", "")
 	created, _ := test.service.CreateComputer(context.Background(), NewComputer{OwnerID: "rina", Name: "rinas", MachineID: store.LocalMachineID, CPUs: 1, MemoryMB: 1024}, func(string) {})
 	test.store.SetBotComputer(context.Background(), "scout", created.ID)
 

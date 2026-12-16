@@ -163,15 +163,16 @@ func (service *Service) SetLimits(ctx context.Context, memberID string, request 
 	if err := RequireOwner(ctx); err != nil {
 		return err
 	}
-	if request.Credits < 0 || request.Bots < 0 || request.CPUs < 0 || request.MemoryMB < 0 || request.Computers < 0 {
+	if request.Credits < 0 || request.Bots < 0 || request.CPUs < 0 || request.MemoryMB < 0 || request.Computers < 0 || request.StorageMB < 0 {
 		return errNegativeLimit
 	}
 	limits := store.MemberLimits{
-		CreditLimit:   request.Credits,
-		BotLimit:      request.Bots,
-		CPULimit:      request.CPUs,
-		MemoryLimitMB: request.MemoryMB,
-		ComputerLimit: request.Computers,
+		CreditLimit:    request.Credits,
+		BotLimit:       request.Bots,
+		CPULimit:       request.CPUs,
+		MemoryLimitMB:  request.MemoryMB,
+		ComputerLimit:  request.Computers,
+		StorageLimitMB: request.StorageMB,
 	}
 	if err := service.options.Store.SetMemberLimits(ctx, memberID, limits, service.options.Now()); err != nil {
 		return err
@@ -258,11 +259,12 @@ func (service *Service) usageOf(ctx context.Context, memberID string) (api.Membe
 		return api.MemberUsage{}, err
 	}
 	return api.MemberUsage{
-		Credits:   usage.Credits,
-		Bots:      usage.Bots,
-		CPUs:      usage.CPUs,
-		MemoryMB:  usage.MemoryMB,
-		Computers: usage.Computers,
+		Credits:      usage.Credits,
+		Bots:         usage.Bots,
+		CPUs:         usage.CPUs,
+		MemoryMB:     usage.MemoryMB,
+		Computers:    usage.Computers,
+		StorageBytes: usage.StorageBytes,
 	}, nil
 }
 
@@ -278,6 +280,7 @@ func (service *Service) limitsOf(record store.Member) api.MemberLimits {
 		CPUs:          record.CPULimit,
 		MemoryMB:      record.MemoryLimitMB,
 		Computers:     record.ComputerLimit,
+		StorageMB:     record.StorageLimitMB,
 		Unlimited:     record.IsOwner(),
 		CreditsResets: service.nextMonthStart().UTC().Format(time.RFC3339),
 	}

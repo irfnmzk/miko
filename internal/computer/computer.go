@@ -38,6 +38,7 @@ type Options struct {
 	SharedMemory string
 	Processes    int
 	IdleAfter    time.Duration
+	BeforeStop   func(ctx context.Context) bool
 	Now          func() time.Time
 }
 

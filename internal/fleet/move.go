@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/computer"
@@ -156,6 +155,16 @@ func (service *Service) carryOut(ctx context.Context, job move, progress compute
 }
 
 func (service *Service) bringHome(ctx context.Context, job move, destination *computer.Computer, progress computer.Progress) error {
+	if err := service.saveBeforeLeaving(ctx, job, progress); err != nil {
+		return err
+	}
+	service.forgetRestored(job.botID)
+	service.setMoveStep(ctx, job.botID, api.MoveCopying)
+	progress("Restoring the bot's files…")
+	return service.ensureRestored(ctx, job.botID, job.computerID, destination)
+}
+
+func (service *Service) saveBeforeLeaving(ctx context.Context, job move, progress computer.Progress) error {
 	if job.fromID == "" {
 		return nil
 	}
@@ -166,9 +175,19 @@ func (service *Service) bringHome(ctx context.Context, job move, destination *co
 	if err != nil {
 		return err
 	}
+	if err := source.Ensure(ctx); err != nil {
+		if job.force {
+			return nil
+		}
+		message := fmt.Sprintf("The bot's current computer can't be reached (%s). Move anyway to restore its last saved files; its soul, memory and job come along.", describe(err))
+		return fmt.Errorf("%w: %w", errOldComputerUnreachable, problem.New(message))
+	}
 	service.setMoveStep(ctx, job.botID, api.MoveCopying)
-	progress("Copying the bot's home…")
-	return service.copyHome(ctx, job.botID, source, destination, job.force)
+	progress("Saving the bot's files…")
+	if err := service.saveOn(ctx, job.botID, job.fromID, source); err != nil {
+		return fmt.Errorf("save the bot's files before moving: %w", err)
+	}
+	return nil
 }
 
 func (service *Service) setMoveStep(ctx context.Context, botID string, step api.MoveStep) {
@@ -178,32 +197,6 @@ func (service *Service) setMoveStep(ctx context.Context, botID string, step api.
 	service.moves[botID] = state
 	service.mutex.Unlock()
 	service.botChanged(ctx, botID)
-}
-
-func (service *Service) copyHome(ctx context.Context, botID string, source *computer.Computer, destination *computer.Computer, force bool) error {
-	if err := source.Ensure(ctx); err != nil {
-		if force {
-			return nil
-		}
-		message := fmt.Sprintf("The bot's current computer can't be reached (%s). Move anyway to start with an empty home folder; its soul, memory and job come along.", describe(err))
-		return fmt.Errorf("%w: %w", errOldComputerUnreachable, problem.New(message))
-	}
-	reader, writer := io.Pipe()
-	exported := make(chan error, 1)
-	go func() {
-		err := source.ExportBotHome(ctx, botID, writer)
-		writer.CloseWithError(err)
-		exported <- err
-	}()
-	importErr := destination.ImportBotHome(ctx, botID, reader)
-	reader.CloseWithError(importErr)
-	if err := <-exported; err != nil {
-		return fmt.Errorf("move the bot's home: %w", err)
-	}
-	if importErr != nil {
-		return fmt.Errorf("move the bot's home: %w", importErr)
-	}
-	return nil
 }
 
 func (service *Service) botBusy(ctx context.Context, botID string) bool {

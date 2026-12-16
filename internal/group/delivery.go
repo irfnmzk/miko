@@ -48,17 +48,13 @@ func (service *Service) SendMessage(ctx context.Context, groupID string, request
 	if err != nil {
 		return api.Item{}, err
 	}
-	earlier, err := service.options.Store.Items(ctx, record.SessionID)
-	if err != nil {
-		return api.Item{}, err
-	}
 	message, err := service.options.Sessions.AddUserMessage(ctx, record.SessionID, request)
 	if err != nil {
 		return api.Item{}, err
 	}
 	members := service.liveMembers(ctx, record)
 	attachments := decodeMessage(message).Attachments
-	for _, target := range route(message.Text, members, lastSpeakerOf(earlier)) {
+	for _, target := range route(message.Text, members) {
 		service.enqueue(target.bot.ID, delivery{
 			groupID:       groupID,
 			reason:        target.reason,
@@ -73,19 +69,6 @@ func (service *Service) SendMessage(ctx context.Context, groupID string, request
 	}
 	service.publish(ctx, groupID)
 	return session.APIItem(message), nil
-}
-
-func lastSpeakerOf(items []store.Item) string {
-	for index := len(items) - 1; index >= 0; index-- {
-		item := items[index]
-		if item.Kind != store.ItemMessage || item.Role != store.RoleAssistant {
-			continue
-		}
-		if botID := decodeMessage(item).BotID; botID != "" {
-			return botID
-		}
-	}
-	return ""
 }
 
 func (service *Service) enqueue(botID string, next delivery) {

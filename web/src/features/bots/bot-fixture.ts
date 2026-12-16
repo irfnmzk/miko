@@ -15,6 +15,7 @@ export function botFixture(patch: Partial<Bot> = {}): Bot {
     running: false,
     computer: "sleeping",
     computerId: "built-in",
+    save: { savedAt: "", bytes: 0, files: 0, error: "" },
     lastReply: "",
     lastReplyAt: "",
     workingIn: "",

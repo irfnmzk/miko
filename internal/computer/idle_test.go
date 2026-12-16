@@ -71,3 +71,19 @@ func TestAComputerStoppedForIdlenessStartsAgainOnTheNextUse(t *testing.T) {
 		t.Fatalf("expected the computer started again, got %v", fake.calls())
 	}
 }
+
+func TestAnIdleComputerSavesFirstAndStaysUpWhenTheSaveFails(t *testing.T) {
+	fake, clock := newIdleComputer(t)
+	saves := 0
+	fake.computer.options.BeforeStop = func(context.Context) bool {
+		saves++
+		return false
+	}
+	clock.now = clock.now.Add(31 * time.Minute)
+
+	stopped := fake.computer.stopIfIdle(context.Background())
+
+	if stopped || saves != 1 || fake.calledWith("stop") {
+		t.Fatalf("expected a save attempt and no stop, got stopped=%v after %d saves", stopped, saves)
+	}
+}

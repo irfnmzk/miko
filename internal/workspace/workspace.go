@@ -108,6 +108,7 @@ func (workspace *Workspace) Stop(ctx context.Context) error {
 	workspace.httpServer.Shutdown(ctx)
 	workspace.toolsServer.Shutdown(ctx)
 	workspace.sessions.Close()
+	workspace.saveBotHomes()
 	var closeErrors []error
 	for _, agent := range workspace.agents {
 		closeErrors = append(closeErrors, agent.Close(ctx))
@@ -116,6 +117,12 @@ func (workspace *Workspace) Stop(ctx context.Context) error {
 	workspace.fleet.Close()
 	workspace.releaseAll()
 	return errors.Join(closeErrors...)
+}
+
+func (workspace *Workspace) saveBotHomes() {
+	ctx, cancel := context.WithTimeout(context.Background(), fleet.ShutdownSaveLimit)
+	defer cancel()
+	workspace.fleet.SaveDirtyBots(ctx)
 }
 
 func (workspace *Workspace) StopComputer(ctx context.Context) error {
@@ -299,6 +306,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	go sessions.WatchTakeovers(watchContext)
 	go sessions.WatchIdleBotChats(watchContext)
 	go bots.WatchTasks(watchContext)
+	go computers.WatchSaves(watchContext)
 	computers.SetKeepAwake(sessions.BotsWithOpenTakeover)
 	computers.RecoverRequests(context.Background())
 	if err := computers.Open(context.Background()); err != nil {

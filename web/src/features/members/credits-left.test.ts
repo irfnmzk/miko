@@ -2,13 +2,14 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { creditsLeft, creditsPercent } from "~/features/members/limits-text";
 
-const usage = { credits: 0, bots: 0, cpus: 0, memoryMb: 0, computers: 0 };
+const usage = { credits: 0, bots: 0, cpus: 0, memoryMb: 0, computers: 0, storageBytes: 0 };
 const limits = {
   credits: 100,
   bots: 5,
   cpus: 2,
   memoryMb: 4096,
   computers: 1,
+  storageMb: 5120,
   unlimited: false,
   creditsResets: "",
 };
