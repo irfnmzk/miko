@@ -29,6 +29,23 @@ func (server *Server) createBot(writer http.ResponseWriter, request *http.Reques
 	writeJSON(writer, http.StatusCreated, created)
 }
 
+func (server *Server) createFirstBot(writer http.ResponseWriter, request *http.Request) {
+	var body api.CreateBotRequest
+	if !readJSON(writer, request, &body) {
+		return
+	}
+	created, made, err := server.bots.CreateFirst(request.Context(), body)
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	if !made {
+		writer.WriteHeader(http.StatusNoContent)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, created)
+}
+
 func (server *Server) updateBot(writer http.ResponseWriter, request *http.Request) {
 	var body api.UpdateBotRequest
 	if !readJSON(writer, request, &body) {

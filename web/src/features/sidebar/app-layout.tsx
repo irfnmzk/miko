@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 
 import { SidebarProvider } from "~/components/ui/sidebar-provider";
-import { DesktopWindowFrame } from "~/features/desktop/desktop-window-frame";
 import { DeleteBotDialog } from "~/features/bots/delete-bot-dialog";
 import { BotSettingsDialog } from "~/features/bots/bot-settings-dialog";
 import { RenameBotDialog } from "~/features/bots/rename-bot-dialog";
 import { DeleteGroupDialog } from "~/features/groups/delete-group-dialog";
 import { RenameGroupDialog } from "~/features/groups/rename-group-dialog";
+import { useFirstBot } from "~/features/bots/use-first-bot";
 import { useNewBotShortcut } from "~/features/bots/use-new-bot-shortcut";
 import { useNewBotStarter } from "~/features/bots/use-new-bot-starter";
 import { PageDialog } from "~/features/pages/page-dialog";
@@ -22,6 +22,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   useVisualViewport();
   useNewBotShortcut();
   useNewBotStarter();
+  useFirstBot();
 
   return (
     <SidebarProvider className="h-dvh! min-h-0!">
@@ -36,7 +37,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <PageDialog />
       <SetupGate />
       <SettingsModal />
-      <DesktopWindowFrame />
     </SidebarProvider>
   );
 }

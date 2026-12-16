@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  encodeDeviceLink,
   findDesktopHandler,
+  readDeviceState,
   readWindowKey,
   resizeMessage,
   windowActionMessage,
@@ -23,9 +25,25 @@ describe("desktop bridge", () => {
     expect(sent).toEqual(["wails:drag"]);
   });
 
+  it("finds the Windows app's message channel in WebView2", () => {
+    const sent: string[] = [];
+    const webview = {
+      postMessage(this: { sent: string[] }, message: string) {
+        this.sent.push(message);
+      },
+      sent,
+    };
+    const handler = findDesktopHandler({ chrome: { webview } });
+
+    handler?.send("wails:drag");
+
+    expect(sent).toEqual(["wails:drag"]);
+  });
+
   it("finds nothing in a normal browser tab", () => {
     expect(findDesktopHandler({})).toBeNull();
     expect(findDesktopHandler({ webkit: { messageHandlers: {} } })).toBeNull();
+    expect(findDesktopHandler({ chrome: {} })).toBeNull();
     expect(findDesktopHandler(null)).toBeNull();
   });
 
@@ -42,5 +60,33 @@ describe("desktop bridge", () => {
     expect(readWindowKey({ key: "" })).toBeNull();
     expect(readWindowKey({})).toBeNull();
     expect(readWindowKey(null)).toBeNull();
+  });
+});
+
+describe("device state", () => {
+  it("reads what the desktop app says about this device", () => {
+    const detail = {
+      mode: "server",
+      server: "https://miko.example.ts.net",
+      name: "laptop",
+      hostKey: "ssh-ed25519 AAAA",
+      computerId: "abc",
+      connected: true,
+      runtimeChecked: true,
+      runtimeProblem: "",
+    };
+    expect(readDeviceState(detail)).toEqual(detail);
+    expect(readDeviceState({ ...detail, connected: "yes" })).toBeNull();
+    expect(readDeviceState(null)).toBeNull();
+  });
+
+  it("sends the device link as url-safe base64 after the action", () => {
+    const payload = encodeDeviceLink({ computerId: "c1", token: "t?>", serverKey: "k" });
+    expect(payload).not.toMatch(/[+/=:]/);
+    expect(windowActionMessage("key", "device-on", payload)).toBe(
+      `miko:window:key:device-on:${payload}`,
+    );
+    const decoded = atob(payload.replaceAll("-", "+").replaceAll("_", "/"));
+    expect(JSON.parse(decoded)).toEqual({ computerId: "c1", token: "t?>", serverKey: "k" });
   });
 });

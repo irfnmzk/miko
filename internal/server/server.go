@@ -9,6 +9,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/account"
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/auth"
 	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/fleet"
@@ -34,6 +35,7 @@ type Server struct {
 	routines      *routine.Service
 	sessions      *session.Service
 	screens       ScreenFinder
+	auth          *auth.Service
 	userInterface fs.FS
 }
 
@@ -49,7 +51,7 @@ type Dependencies struct {
 	Setup         *setup.Service
 	Usage         *usage.Service
 	Accounts      *account.Service
-	Tools         http.Handler
+	Auth          *auth.Service
 	Sessions      *session.Service
 	Hub           *Hub
 	Screens       ScreenFinder
@@ -57,7 +59,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, sessions: dependencies.Sessions, screens: dependencies.Screens, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -93,6 +95,8 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/computers", server.addComputer)
 	routes.HandleFunc("GET /api/computers/access", server.computerAccess)
 	routes.HandleFunc("POST /api/computers/scan", server.scanComputer)
+	routes.HandleFunc("POST /api/computers/devices", server.addDevice)
+	routes.HandleFunc("GET /api/devices/connect", server.connectDevice)
 	routes.HandleFunc("DELETE /api/computers/{id}", server.removeComputer)
 	routes.HandleFunc("POST /api/computers/{id}/check", server.checkComputer)
 	routes.HandleFunc("GET /api/bots/{id}/routines", server.listRoutines)
@@ -100,6 +104,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/routines/{id}/run", server.runRoutine)
 	routes.HandleFunc("DELETE /api/routines/{id}", server.deleteRoutine)
 	routes.HandleFunc("POST /api/bots", server.createBot)
+	routes.HandleFunc("POST /api/bots/first", server.createFirstBot)
 	routes.HandleFunc("PATCH /api/bots/{id}", server.updateBot)
 	routes.HandleFunc("DELETE /api/bots/{id}", server.archiveBot)
 	routes.HandleFunc("GET /api/bots/{id}/jobs", server.listJobs)
@@ -121,17 +126,18 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/connection-proposals/{id}/allow", server.allowProposal)
 	routes.HandleFunc("POST /api/connection-proposals/{id}/dismiss", server.dismissProposal)
 	routes.HandleFunc("POST /api/connection-cards/{itemId}/dismiss", server.dismissConnectionCard)
-	if dependencies.Tools != nil {
-		routes.Handle("POST /mcp", dependencies.Tools)
-		routes.Handle("GET /mcp", dependencies.Tools)
-	}
 	routes.HandleFunc("PUT /api/sessions/{id}/selection", server.setSelection)
 	routes.HandleFunc("POST /api/sessions/{id}/commands", server.runCommand)
 	routes.HandleFunc("POST /api/attachments", server.uploadAttachment)
 	routes.HandleFunc("GET /api/attachments/{attachmentId}", server.serveAttachment)
 	routes.HandleFunc("GET /ws", hub.ServeWebSocket)
 	routes.HandleFunc("GET /", server.serveInterface)
-	return newGuard(dependencies.ListenAddress, dependencies.AllowedHosts, routes)
+	var handler http.Handler = routes
+	if dependencies.Auth != nil {
+		server.addAuthRoutes(routes)
+		handler = &gate{auth: dependencies.Auth, next: routes}
+	}
+	return newGuard(dependencies.ListenAddress, dependencies.AllowedHosts, handler)
 }
 
 func (server *Server) listSessions(writer http.ResponseWriter, request *http.Request) {

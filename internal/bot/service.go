@@ -25,6 +25,7 @@ const (
 	toolServerName   = "miko"
 	lastReplyLength  = 300
 	unnamedBotName   = "New bot"
+	firstBotName     = "Miko"
 	maxBotNameLength = 60
 )
 
@@ -41,6 +42,7 @@ type Options struct {
 	Machine     harness.Machine
 	Reach       func(ctx context.Context, botID string) error
 	MoveState   func(botID string) *api.BotMove
+	HomeOfNew   func(ctx context.Context) string
 	Screen      ScreenControl
 	Routines    *routine.Service
 	Groups      *group.Service
@@ -60,6 +62,7 @@ type Service struct {
 	injected            map[string]int
 	memoryMutex         sync.Mutex
 	importMutex         sync.Mutex
+	firstMutex          sync.Mutex
 	reviewing           map[string]bool
 	letters             map[string][]letter
 	answering           map[string]*letter
@@ -94,11 +97,40 @@ func (service *Service) Create(ctx context.Context, request api.CreateBotRequest
 	if err := service.options.Store.CreateBot(ctx, record); err != nil {
 		return api.Bot{}, err
 	}
+	if err := service.options.Store.MarkIdentityImported(ctx, id); err != nil {
+		return api.Bot{}, err
+	}
+	if err := service.placeOnComputer(ctx, id); err != nil {
+		return api.Bot{}, err
+	}
 	created := service.publish(ctx, record)
 	if err := service.options.Sessions.StartHiddenTurn(ctx, chat.ID, session.TriggerCreated, greeting); err != nil {
 		return api.Bot{}, err
 	}
 	return created, nil
+}
+
+func (service *Service) placeOnComputer(ctx context.Context, botID string) error {
+	if service.options.HomeOfNew == nil {
+		return nil
+	}
+	computerID := service.options.HomeOfNew(ctx)
+	if computerID == "" || computerID == store.BuiltInComputerID {
+		return nil
+	}
+	return service.options.Store.SetBotComputer(ctx, botID, computerID)
+}
+
+func (service *Service) CreateFirst(ctx context.Context, request api.CreateBotRequest) (api.Bot, bool, error) {
+	service.firstMutex.Lock()
+	defer service.firstMutex.Unlock()
+	hadBots, err := service.options.Store.EverHadBots(ctx)
+	if err != nil || hadBots {
+		return api.Bot{}, false, err
+	}
+	request.Name = firstBotName
+	created, err := service.Create(ctx, request)
+	return created, err == nil, err
 }
 
 func nameAndGreeting(requested string) (string, string) {

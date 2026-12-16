@@ -12,7 +12,7 @@ func TestKnownWindowMessagesWithTheKeyAreUnderstood(t *testing.T) {
 		"miko:window:" + testKey + ":report-state":    actionReportState,
 	}
 	for message, expected := range cases {
-		action, ok := parseWindowMessage(message, testKey)
+		action, _, ok := parseWindowMessage(message, testKey)
 		if !ok || action != expected {
 			t.Fatalf("expected %q to mean %q, got %q (%v)", message, expected, action, ok)
 		}
@@ -25,10 +25,12 @@ func TestWindowMessagesWithoutTheRightKeyAreIgnored(t *testing.T) {
 		"miko:window:wrongkey:close",
 		"miko:window::close",
 		"miko:window:" + testKey + ":explode",
+		"miko:window:" + testKey + ":device-on",
+		"miko:window:" + testKey + ":close:now",
 		"wails:drag",
 		"",
 	} {
-		if _, ok := parseWindowMessage(message, testKey); ok {
+		if _, _, ok := parseWindowMessage(message, testKey); ok {
 			t.Fatalf("expected %q to be ignored", message)
 		}
 	}
@@ -46,12 +48,12 @@ func TestEachLaunchGetsItsOwnWindowKey(t *testing.T) {
 }
 
 func TestOnlyMikosOwnPageControlsTheWindow(t *testing.T) {
-	address := "127.0.0.1:41977"
-	if !fromMikoPage("http://127.0.0.1:41977/bots/abc", address) {
+	address := "http://127.0.0.1:41977"
+	if !pageOf("http://127.0.0.1:41977/bots/abc", address) {
 		t.Fatal("expected miko's own page to be trusted")
 	}
 	for _, page := range []string{"http://127.0.0.1:9999/", "http://127.0.0.1:419770/", "https://example.com/"} {
-		if fromMikoPage(page, address) {
+		if pageOf(page, address) {
 			t.Fatalf("expected %q to be refused", page)
 		}
 	}
@@ -65,5 +67,13 @@ func TestTheWindowScriptsAnnounceTheKeyAndTheMaximisedState(t *testing.T) {
 	expectedState := `window.dispatchEvent(new CustomEvent("miko:window-state", { detail: { maximised: true } }));`
 	if got := windowStateScript(true); got != expectedState {
 		t.Fatalf("expected %s, got %s", expectedState, got)
+	}
+}
+
+func TestTurningOnTheDeviceCarriesItsLink(t *testing.T) {
+	action, payload, ok := parseWindowMessage("miko:window:"+testKey+":device-on:eyJ0b2tlbiI6IngifQ", testKey)
+
+	if !ok || action != actionDeviceOn || payload != "eyJ0b2tlbiI6IngifQ" {
+		t.Fatalf("expected device-on with its payload, got %q %q %v", action, payload, ok)
 	}
 }

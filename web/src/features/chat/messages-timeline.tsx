@@ -34,7 +34,7 @@ export function MessagesTimeline({
   const version = pageVersion(items, running);
   useFocusItemScroll(scrollRef, rows.length, stopFollowing);
 
-  if (rows.length === 0) return <EmptyTimeline bottomInset={bottomInset} />;
+  if (rows.length === 0) return <EmptyTimeline bottomInset={bottomInset} running={running} />;
 
   return (
     <div

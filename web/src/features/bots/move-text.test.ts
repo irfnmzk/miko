@@ -78,3 +78,10 @@ describe("built-in computer not set up", () => {
     ).toBe("This machine · not set up");
   });
 });
+
+describe("no computer", () => {
+  it("says so when the bot's computer isn't listed, as on a server without the built-in one", () => {
+    expect(computerChipText(botFixture(), [], true)).toBe("No computer");
+    expect(computerChipText(botFixture(), [bazzite])).toBe("No computer");
+  });
+});

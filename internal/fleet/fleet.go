@@ -14,6 +14,8 @@ import (
 
 const remoteNamePrefix = "miko-computer-"
 
+var errBuiltInOff = fmt.Errorf("%w: %w", computer.ErrOffline, problem.New("This server doesn't run a computer itself. Move the bot to a computer in Settings → Computers."))
+
 type Publisher interface {
 	Publish(event api.Event)
 }
@@ -25,6 +27,7 @@ type Options struct {
 	HostRoot       string
 	BuiltInCommand string
 	BuiltInName    string
+	BuiltInOff     bool
 	Now            func() time.Time
 }
 
@@ -33,6 +36,7 @@ type Service struct {
 	mutex     sync.Mutex
 	computers map[string]*computer.Computer
 	moves     map[string]api.BotMove
+	tunnels   tunnels
 	hooks     hooks
 	watching  context.Context
 	stopWatch context.CancelFunc
@@ -50,7 +54,7 @@ func New(options Options) *Service {
 		options.Now = time.Now
 	}
 	watching, stopWatch := context.WithCancel(context.Background())
-	return &Service{options: options, computers: map[string]*computer.Computer{}, moves: map[string]api.BotMove{}, watching: watching, stopWatch: stopWatch}
+	return &Service{options: options, computers: map[string]*computer.Computer{}, moves: map[string]api.BotMove{}, tunnels: tunnels{waiting: map[string]*tunnel{}}, watching: watching, stopWatch: stopWatch}
 }
 
 func (service *Service) SetDesktopListener(listener computer.DesktopListener) {
@@ -73,7 +77,30 @@ func (service *Service) SetBotHooks(busy func(ctx context.Context, botID string)
 }
 
 func (service *Service) StartBuiltIn() {
+	if service.options.BuiltInOff {
+		return
+	}
 	service.computer(context.Background(), store.BuiltInComputerID)
+}
+
+func (service *Service) BuiltInOn() bool {
+	return !service.options.BuiltInOff
+}
+
+func (service *Service) DefaultComputer(ctx context.Context) string {
+	if service.BuiltInOn() {
+		return store.BuiltInComputerID
+	}
+	records, err := service.options.Store.Computers(ctx)
+	if err != nil {
+		return store.BuiltInComputerID
+	}
+	for _, record := range records {
+		if record.ID != store.BuiltInComputerID {
+			return record.ID
+		}
+	}
+	return store.BuiltInComputerID
 }
 
 func (service *Service) computerOfBot(ctx context.Context, botID string) (*computer.Computer, error) {
@@ -88,6 +115,9 @@ func (service *Service) computerOfBot(ctx context.Context, botID string) (*compu
 }
 
 func (service *Service) computer(ctx context.Context, computerID string) (*computer.Computer, error) {
+	if computerID == store.BuiltInComputerID && service.options.BuiltInOff {
+		return nil, errBuiltInOff
+	}
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 	if opened, found := service.computers[computerID]; found {
@@ -118,9 +148,16 @@ func (service *Service) computerOptions(record store.Computer) (computer.Options
 	if err != nil {
 		return computer.Options{}, err
 	}
-	name := remoteNamePrefix + record.ID
+	name := ContainerName(record.ID)
 	target := computer.SSHTarget{Host: record.Host, Port: record.Port, User: record.Username, HostKey: record.HostKey, Signer: signer}
+	if record.Kind == string(api.ComputerDevice) {
+		target.Dial = service.dialDevice(record.ID)
+	}
 	return computer.Options{SSH: &target, Command: record.Runtime, Name: name, Volume: name + "-home", Network: name + "-network", HostRoot: service.options.HostRoot}, nil
+}
+
+func ContainerName(computerID string) string {
+	return remoteNamePrefix + computerID
 }
 
 func (service *Service) desktopChanged(botID string) {
@@ -174,6 +211,9 @@ func (service *Service) Close() {
 }
 
 func (service *Service) StopBuiltIn(ctx context.Context) error {
+	if service.options.BuiltInOff {
+		return nil
+	}
 	builtIn, err := service.computer(ctx, store.BuiltInComputerID)
 	if err != nil {
 		return err

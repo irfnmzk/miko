@@ -20,13 +20,21 @@ import (
 type configuration struct {
 	home                  string
 	listen                string
+	address               string
 	allowHosts            string
 	kiroCommand           string
 	containerCommand      string
+	builtInComputer       bool
 	allowLocalConnections bool
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "pair" {
+		if err := pair(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if err := run(readConfiguration()); err != nil {
 		log.Fatal(err)
 	}
@@ -36,9 +44,11 @@ func readConfiguration() configuration {
 	var settings configuration
 	flag.StringVar(&settings.home, "home", defaultHome(), "folder where miko keeps its state")
 	flag.StringVar(&settings.listen, "listen", "127.0.0.1:7420", "address the web interface listens on")
+	flag.StringVar(&settings.address, "url", "", "address people open miko at, such as https://miko.example.ts.net; used in pairing links")
 	flag.StringVar(&settings.allowHosts, "allow-host", "", "extra host names the web interface answers, comma separated, such as the name tailscale serve gives this machine")
 	flag.StringVar(&settings.kiroCommand, "kiro", "kiro-cli", "kiro-cli executable")
 	flag.StringVar(&settings.containerCommand, "container", "docker", "container command that runs the bots' computer (docker or podman)")
+	flag.BoolVar(&settings.builtInComputer, "built-in-computer", false, "run the bots' computer on this machine as well; needs docker or podman here")
 	flag.BoolVar(&settings.allowLocalConnections, "allow-local-connections", false, "let bots connect to MCP servers on this machine over plain http, for development")
 	flag.Parse()
 	return settings
@@ -64,12 +74,14 @@ func run(settings configuration) error {
 		AllowedHosts:          strings.Split(settings.allowHosts, ","),
 		KiroCommand:           settings.kiroCommand,
 		ContainerCommand:      settings.containerCommand,
+		BuiltInComputer:       settings.builtInComputer,
 		AllowLocalConnections: settings.allowLocalConnections,
 	})
 	if err != nil {
 		return err
 	}
 	log.Printf("miko is running at http://%s (home %s)", running.Address(), settings.home)
+	offerFirstSignIn(running, publicAddress(settings.address, running.Address()))
 
 	interrupted, stopListening := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stopListening()

@@ -1,4 +1,4 @@
-import { RefreshCwIcon, ServerIcon } from "lucide-react";
+import { RefreshCwIcon } from "lucide-react";
 
 import type { Setup } from "~/api/types";
 import { Button } from "~/components/ui/button";
@@ -37,14 +37,6 @@ export function SetupScreen({ setup }: { setup: Setup }) {
           </SetupStep>
           <SetupStep done={setup.computer.ready} title="Bots' computer (optional)">
             <p className="text-sm text-muted-foreground">{computerAdvice(setup)}</p>
-            {setup.computer.ready ? null : (
-              <div>
-                <Button type="button" size="sm" variant="outline" onClick={actions.addComputer}>
-                  <ServerIcon />
-                  Add another computer
-                </Button>
-              </div>
-            )}
           </SetupStep>
         </ol>
         <div className="flex items-center gap-3">
