@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+
+usage() {
+  echo "usage: miko-open <bot id> terminal | files" >&2
+  exit 2
+}
+
+[[ $# -eq 2 ]] || usage
+bot=$1
+program=$2
+[[ "$bot" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || usage
+
+home="/home/miko/bots/$bot/home"
+desktop_home="/tmp/miko-desktops/$bot.fluxbox-home"
+mkdir -p "$home"
+cd "$home"
+export HOME="$home" MIKO_BOT_ID="$bot"
+
+case $program in
+  terminal) exec xterm ;;
+  files) DBUS_SESSION_BUS_ADDRESS=disabled: XDG_CONFIG_HOME="$desktop_home/.config" XDG_CACHE_HOME="$desktop_home/.cache" exec pcmanfm "$home" ;;
+  *) usage ;;
+esac

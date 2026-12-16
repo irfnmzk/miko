@@ -1,4 +1,5 @@
 [begin] (Computer)
   [exec] (Chromium) {miko-desktop ensure @BOT@}
-  [exec] (Terminal) {xterm}
+  [exec] (Terminal) {miko-open @BOT@ terminal}
+  [exec] (Files) {miko-open @BOT@ files}
 [end]

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Chromium
+Icon=chromium
+Exec=miko-desktop ensure @BOT@
