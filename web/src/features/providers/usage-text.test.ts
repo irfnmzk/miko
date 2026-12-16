@@ -25,6 +25,7 @@ function usageFixture(patch: Partial<Usage> = {}): Usage {
     counting: "",
     bots: [],
     groups: [],
+    people: [],
     accounts: [],
     ...patch,
   };

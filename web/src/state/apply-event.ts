@@ -1,4 +1,4 @@
-import type { Event } from "~/api/types";
+import type { Event, Group } from "~/api/types";
 import {
   EventBotChanged,
   EventBotRemoved,
@@ -9,17 +9,26 @@ import {
   EventItemAdded,
   EventItemDelta,
   EventItemUpdated,
+  EventMembersChanged,
+  EventUsageChanged,
   EventRoutinesChanged,
   EventWatchersChanged,
   EventSectionsChanged,
   EventSessionChanged,
 } from "~/api/types";
-import { removeBotFromStore, upsertBot } from "~/state/bots-store";
+import { removeBotFromStore, upsertBot, useBotsStore } from "~/state/bots-store";
 import { removeGroupFromStore, upsertGroup } from "~/state/groups-store";
 import { replaceRoutines } from "~/state/routines-store";
 import { replaceWatchers } from "~/state/watchers-store";
+import { hasMember } from "~/state/members-store";
 import { replaceSections } from "~/state/sections-store";
-import { refreshComputers, refreshConnections } from "~/state/sync";
+import {
+  refreshBots,
+  refreshComputers,
+  refreshConnections,
+  refreshMe,
+  refreshMembers,
+} from "~/state/sync";
 import { appendItemText, upsertItem, upsertSession } from "~/state/sessions-store";
 
 function applyItemEvent(event: Event) {
@@ -43,9 +52,16 @@ function applyBotEvent(event: Event) {
   }
 }
 
+function refreshUnknownParticipants(group: Group) {
+  const bots = useBotsStore.getState().bots;
+  if (group.botIds.some((botId) => !bots.some((bot) => bot.id === botId))) void refreshBots();
+  if (group.peopleIds.some((memberId) => !hasMember(memberId))) void refreshMembers();
+}
+
 function applyGroupEvent(event: Event) {
   if (event.type === EventGroupChanged && event.group) {
     upsertGroup(event.group);
+    refreshUnknownParticipants(event.group);
     return;
   }
   if (event.type === EventGroupRemoved && event.groupId) {
@@ -71,6 +87,11 @@ function applySectionsEvent(event: Event) {
 function applyConnectionsEvent(event: Event) {
   if (event.type === EventConnectionsChanged) void refreshConnections();
   if (event.type === EventComputersChanged) void refreshComputers();
+  if (event.type === EventMembersChanged) {
+    void refreshMembers();
+    void refreshMe();
+  }
+  if (event.type === EventUsageChanged) void refreshMe();
 }
 
 export function applyEvent(event: Event) {

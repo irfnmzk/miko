@@ -264,7 +264,7 @@ func TestALaterTurnResumesTheSameHarnessSession(t *testing.T) {
 	created := newChat(t, test, api.SelectionRequest{})
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "first"})
 	assistantReplyIsSaved(t, test, created.ID)
-	waitUntil(t, func() bool { sessions, _ := test.service.Sessions(ctx); return !sessions[0].Running })
+	waitUntil(t, func() bool { return !test.service.IsRunning(created.ID) })
 
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "second"})
 	waitUntil(t, func() bool {

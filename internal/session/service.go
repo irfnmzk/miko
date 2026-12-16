@@ -11,6 +11,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/store"
 )
 
@@ -36,6 +37,8 @@ type Options struct {
 	Harnesses       []harness.Harness
 	BotHarness      harness.Harness
 	BotMachine      func(botID string) harness.Machine
+	CheckCredits    func(ctx context.Context, memberID string) error
+	Charged         func(memberID string)
 	Hooks           Hooks
 	AttachmentsRoot string
 	Publisher       Publisher
@@ -71,8 +74,8 @@ func NewService(options Options) *Service {
 	}
 }
 
-func (service *Service) Sessions(ctx context.Context) ([]api.Session, error) {
-	records, err := service.options.Store.Sessions(ctx)
+func (service *Service) SessionsOf(ctx context.Context, memberID string) ([]api.Session, error) {
+	records, err := service.options.Store.SessionsVisibleTo(ctx, memberID)
 	if err != nil {
 		return nil, err
 	}
@@ -111,16 +114,14 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 	if err != nil {
 		return api.Item{}, err
 	}
-	current, err := service.beginTurn(ctx, sessionID)
+	current, err := service.beginTurn(ctx, sessionID, member.CurrentID(ctx))
 	if err != nil {
 		return api.Item{}, err
 	}
 	userMessage := service.newItem(sessionID, store.ItemMessage)
 	userMessage.Role = store.RoleUser
 	userMessage.Text = text
-	if len(attachments) > 0 {
-		userMessage.Payload = encode(messagePayload{Attachments: attachments})
-	}
+	userMessage.Payload = encode(messagePayload{Attachments: attachments, MemberID: member.CurrentID(ctx)})
 	if err := service.addItem(ctx, userMessage); err != nil {
 		service.endTurn(ctx, sessionID)
 		return api.Item{}, err
@@ -135,7 +136,7 @@ func (service *Service) StartHiddenTurn(ctx context.Context, sessionID string, t
 	if err != nil {
 		return err
 	}
-	current, err := service.beginTurn(ctx, sessionID)
+	current, err := service.beginTurn(ctx, sessionID, member.CurrentID(ctx))
 	if err != nil {
 		return err
 	}
@@ -262,13 +263,20 @@ func (service *Service) publishSession(ctx context.Context, sessionID string) {
 	service.options.Publisher.Publish(api.Event{Type: api.EventSessionChanged, SessionID: sessionID, Session: &changed})
 }
 
-func (service *Service) beginTurn(ctx context.Context, sessionID string) (*turn, error) {
+func (service *Service) beginTurn(ctx context.Context, sessionID string, startedBy string) (*turn, error) {
+	payer, err := service.payerOf(ctx, sessionID, startedBy)
+	if err != nil {
+		return nil, err
+	}
 	for {
 		if err := service.waitForCompaction(ctx, sessionID); err != nil {
 			return nil, err
 		}
 		current, err := service.claimTurn(ctx, sessionID)
 		if !errors.Is(err, errCompacting) {
+			if current != nil {
+				current.startedBy = payer
+			}
 			return current, err
 		}
 	}

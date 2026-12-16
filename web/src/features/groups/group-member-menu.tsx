@@ -9,10 +9,12 @@ import { MenuPopup } from "~/components/ui/menu-popup";
 
 export function GroupMemberMenu({
   bot,
+  canOpenChat,
   canRemove,
   onRemove,
 }: {
   bot: Bot;
+  canOpenChat: boolean;
   canRemove: boolean;
   onRemove: () => void;
 }) {
@@ -27,14 +29,20 @@ export function GroupMemberMenu({
         <EllipsisIcon />
       </Menu.Trigger>
       <MenuPopup align="end">
-        <MenuItem onClick={() => void navigate({ to: "/bots/$botId", params: { botId: bot.id } })}>
-          <MessageCircleIcon />
-          Open chat
-        </MenuItem>
-        <MenuItem variant="destructive" disabled={!canRemove} onClick={onRemove}>
-          <UserMinusIcon />
-          Remove from group
-        </MenuItem>
+        {canOpenChat ? (
+          <MenuItem
+            onClick={() => void navigate({ to: "/bots/$botId", params: { botId: bot.id } })}
+          >
+            <MessageCircleIcon />
+            Open chat
+          </MenuItem>
+        ) : null}
+        {canRemove ? (
+          <MenuItem variant="destructive" onClick={onRemove}>
+            <UserMinusIcon />
+            Remove from group
+          </MenuItem>
+        ) : null}
       </MenuPopup>
     </Menu.Root>
   );

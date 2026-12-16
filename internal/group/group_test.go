@@ -272,7 +272,7 @@ func TestAGroupNeedsTwoToTenLiveBots(t *testing.T) {
 	test := newFixture(t)
 	writer := test.addBot(t, "Writer")
 
-	_, err := test.groups.Create(context.Background(), api.CreateGroupRequest{Name: "solo", BotIDs: []string{writer.ID}})
+	_, err := test.groups.Create(test.ctx, api.CreateGroupRequest{Name: "solo", BotIDs: []string{writer.ID}})
 
 	if err == nil {
 		t.Fatal("expected a group of one to be refused")
@@ -299,7 +299,7 @@ func TestTheRecapHoldsTheBotsRecentGroupExchanges(t *testing.T) {
 
 	recap := test.groups.Recap(context.Background(), writer.ID)
 
-	if !strings.Contains(recap, "In launch") || !strings.Contains(recap, "User: @writer compare pricing") || !strings.Contains(recap, "Writer: Linear is cheaper") {
+	if !strings.Contains(recap, "In launch") || !strings.Contains(recap, "Ada: @writer compare pricing") || !strings.Contains(recap, "Writer: Linear is cheaper") {
 		t.Fatalf("expected the exchange in the recap:\n%s", recap)
 	}
 }
@@ -312,7 +312,7 @@ func TestAGroupReportsItsLastMessageForTheChatList(t *testing.T) {
 	test.send(t, group, "@writer summary please")
 	test.waitIdle(t, writer)
 
-	groups, _ := test.groups.List(context.Background())
+	groups, _ := test.groups.List(test.ctx)
 
 	if groups[0].LastMessage != "Here you go" || groups[0].LastSpeakerID != writer.ID || groups[0].LastMessageAt == "" {
 		t.Fatalf("expected the writer's reply as the last message, got %+v", groups[0])

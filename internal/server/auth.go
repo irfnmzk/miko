@@ -8,6 +8,8 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/auth"
+	"github.com/irfnmzk/miko/internal/member"
+	"github.com/irfnmzk/miko/internal/store"
 )
 
 const sessionCookie = "miko_session"
@@ -22,8 +24,9 @@ var openPaths = map[string]bool{
 type sessionKey struct{}
 
 type gate struct {
-	auth *auth.Service
-	next http.Handler
+	auth    *auth.Service
+	members *member.Service
+	next    http.Handler
 }
 
 func (gate *gate) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
@@ -31,25 +34,30 @@ func (gate *gate) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		gate.next.ServeHTTP(writer, request)
 		return
 	}
-	sessionID, signedIn := gate.sessionOf(request)
+	session, signedIn := gate.sessionOf(request)
 	if !signedIn {
 		writeJSON(writer, http.StatusUnauthorized, api.ErrorResponse{Error: "Sign in to use miko."})
 		return
 	}
-	ctx, cancel := context.WithCancel(context.WithValue(request.Context(), sessionKey{}, sessionID))
+	current, err := gate.members.Find(request.Context(), session.MemberID)
+	if err != nil {
+		writeJSON(writer, http.StatusUnauthorized, api.ErrorResponse{Error: "Sign in to use miko."})
+		return
+	}
+	sessionID := session.ID
+	ctx, cancel := context.WithCancel(member.WithCurrent(context.WithValue(request.Context(), sessionKey{}, sessionID), current))
 	defer cancel()
 	release := gate.auth.Hold(sessionID, cancel)
 	defer release()
 	gate.next.ServeHTTP(writer, request.WithContext(ctx))
 }
 
-func (gate *gate) sessionOf(request *http.Request) (string, bool) {
+func (gate *gate) sessionOf(request *http.Request) (store.AuthSession, bool) {
 	cookie, err := request.Cookie(sessionCookie)
 	if err != nil {
-		return "", false
+		return store.AuthSession{}, false
 	}
-	session, signedIn := gate.auth.SessionOf(request.Context(), cookie.Value)
-	return session.ID, signedIn
+	return gate.auth.SessionOf(request.Context(), cookie.Value)
 }
 
 func needsSession(path string) bool {
@@ -71,6 +79,15 @@ func (server *Server) addAuthRoutes(routes *http.ServeMux) {
 	routes.HandleFunc("GET /api/auth/sessions", server.listAuthSessions)
 	routes.HandleFunc("DELETE /api/auth/sessions/{id}", server.revokeAuthSession)
 	routes.HandleFunc("POST /api/auth/pairing-codes", server.newPairingCode)
+	routes.HandleFunc("GET /api/me", server.me)
+	routes.HandleFunc("PATCH /api/me", server.updateMe)
+	routes.HandleFunc("PATCH /api/workspace", server.updateWorkspace)
+	routes.HandleFunc("GET /api/members", server.listMembers)
+	routes.HandleFunc("POST /api/members/invites", server.newInvite)
+	routes.HandleFunc("PUT /api/members/{id}/limits", server.setMemberLimits)
+	routes.HandleFunc("POST /api/members/{id}/sign-in-link", server.newSignInLink)
+	routes.HandleFunc("GET /api/members/{id}/devices", server.listMemberDevices)
+	routes.HandleFunc("DELETE /api/members/{id}", server.removeMember)
 }
 
 func (server *Server) authStatus(writer http.ResponseWriter, request *http.Request) {
@@ -91,6 +108,7 @@ func (server *Server) pair(writer http.ResponseWriter, request *http.Request) {
 		writeError(writer, err)
 		return
 	}
+	server.members.PublishChanged()
 	http.SetCookie(writer, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    token,
@@ -110,7 +128,11 @@ func (server *Server) signOut(writer http.ResponseWriter, request *http.Request)
 }
 
 func (server *Server) listAuthSessions(writer http.ResponseWriter, request *http.Request) {
-	records, err := server.auth.Sessions(request.Context())
+	server.writeDevices(writer, request, member.CurrentID(request.Context()))
+}
+
+func (server *Server) writeDevices(writer http.ResponseWriter, request *http.Request, memberID string) {
+	records, err := server.auth.Sessions(request.Context(), memberID)
 	if err != nil {
 		writeError(writer, err)
 		return
@@ -130,7 +152,18 @@ func (server *Server) listAuthSessions(writer http.ResponseWriter, request *http
 }
 
 func (server *Server) revokeAuthSession(writer http.ResponseWriter, request *http.Request) {
-	if err := server.auth.Revoke(context.WithoutCancel(request.Context()), request.PathValue("id")); err != nil {
+	device, err := server.auth.Session(request.Context(), request.PathValue("id"))
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	if device.MemberID != member.CurrentID(request.Context()) {
+		if err := member.RequireOwner(request.Context()); err != nil {
+			writeError(writer, err)
+			return
+		}
+	}
+	if err := server.auth.Revoke(context.WithoutCancel(request.Context()), device.ID); err != nil {
 		writeError(writer, err)
 		return
 	}
@@ -138,7 +171,7 @@ func (server *Server) revokeAuthSession(writer http.ResponseWriter, request *htt
 }
 
 func (server *Server) newPairingCode(writer http.ResponseWriter, request *http.Request) {
-	code, expiresAt, err := server.auth.NewPairingCode(request.Context())
+	code, expiresAt, err := server.auth.NewDeviceCode(request.Context(), member.CurrentID(request.Context()))
 	if err != nil {
 		writeError(writer, err)
 		return

@@ -10,24 +10,34 @@ import (
 
 type Group struct {
 	ID        string
+	OwnerID   string
 	Name      string
 	SessionID string
 	SectionID string
 	Pinned    bool
 	BotIDs    []string
+	PeopleIDs []string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-const groupColumns = `id, name, session_id, section_id, pinned, created_at, updated_at`
+const groupColumns = `id, owner_id, name, session_id, section_id, pinned, created_at, updated_at`
 
 func (store *Store) CreateGroup(ctx context.Context, group Group) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO groups (`+groupColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		group.ID, group.Name, group.SessionID, group.SectionID, group.Pinned, formatTime(group.CreatedAt), formatTime(group.UpdatedAt),
+		`INSERT INTO groups (`+groupColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		group.ID, group.OwnerID, group.Name, group.SessionID, "", false, formatTime(group.CreatedAt), formatTime(group.UpdatedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("create group: %w", err)
+	}
+	if err := store.SetGroupPeople(ctx, group.ID, group.PeopleIDs); err != nil {
+		return err
+	}
+	if contains(group.PeopleIDs, group.OwnerID) {
+		if err := store.PlaceGroup(ctx, group.ID, group.OwnerID, group.SectionID, group.Pinned, group.UpdatedAt); err != nil {
+			return err
+		}
 	}
 	return store.SetGroupMembers(ctx, group.ID, group.BotIDs)
 }
@@ -55,7 +65,32 @@ func (store *Store) GroupOfSession(ctx context.Context, sessionID string) (Group
 }
 
 func (store *Store) Groups(ctx context.Context) ([]Group, error) {
-	rows, err := store.database.QueryContext(ctx, `SELECT `+groupColumns+` FROM groups ORDER BY created_at`)
+	return store.queryGroups(ctx, `SELECT `+groupColumns+` FROM groups ORDER BY created_at`)
+}
+
+func (store *Store) GroupsOf(ctx context.Context, memberID string) ([]Group, error) {
+	return store.queryGroups(ctx,
+		`SELECT groups.id, groups.owner_id, groups.name, groups.session_id, group_people.section_id, group_people.pinned, groups.created_at, groups.updated_at
+		 FROM groups JOIN group_people ON group_people.group_id = groups.id
+		 WHERE group_people.member_id = ? ORDER BY groups.created_at`, memberID)
+}
+
+func (store *Store) GroupFor(ctx context.Context, id string, memberID string) (Group, error) {
+	group, err := scanGroup(store.database.QueryRowContext(ctx,
+		`SELECT groups.id, groups.owner_id, groups.name, groups.session_id, group_people.section_id, group_people.pinned, groups.created_at, groups.updated_at
+		 FROM groups JOIN group_people ON group_people.group_id = groups.id
+		 WHERE groups.id = ? AND group_people.member_id = ?`, id, memberID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Group{}, ErrNotFound
+	}
+	if err != nil {
+		return Group{}, fmt.Errorf("read group %s: %w", id, err)
+	}
+	return store.withMembers(ctx, group)
+}
+
+func (store *Store) queryGroups(ctx context.Context, query string, arguments ...any) ([]Group, error) {
+	rows, err := store.database.QueryContext(ctx, query, arguments...)
 	if err != nil {
 		return nil, fmt.Errorf("list groups: %w", err)
 	}
@@ -95,8 +130,16 @@ func (store *Store) GroupsOfBot(ctx context.Context, botID string) ([]Group, err
 }
 
 func (group Group) HasMember(botID string) bool {
-	for _, member := range group.BotIDs {
-		if member == botID {
+	return contains(group.BotIDs, botID)
+}
+
+func (group Group) HasPerson(memberID string) bool {
+	return contains(group.PeopleIDs, memberID)
+}
+
+func contains(values []string, wanted string) bool {
+	for _, value := range values {
+		if value == wanted {
 			return true
 		}
 	}
@@ -111,12 +154,61 @@ func (store *Store) RenameGroup(ctx context.Context, id string, name string, upd
 	return requireChange(result)
 }
 
-func (store *Store) PlaceGroup(ctx context.Context, id string, sectionID string, pinned bool, updatedAt time.Time) error {
-	result, err := store.database.ExecContext(ctx, `UPDATE groups SET section_id = ?, pinned = ?, updated_at = ? WHERE id = ?`, sectionID, pinned, formatTime(updatedAt), id)
+func (store *Store) PlaceGroup(ctx context.Context, id string, memberID string, sectionID string, pinned bool, updatedAt time.Time) error {
+	result, err := store.database.ExecContext(ctx, `UPDATE group_people SET section_id = ?, pinned = ? WHERE group_id = ? AND member_id = ?`, sectionID, pinned, id, memberID)
 	if err != nil {
 		return fmt.Errorf("place group %s: %w", id, err)
 	}
+	if err := requireChange(result); err != nil {
+		return err
+	}
+	if _, err := store.database.ExecContext(ctx, `UPDATE groups SET updated_at = ? WHERE id = ?`, formatTime(updatedAt), id); err != nil {
+		return fmt.Errorf("touch group %s: %w", id, err)
+	}
+	return nil
+}
+
+func (store *Store) SetGroupOwner(ctx context.Context, id string, ownerID string) error {
+	result, err := store.database.ExecContext(ctx, `UPDATE groups SET owner_id = ? WHERE id = ?`, ownerID, id)
+	if err != nil {
+		return fmt.Errorf("hand over group %s: %w", id, err)
+	}
 	return requireChange(result)
+}
+
+func (store *Store) SetGroupPeople(ctx context.Context, groupID string, memberIDs []string) error {
+	transaction, err := store.database.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin group people: %w", err)
+	}
+	defer transaction.Rollback()
+	for _, memberID := range memberIDs {
+		if _, err := transaction.ExecContext(ctx, `INSERT INTO group_people (group_id, member_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, groupID, memberID); err != nil {
+			return fmt.Errorf("add group person: %w", err)
+		}
+	}
+	rows, err := transaction.QueryContext(ctx, `SELECT member_id FROM group_people WHERE group_id = ?`, groupID)
+	if err != nil {
+		return fmt.Errorf("list group people: %w", err)
+	}
+	stale := []string{}
+	for rows.Next() {
+		var memberID string
+		if err := rows.Scan(&memberID); err != nil {
+			rows.Close()
+			return fmt.Errorf("read group person: %w", err)
+		}
+		if !contains(memberIDs, memberID) {
+			stale = append(stale, memberID)
+		}
+	}
+	rows.Close()
+	for _, memberID := range stale {
+		if _, err := transaction.ExecContext(ctx, `DELETE FROM group_people WHERE group_id = ? AND member_id = ?`, groupID, memberID); err != nil {
+			return fmt.Errorf("remove group person: %w", err)
+		}
+	}
+	return transaction.Commit()
 }
 
 func (store *Store) SetGroupMembers(ctx context.Context, groupID string, botIDs []string) error {
@@ -185,26 +277,42 @@ func (store *Store) ResetGroupCursors(ctx context.Context, botID string) error {
 }
 
 func (store *Store) withMembers(ctx context.Context, group Group) (Group, error) {
-	rows, err := store.database.QueryContext(ctx, `SELECT bot_id FROM group_members WHERE group_id = ? ORDER BY position`, group.ID)
+	botIDs, err := store.groupColumn(ctx, `SELECT bot_id FROM group_members WHERE group_id = ? ORDER BY position`, group.ID)
 	if err != nil {
 		return Group{}, fmt.Errorf("list group members: %w", err)
 	}
-	defer rows.Close()
-	group.BotIDs = []string{}
-	for rows.Next() {
-		var botID string
-		if err := rows.Scan(&botID); err != nil {
-			return Group{}, fmt.Errorf("read group member: %w", err)
-		}
-		group.BotIDs = append(group.BotIDs, botID)
+	peopleIDs, err := store.groupColumn(ctx,
+		`SELECT group_people.member_id FROM group_people JOIN members ON members.id = group_people.member_id
+		 WHERE group_people.group_id = ? ORDER BY members.created_at`, group.ID)
+	if err != nil {
+		return Group{}, fmt.Errorf("list group people: %w", err)
 	}
-	return group, rows.Err()
+	group.BotIDs = botIDs
+	group.PeopleIDs = peopleIDs
+	return group, nil
+}
+
+func (store *Store) groupColumn(ctx context.Context, query string, groupID string) ([]string, error) {
+	rows, err := store.database.QueryContext(ctx, query, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	values := []string{}
+	for rows.Next() {
+		var value string
+		if err := rows.Scan(&value); err != nil {
+			return nil, err
+		}
+		values = append(values, value)
+	}
+	return values, rows.Err()
 }
 
 func scanGroup(row rowScanner) (Group, error) {
 	var group Group
 	var createdAt, updatedAt string
-	if err := row.Scan(&group.ID, &group.Name, &group.SessionID, &group.SectionID, &group.Pinned, &createdAt, &updatedAt); err != nil {
+	if err := row.Scan(&group.ID, &group.OwnerID, &group.Name, &group.SessionID, &group.SectionID, &group.Pinned, &createdAt, &updatedAt); err != nil {
 		return Group{}, err
 	}
 	group.CreatedAt = parseTime(createdAt)

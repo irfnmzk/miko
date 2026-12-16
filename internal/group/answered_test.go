@@ -107,15 +107,6 @@ func TestATagWithFilesKeepsItsOwnTurn(t *testing.T) {
 	}
 }
 
-func contains(values []string, wanted string) bool {
-	for _, value := range values {
-		if value == wanted {
-			return true
-		}
-	}
-	return false
-}
-
 type groupEvents struct {
 	mutex  sync.Mutex
 	events []api.Event
@@ -125,6 +116,10 @@ func (recorder *groupEvents) Publish(event api.Event) {
 	recorder.mutex.Lock()
 	defer recorder.mutex.Unlock()
 	recorder.events = append(recorder.events, event)
+}
+
+func (recorder *groupEvents) PublishTo(_ string, event api.Event) {
+	recorder.Publish(event)
 }
 
 func (recorder *groupEvents) lastWaiting(groupID string) []string {

@@ -20,8 +20,8 @@ func TestEachTurnsCreditsAreSavedForItsBotAndGroup(t *testing.T) {
 	turnFinishes(t, test, chat.ID)
 	sendAndWait(t, test, chat.ID, "and again")
 
-	byBot, _ := test.store.CreditsByBot(context.Background(), since)
-	byGroup, _ := test.store.CreditsByGroup(context.Background(), since)
+	byBot, _ := test.store.CreditsByBot(context.Background(), "", since)
+	byGroup, _ := test.store.CreditsByGroup(context.Background(), "", since)
 	if len(byBot) != 1 || byBot[0].ID != chat.BotID || byBot[0].Credits != 0.76 {
 		t.Fatalf("expected both turns on the bot, got %+v", byBot)
 	}

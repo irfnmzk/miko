@@ -12,9 +12,25 @@ func TestKnownWindowMessagesWithTheKeyAreUnderstood(t *testing.T) {
 		"miko:window:" + testKey + ":report-state":    actionReportState,
 	}
 	for message, expected := range cases {
-		action, ok := parseWindowMessage(message, testKey)
-		if !ok || action != expected {
-			t.Fatalf("expected %q to mean %q, got %q (%v)", message, expected, action, ok)
+		request, ok := parseWindowMessage(message, testKey)
+		if !ok || request.action != expected {
+			t.Fatalf("expected %q to mean %q, got %q (%v)", message, expected, request.action, ok)
+		}
+	}
+}
+
+func TestSwitchingNamesWhereToGo(t *testing.T) {
+	request, ok := parseWindowMessage("miko:window:"+testKey+":switch:https://miko.example.ts.net", testKey)
+	if !ok || request.action != actionSwitch || request.target != "https://miko.example.ts.net" {
+		t.Fatalf("expected a switch to the server, got %+v (%v)", request, ok)
+	}
+	for _, message := range []string{
+		"miko:window:" + testKey + ":switch",
+		"miko:window:" + testKey + ":switch:",
+		"miko:window:" + testKey + ":forget",
+	} {
+		if _, ok := parseWindowMessage(message, testKey); ok {
+			t.Fatalf("expected %q without a target to be ignored", message)
 		}
 	}
 }

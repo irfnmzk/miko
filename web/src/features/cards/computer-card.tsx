@@ -8,10 +8,13 @@ import { computerCardStatus } from "~/features/cards/card-labels";
 import { CardShell } from "~/features/cards/card-shell";
 import { CardStatus } from "~/features/cards/card-status";
 import { useAnswerComputerCard } from "~/features/cards/use-answer-computer-card";
+import { CardWaiting } from "~/features/cards/card-waiting";
+import { useWaitingForOwner } from "~/features/cards/use-waiting-for-owner";
 
 export function ComputerCard({ card }: { card: Item }) {
   const computer = card.computer;
   const answering = useAnswerComputerCard(computer?.requestId ?? "", card.sessionId);
+  const waiting = useWaitingForOwner(computer?.botId ?? "");
   if (computer === undefined) return null;
   const pending = computer.state === ComputerCardPending;
   const status = computerCardStatus(computer);
@@ -26,7 +29,9 @@ export function ComputerCard({ card }: { card: Item }) {
       settled={!pending}
       icon={<BoxIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
       trailing={
-        pending ? (
+        pending && waiting !== null ? (
+          <CardWaiting text={waiting} />
+        ) : pending ? (
           <CardActions>
             <CardButton disabled={answering.busy} onClick={answering.reject}>
               Reject

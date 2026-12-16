@@ -34,6 +34,7 @@ type signInRequest struct {
 
 type connectionDraft struct {
 	existingID string
+	ownerID    string
 	url        string
 	title      string
 	icon       string

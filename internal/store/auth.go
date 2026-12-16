@@ -11,36 +11,53 @@ import (
 type AuthSession struct {
 	ID         string
 	TokenHash  string
+	MemberID   string
 	Name       string
 	CreatedAt  time.Time
 	LastSeenAt time.Time
 }
 
-const authSessionColumns = `id, token_hash, name, created_at, last_seen_at`
+const authSessionColumns = `id, token_hash, member_id, name, created_at, last_seen_at`
 
-func (store *Store) CreatePairingCode(ctx context.Context, codeHash string, expiresAt time.Time) error {
-	_, err := store.database.ExecContext(ctx, `INSERT INTO pairing_codes (code_hash, expires_at) VALUES (?, ?)`, codeHash, formatTime(expiresAt))
+type PairingCode struct {
+	CodeHash  string
+	MemberID  string
+	Role      string
+	ExpiresAt time.Time
+}
+
+func (store *Store) CreatePairingCode(ctx context.Context, code PairingCode) error {
+	_, err := store.database.ExecContext(ctx, `INSERT INTO pairing_codes (code_hash, member_id, role, expires_at) VALUES (?, ?, ?, ?)`,
+		code.CodeHash, code.MemberID, code.Role, formatTime(code.ExpiresAt))
 	if err != nil {
 		return fmt.Errorf("create pairing code: %w", err)
 	}
 	return nil
 }
 
-func (store *Store) TakePairingCode(ctx context.Context, codeHash string, now time.Time) (bool, error) {
+func (store *Store) TakePairingCode(ctx context.Context, codeHash string, now time.Time) (PairingCode, bool, error) {
 	if _, err := store.database.ExecContext(ctx, `DELETE FROM pairing_codes WHERE expires_at < ?`, formatTime(now)); err != nil {
-		return false, fmt.Errorf("drop old pairing codes: %w", err)
+		return PairingCode{}, false, fmt.Errorf("drop old pairing codes: %w", err)
 	}
-	result, err := store.database.ExecContext(ctx, `DELETE FROM pairing_codes WHERE code_hash = ?`, codeHash)
+	code := PairingCode{CodeHash: codeHash}
+	var expiresAt string
+	err := store.database.QueryRowContext(ctx,
+		`DELETE FROM pairing_codes WHERE code_hash = ? RETURNING member_id, role, expires_at`, codeHash,
+	).Scan(&code.MemberID, &code.Role, &expiresAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return PairingCode{}, false, nil
+	}
 	if err != nil {
-		return false, fmt.Errorf("use pairing code: %w", err)
+		return PairingCode{}, false, fmt.Errorf("use pairing code: %w", err)
 	}
-	return requireChange(result) == nil, nil
+	code.ExpiresAt = parseTime(expiresAt)
+	return code, true, nil
 }
 
 func (store *Store) CreateAuthSession(ctx context.Context, session AuthSession) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO auth_sessions (`+authSessionColumns+`) VALUES (?, ?, ?, ?, ?)`,
-		session.ID, session.TokenHash, session.Name, formatTime(session.CreatedAt), formatTime(session.LastSeenAt),
+		`INSERT INTO auth_sessions (`+authSessionColumns+`) VALUES (?, ?, ?, ?, ?, ?)`,
+		session.ID, session.TokenHash, session.MemberID, session.Name, formatTime(session.CreatedAt), formatTime(session.LastSeenAt),
 	)
 	if err != nil {
 		return fmt.Errorf("create auth session: %w", err)
@@ -59,8 +76,8 @@ func (store *Store) AuthSessionByToken(ctx context.Context, tokenHash string) (A
 	return session, nil
 }
 
-func (store *Store) AuthSessions(ctx context.Context) ([]AuthSession, error) {
-	rows, err := store.database.QueryContext(ctx, `SELECT `+authSessionColumns+` FROM auth_sessions ORDER BY last_seen_at DESC`)
+func (store *Store) AuthSessionsOf(ctx context.Context, memberID string) ([]AuthSession, error) {
+	rows, err := store.database.QueryContext(ctx, `SELECT `+authSessionColumns+` FROM auth_sessions WHERE member_id = ? ORDER BY last_seen_at DESC`, memberID)
 	if err != nil {
 		return nil, fmt.Errorf("list auth sessions: %w", err)
 	}
@@ -91,6 +108,17 @@ func (store *Store) TouchAuthSession(ctx context.Context, id string, seenAt time
 	return nil
 }
 
+func (store *Store) AuthSession(ctx context.Context, id string) (AuthSession, error) {
+	session, err := scanAuthSession(store.database.QueryRowContext(ctx, `SELECT `+authSessionColumns+` FROM auth_sessions WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return AuthSession{}, ErrNotFound
+	}
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("read auth session %s: %w", id, err)
+	}
+	return session, nil
+}
+
 func (store *Store) DeleteAuthSession(ctx context.Context, id string) error {
 	result, err := store.database.ExecContext(ctx, `DELETE FROM auth_sessions WHERE id = ?`, id)
 	if err != nil {
@@ -102,7 +130,7 @@ func (store *Store) DeleteAuthSession(ctx context.Context, id string) error {
 func scanAuthSession(row rowScanner) (AuthSession, error) {
 	var session AuthSession
 	var createdAt, lastSeenAt string
-	if err := row.Scan(&session.ID, &session.TokenHash, &session.Name, &createdAt, &lastSeenAt); err != nil {
+	if err := row.Scan(&session.ID, &session.TokenHash, &session.MemberID, &session.Name, &createdAt, &lastSeenAt); err != nil {
 		return AuthSession{}, err
 	}
 	session.CreatedAt = parseTime(createdAt)

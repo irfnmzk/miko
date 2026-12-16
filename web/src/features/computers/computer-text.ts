@@ -1,6 +1,7 @@
 import type { Bot, Computer, Machine } from "~/api/types";
 import {
   ComputerActive,
+  ComputerArchived,
   ComputerOffline,
   ComputerOnline,
   ComputerReleased,
@@ -21,6 +22,7 @@ const statusTexts: Record<string, string> = {
   [ComputerWaiting]: "Waiting to join",
   [ComputerOnline]: "Online",
   [ComputerOffline]: "Offline",
+  [ComputerArchived]: "Archived",
 };
 
 export function computerStatusText(computer: Computer): string {
@@ -30,6 +32,27 @@ export function computerStatusText(computer: Computer): string {
 
 export function computerSize(computer: Computer): string {
   return limitsText(computer.cpus, computer.memoryMb);
+}
+
+export function botCountText(count: number): string {
+  if (count === 0) return "No bots";
+  return count === 1 ? "1 bot" : `${count} bots`;
+}
+
+export function computerDetails(computer: Computer, myId: string, ownerName: string): string {
+  const size = computerSize(computer);
+  if (computer.ownerId === myId || computer.ownerId === "") {
+    return computer.botIds.length === 0 ? `${size} · No bots` : size;
+  }
+  return `${ownerName}'s · ${size} · ${botCountText(computer.botIds.length)}`;
+}
+
+export function canResize(computer: Computer): boolean {
+  return (
+    !computer.standalone &&
+    computer.status !== ComputerReleased &&
+    computer.status !== ComputerArchived
+  );
 }
 
 export function canJoinAgain(computer: Computer): boolean {

@@ -8,7 +8,7 @@ import { MenuSeparator } from "~/components/ui/menu-separator";
 import { MenuSubmenuTrigger } from "~/components/ui/menu-submenu-trigger";
 import { setBotTag } from "~/features/chats/chat-actions";
 import { tagsInUse } from "~/features/chats/chat-list";
-import { useBotsStore } from "~/state/bots-store";
+import { useOwnBots } from "~/features/members/use-own-bots";
 import { openBotSettingsDialog } from "~/state/bot-dialogs-store";
 
 function isCurrentTag(bot: Bot, tag: string): boolean {
@@ -16,7 +16,7 @@ function isCurrentTag(bot: Bot, tag: string): boolean {
 }
 
 export function BotTagMenu({ bot }: { bot: Bot }) {
-  const bots = useBotsStore((state) => state.bots);
+  const bots = useOwnBots();
   const tags = tagsInUse(bots);
 
   return (

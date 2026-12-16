@@ -66,7 +66,9 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | `cmd/miko-desktop/` | Desktop `main`: flags only (build tag `desktop`) |
 | `internal/workspace/` | Wires every package into a running workspace: start and stop |
 | `internal/desktop/` | The desktop window, quit handling and saved port |
-| `internal/server/` | HTTP, WebSocket, pairing and auth |
+| `internal/server/` | HTTP, WebSocket, pairing and auth, and who may use each route |
+| `internal/member/` | Workspace members, roles, limits and the signed-in member in a request's context |
+| `internal/access/` | Which members see each live event |
 | `internal/api/` | Wire types, the source for `tygo` |
 | `internal/store/` | SQLite access and `migrations/` |
 | `internal/session/` | The session engine for bot chats, group chats and routine runs: turns, items, cards, compaction |

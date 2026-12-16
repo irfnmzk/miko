@@ -31,7 +31,7 @@ func pair(arguments []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Open this link on the device to sign it in (works once, for %d minutes):\n\n  %s\n\n", int(auth.PairingLifetime.Minutes()), pairingLink(*address, code))
+	fmt.Printf("Open this link on the device to sign in as the workspace owner (works once, for %d minutes):\n\n  %s\n\n", int(auth.PairingLifetime.Minutes()), pairingLink(*address, code))
 	return nil
 }
 
@@ -45,7 +45,7 @@ func offerFirstSignIn(running *workspace.Workspace, address string) {
 		log.Printf("make the first pairing link: %v", err)
 		return
 	}
-	log.Printf("No device is signed in yet. Open this link to sign in (works once, for %d minutes; `miko pair` makes another):\n\n  %s\n", int(auth.PairingLifetime.Minutes()), pairingLink(address, code))
+	log.Printf("No one is signed in yet. Open this link to set up the workspace as its owner (works once, for %d minutes; `miko pair` makes another):\n\n  %s\n", int(auth.PairingLifetime.Minutes()), pairingLink(address, code))
 }
 
 func publicAddress(configured string, listening string) string {

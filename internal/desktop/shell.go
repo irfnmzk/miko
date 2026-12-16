@@ -65,11 +65,71 @@ func (opened *shell) connect(link string) error {
 	if err != nil {
 		return err
 	}
-	if err := opened.file.update(func(saved *savedSettings) { saved.Mode, saved.Server = modeServer, server }); err != nil {
+	err = opened.file.update(func(saved *savedSettings) {
+		saved.Mode, saved.Server = modeServer, server
+		saved.remember(server)
+	})
+	if err != nil {
 		return err
 	}
 	opened.leaveChooser(link)
 	return nil
+}
+
+func (opened *shell) switchTo(target string) {
+	if target == localTarget {
+		opened.switchToLocal()
+		return
+	}
+	saved, err := opened.file.read()
+	if err != nil || !saved.knows(target) {
+		log.Printf("switch to %s: not a saved server", target)
+		return
+	}
+	if err := opened.file.update(func(saved *savedSettings) { saved.Mode, saved.Server = modeServer, target }); err != nil {
+		log.Printf("switch to %s: %v", target, err)
+		return
+	}
+	opened.navigate(target + "/")
+}
+
+func (opened *shell) switchToLocal() {
+	if err := opened.file.update(func(saved *savedSettings) { saved.Mode = modeLocal }); err != nil {
+		log.Printf("switch to this computer: %v", err)
+		return
+	}
+	address, err := opened.startHere()
+	if err != nil {
+		log.Printf("start miko on this computer: %v", err)
+		return
+	}
+	opened.navigate(address)
+}
+
+func (opened *shell) forget(server string) {
+	saved, err := opened.file.read()
+	if err != nil {
+		return
+	}
+	wasCurrent := saved.Mode == modeServer && saved.Server == server
+	if err := opened.file.update(func(saved *savedSettings) { saved.forget(server) }); err != nil {
+		log.Printf("forget %s: %v", server, err)
+		return
+	}
+	if wasCurrent {
+		opened.openStartPage()
+		return
+	}
+	opened.announceState()
+}
+
+func (opened *shell) openStartPage() {
+	address, err := opened.openChooser()
+	if err != nil {
+		log.Printf("open the start page: %v", err)
+		return
+	}
+	opened.navigate(address)
 }
 
 func (opened *shell) leaveChooser(address string) {
@@ -81,15 +141,12 @@ func (opened *shell) leaveChooser(address string) {
 }
 
 func (opened *shell) leaveServer() {
-	if err := opened.file.update(func(saved *savedSettings) { saved.Mode, saved.Server = "", "" }); err != nil {
-		log.Printf("forget the server: %v", err)
-	}
-	address, err := opened.openChooser()
+	saved, err := opened.file.read()
 	if err != nil {
-		log.Printf("open the start page: %v", err)
+		log.Printf("read the saved servers: %v", err)
 		return
 	}
-	opened.navigate(address)
+	opened.forget(saved.Server)
 }
 
 func (opened *shell) startHere() (string, error) {
@@ -159,8 +216,8 @@ func (opened *shell) trustedOrigins() []string {
 	if opened.chooser != nil {
 		origins = append(origins, "http://"+opened.address)
 	}
-	if saved, err := opened.file.read(); err == nil && saved.Mode == modeServer {
-		origins = append(origins, saved.Server)
+	if saved, err := opened.file.read(); err == nil {
+		origins = append(origins, saved.serverList()...)
 	}
 	return origins
 }
@@ -182,7 +239,7 @@ func (opened *shell) workspace() *workspace.Workspace {
 
 func (opened *shell) state() deviceState {
 	saved, _ := opened.file.read()
-	return deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server}
+	return deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server, Servers: saved.serverList()}
 }
 
 func (opened *shell) announceState() {

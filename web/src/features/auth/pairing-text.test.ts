@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { deviceName, pairingCodeFrom, pairingLink } from "~/features/auth/pairing-text";
+import {
+  deviceName,
+  pairingCodeFrom,
+  pairingExpiryText,
+  pairingLink,
+} from "~/features/auth/pairing-text";
 
 const code = "AbCdEfGhIjKlMnOpQrStUvWxYz0";
 
@@ -21,6 +26,11 @@ describe("pairing", () => {
     expect(pairingLink("https://miko.example.ts.net", code)).toBe(
       `https://miko.example.ts.net/pair#code=${code}`,
     );
+  });
+
+  it("says until when a link works", () => {
+    expect(pairingExpiryText("2026-12-16T09:10:00Z")).toMatch(/^Works once, until .+\.$/);
+    expect(pairingExpiryText("")).toBe("Works once, for 10 minutes.");
   });
 
   it("names the device after its browser and system", () => {

@@ -1,25 +1,37 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { hasValidMemberCount, toggleMember } from "~/features/groups/member-selection";
+import { hasValidParticipants, newGroupHint } from "~/features/groups/member-selection";
 
-describe("toggleMember", () => {
-  it("adds a bot that is not chosen yet", () => {
-    expect(toggleMember(["a"], "b")).toEqual(["a", "b"]);
+describe("hasValidParticipants", () => {
+  it("needs at least one bot", () => {
+    expect(hasValidParticipants(0, 3)).toBe(false);
   });
 
-  it("removes a bot that is already chosen", () => {
-    expect(toggleMember(["a", "b"], "a")).toEqual(["b"]);
+  it("needs three participants counting bots and people", () => {
+    expect(hasValidParticipants(1, 1)).toBe(false);
+    expect(hasValidParticipants(1, 2)).toBe(true);
+    expect(hasValidParticipants(2, 1)).toBe(true);
   });
 
-  it("stops adding at ten bots", () => {
-    const ten = Array.from({ length: 10 }, (_, index) => `bot-${index}`);
-    expect(toggleMember(ten, "eleventh")).toEqual(ten);
+  it("stops at ten bots", () => {
+    expect(hasValidParticipants(11, 1)).toBe(false);
   });
 });
 
-describe("hasValidMemberCount", () => {
-  it("needs at least two bots", () => {
-    expect(hasValidMemberCount(["a"])).toBe(false);
-    expect(hasValidMemberCount(["a", "b"])).toBe(true);
+describe("newGroupHint", () => {
+  it("asks for bots and people when nothing is picked", () => {
+    expect(newGroupHint(0, 0)).toBe("Pick your bots and people, then write the first message.");
+  });
+
+  it("asks for a bot when only people are picked", () => {
+    expect(newGroupHint(0, 2)).toBe("Pick at least one of your bots.");
+  });
+
+  it("asks for one more when a bot and you are not enough", () => {
+    expect(newGroupHint(1, 0)).toBe("Pick one more bot or person.");
+  });
+
+  it("is ready with one bot and one other person", () => {
+    expect(newGroupHint(1, 1)).toBe("Write the first message to start the group.");
   });
 });

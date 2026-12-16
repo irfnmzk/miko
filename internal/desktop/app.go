@@ -107,11 +107,11 @@ func handleWindowMessage(window *application.WebviewWindow, opened *shell, windo
 		log.Printf("ignored a window message from %s", origin.Origin)
 		return
 	}
-	action, known := parseWindowMessage(message, windowKey)
+	request, known := parseWindowMessage(message, windowKey)
 	if !known {
 		return
 	}
-	switch action {
+	switch request.action {
 	case actionMinimise:
 		window.Minimise()
 	case actionToggleMaximise:
@@ -122,6 +122,12 @@ func handleWindowMessage(window *application.WebviewWindow, opened *shell, windo
 		window.ExecJS(windowStateScript(window.IsMaximised()))
 	case actionLeaveServer:
 		go opened.leaveServer()
+	case actionSwitch:
+		go opened.switchTo(request.target)
+	case actionForget:
+		go opened.forget(request.target)
+	case actionAddServer:
+		go opened.openStartPage()
 	}
 }
 

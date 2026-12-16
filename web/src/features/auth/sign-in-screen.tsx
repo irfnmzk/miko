@@ -5,6 +5,7 @@ import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
 import { Spinner } from "~/components/ui/spinner";
 import { LeaveServerSection } from "~/features/auth/leave-server-section";
 import { PairingHelp } from "~/features/auth/pairing-help";
+import { SavedServersSection } from "~/features/auth/saved-servers-section";
 import { useSignInForm } from "~/features/auth/use-sign-in-form";
 
 export function SignInScreen() {
@@ -19,6 +20,7 @@ export function SignInScreen() {
           </h1>
           <PairingHelp desktopSetup={form.desktopSetup} />
         </header>
+        {form.desktopSetup ? <SavedServersSection /> : null}
         {form.desktopSetup ? (
           <section className="flex flex-col gap-2">
             <h2 className="text-sm font-medium">Run on this computer</h2>

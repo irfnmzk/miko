@@ -97,25 +97,12 @@ function isCard(item: Item): boolean {
   return cardKinds.has(item.kind);
 }
 
-export function cardsAfterReplies(items: Item[]): Item[] {
-  const lastReplyIndex = items.findLastIndex(isTurnReply);
-  if (lastReplyIndex === -1) return items;
-  const before = items.slice(0, lastReplyIndex + 1);
-  const movedCards = before.filter(isCard);
-  if (movedCards.length === 0) return items;
-  return [
-    ...before.filter((item) => !isCard(item)),
-    ...movedCards,
-    ...items.slice(lastReplyIndex + 1),
-  ];
-}
-
 export function splitTurns(items: Item[]): Turn[] {
   const turns: Turn[] = [];
   let current: Turn = { prompt: null, items: [] };
   const finish = () => {
     if (current.prompt !== null || current.items.length > 0) {
-      turns.push({ prompt: current.prompt, items: cardsAfterReplies(current.items) });
+      turns.push({ prompt: current.prompt, items: current.items });
     }
   };
   for (const item of items) {

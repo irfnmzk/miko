@@ -10,13 +10,14 @@ func TestDeletingASectionMovesItsChatsOutOfIt(t *testing.T) {
 	store := openTestStore(t)
 	ctx := context.Background()
 	moment := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
-	store.CreateSection(ctx, Section{ID: "website", Name: "Website", CreatedAt: moment})
+	store.CreateMember(ctx, Member{ID: "ada", Name: "Ada", Role: RoleOwner, CreatedAt: moment, UpdatedAt: moment})
+	store.CreateSection(ctx, Section{ID: "website", OwnerID: "ada", Name: "Website", CreatedAt: moment})
 	store.CreateSession(ctx, Session{ID: "bot-chat", Location: "bot", Cwd: "/tmp/bot", CreatedAt: moment, UpdatedAt: moment})
 	store.CreateSession(ctx, Session{ID: "group-chat", Location: "group", Cwd: "/tmp/group", CreatedAt: moment, UpdatedAt: moment})
 	if err := store.CreateBot(ctx, Bot{ID: "scout", Name: "Scout", SessionID: "bot-chat", SectionID: "website", CreatedAt: moment, UpdatedAt: moment}); err != nil {
 		t.Fatalf("create bot: %v", err)
 	}
-	if err := store.CreateGroup(ctx, Group{ID: "launch", Name: "Launch", SessionID: "group-chat", SectionID: "website", Pinned: true, CreatedAt: moment, UpdatedAt: moment}); err != nil {
+	if err := store.CreateGroup(ctx, Group{ID: "launch", OwnerID: "ada", PeopleIDs: []string{"ada"}, Name: "Launch", SessionID: "group-chat", SectionID: "website", Pinned: true, CreatedAt: moment, UpdatedAt: moment}); err != nil {
 		t.Fatalf("create group: %v", err)
 	}
 
@@ -25,8 +26,8 @@ func TestDeletingASectionMovesItsChatsOutOfIt(t *testing.T) {
 	}
 
 	bot, _ := store.Bot(ctx, "scout")
-	group, _ := store.Group(ctx, "launch")
-	sections, _ := store.Sections(ctx)
+	group, _ := store.GroupFor(ctx, "launch", "ada")
+	sections, _ := store.Sections(ctx, "ada")
 	if bot.SectionID != "" || group.SectionID != "" || !group.Pinned || len(sections) != 0 {
 		t.Fatalf("expected chats out of the deleted section, got bot %+v group %+v sections %+v", bot, group, sections)
 	}
@@ -40,7 +41,7 @@ func TestSectionsAreListedInTheOrderTheyWereMade(t *testing.T) {
 	store.CreateSection(ctx, Section{ID: "first", Name: "Website", CreatedAt: start})
 	store.RenameSection(ctx, "first", "Site")
 
-	sections, err := store.Sections(ctx)
+	sections, err := store.Sections(ctx, "")
 	if err != nil {
 		t.Fatalf("list sections: %v", err)
 	}

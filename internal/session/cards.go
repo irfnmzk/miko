@@ -93,6 +93,9 @@ func (service *Service) AnswerCard(ctx context.Context, chatSessionID string, it
 	if card.SessionID != chatSessionID || !isAnswerableCard(card.Kind) {
 		return store.Item{}, store.ErrNotFound
 	}
+	if err := service.requireCardOwner(ctx, card); err != nil {
+		return store.Item{}, err
+	}
 	payload := decodeCard(card.Payload)
 	if payload.State != api.CardPending {
 		return store.Item{}, ErrCardAnswered

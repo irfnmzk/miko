@@ -14,9 +14,49 @@ import (
 const settingsFile = "desktop.json"
 
 type savedSettings struct {
-	Port   int    `json:"port"`
-	Mode   string `json:"mode,omitempty"`
-	Server string `json:"server,omitempty"`
+	Port    int      `json:"port"`
+	Mode    string   `json:"mode,omitempty"`
+	Server  string   `json:"server,omitempty"`
+	Servers []string `json:"servers,omitempty"`
+}
+
+func (saved *savedSettings) remember(server string) {
+	for _, known := range saved.Servers {
+		if known == server {
+			return
+		}
+	}
+	saved.Servers = append(saved.Servers, server)
+}
+
+func (saved *savedSettings) forget(server string) {
+	kept := []string{}
+	for _, known := range saved.Servers {
+		if known != server {
+			kept = append(kept, known)
+		}
+	}
+	saved.Servers = kept
+	if saved.Server == server {
+		saved.Mode, saved.Server = "", ""
+	}
+}
+
+func (saved savedSettings) knows(server string) bool {
+	for _, known := range saved.Servers {
+		if known == server {
+			return true
+		}
+	}
+	return false
+}
+
+func (saved savedSettings) serverList() []string {
+	servers := append([]string{}, saved.Servers...)
+	if saved.Server != "" && !saved.knows(saved.Server) {
+		servers = append(servers, saved.Server)
+	}
+	return servers
 }
 
 func ListenOnSavedPort(home string) func() (net.Listener, error) {

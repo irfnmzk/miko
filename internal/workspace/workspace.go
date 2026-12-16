@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/irfnmzk/miko/internal/access"
 	"github.com/irfnmzk/miko/internal/account"
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/auth"
@@ -22,6 +23,7 @@ import (
 	"github.com/irfnmzk/miko/internal/harness/kiro"
 	"github.com/irfnmzk/miko/internal/instance"
 	"github.com/irfnmzk/miko/internal/mcp"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/secret"
 	"github.com/irfnmzk/miko/internal/section"
@@ -169,6 +171,8 @@ func toolsOnly(tools http.Handler) http.Handler {
 
 func (workspace *Workspace) assemble(settings Settings, home string, database *store.Store, kiroLogs *os.File, toolsURL string) (http.Handler, http.Handler, error) {
 	hub := server.NewHub()
+	hub.SetAudience(access.NewAudience(database))
+	members := member.NewService(member.Options{Store: database, Publisher: hub})
 	var sessions *session.Service
 	listener := func(event harness.Event) { sessions.HandleHarnessEvent(event) }
 	computers := fleet.New(fleet.Options{
@@ -195,6 +199,10 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		BotMachine:      computers.ForBot,
 		AttachmentsRoot: filepath.Join(home, "attachments"),
 		Publisher:       hub,
+		CheckCredits:    members.CheckCredits,
+		Charged: func(memberID string) {
+			hub.PublishTo(memberID, api.Event{Type: api.EventUsageChanged})
+		},
 	})
 	workspace.sessions = sessions
 	computers.SetSessions(sessions)
@@ -237,12 +245,16 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Watchers:    watchers,
 		Groups:      groups,
 		Connections: connections,
+		CheckNewBot: members.CheckNewBot,
 		Screen: bot.ScreenControl{
 			Look:  computers.LookAtScreen,
 			Act:   computers.ActOnScreen,
 			Wake:  computers.WakeDesktop,
 			Awake: computers.IsAwake,
 		},
+	})
+	members.SetRemover(func(ctx context.Context, memberID string) error {
+		return removeMemberThings(ctx, memberID, groups, bots, computers, connections)
 	})
 	computers.SetDesktopListener(func(botID string) { bots.ComputerChanged(context.Background(), botID) })
 	computers.SetBotHooks(bots.IsBusy, func(ctx context.Context, botID string) { bots.PublishBot(ctx, botID) })
@@ -284,6 +296,8 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Read: botAgent.Usage, Accounts: accountsForUsage(accounts), Store: database}),
 		Accounts:      accounts,
 		Auth:          workspace.auth,
+		Members:       members,
+		Store:         database,
 		Routines:      routines,
 		Watchers:      watchers,
 		Sessions:      sessions,
@@ -291,6 +305,22 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Screens:       screenTarget(bots, computers),
 		UserInterface: web.Files(),
 	}), mcp.NewServer("miko", bots.ResolveTools), nil
+}
+
+func removeMemberThings(ctx context.Context, memberID string, groups *group.Service, bots *bot.Service, computers *fleet.Service, connections *connection.Service) error {
+	if err := groups.LeaveAll(ctx, memberID); err != nil {
+		return fmt.Errorf("take the member out of groups: %w", err)
+	}
+	if err := bots.ArchiveAllOf(ctx, memberID); err != nil {
+		return fmt.Errorf("archive the member's bots: %w", err)
+	}
+	if err := computers.ArchiveAllOf(ctx, memberID); err != nil {
+		return fmt.Errorf("archive the member's computers: %w", err)
+	}
+	if err := connections.RemoveAllOf(ctx, memberID); err != nil {
+		return fmt.Errorf("remove the member's connections: %w", err)
+	}
+	return nil
 }
 
 func startAgents(home string, database *store.Store, sealer *secret.Sealer, agentOptions kiro.Options) (*kiro.Pool, *account.Service) {

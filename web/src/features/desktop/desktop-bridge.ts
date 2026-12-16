@@ -7,7 +7,12 @@ export type WindowAction =
   | "toggle-maximise"
   | "close"
   | "report-state"
-  | "leave-server";
+  | "leave-server"
+  | "add-server";
+
+export type TargetedWindowAction = "switch" | "forget";
+
+export const thisComputerTarget = "local";
 
 export const desktopMessages = {
   runtimeReady: "wails:runtime:ready",
@@ -22,8 +27,20 @@ export function resizeMessage(edge: string): string {
   return `wails:resize:${edge}-resize`;
 }
 
+function windowMessagePrefix(key: string): string {
+  return `miko:window:${key}:`;
+}
+
 export function windowActionMessage(key: string, action: WindowAction): string {
-  return `miko:window:${key}:${action}`;
+  return `${windowMessagePrefix(key)}${action}`;
+}
+
+export function targetedWindowActionMessage(
+  key: string,
+  action: TargetedWindowAction,
+  target: string,
+): string {
+  return `${windowMessagePrefix(key)}${action}:${target}`;
 }
 
 function propertyOf(value: unknown, name: string): unknown {
@@ -69,14 +86,25 @@ export function sendWindowAction(action: WindowAction): void {
   sendToDesktop(windowActionMessage(windowKey, action));
 }
 
+export function sendTargetedWindowAction(action: TargetedWindowAction, target: string): void {
+  if (windowKey === null) return;
+  sendToDesktop(targetedWindowActionMessage(windowKey, action, target));
+}
+
 function textOf(value: unknown, name: string): string | null {
   const property = propertyOf(value, name);
   return typeof property === "string" ? property : null;
+}
+
+function stringsOf(value: unknown, name: string): string[] {
+  const property = propertyOf(value, name);
+  if (!Array.isArray(property)) return [];
+  return property.filter((entry): entry is string => typeof entry === "string");
 }
 
 export function readDeviceState(detail: unknown): DeviceState | null {
   const mode = textOf(detail, "mode");
   const server = textOf(detail, "server");
   if (mode === null || server === null) return null;
-  return { mode, server };
+  return { mode, server, servers: stringsOf(detail, "servers") };
 }

@@ -21,6 +21,9 @@ type move struct {
 }
 
 func (service *Service) Move(ctx context.Context, botID string, computerID string, force bool) error {
+	if _, err := service.computerForBot(ctx, botID, computerID); err != nil {
+		return err
+	}
 	job, done, err := service.beginMove(ctx, botID, computerID, force, false)
 	if err != nil || done {
 		return err

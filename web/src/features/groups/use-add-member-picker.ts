@@ -1,10 +1,10 @@
 import { useState } from "react";
 
-import type { Bot } from "~/api/types";
+import type { Recipient } from "~/features/groups/recipients";
 
 const closedByPicking = "item-press";
 
-export function useAddMemberPicker(onAdd: (botId: string) => void) {
+export function useAddMemberPicker(onAdd: (recipient: Recipient) => void) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -17,10 +17,10 @@ export function useAddMemberPicker(onAdd: (botId: string) => void) {
       setOpen(next);
       if (!next) setQuery("");
     },
-    pick: (bot: Bot | null) => {
-      if (bot === null) return;
+    pick: (recipient: Recipient | null) => {
+      if (recipient === null) return;
       setQuery("");
-      onAdd(bot.id);
+      onAdd(recipient);
     },
   };
 }

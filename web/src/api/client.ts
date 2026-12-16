@@ -28,6 +28,8 @@ import {
   isHarnessCatalogList,
   isItem,
   isItemList,
+  isMe,
+  isMemberList,
   isRoutineList,
   isWatcherList,
   isSection,
@@ -78,6 +80,8 @@ import type {
   HarnessCatalog,
   HoldScreenRequest,
   Item,
+  Me,
+  Member,
   RunCommandRequest,
   SelectionRequest,
   SendMessageRequest,
@@ -85,6 +89,9 @@ import type {
   TakeoverState,
   UpdateBotRequest,
   UpdateGroupRequest,
+  UpdateMeRequest,
+  UpdateMemberLimitsRequest,
+  UpdateWorkspaceRequest,
   Routine,
   Section,
   UpdateRoutineRequest,
@@ -368,6 +375,11 @@ export function createGroup(request: CreateGroupRequest): Promise<Group> {
 
 export function updateGroup(groupId: string, request: UpdateGroupRequest): Promise<Group> {
   return requestJson(groupPath(groupId), isGroup, { ...jsonBody(request), method: "PATCH" });
+}
+
+export async function leaveGroup(groupId: string, peopleIds: string[]): Promise<void> {
+  const body: UpdateGroupRequest = { peopleIds };
+  await send(groupPath(groupId), { ...jsonBody(body), method: "PATCH" });
 }
 
 export async function deleteGroup(groupId: string): Promise<void> {
@@ -654,4 +666,49 @@ export async function runMikoHere(): Promise<void> {
 
 export async function connectToServer(link: string): Promise<void> {
   await send("/api/desktop/connect", jsonBody({ link }));
+}
+
+function memberPath(memberId: string): string {
+  return `/api/members/${encodeURIComponent(memberId)}`;
+}
+
+export function getMe(): Promise<Me> {
+  return requestJson("/api/me", isMe);
+}
+
+export function renameMe(name: string): Promise<Me> {
+  const body: UpdateMeRequest = { name };
+  return requestJson("/api/me", isMe, { ...jsonBody(body), method: "PATCH" });
+}
+
+export function renameWorkspace(name: string): Promise<Me> {
+  const body: UpdateWorkspaceRequest = { name };
+  return requestJson("/api/workspace", isMe, { ...jsonBody(body), method: "PATCH" });
+}
+
+export function listMembers(): Promise<Member[]> {
+  return requestJson("/api/members", isMemberList);
+}
+
+export function makeInvite(): Promise<PairingCode> {
+  return requestJson("/api/members/invites", isPairingCode, { method: "POST" });
+}
+
+export function makeSignInLink(memberId: string): Promise<PairingCode> {
+  return requestJson(`${memberPath(memberId)}/sign-in-link`, isPairingCode, { method: "POST" });
+}
+
+export async function setMemberLimits(
+  memberId: string,
+  limits: UpdateMemberLimitsRequest,
+): Promise<void> {
+  await send(`${memberPath(memberId)}/limits`, { ...jsonBody(limits), method: "PUT" });
+}
+
+export function listMemberDevices(memberId: string): Promise<AuthSession[]> {
+  return requestJson(`${memberPath(memberId)}/devices`, isAuthSessionList);
+}
+
+export async function removeMember(memberId: string): Promise<void> {
+  await send(memberPath(memberId), { method: "DELETE" });
 }

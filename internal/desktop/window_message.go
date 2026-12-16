@@ -18,6 +18,10 @@ const (
 	actionClose          windowAction = "close"
 	actionReportState    windowAction = "report-state"
 	actionLeaveServer    windowAction = "leave-server"
+	actionSwitch         windowAction = "switch"
+	actionForget         windowAction = "forget"
+	actionAddServer      windowAction = "add-server"
+	localTarget                       = "local"
 	windowStateEvent                  = "miko:window-state"
 	windowKeyEvent                    = "miko:window-key"
 	deviceStateEvent                  = "miko:device-state"
@@ -31,21 +35,29 @@ func newWindowKey() (string, error) {
 	return hex.EncodeToString(random), nil
 }
 
-func parseWindowMessage(message string, key string) (windowAction, bool) {
+type windowRequest struct {
+	action windowAction
+	target string
+}
+
+func parseWindowMessage(message string, key string) (windowRequest, bool) {
 	rest, found := strings.CutPrefix(message, windowMessagePrefix)
 	if !found {
-		return "", false
+		return windowRequest{}, false
 	}
 	sentKey, request, found := strings.Cut(rest, ":")
 	if !found || subtle.ConstantTimeCompare([]byte(sentKey), []byte(key)) != 1 {
-		return "", false
+		return windowRequest{}, false
 	}
-	action := windowAction(request)
+	name, target, hasTarget := strings.Cut(request, ":")
+	action := windowAction(name)
 	switch action {
-	case actionMinimise, actionToggleMaximise, actionClose, actionReportState, actionLeaveServer:
-		return action, true
+	case actionMinimise, actionToggleMaximise, actionClose, actionReportState, actionLeaveServer, actionAddServer:
+		return windowRequest{action: action}, !hasTarget
+	case actionSwitch, actionForget:
+		return windowRequest{action: action, target: target}, hasTarget && target != ""
 	}
-	return "", false
+	return windowRequest{}, false
 }
 
 func windowKeyScript(key string) string {
@@ -57,8 +69,9 @@ func windowStateScript(maximised bool) string {
 }
 
 type deviceState struct {
-	Mode   string `json:"mode"`
-	Server string `json:"server"`
+	Mode    string   `json:"mode"`
+	Server  string   `json:"server"`
+	Servers []string `json:"servers"`
 }
 
 func deviceStateScript(state deviceState) string {

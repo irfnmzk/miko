@@ -22,12 +22,12 @@ func (service *Service) AddBotMessageRow(ctx context.Context, sessionID string, 
 	return nil
 }
 
-func (service *Service) StartBotMessageTurn(ctx context.Context, sessionID string, row api.BotMessage, text string, trigger string, prompt string) error {
+func (service *Service) StartBotMessageTurn(ctx context.Context, sessionID string, row api.BotMessage, text string, trigger string, prompt string, startedBy string) error {
 	record, err := service.options.Store.Session(ctx, sessionID)
 	if err != nil {
 		return err
 	}
-	current, err := service.beginTurn(ctx, sessionID)
+	current, err := service.beginTurn(ctx, sessionID, startedBy)
 	if err != nil {
 		return err
 	}

@@ -1,14 +1,21 @@
 import { Menu } from "@base-ui/react/menu";
-import { ChevronDownIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { ChevronDownIcon, LogOutIcon, PencilIcon, Trash2Icon } from "lucide-react";
 
 import type { Bot, Group } from "~/api/types";
 import { MenuItem } from "~/components/ui/menu-item";
 import { MenuPopup } from "~/components/ui/menu-popup";
 import { MenuSeparator } from "~/components/ui/menu-separator";
 import { GroupAvatars } from "~/features/groups/group-avatars";
-import { openDeleteGroupDialog, openRenameGroupDialog } from "~/state/group-dialogs-store";
+import { isGroupMaker } from "~/features/groups/group-permissions";
+import {
+  openDeleteGroupDialog,
+  openLeaveGroupDialog,
+  openRenameGroupDialog,
+} from "~/state/group-dialogs-store";
+import { useMyId } from "~/state/me-store";
 
 export function GroupNameMenu({ group, members }: { group: Group; members: Bot[] }) {
+  const maker = isGroupMaker(group, useMyId());
   return (
     <Menu.Root>
       <Menu.Trigger
@@ -27,10 +34,17 @@ export function GroupNameMenu({ group, members }: { group: Group; members: Bot[]
           Rename
         </MenuItem>
         <MenuSeparator />
-        <MenuItem variant="destructive" onClick={() => openDeleteGroupDialog(group)}>
-          <Trash2Icon />
-          Delete group
-        </MenuItem>
+        {maker ? (
+          <MenuItem variant="destructive" onClick={() => openDeleteGroupDialog(group)}>
+            <Trash2Icon />
+            Delete group
+          </MenuItem>
+        ) : (
+          <MenuItem variant="destructive" onClick={() => openLeaveGroupDialog(group)}>
+            <LogOutIcon />
+            Leave group
+          </MenuItem>
+        )}
       </MenuPopup>
     </Menu.Root>
   );

@@ -10,14 +10,15 @@ import (
 
 type Section struct {
 	ID        string
+	OwnerID   string
 	Name      string
 	CreatedAt time.Time
 }
 
 func (store *Store) CreateSection(ctx context.Context, section Section) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO sections (id, name, created_at) VALUES (?, ?, ?)`,
-		section.ID, section.Name, formatTime(section.CreatedAt),
+		`INSERT INTO sections (id, owner_id, name, created_at) VALUES (?, ?, ?, ?)`,
+		section.ID, section.OwnerID, section.Name, formatTime(section.CreatedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("create section: %w", err)
@@ -28,7 +29,7 @@ func (store *Store) CreateSection(ctx context.Context, section Section) error {
 func (store *Store) Section(ctx context.Context, id string) (Section, error) {
 	var section Section
 	var createdAt string
-	err := store.database.QueryRowContext(ctx, `SELECT id, name, created_at FROM sections WHERE id = ?`, id).Scan(&section.ID, &section.Name, &createdAt)
+	err := store.database.QueryRowContext(ctx, `SELECT id, owner_id, name, created_at FROM sections WHERE id = ?`, id).Scan(&section.ID, &section.OwnerID, &section.Name, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Section{}, ErrNotFound
 	}
@@ -39,8 +40,8 @@ func (store *Store) Section(ctx context.Context, id string) (Section, error) {
 	return section, nil
 }
 
-func (store *Store) Sections(ctx context.Context) ([]Section, error) {
-	rows, err := store.database.QueryContext(ctx, `SELECT id, name, created_at FROM sections ORDER BY created_at, id`)
+func (store *Store) Sections(ctx context.Context, ownerID string) ([]Section, error) {
+	rows, err := store.database.QueryContext(ctx, `SELECT id, owner_id, name, created_at FROM sections WHERE owner_id = ? ORDER BY created_at, id`, ownerID)
 	if err != nil {
 		return nil, fmt.Errorf("list sections: %w", err)
 	}
@@ -49,7 +50,7 @@ func (store *Store) Sections(ctx context.Context) ([]Section, error) {
 	for rows.Next() {
 		var section Section
 		var createdAt string
-		if err := rows.Scan(&section.ID, &section.Name, &createdAt); err != nil {
+		if err := rows.Scan(&section.ID, &section.OwnerID, &section.Name, &createdAt); err != nil {
 			return nil, fmt.Errorf("read section row: %w", err)
 		}
 		section.CreatedAt = parseTime(createdAt)
@@ -82,7 +83,7 @@ func (store *Store) DeleteSection(ctx context.Context, id string) error {
 	if _, err := transaction.ExecContext(ctx, `UPDATE bots SET section_id = '' WHERE section_id = ?`, id); err != nil {
 		return fmt.Errorf("move bots out of section: %w", err)
 	}
-	if _, err := transaction.ExecContext(ctx, `UPDATE groups SET section_id = '' WHERE section_id = ?`, id); err != nil {
+	if _, err := transaction.ExecContext(ctx, `UPDATE group_people SET section_id = '' WHERE section_id = ?`, id); err != nil {
 		return fmt.Errorf("move groups out of section: %w", err)
 	}
 	return transaction.Commit()
