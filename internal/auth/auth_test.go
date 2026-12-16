@@ -70,7 +70,8 @@ func TestTheServerKeepsOnlyHashes(t *testing.T) {
 	service, _ := newService(t)
 	token := pair(t, service)
 
-	sessions, _ := service.Sessions(context.Background())
+	signedIn, _ := service.SessionOf(context.Background(), token)
+	sessions, _ := service.Sessions(context.Background(), signedIn.MemberID)
 
 	if len(sessions) != 1 || sessions[0].TokenHash == token || sessions[0].TokenHash != hash(token) {
 		t.Fatalf("expected only the token's hash stored, got %+v", sessions)

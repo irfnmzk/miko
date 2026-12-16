@@ -3,25 +3,30 @@ import { useEffect, useState } from "react";
 import { checkMachine, describeError, removeMachine, removeUnusedImages } from "~/api/client";
 import type { MachineCheck } from "~/api/types";
 
-export function useMachineRow(machineId: string) {
+function watchMachineCheck(machineId: string, onCheck: (check: MachineCheck) => void): () => void {
+  let current = true;
+  checkMachine(machineId)
+    .then((checked) => {
+      if (current) onCheck(checked);
+    })
+    .catch((caught: unknown) => {
+      if (current) onCheck({ online: false, message: describeError(caught, "Not reachable.") });
+    });
+  return () => {
+    current = false;
+  };
+}
+
+export function useMachineRow(machineId: string, manage: boolean) {
   const [check, setCheck] = useState<MachineCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let current = true;
-    checkMachine(machineId)
-      .then((checked) => {
-        if (current) setCheck(checked);
-      })
-      .catch((caught: unknown) => {
-        if (current) setCheck({ online: false, message: describeError(caught, "Not reachable.") });
-      });
-    return () => {
-      current = false;
-    };
-  }, [machineId]);
+  useEffect(
+    () => (manage ? watchMachineCheck(machineId, setCheck) : undefined),
+    [machineId, manage],
+  );
 
   async function attempt(action: () => Promise<void>, fallback: string) {
     setError(null);

@@ -16,6 +16,7 @@ import (
 	"github.com/irfnmzk/miko/internal/fleet"
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/session"
@@ -33,6 +34,7 @@ const (
 
 type Publisher interface {
 	Publish(event api.Event)
+	PublishTo(memberID string, event api.Event)
 }
 
 type Options struct {
@@ -50,6 +52,7 @@ type Options struct {
 	Watchers    *watcher.Service
 	Groups      *group.Service
 	Connections *connection.Service
+	CheckNewBot func(ctx context.Context, memberID string) error
 	Now         func() time.Time
 }
 
@@ -79,6 +82,10 @@ func NewService(options Options) *Service {
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {
+	ownerID := member.CurrentID(ctx)
+	if err := service.checkNewBot(ctx, ownerID); err != nil {
+		return api.Bot{}, err
+	}
 	name, greeting := nameAndGreeting(request.Name)
 	picture, err := checkPicture(request.Picture)
 	if err != nil {
@@ -95,7 +102,7 @@ func (service *Service) Create(ctx context.Context, request api.CreateBotRequest
 		return api.Bot{}, err
 	}
 	now := service.options.Now()
-	record := store.Bot{ID: id, Name: name, SessionID: chat.ID, CreatedAt: now, UpdatedAt: now}
+	record := store.Bot{ID: id, OwnerID: ownerID, Name: name, SessionID: chat.ID, CreatedAt: now, UpdatedAt: now}
 	setPicture(&record, picture)
 	if err := service.options.Store.CreateBot(ctx, record); err != nil {
 		return api.Bot{}, err
@@ -103,6 +110,7 @@ func (service *Service) Create(ctx context.Context, request api.CreateBotRequest
 	if err := service.options.Store.MarkIdentityImported(ctx, id); err != nil {
 		return api.Bot{}, err
 	}
+	service.introduceOwner(ctx, record)
 	created := service.publish(ctx, record)
 	if err := service.options.Sessions.StartHiddenTurn(ctx, chat.ID, session.TriggerCreated, greeting); err != nil {
 		return api.Bot{}, err
@@ -113,7 +121,7 @@ func (service *Service) Create(ctx context.Context, request api.CreateBotRequest
 func (service *Service) CreateFirst(ctx context.Context, request api.CreateBotRequest) (api.Bot, bool, error) {
 	service.firstMutex.Lock()
 	defer service.firstMutex.Unlock()
-	hadBots, err := service.options.Store.EverHadBots(ctx)
+	hadBots, err := service.options.Store.EverHadBotsOf(ctx, member.CurrentID(ctx))
 	if err != nil || hadBots {
 		return api.Bot{}, false, err
 	}
@@ -145,27 +153,28 @@ func checkSection(ctx context.Context, records *store.Store, sectionID string) e
 	if sectionID == "" {
 		return nil
 	}
-	_, err := records.Section(ctx, sectionID)
-	if errors.Is(err, store.ErrNotFound) {
+	section, err := records.Section(ctx, sectionID)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && section.OwnerID != member.CurrentID(ctx)) {
 		return problem.New("That section no longer exists.")
 	}
 	return err
 }
 
 func (service *Service) List(ctx context.Context) ([]api.Bot, error) {
-	records, err := service.options.Store.Bots(ctx)
+	viewerID := member.CurrentID(ctx)
+	records, err := service.options.Store.BotsVisibleTo(ctx, viewerID)
 	if err != nil {
 		return nil, err
 	}
 	bots := make([]api.Bot, 0, len(records))
 	for _, record := range records {
-		bots = append(bots, service.toAPI(ctx, record))
+		bots = append(bots, service.viewFor(ctx, record, viewerID))
 	}
 	return bots, nil
 }
 
 func (service *Service) Update(ctx context.Context, id string, request api.UpdateBotRequest) (api.Bot, error) {
-	record, err := service.options.Store.Bot(ctx, id)
+	record, err := service.ownBot(ctx, id)
 	if err != nil {
 		return api.Bot{}, err
 	}
@@ -206,22 +215,26 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 }
 
 func (service *Service) Archive(ctx context.Context, id string) error {
-	record, err := service.options.Store.Bot(ctx, id)
+	record, err := service.ownBot(ctx, id)
 	if err != nil {
 		return err
 	}
+	return service.archive(ctx, record)
+}
+
+func (service *Service) archive(ctx context.Context, record store.Bot) error {
 	record.ArchivedAt = service.options.Now()
 	record.UpdatedAt = record.ArchivedAt
 	if err := service.options.Store.UpdateBot(ctx, record); err != nil {
 		return err
 	}
-	removed := service.toAPI(ctx, record)
+	removed := service.publicView(service.toAPI(ctx, record))
 	service.options.Publisher.Publish(api.Event{Type: api.EventBotRemoved, Bot: &removed})
 	return nil
 }
 
 func (service *Service) Jobs(ctx context.Context, id string) ([]api.Job, error) {
-	if _, err := service.options.Store.Bot(ctx, id); err != nil {
+	if _, err := service.ownBot(ctx, id); err != nil {
 		return nil, err
 	}
 	records, err := service.options.Store.Jobs(ctx, id)
@@ -236,7 +249,7 @@ func (service *Service) Jobs(ctx context.Context, id string) ([]api.Job, error) 
 }
 
 func (service *Service) RestoreJob(ctx context.Context, id string, version int) (api.Bot, error) {
-	record, err := service.options.Store.Bot(ctx, id)
+	record, err := service.ownBot(ctx, id)
 	if err != nil {
 		return api.Bot{}, err
 	}
@@ -256,7 +269,7 @@ func (service *Service) RestoreJob(ctx context.Context, id string, version int) 
 }
 
 func (service *Service) Memory(ctx context.Context, id string) (api.BotMemory, error) {
-	if _, err := service.options.Store.Bot(ctx, id); err != nil {
+	if _, err := service.ownBot(ctx, id); err != nil {
 		return api.BotMemory{}, err
 	}
 	text := service.identityText(ctx, id, identityMemory)
@@ -274,7 +287,17 @@ func (service *Service) addJobVersion(ctx context.Context, record store.Bot, tex
 
 func (service *Service) publish(ctx context.Context, record store.Bot) api.Bot {
 	converted := service.toAPI(ctx, record)
-	service.options.Publisher.Publish(api.Event{Type: api.EventBotChanged, Bot: &converted})
+	service.options.Publisher.PublishTo(record.OwnerID, api.Event{Type: api.EventBotChanged, Bot: &converted})
+	audience, err := service.options.Store.BotAudience(ctx, record.ID)
+	if err != nil {
+		return converted
+	}
+	shown := service.publicView(converted)
+	for _, memberID := range audience {
+		if memberID != record.OwnerID {
+			service.options.Publisher.PublishTo(memberID, api.Event{Type: api.EventBotChanged, Bot: &shown})
+		}
+	}
 	return converted
 }
 
@@ -300,6 +323,7 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 	waiting := service.waitingFor(ctx, record)
 	return api.Bot{
 		ID:          record.ID,
+		OwnerID:     record.OwnerID,
 		Name:        record.Name,
 		Picture:     pictureOf(record),
 		Label:       record.Label,
@@ -422,7 +446,7 @@ func newID() string {
 }
 
 func (service *Service) ScreenToken(ctx context.Context, id string) (string, error) {
-	if _, err := service.options.Store.Bot(ctx, id); err != nil {
+	if _, err := service.ownBot(ctx, id); err != nil {
 		return "", err
 	}
 	service.mutex.Lock()

@@ -9,6 +9,8 @@ import { signInCardStatus } from "~/features/cards/card-labels";
 import { CardShell } from "~/features/cards/card-shell";
 import { CardStatus } from "~/features/cards/card-status";
 import { useAnswerCard } from "~/features/cards/use-answer-card";
+import { CardWaiting } from "~/features/cards/card-waiting";
+import { useWaitingForOwner } from "~/features/cards/use-waiting-for-owner";
 
 export function SignInCard({ card }: { card: Item }) {
   const { answering, answer } = useAnswerCard(card);
@@ -16,6 +18,7 @@ export function SignInCard({ card }: { card: Item }) {
   const link = card.card?.signIn;
   const pending = card.card?.state === CardPending;
   const status = signInCardStatus(card.card?.state);
+  const waiting = useWaitingForOwner(card.card?.botId ?? "");
 
   return (
     <CardShell
@@ -27,7 +30,9 @@ export function SignInCard({ card }: { card: Item }) {
       settled={!pending}
       note={link?.domain}
       trailing={
-        pending && link ? (
+        pending && waiting !== null ? (
+          <CardWaiting text={waiting} />
+        ) : pending && link ? (
           <CardActions>
             <CardButton disabled={answering} onClick={() => answer("skip")}>
               Skip

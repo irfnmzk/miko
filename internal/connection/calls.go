@@ -30,15 +30,16 @@ type resolvedTool struct {
 	tool       store.ConnectionTool
 }
 
-func (service *Service) UseTool(ctx context.Context, botID string, name string, arguments json.RawMessage) (Outcome, error) {
+func (service *Service) UseTool(ctx context.Context, botID string, name string, arguments json.RawMessage, guest bool) (Outcome, error) {
 	resolved, err := service.resolveTool(ctx, botID, name)
 	if err != nil {
 		return Outcome{}, err
 	}
-	switch api.ToolRule(resolved.tool.Rule) {
-	case api.ToolBlock:
+	rule := api.ToolRule(resolved.tool.Rule)
+	if rule == api.ToolBlock {
 		return Outcome{}, fmt.Errorf("the user blocked %s; do not try it again", name)
-	case api.ToolAsk:
+	}
+	if rule == api.ToolAsk || guest {
 		return Outcome{NeedsApproval: true, Approval: approvalText(resolved), Icon: resolved.connection.Icon}, nil
 	}
 	result, err := service.call(ctx, resolved, arguments)
@@ -89,7 +90,11 @@ func (service *Service) resolveTool(ctx context.Context, botID string, name stri
 	if !found {
 		return resolvedTool{}, fmt.Errorf("%s is not a connection tool; names look like connection__tool, from find_tools", name)
 	}
-	connection, err := service.options.Store.ConnectionByName(ctx, connectionName)
+	ownerID, err := service.ownerOfBot(ctx, botID)
+	if err != nil {
+		return resolvedTool{}, err
+	}
+	connection, err := service.options.Store.ConnectionByName(ctx, ownerID, connectionName)
 	if errors.Is(err, store.ErrNotFound) {
 		return resolvedTool{}, fmt.Errorf("you have no connection named %s", connectionName)
 	}

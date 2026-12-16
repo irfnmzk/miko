@@ -12,6 +12,7 @@ const BuiltInComputerID = "built-in"
 
 type Computer struct {
 	ID            string
+	OwnerID       string
 	Name          string
 	MachineID     string
 	CPUs          float64
@@ -22,6 +23,7 @@ type Computer struct {
 	JoinExpiresAt time.Time
 	AgentImage    string
 	ReleasedAt    time.Time
+	ArchivedAt    time.Time
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 }
@@ -34,7 +36,11 @@ func (computer Computer) Released() bool {
 	return !computer.ReleasedAt.IsZero()
 }
 
-const computerColumns = `id, name, machine_id, cpus, memory_mb, host_key, token_hash, join_hash, join_expires_at, agent_image, released_at, created_at, updated_at`
+func (computer Computer) Archived() bool {
+	return !computer.ArchivedAt.IsZero()
+}
+
+const computerColumns = `id, owner_id, name, machine_id, cpus, memory_mb, host_key, token_hash, join_hash, join_expires_at, agent_image, released_at, archived_at, created_at, updated_at`
 
 func (store *Store) Computers(ctx context.Context) ([]Computer, error) {
 	return store.queryComputers(ctx, `SELECT `+computerColumns+` FROM computers ORDER BY created_at`)
@@ -96,9 +102,9 @@ func (store *Store) oneComputer(ctx context.Context, query string, argument stri
 
 func (store *Store) CreateComputer(ctx context.Context, computer Computer) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO computers (`+computerColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		computer.ID, computer.Name, computer.MachineID, computer.CPUs, computer.MemoryMB, computer.HostKey, computer.TokenHash,
-		computer.JoinHash, optionalTime(computer.JoinExpiresAt), computer.AgentImage, optionalTime(computer.ReleasedAt),
+		`INSERT INTO computers (`+computerColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		computer.ID, computer.OwnerID, computer.Name, computer.MachineID, computer.CPUs, computer.MemoryMB, computer.HostKey, computer.TokenHash,
+		computer.JoinHash, optionalTime(computer.JoinExpiresAt), computer.AgentImage, optionalTime(computer.ReleasedAt), optionalTime(computer.ArchivedAt),
 		formatTime(computer.CreatedAt), formatTime(computer.UpdatedAt),
 	)
 	if err != nil {
@@ -109,9 +115,9 @@ func (store *Store) CreateComputer(ctx context.Context, computer Computer) error
 
 func (store *Store) UpdateComputer(ctx context.Context, computer Computer) error {
 	result, err := store.database.ExecContext(ctx,
-		`UPDATE computers SET name = ?, cpus = ?, memory_mb = ?, host_key = ?, token_hash = ?, join_hash = ?, join_expires_at = ?, agent_image = ?, released_at = ?, updated_at = ? WHERE id = ?`,
-		computer.Name, computer.CPUs, computer.MemoryMB, computer.HostKey, computer.TokenHash, computer.JoinHash,
-		optionalTime(computer.JoinExpiresAt), computer.AgentImage, optionalTime(computer.ReleasedAt), formatTime(computer.UpdatedAt), computer.ID,
+		`UPDATE computers SET owner_id = ?, name = ?, cpus = ?, memory_mb = ?, host_key = ?, token_hash = ?, join_hash = ?, join_expires_at = ?, agent_image = ?, released_at = ?, archived_at = ?, updated_at = ? WHERE id = ?`,
+		computer.OwnerID, computer.Name, computer.CPUs, computer.MemoryMB, computer.HostKey, computer.TokenHash, computer.JoinHash,
+		optionalTime(computer.JoinExpiresAt), computer.AgentImage, optionalTime(computer.ReleasedAt), optionalTime(computer.ArchivedAt), formatTime(computer.UpdatedAt), computer.ID,
 	)
 	if err != nil {
 		return fmt.Errorf("update computer %s: %w", computer.ID, err)
@@ -177,14 +183,15 @@ func (store *Store) SessionByHarnessSessionID(ctx context.Context, harnessSessio
 
 func scanComputer(row rowScanner) (Computer, error) {
 	var computer Computer
-	var joinExpiresAt, releasedAt, createdAt, updatedAt string
-	err := row.Scan(&computer.ID, &computer.Name, &computer.MachineID, &computer.CPUs, &computer.MemoryMB, &computer.HostKey, &computer.TokenHash,
-		&computer.JoinHash, &joinExpiresAt, &computer.AgentImage, &releasedAt, &createdAt, &updatedAt)
+	var joinExpiresAt, releasedAt, archivedAt, createdAt, updatedAt string
+	err := row.Scan(&computer.ID, &computer.OwnerID, &computer.Name, &computer.MachineID, &computer.CPUs, &computer.MemoryMB, &computer.HostKey, &computer.TokenHash,
+		&computer.JoinHash, &joinExpiresAt, &computer.AgentImage, &releasedAt, &archivedAt, &createdAt, &updatedAt)
 	if err != nil {
 		return Computer{}, err
 	}
 	computer.JoinExpiresAt = parseTime(joinExpiresAt)
 	computer.ReleasedAt = parseTime(releasedAt)
+	computer.ArchivedAt = parseTime(archivedAt)
 	computer.CreatedAt = parseTime(createdAt)
 	computer.UpdatedAt = parseTime(updatedAt)
 	return computer, nil

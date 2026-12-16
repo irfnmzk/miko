@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -15,8 +16,10 @@ import (
 const maxNameLength = 40
 
 type Publisher interface {
-	Publish(event api.Event)
+	PublishTo(memberID string, event api.Event)
 }
+
+var errNotYours = problem.New("That section is not yours.")
 
 type Options struct {
 	Store     *store.Store
@@ -36,7 +39,11 @@ func NewService(options Options) *Service {
 }
 
 func (service *Service) List(ctx context.Context) ([]api.Section, error) {
-	records, err := service.options.Store.Sections(ctx)
+	return service.listOf(ctx, member.CurrentID(ctx))
+}
+
+func (service *Service) listOf(ctx context.Context, ownerID string) ([]api.Section, error) {
+	records, err := service.options.Store.Sections(ctx, ownerID)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +59,7 @@ func (service *Service) Create(ctx context.Context, request api.CreateSectionReq
 	if err != nil {
 		return api.Section{}, err
 	}
-	record := store.Section{ID: newID(), Name: name, CreatedAt: service.options.Now()}
+	record := store.Section{ID: newID(), OwnerID: member.CurrentID(ctx), Name: name, CreatedAt: service.options.Now()}
 	if err := service.options.Store.CreateSection(ctx, record); err != nil {
 		return api.Section{}, err
 	}
@@ -63,6 +70,9 @@ func (service *Service) Create(ctx context.Context, request api.CreateSectionReq
 func (service *Service) Rename(ctx context.Context, id string, request api.UpdateSectionRequest) (api.Section, error) {
 	name, err := checkName(request.Name)
 	if err != nil {
+		return api.Section{}, err
+	}
+	if err := service.requireOwn(ctx, id); err != nil {
 		return api.Section{}, err
 	}
 	if err := service.options.Store.RenameSection(ctx, id, name); err != nil {
@@ -77,6 +87,9 @@ func (service *Service) Rename(ctx context.Context, id string, request api.Updat
 }
 
 func (service *Service) Delete(ctx context.Context, id string) error {
+	if err := service.requireOwn(ctx, id); err != nil {
+		return err
+	}
 	if err := service.options.Store.DeleteSection(ctx, id); err != nil {
 		return err
 	}
@@ -84,12 +97,24 @@ func (service *Service) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
+func (service *Service) requireOwn(ctx context.Context, id string) error {
+	record, err := service.options.Store.Section(ctx, id)
+	if err != nil {
+		return err
+	}
+	if record.OwnerID != member.CurrentID(ctx) {
+		return errNotYours
+	}
+	return nil
+}
+
 func (service *Service) publish(ctx context.Context) {
-	sections, err := service.List(ctx)
+	ownerID := member.CurrentID(ctx)
+	sections, err := service.listOf(ctx, ownerID)
 	if err != nil {
 		return
 	}
-	service.options.Publisher.Publish(api.Event{Type: api.EventSectionsChanged, Sections: sections})
+	service.options.Publisher.PublishTo(ownerID, api.Event{Type: api.EventSectionsChanged, Sections: sections})
 }
 
 func checkName(name string) (string, error) {

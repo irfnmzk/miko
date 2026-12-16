@@ -3,6 +3,7 @@ import { create } from "zustand";
 export interface DeviceState {
   mode: string;
   server: string;
+  servers: string[];
 }
 
 interface DeviceStore {
@@ -19,4 +20,8 @@ export function replaceDeviceState(device: DeviceState) {
 
 export function isServerMode(device: DeviceState | null): boolean {
   return device !== null && device.mode === "server";
+}
+
+export function isLocalMode(device: DeviceState | null): boolean {
+  return device !== null && device.mode === "local";
 }

@@ -71,6 +71,7 @@ func toAPIItem(record store.Item) api.Item {
 		item.Routine = payload.Routine
 		item.Watcher = payload.Watcher
 		item.BotID = payload.BotID
+		item.MemberID = payload.MemberID
 		item.Files = payload.Files
 	case store.ItemToolCall:
 		toolCall := decodeToolCall(record.Payload)

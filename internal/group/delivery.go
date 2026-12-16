@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/member"
+	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -20,6 +22,7 @@ type delivery struct {
 	fromBotID     string
 	request       string
 	attachments   []api.Attachment
+	startedBy     string
 }
 
 type activeDelivery struct {
@@ -31,6 +34,7 @@ type activeDelivery struct {
 type messageFields struct {
 	Attachments []api.Attachment `json:"attachments"`
 	BotID       string           `json:"botId"`
+	MemberID    string           `json:"memberId"`
 }
 
 func decodeMessage(item store.Item) messageFields {
@@ -40,7 +44,7 @@ func decodeMessage(item store.Item) messageFields {
 }
 
 func (service *Service) SendMessage(ctx context.Context, groupID string, request api.SendMessageRequest) (api.Item, error) {
-	record, err := service.options.Store.Group(ctx, groupID)
+	record, err := service.groupOfViewer(ctx, groupID)
 	if err != nil {
 		return api.Item{}, err
 	}
@@ -61,6 +65,7 @@ func (service *Service) SendMessage(ctx context.Context, groupID string, request
 			triggerItemID: message.ID,
 			request:       message.Text,
 			attachments:   attachments,
+			startedBy:     member.CurrentID(ctx),
 		})
 	}
 	for _, member := range members {
@@ -152,7 +157,7 @@ func (service *Service) start(ctx context.Context, botID string, next delivery) 
 		return false, false
 	}
 	service.setActive(botID, &activeDelivery{delivery: next})
-	origin := session.Origin{GroupID: record.ID, GroupName: record.Name, Request: service.requestLabel(ctx, next)}
+	origin := session.Origin{GroupID: record.ID, GroupName: record.Name, Request: service.requestLabel(ctx, next), StartedBy: next.startedBy}
 	err = service.options.Sessions.StartOriginTurn(ctx, bot.SessionID, origin, next.attachments)
 	if err == nil {
 		service.removeDelivery(botID, next.id)
@@ -160,6 +165,9 @@ func (service *Service) start(ctx context.Context, botID string, next delivery) 
 		return true, true
 	}
 	service.setActive(botID, nil)
+	if message, isProblem := problem.Message(err); isProblem {
+		service.options.Sessions.AddNotice(ctx, record.SessionID, bot.Name+" did not answer: "+message)
+	}
 	return false, errors.Is(err, session.ErrTurnRunning)
 }
 
@@ -247,7 +255,7 @@ func (service *Service) completeDelivery(ctx context.Context, botID string, fini
 	if err != nil {
 		return
 	}
-	service.wakeMentioned(ctx, record, botID, message)
+	service.wakeMentioned(ctx, record, botID, message, finished.StartedBy)
 	service.publish(ctx, record.ID)
 	service.options.Sessions.ReplaceWithNotice(ctx, *reply, "Replied in "+record.Name+".")
 }

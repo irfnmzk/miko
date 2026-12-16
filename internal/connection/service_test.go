@@ -79,7 +79,7 @@ func TestAGrantedBotFindsAnOutsideToolAndItsCallReachesTheServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("find: %v", err)
 	}
-	outcome, err := test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{"text":"hi"}`))
+	outcome, err := test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{"text":"hi"}`), false)
 
 	if !strings.Contains(found, `"name":"fake__echo"`) || !strings.Contains(found, `"inputSchema"`) {
 		t.Fatalf("find_tools did not return fake__echo with its schema:\n%s", found)
@@ -101,7 +101,7 @@ func TestABotWithoutTheGrantFindsNothingAndCannotCall(t *testing.T) {
 	test.service.Grant(context.Background(), connection.ID, "ada")
 
 	found, _ := test.service.FindTools(context.Background(), "rex", "echo")
-	_, err := test.service.UseTool(context.Background(), "rex", "fake__echo", json.RawMessage(`{}`))
+	_, err := test.service.UseTool(context.Background(), "rex", "fake__echo", json.RawMessage(`{}`), false)
 
 	if strings.Contains(found, "fake__echo") {
 		t.Fatalf("rex found a tool it was not granted:\n%s", found)
@@ -121,7 +121,7 @@ func TestWriteLookingToolsWaitForApprovalAndReadToolsRun(t *testing.T) {
 	connection := connectOpenServer(t, test, server)
 	test.service.Grant(context.Background(), connection.ID, "ada")
 
-	outcome, err := test.service.UseTool(context.Background(), "ada", "fake__send_message", json.RawMessage(`{"text":"hi"}`))
+	outcome, err := test.service.UseTool(context.Background(), "ada", "fake__send_message", json.RawMessage(`{"text":"hi"}`), false)
 
 	if err != nil || !outcome.NeedsApproval || outcome.Approval != "Fake: send_message" {
 		t.Fatalf("expected an approval, got %+v, %v", outcome, err)
@@ -149,7 +149,7 @@ func TestAChangedToolDescriptionBlocksTheToolUntilReviewed(t *testing.T) {
 	if echo.Rule != api.ToolBlock || !echo.Changed || details.Connection.ChangedTools != 1 {
 		t.Fatalf("echo = %+v, changed tools = %d", echo, details.Connection.ChangedTools)
 	}
-	if _, err := test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{}`)); err == nil {
+	if _, err := test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{}`), false); err == nil {
 		t.Fatal("a blocked tool ran")
 	}
 	test.service.SetToolRule(context.Background(), connection.ID, "echo", api.ToolAllow)
@@ -259,12 +259,12 @@ func TestSigningInWithOAuthConnectsAndRefreshesTheToken(t *testing.T) {
 	connection := signIn(t, test, server)
 	test.service.Grant(context.Background(), connection.ID, "ada")
 
-	first, err := test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{"text":"one"}`))
+	first, err := test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{"text":"one"}`), false)
 	if err != nil || first.Result.Text != "echo: one" {
 		t.Fatalf("first call = %+v, %v", first, err)
 	}
 	server.ExpireAccessTokens()
-	second, err := test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{"text":"two"}`))
+	second, err := test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{"text":"two"}`), false)
 
 	if err != nil || second.Result.Text != "echo: two" {
 		t.Fatalf("call after expiry = %+v, %v", second, err)
@@ -280,11 +280,11 @@ func TestAFailedRefreshAsksTheUserToSignInAgain(t *testing.T) {
 	addBot(t, test, "ada")
 	connection := signIn(t, test, server)
 	test.service.Grant(context.Background(), connection.ID, "ada")
-	test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{}`))
+	test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{}`), false)
 
 	server.ExpireAccessTokens()
 	server.RefuseRefresh()
-	_, err := test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{}`))
+	_, err := test.service.UseTool(context.Background(), "ada", "fake__echo", json.RawMessage(`{}`), false)
 
 	if err == nil {
 		t.Fatal("expected the call to fail")

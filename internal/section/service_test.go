@@ -13,7 +13,7 @@ type recordingPublisher struct {
 	events []api.Event
 }
 
-func (publisher *recordingPublisher) Publish(event api.Event) {
+func (publisher *recordingPublisher) PublishTo(_ string, event api.Event) {
 	publisher.events = append(publisher.events, event)
 }
 

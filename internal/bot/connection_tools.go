@@ -94,7 +94,7 @@ func (box toolbox) useTool(ctx context.Context, arguments json.RawMessage) (mcp.
 	if len(input.Arguments) == 0 {
 		input.Arguments = json.RawMessage(`{}`)
 	}
-	outcome, err := box.service.options.Connections.UseTool(ctx, box.botID, input.Name, input.Arguments)
+	outcome, err := box.service.options.Connections.UseTool(ctx, box.botID, input.Name, input.Arguments, box.service.inGuestTurn(ctx, box.botID))
 	if err != nil {
 		return mcp.Result{}, err
 	}

@@ -4,32 +4,40 @@ import { Button } from "~/components/ui/button";
 import { MachineRow } from "~/features/computers/machine-row";
 import { SettingsGroup, SettingsSection } from "~/features/settings/settings-section";
 import { useComputersStore } from "~/state/computers-store";
+import { useIsOwner } from "~/state/me-store";
 import { showAddMachine } from "~/state/settings-store";
 
 export function MachineList() {
   const machines = useComputersStore((state) => state.machines);
+  const owner = useIsOwner();
 
   return (
     <SettingsSection
       title="Machines"
       action={
-        <Button size="sm" variant="outline" onClick={() => showAddMachine(true)}>
-          <PlusIcon />
-          Add machine
-        </Button>
+        owner ? (
+          <Button size="sm" variant="outline" onClick={() => showAddMachine(true)}>
+            <PlusIcon />
+            Add machine
+          </Button>
+        ) : undefined
       }
     >
       <p className="text-sm text-muted-foreground">
-        Hosts that run your bots' computers with Docker or Podman.
+        {owner
+          ? "Hosts that run your bots' computers with Docker or Podman."
+          : "Hosts that run everyone's computers. The workspace owner manages them."}
       </p>
       {machines.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No machines yet. Add one over SSH, or add a standalone computer below.
+          {owner
+            ? "No machines yet. Add one over SSH, or add a standalone computer below."
+            : "No machines yet. Add a standalone computer below."}
         </p>
       ) : (
         <SettingsGroup label="Machines">
           {machines.map((machine) => (
-            <MachineRow key={machine.id} machine={machine} />
+            <MachineRow key={machine.id} machine={machine} manage={owner} />
           ))}
         </SettingsGroup>
       )}

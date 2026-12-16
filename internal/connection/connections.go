@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -21,7 +22,7 @@ const maxNameLength = 24
 var nameBreaks = regexp.MustCompile(`[^a-z0-9]+`)
 
 func (service *Service) List(ctx context.Context) ([]api.Connection, error) {
-	records, err := service.options.Store.Connections(ctx)
+	records, err := service.options.Store.Connections(ctx, member.CurrentID(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +34,7 @@ func (service *Service) List(ctx context.Context) ([]api.Connection, error) {
 }
 
 func (service *Service) Details(ctx context.Context, id string) (api.ConnectionDetails, error) {
-	record, err := service.options.Store.Connection(ctx, id)
+	record, err := service.owned(ctx, id)
 	if err != nil {
 		return api.ConnectionDetails{}, err
 	}
@@ -88,10 +89,11 @@ func (service *Service) Add(ctx context.Context, request api.ConnectRequest) (ap
 	if err != nil {
 		return api.ConnectResponse{}, err
 	}
-	if _, err := service.options.Store.ConnectionByURL(ctx, check.URL); err == nil {
+	ownerID := member.CurrentID(ctx)
+	if _, err := service.options.Store.ConnectionByURL(ctx, ownerID, check.URL); err == nil {
 		return api.ConnectResponse{}, problem.New("That server is already connected.")
 	}
-	draft := connectionDraft{url: check.URL, title: check.Title, icon: check.Icon}
+	draft := connectionDraft{ownerID: ownerID, url: check.URL, title: check.Title, icon: check.Icon}
 	return service.connect(ctx, draft, check.AuthKind, request.Origin, nil)
 }
 
@@ -220,19 +222,19 @@ func (service *Service) storeConnection(ctx context.Context, draft connectionDra
 		}
 		return connection, nil
 	}
-	name, err := service.uniqueName(ctx, draft.title, draft.url)
+	name, err := service.uniqueName(ctx, draft.ownerID, draft.title, draft.url)
 	if err != nil {
 		return store.Connection{}, err
 	}
 	connection := store.Connection{
-		ID: newID(), Name: name, Title: draft.title, URL: draft.url, Icon: draft.icon, Website: draft.website,
+		ID: newID(), OwnerID: draft.ownerID, Name: name, Title: draft.title, URL: draft.url, Icon: draft.icon, Website: draft.website,
 		AuthKind: string(authKind), Status: string(api.ConnectionConnected),
 		CreatedAt: now, UpdatedAt: now,
 	}
 	return connection, service.options.Store.CreateConnection(ctx, connection, sealed)
 }
 
-func (service *Service) uniqueName(ctx context.Context, title string, serverURL string) (string, error) {
+func (service *Service) uniqueName(ctx context.Context, ownerID string, title string, serverURL string) (string, error) {
 	base := slug(title)
 	if base == "" {
 		base = slug(domainOf(serverURL))
@@ -245,7 +247,7 @@ func (service *Service) uniqueName(ctx context.Context, title string, serverURL 
 		if attempt > 1 {
 			candidate = fmt.Sprintf("%s-%d", base, attempt)
 		}
-		_, err := service.options.Store.ConnectionByName(ctx, candidate)
+		_, err := service.options.Store.ConnectionByName(ctx, ownerID, candidate)
 		if errors.Is(err, store.ErrNotFound) {
 			return candidate, nil
 		}
@@ -265,10 +267,15 @@ func slug(text string) string {
 }
 
 func (service *Service) Remove(ctx context.Context, id string) error {
-	connection, err := service.options.Store.Connection(ctx, id)
+	connection, err := service.owned(ctx, id)
 	if err != nil {
 		return err
 	}
+	return service.remove(ctx, connection)
+}
+
+func (service *Service) remove(ctx context.Context, connection store.Connection) error {
+	id := connection.ID
 	botIDs, _ := service.options.Store.ConnectionBots(ctx, id)
 	service.pool.close(id)
 	if connection.AuthKind == string(api.ConnectionAuthOAuth) {
@@ -285,18 +292,21 @@ func (service *Service) Remove(ctx context.Context, id string) error {
 }
 
 func (service *Service) Reconnect(ctx context.Context, id string, request api.ReconnectRequest) (api.ConnectResponse, error) {
-	connection, err := service.options.Store.Connection(ctx, id)
+	connection, err := service.owned(ctx, id)
 	if err != nil {
 		return api.ConnectResponse{}, err
 	}
 	service.pool.close(id)
-	draft := connectionDraft{existingID: id, url: connection.URL, title: connection.Title, icon: connection.Icon}
+	draft := connectionDraft{existingID: id, ownerID: connection.OwnerID, url: connection.URL, title: connection.Title, icon: connection.Icon}
 	return service.connect(ctx, draft, api.ConnectionAuthKind(connection.AuthKind), request.Origin, nil)
 }
 
 func (service *Service) SetToolRule(ctx context.Context, id string, tool string, rule api.ToolRule) error {
 	if rule != api.ToolAsk && rule != api.ToolAllow && rule != api.ToolBlock {
 		return problem.New("A tool rule is ask, allow or block.")
+	}
+	if _, err := service.owned(ctx, id); err != nil {
+		return err
 	}
 	if err := service.options.Store.SetConnectionToolRule(ctx, id, tool, string(rule)); err != nil {
 		return err
@@ -306,7 +316,10 @@ func (service *Service) SetToolRule(ctx context.Context, id string, tool string,
 }
 
 func (service *Service) Grant(ctx context.Context, id string, botID string) error {
-	if _, err := service.options.Store.Connection(ctx, id); err != nil {
+	if _, err := service.owned(ctx, id); err != nil {
+		return err
+	}
+	if _, err := service.requireOwnBot(ctx, botID); err != nil {
 		return err
 	}
 	if err := service.options.Store.GrantConnection(ctx, botID, id); err != nil {
@@ -318,6 +331,9 @@ func (service *Service) Grant(ctx context.Context, id string, botID string) erro
 }
 
 func (service *Service) Revoke(ctx context.Context, id string, botID string) error {
+	if _, err := service.owned(ctx, id); err != nil {
+		return err
+	}
 	if err := service.options.Store.RevokeConnection(ctx, botID, id); err != nil {
 		return err
 	}

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { hiddenBots, sidebarBots } from "~/features/bots/bot-sidebar-list";
 import { botIsUnread } from "~/features/bots/bot-unread";
+import { useOwnBots } from "~/features/members/use-own-bots";
 import { rememberNewBots, useBotSeenStore } from "~/state/bot-seen-store";
 import { useBotsStore } from "~/state/bots-store";
 
@@ -12,7 +13,7 @@ export function useActiveBotId(): string | null {
 }
 
 export function useSidebarBots() {
-  const bots = useBotsStore((state) => state.bots);
+  const bots = useOwnBots();
   const botsLoaded = useBotsStore((state) => state.botsLoaded);
   const seen = useBotSeenStore((state) => state.seen);
   const activeBotId = useActiveBotId();

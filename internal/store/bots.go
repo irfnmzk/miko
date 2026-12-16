@@ -10,6 +10,7 @@ import (
 
 type Bot struct {
 	ID           string
+	OwnerID      string
 	Name         string
 	PictureShape string
 	PictureColor string
@@ -33,12 +34,12 @@ type Job struct {
 	CreatedAt time.Time
 }
 
-const botColumns = `id, name, picture_shape, picture_color, picture_eyes, picture_mouth, label, session_id, pinned, hidden, section_id, archived_at, created_at, updated_at`
+const botColumns = `id, owner_id, name, picture_shape, picture_color, picture_eyes, picture_mouth, label, session_id, pinned, hidden, section_id, archived_at, created_at, updated_at`
 
 func (store *Store) CreateBot(ctx context.Context, bot Bot) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO bots (`+botColumns+`, computer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')`,
-		bot.ID, bot.Name, bot.PictureShape, bot.PictureColor, bot.PictureEyes, bot.PictureMouth, bot.Label, bot.SessionID, bot.Pinned, bot.Hidden, bot.SectionID,
+		`INSERT INTO bots (`+botColumns+`, computer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')`,
+		bot.ID, bot.OwnerID, bot.Name, bot.PictureShape, bot.PictureColor, bot.PictureEyes, bot.PictureMouth, bot.Label, bot.SessionID, bot.Pinned, bot.Hidden, bot.SectionID,
 		optionalTime(bot.ArchivedAt), formatTime(bot.CreatedAt), formatTime(bot.UpdatedAt),
 	)
 	if err != nil {
@@ -67,7 +68,32 @@ func (store *Store) EverHadBots(ctx context.Context) (bool, error) {
 }
 
 func (store *Store) Bots(ctx context.Context) ([]Bot, error) {
-	rows, err := store.database.QueryContext(ctx, `SELECT `+botColumns+` FROM bots WHERE archived_at = '' ORDER BY created_at`)
+	return store.queryBots(ctx, `SELECT `+botColumns+` FROM bots WHERE archived_at = '' ORDER BY created_at`)
+}
+
+func (store *Store) BotsOf(ctx context.Context, ownerID string) ([]Bot, error) {
+	return store.queryBots(ctx, `SELECT `+botColumns+` FROM bots WHERE archived_at = '' AND owner_id = ? ORDER BY created_at`, ownerID)
+}
+
+func (store *Store) BotsVisibleTo(ctx context.Context, memberID string) ([]Bot, error) {
+	return store.queryBots(ctx,
+		`SELECT `+botColumns+` FROM bots WHERE archived_at = '' AND (owner_id = ? OR id IN (
+			SELECT group_members.bot_id FROM group_members
+			JOIN group_people ON group_people.group_id = group_members.group_id
+			WHERE group_people.member_id = ?
+		)) ORDER BY created_at`, memberID, memberID)
+}
+
+func (store *Store) EverHadBotsOf(ctx context.Context, ownerID string) (bool, error) {
+	var count int
+	if err := store.database.QueryRowContext(ctx, `SELECT COUNT(*) FROM bots WHERE owner_id = ?`, ownerID).Scan(&count); err != nil {
+		return false, fmt.Errorf("count bots: %w", err)
+	}
+	return count > 0, nil
+}
+
+func (store *Store) queryBots(ctx context.Context, query string, arguments ...any) ([]Bot, error) {
+	rows, err := store.database.QueryContext(ctx, query, arguments...)
 	if err != nil {
 		return nil, fmt.Errorf("list bots: %w", err)
 	}
@@ -136,7 +162,7 @@ func (store *Store) CurrentJob(ctx context.Context, botID string) (Job, error) {
 func scanBot(row rowScanner) (Bot, error) {
 	var bot Bot
 	var archivedAt, createdAt, updatedAt string
-	err := row.Scan(&bot.ID, &bot.Name, &bot.PictureShape, &bot.PictureColor, &bot.PictureEyes, &bot.PictureMouth, &bot.Label, &bot.SessionID, &bot.Pinned, &bot.Hidden, &bot.SectionID, &archivedAt, &createdAt, &updatedAt)
+	err := row.Scan(&bot.ID, &bot.OwnerID, &bot.Name, &bot.PictureShape, &bot.PictureColor, &bot.PictureEyes, &bot.PictureMouth, &bot.Label, &bot.SessionID, &bot.Pinned, &bot.Hidden, &bot.SectionID, &archivedAt, &createdAt, &updatedAt)
 	if err != nil {
 		return Bot{}, err
 	}

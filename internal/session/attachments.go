@@ -34,6 +34,7 @@ type messagePayload struct {
 	Routine     string           `json:"routine,omitempty"`
 	Watcher     string           `json:"watcher,omitempty"`
 	BotID       string           `json:"botId,omitempty"`
+	MemberID    string           `json:"memberId,omitempty"`
 	Files       []string         `json:"files,omitempty"`
 }
 

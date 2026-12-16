@@ -12,6 +12,13 @@ export function pairingLink(origin: string, code: string): string {
   return `${origin}/pair#code=${code}`;
 }
 
+export function pairingExpiryText(expiresAt: string): string {
+  const expiry = new Date(expiresAt);
+  if (Number.isNaN(expiry.getTime())) return "Works once, for 10 minutes.";
+  const time = expiry.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return `Works once, until ${time}.`;
+}
+
 const browsers: [RegExp, string][] = [
   [/Edg\//, "Edge"],
   [/Firefox\//, "Firefox"],

@@ -1,7 +1,7 @@
 import { Switch } from "~/components/ui/switch";
 import { BotAvatar } from "~/features/bots/bot-avatar";
 import { SettingsGroup } from "~/features/settings/settings-section";
-import { useBotsStore } from "~/state/bots-store";
+import { useOwnBots } from "~/features/members/use-own-bots";
 
 export function ConnectionBots({
   grantedBotIds,
@@ -10,7 +10,7 @@ export function ConnectionBots({
   grantedBotIds: string[];
   onChange: (botId: string, granted: boolean) => void;
 }) {
-  const bots = useBotsStore((state) => state.bots);
+  const bots = useOwnBots();
   const granted = new Set(grantedBotIds);
 
   return (

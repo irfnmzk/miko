@@ -10,6 +10,7 @@ import (
 
 type Connection struct {
 	ID        string
+	OwnerID   string
 	Name      string
 	Title     string
 	URL       string
@@ -22,7 +23,7 @@ type Connection struct {
 	UpdatedAt time.Time
 }
 
-const connectionColumns = `id, name, title, url, icon, website, auth_kind, status, last_error, created_at, updated_at`
+const connectionColumns = `id, owner_id, name, title, url, icon, website, auth_kind, status, last_error, created_at, updated_at`
 
 func (store *Store) CreateConnection(ctx context.Context, connection Connection, secret []byte) error {
 	transaction, err := store.database.BeginTx(ctx, nil)
@@ -31,8 +32,8 @@ func (store *Store) CreateConnection(ctx context.Context, connection Connection,
 	}
 	defer transaction.Rollback()
 	_, err = transaction.ExecContext(ctx,
-		`INSERT INTO connections (`+connectionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		connection.ID, connection.Name, connection.Title, connection.URL, connection.Icon, connection.Website, connection.AuthKind,
+		`INSERT INTO connections (`+connectionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		connection.ID, connection.OwnerID, connection.Name, connection.Title, connection.URL, connection.Icon, connection.Website, connection.AuthKind,
 		connection.Status, connection.LastError,
 		formatTime(connection.CreatedAt), formatTime(connection.UpdatedAt),
 	)
@@ -71,32 +72,36 @@ func (store *Store) Connection(ctx context.Context, id string) (Connection, erro
 	return store.connectionWhere(ctx, `id = ?`, id)
 }
 
-func (store *Store) ConnectionByName(ctx context.Context, name string) (Connection, error) {
-	return store.connectionWhere(ctx, `name = ?`, name)
+func (store *Store) ConnectionByName(ctx context.Context, ownerID string, name string) (Connection, error) {
+	return store.connectionWhere(ctx, `owner_id = ? AND name = ?`, ownerID, name)
 }
 
-func (store *Store) ConnectionByURL(ctx context.Context, url string) (Connection, error) {
-	return store.connectionWhere(ctx, `url = ?`, url)
+func (store *Store) ConnectionByURL(ctx context.Context, ownerID string, url string) (Connection, error) {
+	return store.connectionWhere(ctx, `owner_id = ? AND url = ?`, ownerID, url)
 }
 
-func (store *Store) connectionWhere(ctx context.Context, condition string, argument string) (Connection, error) {
-	connection, err := scanConnection(store.database.QueryRowContext(ctx, `SELECT `+connectionColumns+` FROM connections WHERE `+condition, argument))
+func (store *Store) connectionWhere(ctx context.Context, condition string, arguments ...any) (Connection, error) {
+	connection, err := scanConnection(store.database.QueryRowContext(ctx, `SELECT `+connectionColumns+` FROM connections WHERE `+condition, arguments...))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Connection{}, ErrNotFound
 	}
 	if err != nil {
-		return Connection{}, fmt.Errorf("read connection %s: %w", argument, err)
+		return Connection{}, fmt.Errorf("read connection %v: %w", arguments, err)
 	}
 	return connection, nil
 }
 
-func (store *Store) Connections(ctx context.Context) ([]Connection, error) {
+func (store *Store) Connections(ctx context.Context, ownerID string) ([]Connection, error) {
+	return store.queryConnections(ctx, `SELECT `+connectionColumns+` FROM connections WHERE owner_id = ? ORDER BY title COLLATE NOCASE`, ownerID)
+}
+
+func (store *Store) AllConnections(ctx context.Context) ([]Connection, error) {
 	return store.queryConnections(ctx, `SELECT `+connectionColumns+` FROM connections ORDER BY title COLLATE NOCASE`)
 }
 
 func (store *Store) BotConnections(ctx context.Context, botID string) ([]Connection, error) {
 	return store.queryConnections(ctx,
-		`SELECT connections.id, connections.name, connections.title, connections.url, connections.icon, connections.website, connections.auth_kind,
+		`SELECT connections.id, connections.owner_id, connections.name, connections.title, connections.url, connections.icon, connections.website, connections.auth_kind,
 		 connections.status, connections.last_error, connections.created_at, connections.updated_at
 		 FROM connections
 		 JOIN bot_connections ON bot_connections.connection_id = connections.id
@@ -123,7 +128,7 @@ func (store *Store) queryConnections(ctx context.Context, query string, argument
 func scanConnection(row rowScanner) (Connection, error) {
 	var connection Connection
 	var createdAt, updatedAt string
-	err := row.Scan(&connection.ID, &connection.Name, &connection.Title, &connection.URL, &connection.Icon, &connection.Website,
+	err := row.Scan(&connection.ID, &connection.OwnerID, &connection.Name, &connection.Title, &connection.URL, &connection.Icon, &connection.Website,
 		&connection.AuthKind, &connection.Status, &connection.LastError, &createdAt, &updatedAt)
 	if err != nil {
 		return Connection{}, err

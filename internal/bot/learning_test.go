@@ -35,7 +35,7 @@ func waitForCountedTurn(t *testing.T, test fixture, botID string) {
 
 func reviewSession(t *testing.T, test fixture) (api.Session, bool) {
 	t.Helper()
-	sessions, err := test.sessions.Sessions(context.Background())
+	sessions, err := test.sessions.SessionsOf(context.Background(), "")
 	if err != nil {
 		t.Fatalf("sessions: %v", err)
 	}
@@ -45,6 +45,19 @@ func reviewSession(t *testing.T, test fixture) (api.Session, bool) {
 		}
 	}
 	return api.Session{}, false
+}
+
+func waitForReviewPrompt(t *testing.T, test fixture, marker string) string {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if prompt := test.harness.lastPrompt(); strings.Contains(prompt, marker) {
+			return prompt
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("no prompt with %s was sent", marker)
+	return ""
 }
 
 func waitForReview(t *testing.T, test fixture) api.Session {
@@ -136,9 +149,10 @@ func TestTenUserTurnsInTheBotChatStartALearningReview(t *testing.T) {
 
 	sendAndWait(t, test, created.SessionID, "please keep replies short from now on")
 	review := waitForReview(t, test)
+	prompt := waitForReviewPrompt(t, test, "<miko_review>")
+	waitIdle(t, test, review.ID)
 
 	items, _ := test.sessions.Items(context.Background(), review.ID)
-	prompt := test.harness.lastPrompt()
 	if !strings.Contains(prompt, "<miko_review>") || !strings.Contains(prompt, "User: please keep replies short from now on") {
 		t.Fatalf("expected the review prompt with the digest, got:\n%s", prompt)
 	}

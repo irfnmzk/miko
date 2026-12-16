@@ -30,6 +30,7 @@ export function TimelineRowContent({
       return (
         <UserMessageRow
           sessionId={row.item.sessionId}
+          memberId={row.item.memberId}
           text={row.item.text}
           attachments={row.item.attachments ?? []}
         />

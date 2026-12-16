@@ -83,7 +83,7 @@ func (service *Service) SendToChat(ctx context.Context, botID string, chat strin
 		return "", err
 	}
 	service.markActive(botID, record.ID, func(current *activeDelivery) { current.posted = true })
-	woken := service.wakeMentioned(ctx, record, botID, message)
+	woken := service.wakeMentioned(ctx, record, botID, message, service.startedByOf(ctx, botID))
 	service.publish(ctx, record.ID)
 	return strings.TrimSpace("Posted in " + record.Name + ". " + woken.summary()), nil
 }

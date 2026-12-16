@@ -5,6 +5,7 @@ import {
   readDeviceState,
   readWindowKey,
   resizeMessage,
+  targetedWindowActionMessage,
   windowActionMessage,
 } from "~/features/desktop/desktop-bridge";
 
@@ -54,6 +55,15 @@ describe("desktop bridge", () => {
     expect(windowActionMessage("abc123", "close")).toBe("miko:window:abc123:close");
   });
 
+  it("names the workspace an action is for after the action", () => {
+    expect(targetedWindowActionMessage("abc123", "switch", "local")).toBe(
+      "miko:window:abc123:switch:local",
+    );
+    expect(targetedWindowActionMessage("abc123", "forget", "https://miko.example.ts.net")).toBe(
+      "miko:window:abc123:forget:https://miko.example.ts.net",
+    );
+  });
+
   it("reads the window key only when the desktop app sent one", () => {
     expect(readWindowKey({ key: "abc123" })).toBe("abc123");
     expect(readWindowKey({ key: "" })).toBeNull();
@@ -64,9 +74,21 @@ describe("desktop bridge", () => {
 
 describe("device state", () => {
   it("reads which server the desktop app uses", () => {
-    const detail = { mode: "server", server: "https://miko.example.ts.net" };
+    const detail = {
+      mode: "server",
+      server: "https://miko.example.ts.net",
+      servers: ["https://miko.example.ts.net"],
+    };
     expect(readDeviceState(detail)).toEqual(detail);
     expect(readDeviceState({ mode: "server" })).toBeNull();
     expect(readDeviceState(null)).toBeNull();
+  });
+
+  it("reads an older desktop app's state as having no saved servers", () => {
+    expect(readDeviceState({ mode: "local", server: "" })).toEqual({
+      mode: "local",
+      server: "",
+      servers: [],
+    });
   });
 });

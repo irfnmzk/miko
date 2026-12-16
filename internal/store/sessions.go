@@ -51,7 +51,20 @@ func (store *Store) Session(ctx context.Context, id string) (Session, error) {
 }
 
 func (store *Store) Sessions(ctx context.Context) ([]Session, error) {
-	rows, err := store.database.QueryContext(ctx, `SELECT `+sessionColumns+` FROM sessions ORDER BY updated_at DESC`)
+	return store.querySessions(ctx, `SELECT `+sessionColumns+` FROM sessions ORDER BY updated_at DESC`)
+}
+
+func (store *Store) SessionsVisibleTo(ctx context.Context, memberID string) ([]Session, error) {
+	return store.querySessions(ctx,
+		`SELECT `+sessionColumns+` FROM sessions WHERE id IN (
+			SELECT sessions.id FROM sessions JOIN bots ON bots.id = sessions.bot_id WHERE bots.owner_id = ?
+			UNION
+			SELECT groups.session_id FROM groups JOIN group_people ON group_people.group_id = groups.id WHERE group_people.member_id = ?
+		) ORDER BY updated_at DESC`, memberID, memberID)
+}
+
+func (store *Store) querySessions(ctx context.Context, query string, arguments ...any) ([]Session, error) {
+	rows, err := store.database.QueryContext(ctx, query, arguments...)
 	if err != nil {
 		return nil, fmt.Errorf("list sessions: %w", err)
 	}

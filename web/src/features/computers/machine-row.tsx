@@ -8,8 +8,8 @@ import { capacityText, isOverAssigned, machineAddress } from "~/features/compute
 import { useMachineRow } from "~/features/computers/use-machine-row";
 import { cn } from "~/lib/utils";
 
-export function MachineRow({ machine }: { machine: Machine }) {
-  const row = useMachineRow(machine.id);
+export function MachineRow({ machine, manage }: { machine: Machine; manage: boolean }) {
+  const row = useMachineRow(machine.id, manage);
   const local = machine.kind === MachineLocal;
   const Icon = local ? MonitorIcon : ServerIcon;
   const problem = row.check?.online === false ? row.check.message : "";
@@ -39,13 +39,15 @@ export function MachineRow({ machine }: { machine: Machine }) {
           </span>
         ) : null}
       </span>
-      <MachineStatusLabel check={row.check} local={local} />
-      <MachineRowMenu
-        name={machine.name}
-        busy={row.busy}
-        onCleanImages={row.cleanImages}
-        onRemove={local ? null : row.remove}
-      />
+      {manage ? <MachineStatusLabel check={row.check} local={local} /> : null}
+      {manage ? (
+        <MachineRowMenu
+          name={machine.name}
+          busy={row.busy}
+          onCleanImages={row.cleanImages}
+          onRemove={local ? null : row.remove}
+        />
+      ) : null}
     </li>
   );
 }
