@@ -30,12 +30,13 @@ var inlineImageTypes = map[string]bool{
 }
 
 type messagePayload struct {
-	Attachments []api.Attachment `json:"attachments,omitempty"`
-	Routine     string           `json:"routine,omitempty"`
-	Watcher     string           `json:"watcher,omitempty"`
-	BotID       string           `json:"botId,omitempty"`
-	MemberID    string           `json:"memberId,omitempty"`
-	Files       []string         `json:"files,omitempty"`
+	Attachments []api.Attachment   `json:"attachments,omitempty"`
+	Routine     string             `json:"routine,omitempty"`
+	Watcher     string             `json:"watcher,omitempty"`
+	Thread      *api.ThreadMention `json:"thread,omitempty"`
+	BotID       string             `json:"botId,omitempty"`
+	MemberID    string             `json:"memberId,omitempty"`
+	Files       []string           `json:"files,omitempty"`
 }
 
 type AttachmentFile struct {

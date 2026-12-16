@@ -43,6 +43,7 @@ export type TimelineRow =
   | { kind: "bot-message"; id: string; item: Item }
   | { kind: "card"; id: string; item: Item }
   | { kind: "time"; id: string; date: string }
+  | { kind: "thread"; id: string; item: Item }
   | { kind: "error"; id: string; error: string };
 
 interface TimelineInput {
@@ -77,7 +78,7 @@ function isAssistantMessage(item: Item): boolean {
 }
 
 function isStandingResult(item: Item): boolean {
-  return Boolean(item.routine) || Boolean(item.watcher);
+  return Boolean(item.routine) || Boolean(item.watcher) || Boolean(item.thread);
 }
 
 function isRoutineOrWatcherResult(item: Item): boolean {
@@ -171,6 +172,7 @@ function workRow(entries: Item[], context: TurnContext): WorkTimelineRow {
 function itemRow(item: Item, context: TurnContext): TimelineRow | null {
   switch (item.kind) {
     case ItemMessage:
+      if (item.thread) return { kind: "thread", id: item.id, item };
       return {
         kind: "assistant",
         id: item.id,
@@ -312,6 +314,7 @@ export function timelineRowSpacing(row: TimelineRow): string {
     return "pb-1.5";
   }
   if (row.kind === "time") return "pt-2 pb-2";
+  if (row.kind === "thread") return "pt-2 pb-4";
   if (row.kind === "bot-message" || row.kind === "handoff") return "pt-2 pb-4";
   if (row.kind === "assistant" || row.kind === "card") return "pb-2";
   if (row.kind === "user") return "pt-2 pb-4";

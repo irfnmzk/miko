@@ -371,3 +371,26 @@ describe("buildTimelineRows plan step", () => {
     });
   });
 });
+
+describe("buildTimelineRows with thread lines", () => {
+  it("shows a thread update as its own line with even space to the bubbles around it", () => {
+    const thread = { id: "t1", botId: "dev", title: "Hello report", event: "ready" };
+    const items = [
+      item("message", { role: "user", text: "start a thread" }),
+      item("message", { role: "assistant", text: "Starting it." }),
+      item("message", { role: "assistant", text: "", thread }),
+    ];
+    const rows = buildTimelineRows({
+      items,
+      running: false,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: false,
+    });
+
+    const threadRow = rows.find((row) => row.kind === "thread");
+
+    expect(rows.map((row) => row.kind)).toEqual(["user", "assistant", "thread"]);
+    expect(threadRow && timelineRowSpacing(threadRow)).toBe("pt-2 pb-4");
+  });
+});

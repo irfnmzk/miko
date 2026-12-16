@@ -6,7 +6,11 @@ import { Button } from "~/components/ui/button";
 import { useSidebar } from "~/components/ui/sidebar-context";
 import { cn } from "~/lib/utils";
 
-function SidebarTrigger({ className, ...props }: React.ComponentProps<typeof Button>) {
+function SidebarTrigger({
+  className,
+  backBotId = null,
+  ...props
+}: React.ComponentProps<typeof Button> & { backBotId?: string | null }) {
   const { open: openOnDesktop, isMobile, openMobile, toggleSidebar } = useSidebar();
   const open = isMobile ? openMobile : openOnDesktop;
   if (isMobile) {
@@ -16,10 +20,16 @@ function SidebarTrigger({ className, ...props }: React.ComponentProps<typeof But
         className={cn("size-[var(--workspace-titlebar-control-size)]!", className)}
         data-sidebar="trigger"
         data-slot="sidebar-trigger"
-        render={<Link to="/" />}
+        render={
+          backBotId === null ? (
+            <Link to="/" />
+          ) : (
+            <Link to="/bots/$botId" params={{ botId: backBotId }} />
+          )
+        }
         size="icon"
         variant="ghost"
-        aria-label="Back to chats"
+        aria-label={backBotId === null ? "Back to chats" : "Back to main chat"}
       >
         <ChevronLeftIcon className="size-5" />
       </Button>
