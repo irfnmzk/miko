@@ -35,7 +35,7 @@ export function BotComputerOverlay({ bot }: { bot: Bot }) {
         data-window-controls-clearance
       >
         <BotAvatar bot={bot} className="size-6" />
-        <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+        <h2 className="min-w-0 flex-1 truncate text-subheading text-foreground">
           {bot.name}
           <span className="text-muted-foreground max-sm:hidden"> · Computer</span>
         </h2>

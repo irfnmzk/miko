@@ -9,19 +9,19 @@ export function SpendingSection({ usage }: { usage: Usage }) {
       {nothingYet ? <p className="text-sm text-muted-foreground">No turns counted yet.</p> : null}
       {usage.people.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium">People</h3>
+          <h3 className="text-subheading">People</h3>
           <SpendList label="Credits by person" spends={usage.people} />
         </div>
       ) : null}
       {usage.bots.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium">By bot</h3>
+          <h3 className="text-subheading">By bot</h3>
           <SpendList label="Credits by bot" spends={usage.bots} />
         </div>
       ) : null}
       {usage.groups.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium">By group chat</h3>
+          <h3 className="text-subheading">By group chat</h3>
           <SpendList label="Credits by group chat" spends={usage.groups} />
         </div>
       ) : null}

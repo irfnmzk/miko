@@ -21,11 +21,11 @@ function PageRow({ page, onOpen }: { page: ListedPage; onOpen: () => void }) {
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <Icon className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{pageTitle(page, source)}</span>
-        <span className="max-w-[45%] shrink-0 truncate font-mono text-2xs text-muted-foreground">
+        <span className="max-w-[45%] shrink-0 truncate font-mono text-xs text-muted-foreground">
           {page.file}
         </span>
       </button>

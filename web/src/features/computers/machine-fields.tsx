@@ -13,7 +13,7 @@ const runtimes: { value: Runtime; label: string }[] = [
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="text-label text-muted-foreground">{label}</span>
       {children}
     </label>
   );
@@ -81,7 +81,7 @@ export function MachineFields({
         <TextInput value={form.user} placeholder="you" onChange={(user) => onChange({ user })} />
       </Field>
       <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-muted-foreground">Containers</span>
+        <span className="text-label text-muted-foreground">Containers</span>
         <ToggleGroup
           aria-label="Containers"
           value={[form.runtime]}

@@ -26,7 +26,7 @@ export function SettingsPhoneHeader() {
         <ChevronLeftIcon />
         {heading.backLabel}
       </Button>
-      <h1 className="pointer-events-none absolute inset-x-24 truncate text-center text-base font-semibold">
+      <h1 className="pointer-events-none absolute inset-x-24 truncate text-center text-heading">
         {heading.title}
       </h1>
       <SettingsCloseButton />

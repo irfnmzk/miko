@@ -25,7 +25,7 @@ function AddMachineForm() {
         <MachineFields form={adding.form} onChange={adding.change} />
         {adding.scan ? (
           <div className="flex flex-col gap-1 rounded-lg border border-border/60 bg-card/40 px-3 py-2.5">
-            <span className="text-xs font-medium text-muted-foreground">Host fingerprint</span>
+            <span className="text-label text-muted-foreground">Host fingerprint</span>
             <code className="font-mono text-xs break-all text-foreground select-text">
               {adding.scan.fingerprint}
             </code>

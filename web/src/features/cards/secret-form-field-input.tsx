@@ -15,7 +15,7 @@ export function SecretFormFieldInput({
   const id = `secret-field-${field.name}`;
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <label htmlFor={id} className="text-xs text-muted-foreground">
+      <label htmlFor={id} className="text-label text-muted-foreground">
         {field.label}
       </label>
       {field.input === "file" ? (

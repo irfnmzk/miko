@@ -17,15 +17,13 @@ export function SignInScreen() {
       <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-16 sm:px-6">
         <header className="flex flex-col gap-2">
           <MikoLogo className="mb-2 size-10" />
-          <h1 className="text-xl font-semibold">
-            {form.desktopSetup ? "Set up miko" : "Sign in to miko"}
-          </h1>
+          <h1 className="text-title">{form.desktopSetup ? "Set up miko" : "Sign in to miko"}</h1>
           <PairingHelp desktopSetup={form.desktopSetup} />
         </header>
         {form.desktopSetup ? <SavedServersSection /> : null}
         {form.desktopSetup ? (
           <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium">Run on this computer</h2>
+            <h2 className="text-subheading">Run on this computer</h2>
             <p className="text-sm text-muted-foreground">
               Bots, chats and their computer live here. miko stops when you quit the app.
             </p>
@@ -43,9 +41,9 @@ export function SignInScreen() {
           </section>
         ) : null}
         <form className="flex flex-col gap-3" onSubmit={form.submit}>
-          {form.desktopSetup ? <h2 className="text-sm font-medium">Connect to a server</h2> : null}
+          {form.desktopSetup ? <h2 className="text-subheading">Connect to a server</h2> : null}
           <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">Pairing link</span>
+            <span className="text-label text-muted-foreground">Pairing link</span>
             <InputGroup>
               <InputGroupInput
                 autoFocus={!form.desktopSetup}

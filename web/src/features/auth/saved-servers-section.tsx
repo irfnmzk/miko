@@ -10,7 +10,7 @@ export function SavedServersSection() {
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium">Your servers</h2>
+      <h2 className="text-subheading">Your servers</h2>
       <SettingsGroup label="Your servers">
         {saved.servers.map((server) => (
           <li key={server.origin} className="flex min-w-0 items-center gap-3 px-4 py-3">

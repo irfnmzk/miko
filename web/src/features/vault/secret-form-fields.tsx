@@ -6,7 +6,7 @@ export function SecretFormFields({ dialog }: { dialog: ReturnType<typeof useSecr
   return (
     <div className="flex flex-col gap-4">
       <label className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-muted-foreground">Name</span>
+        <span className="text-label text-muted-foreground">Name</span>
         <InputGroup>
           <InputGroupInput
             autoFocus={!dialog.editing}
@@ -24,7 +24,7 @@ export function SecretFormFields({ dialog }: { dialog: ReturnType<typeof useSecr
         </span>
       </label>
       <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-muted-foreground">Fields</span>
+        <span className="text-label text-muted-foreground">Fields</span>
         <SecretFieldList fields={dialog.fields} showLogin />
         <span className="text-xs text-muted-foreground">
           Fields named like GH_TOKEN become env vars; file fields become files. A login uses site,

@@ -50,7 +50,7 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | Command | What it does |
 |---|---|
 | `make dev` | Workspace on `127.0.0.1:7420` with `MIKO_HOME=./.dev`, Vite dev server proxying `/api` and `/ws`. `MIKO_ALLOW_HOST=<name> make dev` also answers that host, for `tailscale serve` |
-| `make check` | `gofmt`, `go vet`, `staticcheck`, comment check, `tygo` drift, `vp check` (format, lint, types). Run after every change |
+| `make check` | `gofmt`, `go vet`, `staticcheck`, comment check, type scale check, `tygo` drift, `vp check` (format, lint, types). Run after every change |
 | `make test` | Go tests and web tests. No test spends model credits |
 | `make gen` | Regenerates `web/src/api/` from `internal/api` and the computer image tag |
 | `make computer-image` | Builds the computer image locally as `miko-computer:dev`; run `MIKO_COMPUTER_IMAGE=miko-computer:dev make dev` to use it. miko itself never builds the image |
@@ -99,7 +99,7 @@ miko may be running while you work on it: the developer's live miko, and agents 
 - **Small and flat.** A function does one thing and fits on a screen; return early instead of nesting deeper than three levels. A file holds one idea.
 - **Plain over clever.** No generics, interfaces or reflection until a second real implementation needs them; the harness interface is the planned exception.
 - **Go:** no package-level mutable state; dependencies are passed in. Errors are wrapped with what failed: `fmt.Errorf("start xvnc: %w", err)`. Every spawned process gets a context, a timeout and its whole process tree killed on stop.
-- **Web:** components only render, one per file; logic lives in hooks and plain functions next to them. No `any`. No barrel files. Server data goes through `src/api/client.ts`, the generated types and the Zustand store, which WebSocket events keep current.
+- **Web:** components only render, one per file; logic lives in hooks and plain functions next to them. No `any`. No barrel files. Type uses the scale only: `text-title` for page and dialog titles, `text-heading` for panel and section headings, `text-subheading` for small headings, `text-label` for field and group labels, `text-chat` for chat text, `text-sm` for body and row names, `text-xs` for secondary lines. Server data goes through `src/api/client.ts`, the generated types and the Zustand store, which WebSocket events keep current.
 - **Kiro stays in `internal/harness/kiro/`.** Other packages ask the harness for capabilities, never for a CLI by name.
 - **Bots reach only their own things.** A bot reads and writes its own chat, the groups it belongs to and its own folder on the computer, and nothing else. It works only in its own clones there.
 - **Safe by default.** Listen on loopback only. Tokens never go in URLs or logs. Approvals are on.

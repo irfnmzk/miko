@@ -6,7 +6,7 @@ export function PersonAvatar({ name, className }: { name: string; className?: st
     <span
       aria-hidden
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full bg-muted text-[0.6875rem] font-medium text-muted-foreground",
+        "flex shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-medium text-muted-foreground",
         className,
       )}
     >

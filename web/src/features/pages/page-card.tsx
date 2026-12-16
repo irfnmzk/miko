@@ -44,7 +44,7 @@ export function PageCard({
       )}
       <figcaption className="flex min-w-0 items-center gap-2 ps-2 pe-0.5 pb-0.5">
         {collapsed ? <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : null}
-        <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-foreground">
+        <span className="min-w-0 flex-1 truncate text-chat font-medium text-foreground">
           {collapsed ? `Page: ${title}` : title}
         </span>
         <a

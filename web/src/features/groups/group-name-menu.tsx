@@ -23,7 +23,7 @@ export function GroupNameMenu({ group, members }: { group: Group; members: Bot[]
         className="pointer-events-auto flex max-w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg py-1.5 pr-2 pl-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-accent"
       >
         <GroupAvatars members={members} avatarClassName="ring-background" />
-        <h2 className="min-w-0 truncate text-base font-semibold text-foreground" dir="auto">
+        <h2 className="min-w-0 truncate text-heading text-foreground" dir="auto">
           {group.name}
         </h2>
         <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />

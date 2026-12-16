@@ -8,7 +8,7 @@ export function MessageSpeaker({ botId }: { botId: string }) {
   const bot = useBot(botId);
   const ownerLabel = useBotOwnerLabel(bot);
   if (bot === null) {
-    return <p className="mb-0.5 text-xs font-medium text-muted-foreground">A removed bot</p>;
+    return <p className="mb-0.5 text-label text-muted-foreground">A removed bot</p>;
   }
   if (ownerLabel !== null) {
     return (

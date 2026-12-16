@@ -28,7 +28,7 @@ export function ConnectionDetailsPage({ connectionId }: { connectionId: string }
       <div className="flex items-center gap-3">
         <ConnectionIcon icon={details.connection.icon} className="size-8" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="truncate text-base font-semibold">{details.connection.title}</h2>
+          <h2 className="truncate text-heading">{details.connection.title}</h2>
           <span className="truncate text-xs text-muted-foreground">
             {details.connection.domain}
           </span>

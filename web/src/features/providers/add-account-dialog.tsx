@@ -21,7 +21,7 @@ function AddAccountForm({ agent, onAdded }: { agent: string; onAdded: () => void
       <DialogPanel>
         <div className="flex flex-col gap-3">
           <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">Name</span>
+            <span className="text-label text-muted-foreground">Name</span>
             <InputGroup>
               <InputGroupInput
                 autoFocus
@@ -34,7 +34,7 @@ function AddAccountForm({ agent, onAdded }: { agent: string; onAdded: () => void
             </InputGroup>
           </label>
           <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">API key</span>
+            <span className="text-label text-muted-foreground">API key</span>
             <InputGroup>
               <InputGroupInput
                 type="password"
