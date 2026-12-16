@@ -44,8 +44,8 @@ func main() {
 func readConfiguration() configuration {
 	var settings configuration
 	flag.StringVar(&settings.home, "home", defaultHome(), "folder where miko keeps its state")
-	flag.StringVar(&settings.listen, "listen", "127.0.0.1:7420", "address the web interface listens on")
-	flag.StringVar(&settings.address, "url", "", "address people open miko at, such as https://miko.example.ts.net; used in pairing links and in standalone computers' join commands")
+	flag.StringVar(&settings.listen, "listen", environmentOr("MIKO_LISTEN", "127.0.0.1:7420"), "address the web interface listens on; also MIKO_LISTEN")
+	flag.StringVar(&settings.address, "url", os.Getenv("MIKO_URL"), "address people open miko at, such as https://miko.example.ts.net; used in pairing links and in standalone computers' join commands; also MIKO_URL")
 	flag.StringVar(&settings.allowHosts, "allow-host", "", "extra host names the web interface answers, comma separated, such as the name tailscale serve gives this machine")
 	flag.StringVar(&settings.kiroCommand, "kiro", "kiro-cli", "kiro-cli executable")
 	flag.StringVar(&settings.containerCommand, "container", "docker", "container command that runs the bots' computer (docker or podman)")
@@ -54,6 +54,13 @@ func readConfiguration() configuration {
 	flag.BoolVar(&settings.allowLocalConnections, "allow-local-connections", false, "let bots connect to MCP servers on this machine over plain http, for development")
 	flag.Parse()
 	return settings
+}
+
+func environmentOr(name string, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
 }
 
 func defaultHome() string {

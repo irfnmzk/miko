@@ -2,7 +2,9 @@ DEV_HOME := $(CURDIR)/.dev
 
 DESKTOP_TAGS := desktop,purego
 
-.PHONY: dev check test gen build desktop desktop-dev web-install computer-image
+RELEASE_TARGETS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
+
+.PHONY: dev check test gen build desktop desktop-dev web-install computer-image release miko-image
 
 web-install:
 	cd web && pnpm install --frozen-lockfile
@@ -48,3 +50,17 @@ desktop-dev:
 	@mkdir -p $(DEV_HOME)
 	cd web && pnpm run build
 	CGO_ENABLED=0 go run -tags $(DESKTOP_TAGS) ./cmd/miko-desktop --home $(DEV_HOME)
+
+release:
+	cd web && pnpm run build
+	rm -rf bin/release
+	for target in $(RELEASE_TARGETS); do \
+		folder=bin/release/miko-$${target%/*}-$${target#*/}; \
+		mkdir -p $$folder || exit 1; \
+		CGO_ENABLED=0 GOOS=$${target%/*} GOARCH=$${target#*/} go build -trimpath -o $$folder/miko ./cmd/miko || exit 1; \
+		tar -C $$folder -czf $$folder.tar.gz miko || exit 1; \
+	done
+	cd bin/release && sha256sum *.tar.gz > checksums.txt
+
+miko-image: release
+	docker build --file deploy/Dockerfile --tag miko:dev bin/release

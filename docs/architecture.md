@@ -204,6 +204,14 @@ Every request passes a guard first: the `Host` must be loopback, the `--listen` 
 - It runs in its own process group; stopping miko stops the whole group.
 - Every permission request from kiro is approved (`allow_always`, else `allow_once`). miko runs agents with full access; the only approvals are the bot's own cards and the `ask` rule on connection tools.
 
+## Release and install
+
+- Pushing a tag `v*` runs `.github/workflows/release.yml`: `make release` builds the web UI once and `miko` for linux and darwin on amd64 and arm64 into `bin/release/` (one `.tar.gz` each and `checksums.txt`), which go to a GitHub release; the same binaries go into the image `ghcr.io/irfnmzk/miko:<tag>` and `:latest` (amd64 and arm64). The version shown in Settings is the tag, which Go stamps from git; the workflow fails if a binary lacks it. The desktop app is not released yet.
+- The image (`deploy/Dockerfile`, `make miko-image` builds `miko:dev` locally) is Debian trixie-slim with `ca-certificates`, `kiro-cli` at a pinned version (installed in a separate stage) and `miko`, nothing else: no Docker, no SSH client, no desktop. It runs as user `miko` (uid 1000) whose home is the `/data` volume, so `~/.miko` and kiro's `~/.kiro` survive a new container. `MIKO_LISTEN=0.0.0.0:7420` inside the container. It never runs bots' computers itself; they live on SSH machines and standalone computers.
+- `MIKO_LISTEN` and `MIKO_URL` set `--listen` and `--url` (also for `miko pair`). The host of `--url` is answered like an `--allow-host`. When miko listens on every address and no URL is set, the first sign-in link points at `localhost`.
+- `deploy/compose.yaml` publishes the port on `127.0.0.1:7420` only, for a reverse proxy or `tailscale serve` on the host, and sets `dns: 100.100.100.100` so the container resolves tailnet names; the host's Tailscale carries the container's SSH to machines on the tailnet. `docker compose logs miko` shows the first sign-in link; `docker compose exec miko miko pair` makes another.
+- Updating is `docker compose pull` and `docker compose up -d` (or a new tarball for the binary); migrations run at start. Migrations only go forward, so going back to an older tag works only if no migration ran in between.
+
 ## Desktop app
 
 - `bin/miko-desktop` (`make desktop`, tags `desktop,purego`) runs a Wails v3 window and, in This computer mode, the workspace in the same process.

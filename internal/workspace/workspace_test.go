@@ -132,3 +132,17 @@ func TestAFailedListenReleasesTheHome(t *testing.T) {
 	}
 	stop(t, running)
 }
+
+func TestThePublicUrlsHostIsAllowed(t *testing.T) {
+	hosts := allowedHosts(Settings{AllowedHosts: []string{"box"}, PublicURL: "https://miko.example.ts.net"})
+	if len(hosts) != 2 || hosts[0] != "box" || hosts[1] != "miko.example.ts.net" {
+		t.Fatalf("got %v", hosts)
+	}
+}
+
+func TestNoPublicUrlAllowsOnlyTheGivenHosts(t *testing.T) {
+	hosts := allowedHosts(Settings{AllowedHosts: []string{"box"}})
+	if len(hosts) != 1 || hosts[0] != "box" {
+		t.Fatalf("got %v", hosts)
+	}
+}
