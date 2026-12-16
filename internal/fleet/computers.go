@@ -209,8 +209,8 @@ func (service *Service) DeleteComputer(ctx context.Context, computerID string) e
 	if err := service.clearForDelete(ctx, record, botIDs); err != nil {
 		return err
 	}
-	if !record.Standalone() && !record.Released() {
-		if err := service.removeContainer(ctx, record.ID); err != nil {
+	if !record.Standalone() {
+		if err := service.removeContainerAndVolume(ctx, record); err != nil {
 			return err
 		}
 	}
@@ -220,6 +220,25 @@ func (service *Service) DeleteComputer(ctx context.Context, computerID string) e
 	service.forget(computerID)
 	service.dropTunnel(computerID)
 	service.publishChanged()
+	return nil
+}
+
+func (service *Service) removeContainerAndVolume(ctx context.Context, record store.Computer) error {
+	if !record.Released() {
+		if err := service.removeContainer(ctx, record.ID); err != nil {
+			return err
+		}
+	}
+	opened, err := service.computer(ctx, record.ID)
+	if errors.Is(err, errLocalOff) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := opened.RemoveVolume(ctx); err != nil {
+		return problem.New(fmt.Sprintf("Couldn't remove the computer's volume: %s", describe(err)))
+	}
 	return nil
 }
 
@@ -248,6 +267,10 @@ func (service *Service) Release(ctx context.Context, botID string) error {
 	if service.botBusy(ctx, botID) {
 		return problem.New("The bot is working. Release its computer when it's done.")
 	}
+	if err := service.SaveBot(ctx, botID); err != nil {
+		return problem.New(fmt.Sprintf("Couldn't save the bot's files before releasing its computer: %s", describe(err)))
+	}
+	service.forgetRestored(botID)
 	if err := service.options.Store.SetBotComputer(ctx, botID, ""); err != nil {
 		return err
 	}

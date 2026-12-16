@@ -51,6 +51,9 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Computer:    service.computerText(ctx, botID),
 	}
 	input.Offline, input.NoComputer = service.computerProblem(ctx, botID)
+	if !input.NoComputer {
+		input.Storage, input.StorageWarning = service.storageText(ctx, record)
+	}
 	if turn.Fresh || !service.knowsJob(botID) {
 		service.addSelfKnowledge(ctx, botID, &input)
 	}

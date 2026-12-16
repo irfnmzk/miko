@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/irfnmzk/miko/internal/agent"
+	"github.com/irfnmzk/miko/internal/agent/home"
 	"github.com/irfnmzk/miko/internal/agent/login"
 )
 
@@ -17,6 +18,12 @@ func main() {
 	defer stop()
 	if len(os.Args) == 3 && os.Args[1] == "fill-login" {
 		if err := login.Run(ctx, os.Args[2], os.Stdin, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if len(os.Args) == 3 && os.Args[1] == "save-home" {
+		if err := home.Save(os.Args[2], os.Stdin, os.Stdout); err != nil {
 			log.Fatal(err)
 		}
 		return

@@ -143,6 +143,12 @@ func (service *Service) clearForDelete(ctx context.Context, record store.Compute
 		}
 	}
 	for _, botID := range botIDs {
+		if err := service.SaveBot(ctx, botID); err != nil {
+			return problem.New(fmt.Sprintf("Couldn't save a bot's files before deleting its computer: %s", describe(err)))
+		}
+		service.forgetRestored(botID)
+	}
+	for _, botID := range botIDs {
 		if err := service.options.Store.SetBotComputer(ctx, botID, ""); err != nil {
 			return err
 		}

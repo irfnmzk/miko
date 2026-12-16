@@ -46,6 +46,7 @@ type Service struct {
 	tunnels   tunnels
 	refusals  map[string]string
 	hooks     hooks
+	saves     saves
 	watching  context.Context
 	stopWatch context.CancelFunc
 }
@@ -68,7 +69,7 @@ func New(options Options) *Service {
 		options.LocalCommand = "docker"
 	}
 	watching, stopWatch := context.WithCancel(context.Background())
-	return &Service{options: options, computers: map[string]*computer.Computer{}, moves: map[string]api.BotMove{}, tunnels: tunnels{waiting: map[string]*tunnel{}}, refusals: map[string]string{}, watching: watching, stopWatch: stopWatch}
+	return &Service{options: options, computers: map[string]*computer.Computer{}, moves: map[string]api.BotMove{}, tunnels: tunnels{waiting: map[string]*tunnel{}}, refusals: map[string]string{}, saves: newSaves(), watching: watching, stopWatch: stopWatch}
 }
 
 func (service *Service) SetSessions(sessions *session.Service) {
@@ -124,6 +125,21 @@ func (service *Service) computerOfBot(ctx context.Context, botID string) (*compu
 	return service.computer(ctx, computerID)
 }
 
+func (service *Service) workingComputer(ctx context.Context, botID string) (*computer.Computer, error) {
+	target, err := service.computerOfBot(ctx, botID)
+	if err != nil {
+		return nil, err
+	}
+	computerID, err := service.options.Store.BotComputer(ctx, botID)
+	if err != nil {
+		return nil, err
+	}
+	if err := service.ensureRestored(ctx, botID, computerID, target); err != nil {
+		return nil, err
+	}
+	return target, nil
+}
+
 func (service *Service) computer(ctx context.Context, computerID string) (*computer.Computer, error) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
@@ -162,6 +178,7 @@ func (service *Service) computerOptions(ctx context.Context, record store.Comput
 		Command: machine.Runtime, Image: service.options.Image, LocalImage: service.options.LocalImage,
 		Name: name, Volume: name + "-home", Network: name + "-network", HostRoot: service.options.HostRoot,
 		CPUs: record.CPUs, MemoryMB: record.MemoryMB, IdleAfter: service.options.IdleAfter, Now: service.options.Now,
+		BeforeStop: func(ctx context.Context) bool { return service.saveDirtyOn(ctx, record.ID) },
 	}
 	if machine.Kind == string(api.MachineLocal) {
 		options.Command = service.options.LocalCommand

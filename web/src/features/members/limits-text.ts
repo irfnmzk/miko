@@ -1,6 +1,7 @@
 import type { MemberLimits, MemberUsage } from "~/api/types";
 import { MemberRoleOwner } from "~/api/types";
 import { formatCredits } from "~/features/providers/usage-text";
+import { formatBytes, formatMegabytes } from "~/lib/byte-size";
 
 export const unlimitedText = "Unlimited";
 export const noLimitText = "No limit";
@@ -24,6 +25,11 @@ export function countText(used: number, limit: number, unlimited: boolean): stri
 export function memoryText(usedMb: number, limitMb: number, unlimited: boolean): string {
   if (unlimited) return `${gigabytes(usedMb)} · ${unlimitedText}`;
   return `${gigabytes(usedMb)} of ${gigabytes(limitMb)}`;
+}
+
+export function storageText(usedBytes: number, limitMb: number, unlimited: boolean): string {
+  if (unlimited) return `${formatBytes(usedBytes)} · ${unlimitedText}`;
+  return `${formatBytes(usedBytes)} of ${formatMegabytes(limitMb)}`;
 }
 
 export function resetText(creditsResets: string): string {
@@ -54,6 +60,7 @@ export function usageLines(usage: MemberUsage, limits: MemberLimits): UsageLine[
     { label: "Computers", value: countText(usage.computers, limits.computers, unlimited) },
     { label: "CPUs", value: countText(usage.cpus, limits.cpus, unlimited) },
     { label: "Memory", value: memoryText(usage.memoryMb, limits.memoryMb, unlimited) },
+    { label: "Storage", value: storageText(usage.storageBytes, limits.storageMb, unlimited) },
   ];
 }
 

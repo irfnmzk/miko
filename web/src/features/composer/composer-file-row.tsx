@@ -4,17 +4,17 @@ import { Button } from "~/components/ui/button";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   type ComposerAttachment,
-  formatAttachmentSize,
   uploadProgressLabel,
 } from "~/features/composer/composer-attachments";
 import { FileEntryIcon } from "~/features/files/file-entry-icon";
+import { formatBytes } from "~/lib/byte-size";
 import { useAppearance } from "~/lib/use-appearance";
 import { cn } from "~/lib/utils";
 
 function statusLabel(file: ComposerAttachment): string {
   if (file.state === "uploading") return uploadProgressLabel(file);
   if (file.state === "failed") return "Upload failed";
-  return formatAttachmentSize(file.size);
+  return formatBytes(file.size);
 }
 
 export function ComposerFileRow({

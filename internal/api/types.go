@@ -221,6 +221,7 @@ type Bot struct {
 	Computer    ComputerState `json:"computer"`
 	ComputerID  string        `json:"computerId"`
 	Move        *BotMove      `json:"move,omitempty"`
+	Save        BotSave       `json:"save"`
 	LastReply   string        `json:"lastReply"`
 	LastReplyAt string        `json:"lastReplyAt"`
 	WorkingIn   string        `json:"workingIn"`
@@ -228,6 +229,13 @@ type Bot struct {
 	Waiting     []WaitingItem `json:"waiting"`
 	CreatedAt   string        `json:"createdAt"`
 	UpdatedAt   string        `json:"updatedAt"`
+}
+
+type BotSave struct {
+	SavedAt string `json:"savedAt"`
+	Bytes   int64  `json:"bytes"`
+	Files   int    `json:"files"`
+	Error   string `json:"error"`
 }
 
 type CreateBotRequest struct {
@@ -843,16 +851,18 @@ type MemberLimits struct {
 	CPUs          float64 `json:"cpus"`
 	MemoryMB      int     `json:"memoryMb"`
 	Computers     int     `json:"computers"`
+	StorageMB     int     `json:"storageMb"`
 	Unlimited     bool    `json:"unlimited"`
 	CreditsResets string  `json:"creditsResets"`
 }
 
 type MemberUsage struct {
-	Credits   float64 `json:"credits"`
-	Bots      int     `json:"bots"`
-	CPUs      float64 `json:"cpus"`
-	MemoryMB  int     `json:"memoryMb"`
-	Computers int     `json:"computers"`
+	Credits      float64 `json:"credits"`
+	Bots         int     `json:"bots"`
+	CPUs         float64 `json:"cpus"`
+	MemoryMB     int     `json:"memoryMb"`
+	Computers    int     `json:"computers"`
+	StorageBytes int64   `json:"storageBytes"`
 }
 
 type Member struct {
@@ -879,4 +889,5 @@ type UpdateMemberLimitsRequest struct {
 	CPUs      float64 `json:"cpus"`
 	MemoryMB  int     `json:"memoryMb"`
 	Computers int     `json:"computers"`
+	StorageMB int     `json:"storageMb"`
 }

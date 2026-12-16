@@ -2,16 +2,24 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { limitsFormOf, limitsRequest } from "~/features/members/limits-form";
 
-const form = { credits: "50", bots: "3", cpus: "2.5", memoryGb: "4", computers: "1" };
+const form = {
+  credits: "50",
+  bots: "3",
+  cpus: "2.5",
+  memoryGb: "4",
+  computers: "1",
+  storageGb: "5",
+};
 
 describe("limits form", () => {
-  it("turns the form into a limits request with memory in megabytes", () => {
+  it("turns the form into a limits request with memory and storage in megabytes", () => {
     expect(limitsRequest(form)).toEqual({
       credits: 50,
       bots: 3,
       cpus: 2.5,
       memoryMb: 4096,
       computers: 1,
+      storageMb: 5120,
     });
   });
 
@@ -24,6 +32,7 @@ describe("limits form", () => {
     expect(limitsRequest({ ...form, cpus: "-1" })).toBeNull();
     expect(limitsRequest({ ...form, bots: "1.5" })).toBeNull();
     expect(limitsRequest({ ...form, computers: "many" })).toBeNull();
+    expect(limitsRequest({ ...form, storageGb: "" })).toBeNull();
   });
 
   it("fills the form from the current limits", () => {
@@ -33,6 +42,7 @@ describe("limits form", () => {
       cpus: 1,
       memoryMb: 1536,
       computers: 1,
+      storageMb: 2560,
       unlimited: false,
       creditsResets: "",
     };
@@ -42,6 +52,7 @@ describe("limits form", () => {
       cpus: "1",
       memoryGb: "1.5",
       computers: "1",
+      storageGb: "2.5",
     });
   });
 });

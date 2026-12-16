@@ -39,6 +39,9 @@ func (computer *Computer) stopIfIdle(ctx context.Context) bool {
 	if !computer.isIdle() {
 		return false
 	}
+	if computer.options.BeforeStop != nil && !computer.options.BeforeStop(ctx) {
+		return false
+	}
 	computer.ensuring.Lock()
 	defer computer.ensuring.Unlock()
 	if !computer.isIdle() {

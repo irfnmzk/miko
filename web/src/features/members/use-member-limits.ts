@@ -12,6 +12,7 @@ const noLimits: MemberLimits = {
   cpus: 0,
   memoryMb: 0,
   computers: 0,
+  storageMb: 0,
   unlimited: false,
   creditsResets: "",
 };

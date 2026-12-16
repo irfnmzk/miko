@@ -337,6 +337,7 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		Running:     service.options.Sessions.IsRunning(record.SessionID),
 		Computer:    service.computerState(record.ID),
 		ComputerID:  service.computerID(ctx, record.ID),
+		Save:        service.saveState(ctx, record.ID),
 		Move:        service.moveState(record.ID),
 		LastReply:   reply.text,
 		LastReplyAt: reply.at,
