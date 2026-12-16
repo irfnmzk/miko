@@ -7,7 +7,7 @@ session.styleFile: /usr/share/fluxbox/styles/bora_black
 session.screen0.rootCommand: feh --no-fehbg --bg-fill /usr/share/miko/wallpaper.png
 session.screen0.workspaces: 1
 session.screen0.workspaceNames: Desktop
-session.screen0.toolbar.visible: true
+session.screen0.toolbar.visible: false
 session.screen0.toolbar.autoHide: false
 session.screen0.toolbar.maxOver: false
 session.screen0.toolbar.height: 28

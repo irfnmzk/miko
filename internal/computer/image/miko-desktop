@@ -61,6 +61,21 @@ start_window_manager() {
   HOME="$home" DISPLAY=":$number" start_detached "$state/$bot.fluxbox" fluxbox -rc "$home/.fluxbox/init"
 }
 
+start_panel() {
+  local bot=$1 number=$2
+  if alive "$state/$bot.panel"; then
+    return
+  fi
+  local launchers="$state/$bot.fluxbox-home/launchers"
+  mkdir -p "$launchers"
+  local name
+  for name in chromium terminal files; do
+    sed "s/@BOT@/$bot/g" "/etc/miko/panel/$name.desktop" > "$launchers/$name.desktop"
+  done
+  sed "s|@LAUNCHERS@|$launchers|g" /etc/miko/panel/tint2rc > "$launchers/tint2rc"
+  DISPLAY=":$number" start_detached "$state/$bot.panel" tint2 -c "$launchers/tint2rc"
+}
+
 start_chrome() {
   local bot=$1 number=$2
   if alive "$state/$bot.chrome"; then
@@ -101,6 +116,7 @@ ensure() {
   number=$(display_of "$bot")
   start_screen "$bot" "$number"
   start_window_manager "$bot" "$number"
+  start_panel "$bot" "$number"
   start_chrome "$bot" "$number"
   if [[ -n "$token" ]]; then
     register_token "$bot" "$number" "$token"
@@ -128,7 +144,7 @@ attach() {
 
 sleep_desktop() {
   local bot=$1
-  for part in chrome fluxbox xvnc; do
+  for part in chrome panel fluxbox xvnc; do
     if alive "$state/$bot.$part"; then
       kill -- "-$(cat "$state/$bot.$part")" 2>/dev/null || kill "$(cat "$state/$bot.$part")" 2>/dev/null || true
     fi
