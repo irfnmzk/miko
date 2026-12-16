@@ -15,7 +15,7 @@ export function SidebarBrandHeader({ title, action }: { title: string; action?: 
   if (isMobile) {
     return (
       <div className="flex shrink-0 items-center justify-between gap-2 pt-3 pr-2 pb-2 pl-4">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-sidebar-foreground">
+        <h1 className="flex items-center gap-2 text-title text-sidebar-foreground">
           <MikoLogo className="size-7 rounded-md" />
           {title}
         </h1>
@@ -31,7 +31,7 @@ export function SidebarBrandHeader({ title, action }: { title: string; action?: 
             <WorkspaceSwitcher className={brandClassName} />
           ) : (
             <Link aria-label={`${switcher.title} home`} className={brandClassName} to="/">
-              <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium tracking-tight">
+              <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium">
                 <MikoLogo className="size-5 rounded-[5px]" />
                 <span className="truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1">
                   {switcher.title}

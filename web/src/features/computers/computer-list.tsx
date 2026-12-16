@@ -42,9 +42,7 @@ export function ComputerList() {
       ) : (
         groups.map((group) => (
           <SettingsGroup key={group.id} label={group.label}>
-            <li className="px-4 pt-3 pb-2.5 text-xs font-medium text-muted-foreground">
-              {group.label}
-            </li>
+            <li className="px-4 pt-3 pb-2.5 text-label text-muted-foreground">{group.label}</li>
             {group.computers.map((computer) => (
               <ComputerRow key={computer.id} computer={computer} bots={botsOn(computer, bots)} />
             ))}

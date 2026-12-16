@@ -12,7 +12,7 @@ export function SettingsSection({
   return (
     <section className="flex flex-col gap-2.5">
       <div className="flex min-h-7 items-center justify-between gap-4">
-        <h2 className="text-base font-semibold text-foreground">{title}</h2>
+        <h2 className="text-heading text-foreground">{title}</h2>
         {action}
       </div>
       {children}

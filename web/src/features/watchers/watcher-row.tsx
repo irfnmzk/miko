@@ -18,8 +18,8 @@ export function WatcherRow({ watcher }: { watcher: Watcher }) {
           className={cn("flex min-w-0 flex-1 items-baseline gap-2", watcher.paused && "opacity-50")}
           title={watcher.instruction}
         >
-          <span className="min-w-0 truncate text-xs text-foreground">{watcher.name}</span>
-          <span className="shrink-0 text-2xs text-muted-foreground">{watcher.schedule}</span>
+          <span className="min-w-0 truncate text-sm text-foreground">{watcher.name}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{watcher.schedule}</span>
         </div>
         <Button
           size="icon-xs"
@@ -34,7 +34,7 @@ export function WatcherRow({ watcher }: { watcher: Watcher }) {
       {note ? (
         <p
           className={cn(
-            "line-clamp-2 px-2 text-2xs",
+            "line-clamp-2 px-2 text-xs",
             watcherNoteIsWarning(watcher) ? "text-warning-foreground" : "text-muted-foreground",
           )}
         >

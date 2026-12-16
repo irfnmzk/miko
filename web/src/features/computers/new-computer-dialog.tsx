@@ -24,7 +24,7 @@ function NewComputerForm() {
       <DialogPanel>
         <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">Name</span>
+            <span className="text-label text-muted-foreground">Name</span>
             <InputGroup>
               <InputGroupInput
                 autoFocus
@@ -37,7 +37,7 @@ function NewComputerForm() {
             </InputGroup>
           </label>
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">Machine</span>
+            <span className="text-label text-muted-foreground">Machine</span>
             <MachinePicker
               machines={creating.machines}
               machineId={creating.machineId}

@@ -46,7 +46,7 @@ export function BotMessageFiles({ item }: { item: Item }) {
           key={file.key}
           href={file.url}
           download={file.name}
-          className="flex max-w-[85%] min-w-0 items-center gap-2 rounded-2xl bg-(--bot-message-surface) px-3.5 py-2.5 text-[15px] text-foreground hover:bg-accent dark:border dark:border-border/50"
+          className="flex max-w-[85%] min-w-0 items-center gap-2 rounded-2xl bg-(--bot-message-surface) px-3.5 py-2.5 text-chat text-foreground hover:bg-accent dark:border dark:border-border/50"
           aria-label={`Download ${file.name}`}
         >
           <FileEntryIcon path={file.name} appearance={appearance} />

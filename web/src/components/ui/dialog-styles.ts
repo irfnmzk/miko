@@ -17,4 +17,4 @@ export const dialogViewportClassName =
 export const dialogFooterClassName =
   "flex flex-col-reverse gap-2 border-t bg-muted/72 px-6 py-4 sm:flex-row sm:flex-wrap sm:justify-end sm:rounded-b-[calc(var(--radius-2xl)-1px)]";
 
-export const dialogTitleClassName = "wrap-anywhere font-semibold text-xl leading-snug";
+export const dialogTitleClassName = "wrap-anywhere text-title";

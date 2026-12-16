@@ -13,7 +13,7 @@ export function OnboardingScreen({ me }: { me: Me }) {
       <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-16 sm:px-6">
         <header className="flex flex-col gap-2">
           <MikoLogo className="mb-2 size-10" />
-          <h1 className="text-xl font-semibold">Welcome to miko</h1>
+          <h1 className="text-title">Welcome to miko</h1>
           <p className="text-sm text-muted-foreground">
             {me.workspaceName === ""
               ? "Tell miko what to call you."
@@ -22,7 +22,7 @@ export function OnboardingScreen({ me }: { me: Me }) {
         </header>
         <form className="flex flex-col gap-3" onSubmit={form.submit}>
           <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">Your name</span>
+            <span className="text-label text-muted-foreground">Your name</span>
             <InputGroup>
               <InputGroupInput
                 autoFocus
@@ -36,7 +36,7 @@ export function OnboardingScreen({ me }: { me: Me }) {
           </label>
           {form.askWorkspace ? (
             <label className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Workspace name</span>
+              <span className="text-label text-muted-foreground">Workspace name</span>
               <InputGroup>
                 <InputGroupInput
                   required

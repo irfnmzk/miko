@@ -28,7 +28,7 @@ export function UserMessageRow({
   return (
     <div className="group @container flex flex-col items-end gap-1">
       {sender === null ? null : (
-        <p className="mb-0.5 text-xs font-medium text-muted-foreground" dir="auto">
+        <p className="mb-0.5 text-label text-muted-foreground" dir="auto">
           {sender}
         </p>
       )}
@@ -49,7 +49,7 @@ export function UserMessageRow({
         >
           {mediaAboveText ? null : <h3 className="sr-only select-none">{sender ?? "You"}</h3>}
           <div dir="auto" className="relative" data-user-message-body="true">
-            <div className="chat-markdown user-message-markdown w-full min-w-0 text-[15px] leading-normal whitespace-pre-wrap text-message-foreground [overflow-wrap:anywhere] [word-break:break-word]">
+            <div className="chat-markdown user-message-markdown w-full min-w-0 text-chat whitespace-pre-wrap text-message-foreground [overflow-wrap:anywhere] [word-break:break-word]">
               <MentionedText text={text} members={mentionTargets} />
             </div>
           </div>

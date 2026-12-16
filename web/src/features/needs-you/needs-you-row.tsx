@@ -22,9 +22,9 @@ export function NeedsYouRow({
         title={item.text}
         onClick={onOpen}
       >
-        <span className="min-w-0 truncate text-xs text-foreground">{item.text}</span>
+        <span className="min-w-0 truncate text-sm text-foreground">{item.text}</span>
         {showGroup && item.groupName !== "" ? (
-          <span className="shrink-0 text-2xs text-muted-foreground">{item.groupName}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{item.groupName}</span>
         ) : null}
       </button>
       <Button

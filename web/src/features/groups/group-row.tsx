@@ -50,10 +50,7 @@ export function GroupRow({
               <span className="flex min-w-0 items-center gap-1.5">
                 <span
                   className={cn(
-                    "min-w-0 truncate text-sm max-md:text-base",
-                    isActive
-                      ? "text-sidebar-foreground"
-                      : "text-sidebar-muted-foreground group-hover/group-row:text-sidebar-foreground",
+                    "min-w-0 truncate text-sm font-medium text-sidebar-foreground max-md:text-base",
                   )}
                   dir="auto"
                 >

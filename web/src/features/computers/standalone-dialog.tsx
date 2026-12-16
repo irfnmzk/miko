@@ -26,7 +26,7 @@ function NameForm() {
           A computer that runs on any Docker or Kubernetes host and connects to miko by itself.
         </p>
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-muted-foreground">Name</span>
+          <span className="text-label text-muted-foreground">Name</span>
           <InputGroup>
             <InputGroupInput
               autoFocus

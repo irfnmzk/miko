@@ -20,7 +20,7 @@ export function SetupScreen({ setup }: { setup: Setup }) {
       <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-16 sm:px-6">
         <header className="flex flex-col gap-2">
           <MikoLogo className="mb-2 size-10" />
-          <h1 className="text-xl font-semibold">Set up miko</h1>
+          <h1 className="text-title">Set up miko</h1>
           <p className="text-sm text-muted-foreground">
             miko runs your bots on {agent.name}. This page checks again by itself as you go.
           </p>

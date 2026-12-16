@@ -16,8 +16,8 @@ export function RoutineRow({ routine }: { routine: Routine }) {
           className={cn("flex min-w-0 flex-1 items-baseline gap-2", routine.paused && "opacity-50")}
           title={routine.instructions}
         >
-          <span className="min-w-0 truncate text-xs text-foreground">{routine.name}</span>
-          <span className="shrink-0 text-2xs text-muted-foreground">{routine.schedule}</span>
+          <span className="min-w-0 truncate text-sm text-foreground">{routine.name}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{routine.schedule}</span>
         </div>
         <Button
           size="icon-xs"

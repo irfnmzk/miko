@@ -24,6 +24,7 @@ check:
 	go tool staticcheck ./...
 	go tool staticcheck -tags $(DESKTOP_TAGS) ./...
 	go run ./tools/nocomment cmd internal tools web/src
+	go run ./tools/typescale web/src
 	go tool tygo generate
 	go run ./tools/imagetag
 	git diff --exit-code -- web/src/api internal/computer/image_tag.go

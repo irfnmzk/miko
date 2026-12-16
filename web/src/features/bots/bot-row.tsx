@@ -12,10 +12,9 @@ import { sidebarRowSurfaceClassName } from "~/features/sidebar/sidebar-row-class
 import { chatTime } from "~/lib/chat-time";
 import { cn } from "~/lib/utils";
 
-function nameClassName(isActive: boolean, unread: boolean): string {
+function nameClassName(unread: boolean): string {
   if (unread) return "font-semibold text-foreground";
-  if (isActive) return "text-sidebar-foreground";
-  return "text-sidebar-muted-foreground group-hover/bot-row:text-sidebar-foreground";
+  return "font-medium text-sidebar-foreground";
 }
 
 function previewClassName(unread: boolean): string {
@@ -58,10 +57,7 @@ export function BotRow({
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span
-                  className={cn(
-                    "truncate text-sm max-md:text-base",
-                    nameClassName(isActive, unread),
-                  )}
+                  className={cn("truncate text-sm max-md:text-base", nameClassName(unread))}
                   dir="auto"
                 >
                   {bot.name}
