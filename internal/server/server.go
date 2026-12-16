@@ -16,6 +16,7 @@ import (
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/problem"
+	"github.com/irfnmzk/miko/internal/push"
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/section"
 	"github.com/irfnmzk/miko/internal/session"
@@ -43,6 +44,7 @@ type Server struct {
 	auth          *auth.Service
 	members       *member.Service
 	store         *store.Store
+	push          *push.Service
 	userInterface fs.FS
 }
 
@@ -65,12 +67,13 @@ type Dependencies struct {
 	Store         *store.Store
 	Sessions      *session.Service
 	Hub           *Hub
+	Push          *push.Service
 	Screens       ScreenFinder
 	UserInterface fs.FS
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, push: dependencies.Push, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -164,6 +167,9 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/attachments/{attachmentId}", server.serveAttachment)
 	routes.HandleFunc("GET /ws", hub.ServeWebSocket)
 	routes.HandleFunc("GET /", server.serveInterface)
+	if dependencies.Push != nil {
+		server.addPushRoutes(routes)
+	}
 	var handler http.Handler = routes
 	if dependencies.Auth != nil {
 		server.addAuthRoutes(routes)

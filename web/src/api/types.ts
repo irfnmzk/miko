@@ -16,6 +16,33 @@ export interface JoinComputerResponse {
 }
 
 //////////
+// source: push.go
+
+export interface PushKey {
+  publicKey: string;
+}
+export interface PushSubscriptionKeys {
+  p256dh: string;
+  auth: string;
+}
+export interface PushSubscription {
+  endpoint: string;
+  keys: PushSubscriptionKeys;
+}
+export interface RemovePushSubscriptionRequest {
+  endpoint: string;
+}
+export interface PushTestResult {
+  sent: number /* int */;
+}
+export interface PushNotice {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+}
+
+//////////
 // source: types.go
 
 export interface Session {
