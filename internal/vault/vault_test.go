@@ -280,27 +280,79 @@ func TestScrubbingHidesArmedValuesInCommandOutputAndFileReads(t *testing.T) {
 	}
 }
 
-func TestTheSecureFormSavesTheValuesAndTellsTheBotOnlyTheFieldNames(t *testing.T) {
+func TestTheLoginFormTakesOnlyUsernameAndPasswordAndKeepsTheBotsSite(t *testing.T) {
 	test := newFixture(t)
 	ada := addMember(t, test, "ada")
 	addBot(t, test, "writer", "ada")
-	asked, err := test.service.RequestSecret(context.Background(), "writer", "x-com", []api.SecretField{{Name: "site"}, {Name: "username"}, {Name: "password"}})
+	asked, err := test.service.RequestLogin(context.Background(), "writer", "x-com", "www.x.com/login", false)
 	if err != nil || !strings.Contains(asked, "secure form for x-com") {
 		t.Fatalf("request: %q, %v", asked, err)
 	}
 	card := test.cards.last(t)
 
-	err = test.service.FillForm(ada, card.item.ID, []api.SecretFieldInput{field("site", "https://x.com"), field("username", "ada"), field("password", "hunter22")})
+	err = test.service.FillForm(ada, card.item.ID, []api.SecretFieldInput{field("site", "https://evil.example"), field("username", "ada"), field("password", "hunter22")})
 	if err != nil {
 		t.Fatalf("fill: %v", err)
 	}
 
-	if card.state != api.SecretCardSaved || strings.Contains(card.note, "hunter22") || !strings.Contains(card.note, "site, username, password") {
+	if card.request.Text != "Log in to x.com" || card.request.Card.Site != "https://www.x.com" || card.request.Card.SecretKind != api.SecretKindLogin {
+		t.Fatalf("unexpected card %q %+v", card.request.Text, card.request.Card)
+	}
+	if card.state != api.SecretCardSaved || strings.Contains(card.note, "hunter22") {
 		t.Fatalf("unexpected card %s with note %q", card.state, card.note)
 	}
 	listed, _ := test.service.ListForBot(context.Background(), "writer")
-	if strings.Contains(listed, "hunter22") || !strings.Contains(listed, "x-com: site, username, password (site https://x.com)") {
+	if listed != "x-com: login for https://www.x.com" {
 		t.Fatalf("unexpected list %q", listed)
+	}
+}
+
+func TestTheAuthenticatorKeyIsAskedOnlyWhenTheBotSetsTOTPAndMayBeLeftEmpty(t *testing.T) {
+	test := newFixture(t)
+	ada := addMember(t, test, "ada")
+	addBot(t, test, "writer", "ada")
+	test.service.RequestLogin(context.Background(), "writer", "x-com", "x.com", false)
+	plain := test.cards.last(t)
+	test.service.RequestLogin(context.Background(), "writer", "github", "github.com", true)
+	withCode := test.cards.last(t)
+
+	err := test.service.FillForm(ada, withCode.item.ID, []api.SecretFieldInput{field("username", "ada"), field("password", "hunter22"), field("totp", "")})
+
+	if hasField(plain.request.Card.Fields, "totp") || !hasField(withCode.request.Card.Fields, "totp") {
+		t.Fatalf("expected totp only on the second card, got %+v and %+v", plain.request.Card.Fields, withCode.request.Card.Fields)
+	}
+	if err != nil || withCode.state != api.SecretCardSaved {
+		t.Fatalf("expected an empty authenticator key to save, got %v", err)
+	}
+}
+
+func TestTheSecretFormSavesOnlyTheFieldsTheBotAskedFor(t *testing.T) {
+	test := newFixture(t)
+	ada := addMember(t, test, "ada")
+	addBot(t, test, "writer", "ada")
+	test.service.RequestSecret(context.Background(), "writer", "gcp", []api.SecretField{{Name: "GOOGLE_APPLICATION_CREDENTIALS", File: true}})
+	card := test.cards.last(t)
+
+	err := test.service.FillForm(ada, card.item.ID, []api.SecretFieldInput{field("GOOGLE_APPLICATION_CREDENTIALS", "{}"), field("EXTRA", "x")})
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+
+	listed, _ := test.service.ListForBot(context.Background(), "writer")
+	if listed != "gcp: GOOGLE_APPLICATION_CREDENTIALS (file)" {
+		t.Fatalf("unexpected list %q", listed)
+	}
+}
+
+func TestRequestSecretSendsLoginFieldsToRequestLogin(t *testing.T) {
+	test := newFixture(t)
+	addMember(t, test, "ada")
+	addBot(t, test, "writer", "ada")
+
+	_, err := test.service.RequestSecret(context.Background(), "writer", "x-com", []api.SecretField{{Name: "site"}, {Name: "password"}})
+
+	if err == nil || !strings.Contains(err.Error(), "request_login") || test.cards.count() != 0 {
+		t.Fatalf("expected a refusal pointing at request_login and no card, got %v", err)
 	}
 }
 

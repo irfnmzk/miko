@@ -50,6 +50,7 @@ func toAPISecret(record store.Secret) api.Secret {
 	return api.Secret{
 		ID:         record.ID,
 		Name:       record.Name,
+		Kind:       kindOf(fieldsOf(record)),
 		Site:       record.Site,
 		Fields:     fieldsOf(record),
 		LastUsedAt: optionalTime(record.LastUsedAt),

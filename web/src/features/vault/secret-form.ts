@@ -52,17 +52,6 @@ export function storedRows(fields: readonly SecretField[]): SecretFieldRow[] {
   }));
 }
 
-export function requestedRows(fields: readonly SecretField[]): SecretFieldRow[] {
-  return fields.map((field, index) => ({
-    key: index + 1,
-    name: field.name,
-    file: field.file,
-    value: "",
-    stored: false,
-    fixedName: true,
-  }));
-}
-
 export function withLoginRows(rows: readonly SecretFieldRow[]): SecretFieldRow[] {
   const kept = rows.filter((row) => row.stored || row.name !== "" || row.value !== "");
   const result = [...kept];

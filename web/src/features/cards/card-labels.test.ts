@@ -99,7 +99,15 @@ describe("computer card status", () => {
 });
 
 describe("secret card status", () => {
-  const base = { botId: "bot", action: "use", secret: "github", kind: "use", fields: [] };
+  const base = {
+    botId: "bot",
+    action: "use",
+    secret: "github",
+    kind: "use",
+    secretKind: "secret",
+    site: "",
+    fields: [],
+  };
 
   it("shows nothing while the card waits", () => {
     expect(secretCardStatus({ ...base, state: "pending" })).toBeNull();

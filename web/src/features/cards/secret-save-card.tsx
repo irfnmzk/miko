@@ -1,5 +1,3 @@
-import { KeyRoundIcon } from "lucide-react";
-
 import type { Item, SecretCard } from "~/api/types";
 import { SecretCardPending } from "~/api/types";
 import { cardButtonClassName } from "~/features/cards/card-button-classes";
@@ -9,9 +7,9 @@ import { secretCardStatus } from "~/features/cards/card-labels";
 import { CardShell } from "~/features/cards/card-shell";
 import { CardStatus } from "~/features/cards/card-status";
 import { CardWaiting } from "~/features/cards/card-waiting";
+import { SecretFormFieldInput } from "~/features/cards/secret-form-field-input";
 import { useSecretSaveForm } from "~/features/cards/use-secret-save-form";
 import { useWaitingForOwner } from "~/features/cards/use-waiting-for-owner";
-import { SecretFieldList } from "~/features/vault/secret-field-list";
 
 export function SecretSaveCard({ card, secret }: { card: Item; secret: SecretCard }) {
   const form = useSecretSaveForm(card, secret);
@@ -22,41 +20,38 @@ export function SecretSaveCard({ card, secret }: { card: Item; secret: SecretCar
 
   return (
     <CardShell
-      label={pending ? "Secret form" : "Settled secret form"}
+      label={pending ? "Secure form" : "Settled secure form"}
       kind="secret"
       text={card.text}
       botId={secret.botId}
       sessionId={card.sessionId}
       settled={!pending}
       wide={answerable}
-      icon={<KeyRoundIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
-      trailing={
-        pending && waiting !== null ? (
-          <CardWaiting text={waiting} />
-        ) : status ? (
-          <CardStatus inline kind={status.kind} text={status.text} />
-        ) : undefined
-      }
     >
+      {status ? <CardStatus kind={status.kind} text={status.text} /> : null}
+      {pending && waiting !== null ? <CardWaiting text={waiting} /> : null}
       {answerable ? (
-        <form
-          onSubmit={form.submit}
-          autoComplete="off"
-          className="flex w-full min-w-64 flex-col gap-3"
-        >
-          <SecretFieldList fields={form.fields} showLogin={false} />
+        <form onSubmit={form.submit} className="flex w-full min-w-64 flex-col gap-3">
+          {form.fields.map((field) => (
+            <SecretFormFieldInput
+              key={field.name}
+              field={field}
+              value={form.values[field.name] ?? ""}
+              onChange={(value) => form.change(field.name, value)}
+            />
+          ))}
           {form.problem ? (
             <p role="alert" className="text-xs text-destructive-foreground">
               {form.problem}
             </p>
           ) : null}
-          <CardActions stacked>
-            <CardButton disabled={form.busy} onClick={form.close}>
-              Close
-            </CardButton>
+          <CardActions>
             <button type="submit" disabled={form.busy} className={cardButtonClassName(true)}>
               Save
             </button>
+            <CardButton disabled={form.busy} onClick={form.close}>
+              Close
+            </CardButton>
           </CardActions>
         </form>
       ) : null}

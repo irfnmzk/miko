@@ -98,7 +98,7 @@ func checkLoginFields(secret opened) error {
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("%s has no %s; sign_in needs site, username and password. Ask for them with request_secret", secret.record.Name, strings.Join(missing, ", "))
+		return fmt.Errorf("%s has no %s; sign_in needs site, username and password. Ask for them with request_login", secret.record.Name, strings.Join(missing, ", "))
 	}
 	return nil
 }
@@ -129,7 +129,7 @@ func (service *Service) secretOfBot(ctx context.Context, botID string, name stri
 	}
 	record, err := service.options.Store.SecretByName(ctx, bot.OwnerID, strings.TrimSpace(name))
 	if errors.Is(err, store.ErrNotFound) {
-		return store.Bot{}, opened{}, fmt.Errorf("there is no secret named %q; list_secrets shows yours, and request_secret asks the user for a new one", name)
+		return store.Bot{}, opened{}, fmt.Errorf("there is no secret named %q; list_secrets shows yours; request_login asks the user for a website login and request_secret for keys and tokens", name)
 	}
 	if err != nil {
 		return store.Bot{}, opened{}, err

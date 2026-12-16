@@ -12,14 +12,14 @@ import (
 var requestSecretSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
-    "name": {"type": "string", "description": "The secret's name: lowercase letters, digits and dashes, like x-com, github or aws-prod. Asking again for a name you have replaces its fields."},
+    "name": {"type": "string", "description": "The secret's name: lowercase letters, digits and dashes, like github or aws-prod. Asking again for a name you have replaces its fields."},
     "fields": {
       "type": "array",
-      "description": "The fields the user fills in. For a website login: site, username, password, and totp when it has an authenticator code. For a CLI: env var names like GH_TOKEN or AWS_ACCESS_KEY_ID. Set file for values a tool reads from a file, like a service account JSON.",
+      "description": "The fields the user fills in, as env var names like GH_TOKEN or AWS_ACCESS_KEY_ID. Set file for values a tool reads from a file, like a service account JSON. Website logins go through request_login instead.",
       "items": {
         "type": "object",
         "properties": {
-          "name": {"type": "string", "description": "site, username, password, totp, or an env var name like GH_TOKEN."},
+          "name": {"type": "string", "description": "An env var name like GH_TOKEN."},
           "file": {"type": "boolean", "description": "True when the value goes in a file and the env var holds its path."}
         },
         "required": ["name"]
@@ -27,6 +27,16 @@ var requestSecretSchema = json.RawMessage(`{
     }
   },
   "required": ["name", "fields"]
+}`)
+
+var requestLoginSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "name": {"type": "string", "description": "The login's name: lowercase letters, digits and dashes, like x-com or instagram-harbor-studio. Asking again for a name you have replaces it."},
+    "site": {"type": "string", "description": "The website the login is for, like instagram.com or https://x.com. The user never types it."},
+    "totp": {"type": "boolean", "description": "True only when the user said the account uses an authenticator app code; the form then also asks for its setup key."}
+  },
+  "required": ["name", "site"]
 }`)
 
 var secretNameSchema = json.RawMessage(`{
@@ -40,7 +50,8 @@ var secretNameSchema = json.RawMessage(`{
 func vaultTools() []mcp.Tool {
 	return []mcp.Tool{
 		{Name: "list_secrets", Description: "List the secrets in your vault: each name, its site and its field names. Values are never shown.", InputSchema: json.RawMessage(`{"type": "object", "properties": {}}`)},
-		{Name: "request_secret", Description: "Ask the user to save a secret (a login, an API key, a credential file) in your vault through a secure form card. Never ask for passwords, keys or codes in the chat. Write why you need it in your short message first; call this last and end your turn.", InputSchema: requestSecretSchema},
+		{Name: "request_login", Description: "Ask the user to save a website login in your vault through a secure form card: you give the site, they type only the username and password. sign_in uses it. Never ask for passwords or codes in the chat. Write why you need it in your short message first; call this last and end your turn.", InputSchema: requestLoginSchema},
+		{Name: "request_secret", Description: "Ask the user to save keys or tokens (an API key, a credential file) in your vault through a secure form card; you name the fields, they type only the values. use_secret arms them. Never ask for keys in the chat. Write why you need it in your short message first; call this last and end your turn.", InputSchema: requestSecretSchema},
 		{Name: "use_secret", Description: "Arm a secret's env fields (like GH_TOKEN) for the rest of this turn: every command you run gets them as env vars, and file fields as a path to a file. git push to GitHub uses GH_TOKEN by itself. The user may first see an approval card; if so, end your turn and wait. Never print the values.", InputSchema: secretNameSchema},
 		{Name: "sign_in", Description: "Sign in to a website in your browser with a secret that has site, username and password (and totp for the code). Open the site's sign-in page first. miko types the login only when the page is on the secret's site. The user may first see an approval card; if so, end your turn and wait.", InputSchema: secretNameSchema},
 	}
@@ -53,6 +64,17 @@ func (box toolbox) callVaultTool(ctx context.Context, name string, arguments jso
 	}
 	if name == "list_secrets" {
 		return vault.ListForBot(ctx, box.botID)
+	}
+	if name == "request_login" {
+		var input struct {
+			Name string `json:"name"`
+			Site string `json:"site"`
+			TOTP bool   `json:"totp"`
+		}
+		if err := json.Unmarshal(arguments, &input); err != nil {
+			return "", errors.New("arguments must be an object with a name and a site")
+		}
+		return vault.RequestLogin(ctx, box.botID, input.Name, input.Site, input.TOTP)
 	}
 	if name == "request_secret" {
 		var input struct {

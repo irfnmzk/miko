@@ -755,6 +755,9 @@ export const SecretFieldSite = "site";
 export const SecretFieldUser = "username";
 export const SecretFieldPassword = "password";
 export const SecretFieldTOTP = "totp";
+export type SecretKind = string;
+export const SecretKindLogin: SecretKind = "login";
+export const SecretKindSecret: SecretKind = "secret";
 export interface SecretField {
   name: string;
   file: boolean;
@@ -762,6 +765,7 @@ export interface SecretField {
 export interface Secret {
   id: string;
   name: string;
+  kind: SecretKind;
   site: string;
   fields: SecretField[];
   lastUsedAt: string;
@@ -819,6 +823,8 @@ export interface SecretCard {
   action: SecretCardAction;
   secret: string;
   kind: SecretUseKind;
+  secretKind: SecretKind;
+  site: string;
   fields: SecretField[];
   state: SecretCardState;
 }
