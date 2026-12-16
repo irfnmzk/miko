@@ -4,6 +4,7 @@ import type { Bot, Group } from "~/api/types";
 import { Button } from "~/components/ui/button";
 import { ResizeHandle } from "~/components/ui/resize-handle";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { DetailsPanelTopBar } from "~/features/bots/details-panel-top-bar";
 import { DetailsSection } from "~/features/bots/details-section";
 import { NeedsYouSection } from "~/features/needs-you/needs-you-section";
 import { AddMemberMenu } from "~/features/groups/add-member-menu";
@@ -47,7 +48,7 @@ export function GroupDetailsPanel({ group, members }: { group: Group; members: B
         aria-valuemin={panelWidth.minWidth}
         aria-valuemax={panelWidth.maxWidth}
       />
-      <div className="h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0" />
+      <DetailsPanelTopBar />
       <ScrollArea scrollFade className="min-h-0 flex-1">
         <NeedsYouSection waiting={group.waiting} botId={null} showGroup={false} />
         <DetailsSection title="People" meta={membership.people.length}>

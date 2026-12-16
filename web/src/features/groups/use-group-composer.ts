@@ -1,11 +1,10 @@
 import { describeError, sendGroupMessage } from "~/api/client";
 import type { Group, Item } from "~/api/types";
+import { groupComposerPlaceholder } from "~/features/groups/group-composer-text";
 import { useMentionTargets } from "~/features/groups/use-mention-targets";
 import { buildPromptHistoryEntries } from "~/features/composer/composer-prompt-history";
 import { type ComposerMessage, useComposerInput } from "~/features/composer/use-composer-input";
 import { clearSessionError, setSessionError, upsertItem } from "~/state/sessions-store";
-
-export const groupComposerPlaceholder = "Message the group, or @name a bot";
 
 export function useGroupComposer(group: Group, items: Item[]) {
   const sessionId = group.sessionId;
@@ -36,7 +35,7 @@ export function useGroupComposer(group: Group, items: Item[]) {
     onSubmit: submit,
     onRunCommand: async () => false,
     onError: reportError,
-    placeholder: groupComposerPlaceholder,
+    placeholder: groupComposerPlaceholder(group.botIds.length),
     mentionTargets,
   });
 }

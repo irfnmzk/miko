@@ -235,6 +235,7 @@ func (server *Server) sendMessage(writer http.ResponseWriter, request *http.Requ
 func (server *Server) serveInterface(writer http.ResponseWriter, request *http.Request) {
 	path := strings.TrimPrefix(request.URL.Path, "/")
 	if path != "" && fileExists(server.userInterface, path) {
+		setAppFileHeaders(writer.Header(), path)
 		http.ServeFileFS(writer, request, server.userInterface, path)
 		return
 	}
@@ -243,6 +244,16 @@ func (server *Server) serveInterface(writer http.ResponseWriter, request *http.R
 		return
 	}
 	http.ServeFileFS(writer, request, server.userInterface, "index.html")
+}
+
+func setAppFileHeaders(headers http.Header, path string) {
+	switch path {
+	case "sw.js":
+		headers.Set("Cache-Control", "no-cache")
+	case "manifest.webmanifest":
+		headers.Set("Cache-Control", "no-cache")
+		headers.Set("Content-Type", "application/manifest+json")
+	}
 }
 
 func fileExists(files fs.FS, path string) bool {

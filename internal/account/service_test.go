@@ -185,6 +185,18 @@ func TestTheSameKeyCannotBeAddedTwice(t *testing.T) {
 	}
 }
 
+func TestAKeyWithoutAnEmailCannotBeAddedTwiceUnderAnotherName(t *testing.T) {
+	test := newFixture(t)
+	test.service.options.CheckKey = func(ctx context.Context, key string) (string, error) { return "", nil }
+	test.add(t, "kiro-01", 0)
+
+	_, err := test.service.Add(context.Background(), api.CreateAgentAccountRequest{Label: "kiro-02", Key: "kiro-01"})
+
+	if message, _ := problem.Message(err); message != "This key is already added as kiro-01." {
+		t.Fatalf("expected the same key to be refused, got %v", err)
+	}
+}
+
 func TestAddedAccountsShowTheirUsage(t *testing.T) {
 	test := newFixture(t)
 

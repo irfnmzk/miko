@@ -3,35 +3,41 @@ import { describe, expect, it } from "vite-plus/test";
 import { hasValidParticipants, newGroupHint } from "~/features/groups/member-selection";
 
 describe("hasValidParticipants", () => {
-  it("needs at least one bot", () => {
-    expect(hasValidParticipants(0, 3)).toBe(false);
+  it("allows you and another person with no bots", () => {
+    expect(hasValidParticipants(0, 2)).toBe(true);
   });
 
-  it("needs three participants counting bots and people", () => {
-    expect(hasValidParticipants(1, 1)).toBe(false);
-    expect(hasValidParticipants(1, 2)).toBe(true);
+  it("allows you and two bots", () => {
     expect(hasValidParticipants(2, 1)).toBe(true);
   });
 
+  it("refuses you and one bot", () => {
+    expect(hasValidParticipants(1, 1)).toBe(false);
+  });
+
+  it("refuses you alone", () => {
+    expect(hasValidParticipants(0, 1)).toBe(false);
+  });
+
   it("stops at ten bots", () => {
-    expect(hasValidParticipants(11, 1)).toBe(false);
+    expect(hasValidParticipants(11, 2)).toBe(false);
   });
 });
 
 describe("newGroupHint", () => {
-  it("asks for bots and people when nothing is picked", () => {
-    expect(newGroupHint(0, 0)).toBe("Pick your bots and people, then write the first message.");
+  it("asks for people first when nothing is picked", () => {
+    expect(newGroupHint(0, 0)).toBe(
+      "Pick people to talk with, and bots if you like, then write the first message.",
+    );
   });
 
-  it("asks for a bot when only people are picked", () => {
-    expect(newGroupHint(0, 2)).toBe("Pick at least one of your bots.");
+  it("points to the bot's own chat when only one bot is picked", () => {
+    expect(newGroupHint(1, 0)).toBe(
+      "Add a person or another bot. To talk with one bot, use its own chat.",
+    );
   });
 
-  it("asks for one more when a bot and you are not enough", () => {
-    expect(newGroupHint(1, 0)).toBe("Pick one more bot or person.");
-  });
-
-  it("is ready with one bot and one other person", () => {
-    expect(newGroupHint(1, 1)).toBe("Write the first message to start the group.");
+  it("is ready with one other person and no bots", () => {
+    expect(newGroupHint(0, 1)).toBe("Write the first message to start the group.");
   });
 });

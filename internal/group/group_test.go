@@ -36,7 +36,7 @@ func TestEveryoneStartsEveryMember(t *testing.T) {
 	}
 }
 
-func TestAMessageWithNoMentionGoesToTheFirstMemberInANewGroup(t *testing.T) {
+func TestAMessageWithNoMentionStartsNoTurn(t *testing.T) {
 	test := newFixture(t)
 	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
 	group := test.addGroup(t, writer, researcher)
@@ -44,26 +44,38 @@ func TestAMessageWithNoMentionGoesToTheFirstMemberInANewGroup(t *testing.T) {
 	test.send(t, group, "hello")
 	test.waitIdle(t, writer, researcher)
 
-	if len(test.promptsOf(t, writer)) != 1 || len(test.promptsOf(t, researcher)) != 0 {
-		t.Fatal("expected only the first member to answer")
+	if len(test.promptsOf(t, writer)) != 0 || len(test.promptsOf(t, researcher)) != 0 {
+		t.Fatalf("expected no turns, got %d and %d", len(test.promptsOf(t, writer)), len(test.promptsOf(t, researcher)))
 	}
 }
 
-func TestAMessageWithNoMentionGoesToTheLastBotThatSpoke(t *testing.T) {
+func TestABotTaggedAfterUntaggedMessagesSeesThemInItsCatchUp(t *testing.T) {
 	test := newFixture(t)
 	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
 	group := test.addGroup(t, writer, researcher)
-	test.send(t, group, "@researcher find the prices")
+	test.send(t, group, "prices went up in March")
+	test.send(t, group, "yearly plans too")
+
+	test.send(t, group, "@writer sum it up")
 	test.waitIdle(t, writer, researcher)
 
-	test.send(t, group, "and the yearly ones?")
-	test.waitIdle(t, writer, researcher)
-
-	if len(test.promptsOf(t, researcher)) != 2 || len(test.promptsOf(t, writer)) != 0 {
-		t.Fatalf("expected the researcher to keep the conversation, got %d and %d", len(test.promptsOf(t, researcher)), len(test.promptsOf(t, writer)))
+	prompts := test.promptsOf(t, writer)
+	if len(prompts) != 1 || !strings.Contains(prompts[0], "prices went up in March") || !strings.Contains(prompts[0], "yearly plans too") {
+		t.Fatalf("expected the untagged messages in the catch-up, got %v", prompts)
 	}
-	if !strings.Contains(test.promptsOf(t, researcher)[1], "you spoke last") {
-		t.Fatal("expected the follow-up reason in the prompt")
+}
+
+func TestABotReplyWithNoMentionWakesNobody(t *testing.T) {
+	test := newFixture(t)
+	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
+	group := test.addGroup(t, writer, researcher)
+	test.groups.setActive(writer.ID, &activeDelivery{delivery: delivery{groupID: group.ID, reason: reasonMention}})
+
+	reply, err := test.groups.SendToChat(context.Background(), writer.ID, group.ID, "Here is the summary.", nil)
+	test.waitIdle(t, researcher)
+
+	if err != nil || strings.Contains(reply, "Woke") || len(test.promptsOf(t, researcher)) != 0 {
+		t.Fatalf("expected nobody woken, got %q, %v", reply, err)
 	}
 }
 
@@ -268,14 +280,14 @@ func TestReadChatRefusesAGroupTheBotIsNotIn(t *testing.T) {
 	}
 }
 
-func TestAGroupNeedsTwoToTenLiveBots(t *testing.T) {
+func TestAGroupOfTheMakerAndOneBotIsRefused(t *testing.T) {
 	test := newFixture(t)
 	writer := test.addBot(t, "Writer")
 
 	_, err := test.groups.Create(test.ctx, api.CreateGroupRequest{Name: "solo", BotIDs: []string{writer.ID}})
 
-	if err == nil {
-		t.Fatal("expected a group of one to be refused")
+	if err == nil || !strings.Contains(err.Error(), "use its own chat") {
+		t.Fatalf("expected a group of the maker and one bot to be refused, got %v", err)
 	}
 }
 

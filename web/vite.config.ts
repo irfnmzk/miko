@@ -27,6 +27,15 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: false,
+    rollupOptions: {
+      input: {
+        main: "index.html",
+        sw: "src/service-worker/sw.ts",
+      },
+      output: {
+        entryFileNames: (chunk) => (chunk.name === "sw" ? "sw.js" : "assets/[name]-[hash].js"),
+      },
+    },
   },
   fmt: {
     ignorePatterns: ["dist", "node_modules", "src/routeTree.gen.ts", "src/api/types.ts"],
