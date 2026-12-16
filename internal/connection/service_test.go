@@ -388,3 +388,24 @@ func TestFoundToolsStayShortEvenWhenManyLongToolsMatch(t *testing.T) {
 		t.Fatal("expected a note that more tools matched")
 	}
 }
+
+func TestWatchersCallOnlyToolsThatRunWithoutAsking(t *testing.T) {
+	test := newFixture(t, true)
+	server := fakemcp.New(t, fakemcp.Open)
+	addBot(t, test, "ada")
+	connection := connectOpenServer(t, test, server)
+	test.service.Grant(context.Background(), connection.ID, "ada")
+
+	read, readErr := test.service.ReadForWatcher(context.Background(), "ada", "fake__echo", json.RawMessage(`{"text":"hi"}`))
+	_, sendErr := test.service.ReadForWatcher(context.Background(), "ada", "fake__send_message", json.RawMessage(`{"text":"hi"}`))
+
+	if readErr != nil || read != "echo: hi" {
+		t.Fatalf("expected the read tool to run, got %q, %v", read, readErr)
+	}
+	if sendErr == nil || !strings.Contains(sendErr.Error(), "without asking") {
+		t.Fatalf("expected the asking tool to be refused, got %v", sendErr)
+	}
+	if calls := server.Calls(); len(calls) != 1 || calls[0] != "echo" {
+		t.Fatalf("only the read tool may reach the server, got %v", calls)
+	}
+}

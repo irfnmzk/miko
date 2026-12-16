@@ -200,6 +200,16 @@ describe("buildTimelineRows with bot activity shown", () => {
     ];
     expect(rowKinds(items)).toEqual(["user", "turn-fold", "assistant", "assistant"]);
   });
+
+  it("keeps a watcher result after a finished turn outside the fold, like a routine result", () => {
+    const items = [
+      item("message", { role: "user", text: "status?" }),
+      item("tool_call", { toolCall: toolCall("completed") }),
+      item("message", { role: "assistant", text: "all good" }),
+      item("message", { role: "assistant", text: "Ana asked for a review", watcher: "Reviews" }),
+    ];
+    expect(rowKinds(items)).toEqual(["user", "turn-fold", "assistant", "assistant"]);
+  });
 });
 
 describe("buildTimelineRows for group work", () => {

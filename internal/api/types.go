@@ -43,6 +43,7 @@ type Item struct {
 	Plan        []PlanEntry     `json:"plan,omitempty"`
 	Takeover    *Takeover       `json:"takeover,omitempty"`
 	Routine     string          `json:"routine,omitempty"`
+	Watcher     string          `json:"watcher,omitempty"`
 	BotID       string          `json:"botId,omitempty"`
 	Files       []string        `json:"files,omitempty"`
 	Origin      *TurnOrigin     `json:"origin,omitempty"`
@@ -157,6 +158,25 @@ type Routine struct {
 }
 
 type UpdateRoutineRequest struct {
+	Paused bool `json:"paused"`
+}
+
+type Watcher struct {
+	ID            string `json:"id"`
+	BotID         string `json:"botId"`
+	Name          string `json:"name"`
+	Tool          string `json:"tool"`
+	Instruction   string `json:"instruction"`
+	Schedule      string `json:"schedule"`
+	Paused        bool   `json:"paused"`
+	PausedReason  string `json:"pausedReason"`
+	LastError     string `json:"lastError"`
+	LastCheckedAt string `json:"lastCheckedAt"`
+	NextCheckAt   string `json:"nextCheckAt"`
+	Sleeping      bool   `json:"sleeping"`
+}
+
+type UpdateWatcherRequest struct {
 	Paused bool `json:"paused"`
 }
 
@@ -364,6 +384,7 @@ const (
 	EventBotChanged         EventType = "bot.changed"
 	EventBotRemoved         EventType = "bot.removed"
 	EventRoutinesChanged    EventType = "routines.changed"
+	EventWatchersChanged    EventType = "watchers.changed"
 	EventGroupChanged       EventType = "group.changed"
 	EventGroupRemoved       EventType = "group.removed"
 	EventSectionsChanged    EventType = "sections.changed"
@@ -379,6 +400,7 @@ type Event struct {
 	Bot       *Bot      `json:"bot,omitempty"`
 	BotID     string    `json:"botId,omitempty"`
 	Routines  []Routine `json:"routines,omitempty"`
+	Watchers  []Watcher `json:"watchers,omitempty"`
 	Sections  []Section `json:"sections,omitempty"`
 	Group     *Group    `json:"group,omitempty"`
 	GroupID   string    `json:"groupId,omitempty"`

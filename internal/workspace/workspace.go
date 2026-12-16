@@ -30,6 +30,7 @@ import (
 	"github.com/irfnmzk/miko/internal/setup"
 	"github.com/irfnmzk/miko/internal/store"
 	"github.com/irfnmzk/miko/internal/usage"
+	"github.com/irfnmzk/miko/internal/watcher"
 	"github.com/irfnmzk/miko/web"
 )
 
@@ -204,6 +205,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		},
 	})
 	workspace.connections = connections
+	watchers := watcher.NewService(watcher.Options{Store: database, Sessions: sessions, Publisher: hub, Call: connections.ReadForWatcher})
 	groups := group.NewService(group.Options{
 		Store:      database,
 		Sessions:   sessions,
@@ -226,6 +228,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		MoveState:   computers.MoveState,
 		HomeOfNew:   computers.DefaultComputer,
 		Routines:    routines,
+		Watchers:    watchers,
 		Groups:      groups,
 		Connections: connections,
 		Screen: bot.ScreenControl{
@@ -245,6 +248,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		return nil, nil, fmt.Errorf("recover interrupted turns: %w", err)
 	}
 	go routines.Run(watchContext)
+	go watchers.Run(watchContext)
 	go accounts.WatchUsage(watchContext)
 	go botAgent.WatchIdle(watchContext)
 	go sessions.WatchTakeovers(watchContext)
@@ -272,6 +276,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Accounts:      accounts,
 		Auth:          workspace.auth,
 		Routines:      routines,
+		Watchers:      watchers,
 		Sessions:      sessions,
 		Hub:           hub,
 		Screens:       screenTarget(bots, computers),

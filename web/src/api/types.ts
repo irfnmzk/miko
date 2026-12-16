@@ -41,6 +41,7 @@ export interface Item {
   plan?: PlanEntry[];
   takeover?: Takeover;
   routine?: string;
+  watcher?: string;
   botId?: string;
   files?: string[];
   origin?: TurnOrigin;
@@ -131,6 +132,23 @@ export interface Routine {
   nextRunAt: string;
 }
 export interface UpdateRoutineRequest {
+  paused: boolean;
+}
+export interface Watcher {
+  id: string;
+  botId: string;
+  name: string;
+  tool: string;
+  instruction: string;
+  schedule: string;
+  paused: boolean;
+  pausedReason: string;
+  lastError: string;
+  lastCheckedAt: string;
+  nextCheckAt: string;
+  sleeping: boolean;
+}
+export interface UpdateWatcherRequest {
   paused: boolean;
 }
 export interface Job {
@@ -306,6 +324,7 @@ export const EventItemDelta: EventType = "item.delta";
 export const EventBotChanged: EventType = "bot.changed";
 export const EventBotRemoved: EventType = "bot.removed";
 export const EventRoutinesChanged: EventType = "routines.changed";
+export const EventWatchersChanged: EventType = "watchers.changed";
 export const EventGroupChanged: EventType = "group.changed";
 export const EventGroupRemoved: EventType = "group.removed";
 export const EventSectionsChanged: EventType = "sections.changed";
@@ -319,6 +338,7 @@ export interface Event {
   bot?: Bot;
   botId?: string;
   routines?: Routine[];
+  watchers?: Watcher[];
   sections?: Section[];
   group?: Group;
   groupId?: string;

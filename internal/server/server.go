@@ -21,6 +21,7 @@ import (
 	"github.com/irfnmzk/miko/internal/setup"
 	"github.com/irfnmzk/miko/internal/store"
 	"github.com/irfnmzk/miko/internal/usage"
+	"github.com/irfnmzk/miko/internal/watcher"
 )
 
 type Server struct {
@@ -33,6 +34,7 @@ type Server struct {
 	usage         *usage.Service
 	accounts      *account.Service
 	routines      *routine.Service
+	watchers      *watcher.Service
 	sessions      *session.Service
 	screens       ScreenFinder
 	auth          *auth.Service
@@ -43,6 +45,7 @@ type Dependencies struct {
 	ListenAddress string
 	AllowedHosts  []string
 	Routines      *routine.Service
+	Watchers      *watcher.Service
 	Bots          *bot.Service
 	Groups        *group.Service
 	Sections      *section.Service
@@ -59,7 +62,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -103,6 +106,9 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("PATCH /api/routines/{id}", server.updateRoutine)
 	routes.HandleFunc("POST /api/routines/{id}/run", server.runRoutine)
 	routes.HandleFunc("DELETE /api/routines/{id}", server.deleteRoutine)
+	routes.HandleFunc("GET /api/bots/{id}/watchers", server.listWatchers)
+	routes.HandleFunc("PATCH /api/watchers/{id}", server.updateWatcher)
+	routes.HandleFunc("DELETE /api/watchers/{id}", server.deleteWatcher)
 	routes.HandleFunc("POST /api/bots", server.createBot)
 	routes.HandleFunc("POST /api/bots/first", server.createFirstBot)
 	routes.HandleFunc("PATCH /api/bots/{id}", server.updateBot)
