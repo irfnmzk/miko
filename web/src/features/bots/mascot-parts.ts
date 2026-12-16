@@ -63,6 +63,21 @@ export const mascotColors: Readonly<Record<MascotColor, string>> = {
   slate: "#cbd5e1",
 };
 
+export const mascotTileColors: Readonly<Record<MascotColor, string>> = {
+  blue: "#2d4fd8",
+  sky: "#0a7fc0",
+  teal: "#0c8f84",
+  green: "#15954a",
+  lime: "#4f8a0c",
+  amber: "#c97f05",
+  orange: "#e2600c",
+  red: "#d42a2a",
+  pink: "#cf2774",
+  violet: "#7534e6",
+  indigo: "#4b43dc",
+  slate: "#4b5563",
+};
+
 export interface Mascot {
   shape: MascotShape;
   eyes: MascotEyes;

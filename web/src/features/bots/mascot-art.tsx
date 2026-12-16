@@ -2,14 +2,14 @@ import type { ReactNode } from "react";
 
 import {
   type Mascot,
-  mascotColors,
   type MascotEyes,
   type MascotMouth,
   type MascotShape,
+  mascotTileColors,
 } from "~/features/bots/mascot-parts";
 import { cn } from "~/lib/utils";
 
-const ink = "#0b0b0f";
+const bodyColor = "#ffffff";
 const round = { strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 const flowerPetals = Array.from({ length: 8 }, (_, index) => {
@@ -92,7 +92,17 @@ function sparkPath(x: number, y: number) {
   return `M${x} ${y - 7} Q${x} ${y} ${x + 7} ${y} Q${x} ${y} ${x} ${y + 7} Q${x} ${y} ${x - 7} ${y} Q${x} ${y} ${x} ${y - 7}Z`;
 }
 
-function Eyes({ eyes, y, spread }: { eyes: MascotEyes; y: number; spread: number }): ReactNode {
+function Eyes({
+  eyes,
+  y,
+  spread,
+  ink,
+}: {
+  eyes: MascotEyes;
+  y: number;
+  spread: number;
+  ink: string;
+}): ReactNode {
   const left = 50 - spread;
   const right = 50 + spread;
   const line = { stroke: ink, strokeWidth: 4, fill: "none", ...round };
@@ -121,9 +131,9 @@ function Eyes({ eyes, y, spread }: { eyes: MascotEyes; y: number; spread: number
       return (
         <>
           <circle cx={left} cy={y} r="7.5" fill={ink} />
-          <circle cx={left + 2.3} cy={y - 2.3} r="2.3" fill="#fff" />
+          <circle cx={left + 2.3} cy={y - 2.3} r="2.3" fill={bodyColor} />
           <circle cx={right} cy={y} r="7.5" fill={ink} />
-          <circle cx={right + 2.3} cy={y - 2.3} r="2.3" fill="#fff" />
+          <circle cx={right + 2.3} cy={y - 2.3} r="2.3" fill={bodyColor} />
         </>
       );
     case "sleepy":
@@ -157,7 +167,7 @@ function Eyes({ eyes, y, spread }: { eyes: MascotEyes; y: number; spread: number
   }
 }
 
-function Mouth({ mouth, y }: { mouth: MascotMouth; y: number }): ReactNode {
+function Mouth({ mouth, y, ink }: { mouth: MascotMouth; y: number; ink: string }): ReactNode {
   const line = { stroke: ink, fill: "none", ...round };
   switch (mouth) {
     case "smile":
@@ -172,7 +182,7 @@ function Mouth({ mouth, y }: { mouth: MascotMouth; y: number }): ReactNode {
       return (
         <>
           <path d={`M39 ${y - 3} h22 q0 11 -11 11 q-11 0 -11 -11z`} fill={ink} />
-          <path d={`M41 ${y - 1} h18`} stroke="#fff" strokeWidth="2.5" />
+          <path d={`M41 ${y - 1} h18`} stroke={bodyColor} strokeWidth="2.5" />
         </>
       );
     case "cat":
@@ -192,7 +202,7 @@ const faceHeights: Partial<Record<MascotShape, { eyes: number; mouth: number }>>
 };
 
 export function MascotArt({ mascot, className }: { mascot: Mascot; className?: string }) {
-  const fill = mascotColors[mascot.color];
+  const tile = mascotTileColors[mascot.color];
   const face = faceHeights[mascot.shape] ?? { eyes: 50, mouth: 63 };
   const spread = mascot.shape === "triangle" || mascot.shape === "tall" ? 9 : 11;
   return (
@@ -202,15 +212,10 @@ export function MascotArt({ mascot, className }: { mascot: Mascot; className?: s
       viewBox="0 0 100 100"
       className={cn("size-8 shrink-0 select-none", className)}
     >
-      <rect
-        width="100"
-        height="100"
-        rx="24"
-        fill={`color-mix(in srgb, ${fill} 18%, var(--background))`}
-      />
-      <Body shape={mascot.shape} fill={fill} />
-      <Eyes eyes={mascot.eyes} y={face.eyes} spread={spread} />
-      <Mouth mouth={mascot.mouth} y={face.mouth} />
+      <rect width="100" height="100" rx="22" fill={tile} />
+      <Body shape={mascot.shape} fill={bodyColor} />
+      <Eyes eyes={mascot.eyes} y={face.eyes} spread={spread} ink={tile} />
+      <Mouth mouth={mascot.mouth} y={face.mouth} ink={tile} />
     </svg>
   );
 }

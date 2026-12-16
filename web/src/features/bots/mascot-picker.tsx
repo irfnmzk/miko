@@ -7,7 +7,7 @@ import { MascotArt } from "~/features/bots/mascot-art";
 import {
   type Mascot,
   mascotColorNames,
-  mascotColors,
+  mascotTileColors,
   mascotEyes,
   mascotMouths,
   mascotPartLabel,
@@ -114,7 +114,7 @@ export function MascotPicker({
                   "size-4 rounded-full ring-offset-2 ring-offset-popover",
                   color === mascot.color && "ring-2 ring-foreground",
                 )}
-                style={{ backgroundColor: mascotColors[color] }}
+                style={{ backgroundColor: mascotTileColors[color] }}
               />
             </ToggleGroupItem>
           ))}
