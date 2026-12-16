@@ -2,9 +2,11 @@ DEV_HOME := $(CURDIR)/.dev
 
 DESKTOP_TAGS := desktop,purego
 
-RELEASE_TARGETS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
+COMPUTER_IMAGE := ghcr.io/irfnmzk/miko-computer
 
-.PHONY: dev check test gen build desktop desktop-dev web-install computer-image release miko-image
+RELEASE_TARGETS := linux/amd64
+
+.PHONY: dev check test gen build desktop desktop-dev web-install computer-image computer-image-publish release miko-image
 
 web-install:
 	cd web && pnpm install --frozen-lockfile
@@ -37,6 +39,18 @@ gen:
 
 computer-image:
 	docker build --file internal/computer/image/Dockerfile --build-arg MIKO_IMAGE_TAG=dev --tag miko-computer:dev .
+
+computer-image-publish:
+	go run ./tools/imagetag
+	git diff --exit-code -- internal/computer/image_tag.go
+	@tag=$$(go run ./tools/imagetag -print); \
+	if docker manifest inspect $(COMPUTER_IMAGE):$$tag > /dev/null 2>&1; then \
+		echo "$(COMPUTER_IMAGE):$$tag is already published"; \
+		exit 0; \
+	fi; \
+	docker build --platform linux/amd64 --file internal/computer/image/Dockerfile --build-arg MIKO_IMAGE_TAG=$$tag --tag $(COMPUTER_IMAGE):$$tag --tag $(COMPUTER_IMAGE):latest . || exit 1; \
+	docker push $(COMPUTER_IMAGE):$$tag || exit 1; \
+	docker push $(COMPUTER_IMAGE):latest
 
 build:
 	cd web && pnpm run build

@@ -54,10 +54,11 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | `make test` | Go tests and web tests. No test spends model credits |
 | `make gen` | Regenerates `web/src/api/` from `internal/api` and the computer image tag |
 | `make computer-image` | Builds the computer image locally as `miko-computer:dev`; run `MIKO_COMPUTER_IMAGE=miko-computer:dev make dev` to use it. miko itself never builds the image |
+| `make computer-image-publish` | Builds the computer image for amd64 and pushes it to ghcr.io when its tag isn't published yet; run it in a pull request that changes `internal/computer/image_tag.go`, after `docker login ghcr.io` |
 | `make build` | Builds the web UI, embeds it, builds `bin/miko` |
 | `make desktop` | Builds the web UI and `bin/miko-desktop` (workspace and window in one process) |
 | `make desktop-dev` | Runs the desktop app on `./.dev` |
-| `make release` | Builds the web UI and `miko` for linux and macOS (amd64, arm64) into `bin/release/` with checksums; pushing a `v*` tag runs it in CI and publishes the release and image |
+| `make release` | Builds the web UI and `miko` for linux amd64 into `bin/release/` with checksums; pushing a `v*` tag runs it in CI and publishes the release and image |
 | `make miko-image` | Builds the release and the miko image locally as `miko:dev` |
 
 ## Repository map
