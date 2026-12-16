@@ -39,12 +39,12 @@ describe("removing bots", () => {
     expect(canRemoveBot(group, theirs, "maker")).toBe(true);
   });
 
-  it("keeps the last bot in the group", () => {
-    const lastBot = groupFixture({ ownerId: "me", botIds: ["mine"], peopleIds: ["me", "a", "b"] });
-    expect(canRemoveBot(lastBot, mine, "me")).toBe(false);
+  it("lets the last bot leave a group with other people", () => {
+    const lastBot = groupFixture({ ownerId: "me", botIds: ["mine"], peopleIds: ["me", "a"] });
+    expect(canRemoveBot(lastBot, mine, "me")).toBe(true);
   });
 
-  it("keeps at least three participants", () => {
+  it("keeps two bots in a group with no other people", () => {
     const small = groupFixture({ ownerId: "me", botIds: ["mine", "other"], peopleIds: ["me"] });
     expect(canRemoveBot(small, mine, "me")).toBe(false);
   });

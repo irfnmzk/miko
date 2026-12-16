@@ -1,7 +1,7 @@
 import { attachmentUrl } from "~/api/client";
 import type { Attachment } from "~/api/types";
-import { formatAttachmentSize } from "~/features/composer/composer-attachments";
 import { FileEntryIcon } from "~/features/files/file-entry-icon";
+import { formatBytes } from "~/lib/byte-size";
 import { useAppearance } from "~/lib/use-appearance";
 
 export function UserMessageFiles({ files }: { files: Attachment[] }) {
@@ -19,7 +19,7 @@ export function UserMessageFiles({ files }: { files: Attachment[] }) {
           <FileEntryIcon path={file.name} appearance={appearance} />
           <span className="min-w-0 truncate">{file.name}</span>
           <span className="shrink-0 text-xs tabular-nums text-secondary-label">
-            {formatAttachmentSize(file.size)}
+            {formatBytes(file.size)}
           </span>
         </a>
       ))}

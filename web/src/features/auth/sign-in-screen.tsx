@@ -1,5 +1,6 @@
 import { MonitorIcon } from "lucide-react";
 
+import { MikoLogo } from "~/components/icons/miko-logo";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
 import { Spinner } from "~/components/ui/spinner";
@@ -15,6 +16,7 @@ export function SignInScreen() {
     <div className="fixed inset-0 z-40 overflow-y-auto bg-background text-foreground [-webkit-app-region:no-drag]">
       <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-16 sm:px-6">
         <header className="flex flex-col gap-2">
+          <MikoLogo className="mb-2 size-10" />
           <h1 className="text-xl font-semibold">
             {form.desktopSetup ? "Set up miko" : "Sign in to miko"}
           </h1>

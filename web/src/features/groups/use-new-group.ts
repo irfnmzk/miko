@@ -36,7 +36,7 @@ export function useNewGroup() {
   const ids = recipientIds(chosen);
   const ready = hasValidParticipants(ids.botIds.length, ids.peopleIds.length + 1);
   const hint = newGroupHint(ids.botIds.length, ids.peopleIds.length);
-  const options = [...bots.map(botRecipient), ...people.map(personRecipient)];
+  const options = [...people.map(personRecipient), ...bots.map(botRecipient)];
 
   async function submit(message: ComposerMessage): Promise<boolean> {
     if (!ready) {

@@ -31,7 +31,7 @@ func (service *Service) ForAgentSession(ctx context.Context, agentSessionID stri
 }
 
 func (machine botMachine) ReadFile(ctx context.Context, path string) ([]byte, error) {
-	target, err := machine.service.computerOfBot(ctx, machine.botID)
+	target, err := machine.service.workingComputer(ctx, machine.botID)
 	if err != nil {
 		return nil, err
 	}
@@ -39,18 +39,20 @@ func (machine botMachine) ReadFile(ctx context.Context, path string) ([]byte, er
 }
 
 func (machine botMachine) WriteFile(ctx context.Context, path string, content io.Reader) error {
-	target, err := machine.service.computerOfBot(ctx, machine.botID)
+	target, err := machine.service.workingComputer(ctx, machine.botID)
 	if err != nil {
 		return err
 	}
+	machine.service.markDirty(machine.botID)
 	return target.WriteFile(ctx, path, content)
 }
 
 func (machine botMachine) Start(ctx context.Context, command harness.MachineCommand) (harness.MachineProcess, error) {
-	target, err := machine.service.computerOfBot(ctx, machine.botID)
+	target, err := machine.service.workingComputer(ctx, machine.botID)
 	if err != nil {
 		return nil, err
 	}
+	machine.service.markDirty(machine.botID)
 	return target.Start(ctx, command)
 }
 

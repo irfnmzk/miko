@@ -8,6 +8,7 @@ import {
   memoryText,
   resetText,
   roleText,
+  storageText,
   usageLines,
 } from "~/features/members/limits-text";
 
@@ -18,13 +19,21 @@ function limitsFixture(patch: Partial<MemberLimits> = {}): MemberLimits {
     cpus: 4,
     memoryMb: 8192,
     computers: 2,
+    storageMb: 5120,
     unlimited: false,
     creditsResets: "2027-01-01T00:00:00Z",
     ...patch,
   };
 }
 
-const usage: MemberUsage = { credits: 12.5, bots: 1, cpus: 2, memoryMb: 4096, computers: 1 };
+const usage: MemberUsage = {
+  credits: 12.5,
+  bots: 1,
+  cpus: 2,
+  memoryMb: 4096,
+  computers: 1,
+  storageBytes: 1288490189,
+};
 
 describe("limits text", () => {
   it("shows credits used against the monthly limit", () => {
@@ -54,6 +63,11 @@ describe("limits text", () => {
     expect(memoryText(1536, 0, true)).toBe("1.5 GB · Unlimited");
   });
 
+  it("shows saved homes against the storage limit", () => {
+    expect(storageText(1288490189, 5120, false)).toBe("1.2 GB of 5 GB");
+    expect(storageText(412 * 1024 * 1024, 0, true)).toBe("412 MB · Unlimited");
+  });
+
   it("leaves the reset line out when the date is unreadable", () => {
     expect(resetText("soon")).toBe("");
     expect(resetText("2027-01-01T12:00:00Z")).toMatch(/^Credits reset on /);
@@ -72,6 +86,7 @@ describe("limits text", () => {
       "Computers",
       "CPUs",
       "Memory",
+      "Storage",
     ]);
     expect(lines[1]?.value).toBe("1 of 3");
   });

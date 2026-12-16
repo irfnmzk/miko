@@ -42,13 +42,13 @@ export function ToBar({
         </Combobox.Value>
         <Combobox.Input
           autoFocus
-          aria-label="Add bots or people"
-          placeholder={chosen.length === 0 ? "Type a bot's name, tag or a person's name" : ""}
+          aria-label="Add people or bots"
+          placeholder={chosen.length === 0 ? "Type a person's name, or a bot's name or tag" : ""}
           className="h-7 min-w-32 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-sm"
         />
       </Combobox.Chips>
       <ComboboxPopup anchor={anchor} className="min-w-64">
-        <ComboboxEmpty>No bots or people match</ComboboxEmpty>
+        <ComboboxEmpty>No people or bots match</ComboboxEmpty>
         <ComboboxList>
           {(recipient: Recipient) => <RecipientOption key={recipient.id} recipient={recipient} />}
         </ComboboxList>

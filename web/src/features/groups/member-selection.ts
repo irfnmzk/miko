@@ -1,18 +1,18 @@
 export const maximumGroupBots = 10;
-export const minimumParticipants = 3;
+const minimumPeople = 2;
+const minimumBotsAlone = 2;
 
 export function hasValidParticipants(botCount: number, peopleCount: number): boolean {
-  if (botCount < 1 || botCount > maximumGroupBots) return false;
-  return botCount + peopleCount >= minimumParticipants;
+  if (botCount > maximumGroupBots) return false;
+  return peopleCount >= minimumPeople || botCount >= minimumBotsAlone;
 }
 
 export function newGroupHint(botCount: number, otherPeopleCount: number): string {
   if (botCount === 0 && otherPeopleCount === 0) {
-    return "Pick your bots and people, then write the first message.";
+    return "Pick people to talk with, and bots if you like, then write the first message.";
   }
-  if (botCount === 0) return "Pick at least one of your bots.";
-  if (!hasValidParticipants(botCount, otherPeopleCount + 1)) {
-    return "Pick one more bot or person.";
+  if (botCount === 1 && otherPeopleCount === 0) {
+    return "Add a person or another bot. To talk with one bot, use its own chat.";
   }
   return "Write the first message to start the group.";
 }

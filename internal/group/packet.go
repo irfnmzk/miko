@@ -172,10 +172,6 @@ func (service *Service) taskLine(ctx context.Context, current activeDelivery, bo
 
 func personTask(reason reason) string {
 	switch reason {
-	case reasonFollowUp:
-		return "wrote to the group without naming anyone; you spoke last, so they are continuing with you. Answer it."
-	case reasonFirst:
-		return "wrote to the group without naming anyone and no bot has spoken yet; you are listed first, so answer it."
 	case reasonEveryone:
 		return "addressed every member with @everyone. Answer from your own job."
 	}

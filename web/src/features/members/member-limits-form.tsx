@@ -48,8 +48,14 @@ export function MemberLimitsForm({ member }: { member: Member }) {
             onChange={(memoryGb) => limits.change({ memoryGb })}
           />
         </div>
+        <LimitField
+          label="Storage (GB)"
+          value={limits.form.storageGb}
+          onChange={(storageGb) => limits.change({ storageGb })}
+        />
         <p className="text-xs text-muted-foreground">
-          CPUs and memory count across all of their computers.
+          CPUs and memory count across all of their computers. Storage counts the saved home folders
+          of all their bots.
         </p>
         {limits.error ? (
           <p role="alert" className="text-sm text-destructive-foreground">

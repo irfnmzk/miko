@@ -37,6 +37,8 @@ type promptInput struct {
 	ConnectionsChanged bool
 	Offline            string
 	NoComputer         bool
+	Storage            string
+	StorageWarning     bool
 	Computer           string
 }
 
@@ -121,6 +123,9 @@ Outside services:
 	if input.Computer != "" {
 		builder.WriteString("\nYour computer: " + input.Computer + "\n")
 	}
+	if input.Storage != "" {
+		builder.WriteString(input.Storage + " miko saves your home folder to the host after you go quiet and restores it on any computer you move to; .cache, node_modules, .venv, target and paths in ~/.mikoignore are left out.\n")
+	}
 	builder.WriteString("\nYour connections:\n" + connectionsOrNone(input.Connections))
 	builder.WriteString("\nYour routines:\n" + listOrNone(input.Routines))
 	builder.WriteString("\nYour watchers:\n" + listOrNone(input.Watchers))
@@ -149,6 +154,9 @@ func turnBlock(input promptInput, jobChanged bool) string {
 	builder.WriteString("<miko_turn>\n")
 	builder.WriteString(turnLine(input.Now, input.Trigger))
 	builder.WriteString(offlineLine(input.Offline, input.NoComputer))
+	if input.StorageWarning {
+		builder.WriteString(input.Storage + "\n")
+	}
 	builder.WriteString(textingReminder)
 	if jobChanged {
 		builder.WriteString("Your job was changed:\n")

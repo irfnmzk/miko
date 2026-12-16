@@ -13,8 +13,6 @@ type reason string
 const (
 	reasonMention    reason = "mention"
 	reasonEveryone   reason = "everyone"
-	reasonFollowUp   reason = "follow-up"
-	reasonFirst      reason = "first member"
 	reasonBotMention reason = "bot mention"
 )
 
@@ -25,23 +23,12 @@ type recipient struct {
 	reason reason
 }
 
-func route(text string, members []store.Bot, lastSpeakerID string) []recipient {
+func route(text string, members []store.Bot) []recipient {
 	mentioned, everyone := mentions(text, members)
 	if everyone {
 		return withReason(members, reasonEveryone)
 	}
-	if len(mentioned) > 0 {
-		return withReason(mentioned, reasonMention)
-	}
-	for _, member := range members {
-		if member.ID == lastSpeakerID {
-			return []recipient{{bot: member, reason: reasonFollowUp}}
-		}
-	}
-	if len(members) == 0 {
-		return nil
-	}
-	return []recipient{{bot: members[0], reason: reasonFirst}}
+	return withReason(mentioned, reasonMention)
 }
 
 func withReason(members []store.Bot, why reason) []recipient {

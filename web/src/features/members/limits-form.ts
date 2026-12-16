@@ -6,6 +6,11 @@ export interface LimitsForm {
   cpus: string;
   memoryGb: string;
   computers: string;
+  storageGb: string;
+}
+
+function gigabytesOf(megabytes: number): string {
+  return String(Number((megabytes / 1024).toFixed(1)));
 }
 
 export function limitsFormOf(limits: MemberLimits): LimitsForm {
@@ -13,8 +18,9 @@ export function limitsFormOf(limits: MemberLimits): LimitsForm {
     credits: String(limits.credits),
     bots: String(limits.bots),
     cpus: String(limits.cpus),
-    memoryGb: String(Number((limits.memoryMb / 1024).toFixed(1))),
+    memoryGb: gigabytesOf(limits.memoryMb),
     computers: String(limits.computers),
+    storageGb: gigabytesOf(limits.storageMb),
   };
 }
 
@@ -36,7 +42,15 @@ export function limitsRequest(form: LimitsForm): UpdateMemberLimitsRequest | nul
   const cpus = amount(form.cpus);
   const memoryGb = amount(form.memoryGb);
   const computers = wholeAmount(form.computers);
+  const storageGb = amount(form.storageGb);
   if (credits === null || bots === null || cpus === null || memoryGb === null) return null;
-  if (computers === null) return null;
-  return { credits, bots, cpus, memoryMb: Math.round(memoryGb * 1024), computers };
+  if (computers === null || storageGb === null) return null;
+  return {
+    credits,
+    bots,
+    cpus,
+    memoryMb: Math.round(memoryGb * 1024),
+    computers,
+    storageMb: Math.round(storageGb * 1024),
+  };
 }

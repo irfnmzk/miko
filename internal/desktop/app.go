@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"io/fs"
 	"log"
 	"os"
 	"os/signal"
@@ -14,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/irfnmzk/miko/internal/workspace"
+	"github.com/irfnmzk/miko/web"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -36,10 +38,12 @@ func Run(settings workspace.Settings) error {
 		return err
 	}
 	opened := newShell(settings)
+	icon := appIcon()
 	var window *application.WebviewWindow
 	app := application.New(application.Options{
 		Name:        "miko",
 		Description: "AI teammates on your own machine",
+		Icon:        icon,
 		Linux:       application.LinuxOptions{ProgramName: "miko"},
 		Windows:     application.WindowsOptions{WebviewUserDataPath: filepath.Join(home, webviewFolder)},
 		SingleInstance: &application.SingleInstanceOptions{
@@ -63,6 +67,7 @@ func Run(settings workspace.Settings) error {
 		MinHeight: 480,
 		URL:       startAddress,
 		Frameless: true,
+		Linux:     application.LinuxWindow{Icon: icon},
 	})
 	opened.navigate = func(address string) { window.SetURL(address) }
 	opened.announce = func(state deviceState) { window.ExecJS(deviceStateScript(state)) }
@@ -163,4 +168,13 @@ func bringToFront(window *application.WebviewWindow) {
 func instanceID(home string) string {
 	digest := sha256.Sum256([]byte(home))
 	return "dev.miko.desktop.home" + hex.EncodeToString(digest[:6])
+}
+
+func appIcon() []byte {
+	icon, err := fs.ReadFile(web.Files(), "icon-512.png")
+	if err != nil {
+		log.Printf("read app icon: %v", err)
+		return nil
+	}
+	return icon
 }

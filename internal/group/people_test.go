@@ -110,3 +110,34 @@ func TestAGroupPassesToAnotherPersonWhenItsMakerIsRemoved(t *testing.T) {
 		t.Fatalf("expected Rina to own the group now, got %q", record.OwnerID)
 	}
 }
+
+func TestAGroupOfTwoPeopleAndNoBotsCanBeCreated(t *testing.T) {
+	test := newFixture(t)
+	signedInAs(t, test.store, "rina")
+
+	group, err := test.groups.Create(test.ctx, api.CreateGroupRequest{PeopleIDs: []string{"rina"}})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	test.send(t, group, "hi Rina")
+
+	if len(group.BotIDs) != 0 || len(group.PeopleIDs) != 2 || group.Name != "Rina" {
+		t.Fatalf("expected a people-only group named after Rina, got %+v", group)
+	}
+}
+
+func TestRemovingTheLastBotKeepsTheGroup(t *testing.T) {
+	test := newFixture(t)
+	signedInAs(t, test.store, "rina")
+	writer := test.addBot(t, "Writer")
+	group, err := test.groups.Create(test.ctx, api.CreateGroupRequest{Name: "launch", BotIDs: []string{writer.ID}, PeopleIDs: []string{"rina"}})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	updated, err := test.groups.Update(test.ctx, group.ID, api.UpdateGroupRequest{BotIDs: []string{}})
+
+	if err != nil || len(updated.BotIDs) != 0 || updated.ID != group.ID {
+		t.Fatalf("expected the group kept without bots, got %+v, %v", updated, err)
+	}
+}

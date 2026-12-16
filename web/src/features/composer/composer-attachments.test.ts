@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   type ComposerAttachment,
-  formatAttachmentSize,
   maxAttachmentBytes,
   readyAttachmentIds,
   takeComposerFiles,
@@ -67,13 +66,5 @@ describe("readyAttachmentIds", () => {
   it("is null while an upload is still running or has failed", () => {
     expect(readyAttachmentIds([attachment({ state: "uploading", attachmentId: null })])).toBeNull();
     expect(readyAttachmentIds([attachment({ state: "failed", attachmentId: null })])).toBeNull();
-  });
-});
-
-describe("formatAttachmentSize", () => {
-  it("names sizes from kilobytes up to gigabytes", () => {
-    expect(formatAttachmentSize(500)).toBe("1 KB");
-    expect(formatAttachmentSize(5 * 1024 * 1024)).toBe("5.0 MB");
-    expect(formatAttachmentSize(2 * 1024 * 1024 * 1024)).toBe("2.0 GB");
   });
 });

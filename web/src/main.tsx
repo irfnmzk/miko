@@ -9,6 +9,7 @@ import { AuthGate } from "~/features/auth/auth-gate";
 import { DesktopWindowFrame } from "~/features/desktop/desktop-window-frame";
 import { followSystemTheme } from "~/lib/theme";
 import { routeTree } from "~/routeTree.gen";
+import { registerServiceWorker } from "~/service-worker/register-service-worker";
 
 const router = createRouter({ routeTree });
 
@@ -33,3 +34,4 @@ function mountApp() {
 
 followSystemTheme();
 mountApp();
+registerServiceWorker();

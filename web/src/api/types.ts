@@ -201,6 +201,7 @@ export interface Bot {
   computer: ComputerState;
   computerId: string;
   move?: BotMove;
+  save: BotSave;
   lastReply: string;
   lastReplyAt: string;
   workingIn: string;
@@ -208,6 +209,12 @@ export interface Bot {
   waiting: WaitingItem[];
   createdAt: string;
   updatedAt: string;
+}
+export interface BotSave {
+  savedAt: string;
+  bytes: number /* int64 */;
+  files: number /* int */;
+  error: string;
 }
 export interface CreateBotRequest {
   name: string;
@@ -703,6 +710,7 @@ export interface MemberLimits {
   cpus: number /* float64 */;
   memoryMb: number /* int */;
   computers: number /* int */;
+  storageMb: number /* int */;
   unlimited: boolean;
   creditsResets: string;
 }
@@ -712,6 +720,7 @@ export interface MemberUsage {
   cpus: number /* float64 */;
   memoryMb: number /* int */;
   computers: number /* int */;
+  storageBytes: number /* int64 */;
 }
 export interface Member {
   id: string;
@@ -734,6 +743,7 @@ export interface UpdateMemberLimitsRequest {
   cpus: number /* float64 */;
   memoryMb: number /* int */;
   computers: number /* int */;
+  storageMb: number /* int */;
 }
 
 //////////

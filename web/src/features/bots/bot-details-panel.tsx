@@ -1,6 +1,7 @@
 import type { Bot } from "~/api/types";
 import { ResizeHandle } from "~/components/ui/resize-handle";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { DetailsPanelTopBar } from "~/features/bots/details-panel-top-bar";
 import { BotOverview } from "~/features/bots/bot-overview";
 import { useRightPanelWidth } from "~/features/panel/use-right-panel-width";
 import { mobileFullScreenPanelClassName } from "~/lib/mobile-panel";
@@ -34,7 +35,7 @@ export function BotDetailsPanel({ bot }: { bot: Bot }) {
         aria-valuemin={panelWidth.minWidth}
         aria-valuemax={panelWidth.maxWidth}
       />
-      <div className="h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0" />
+      <DetailsPanelTopBar />
       <ScrollArea scrollFade className="min-h-0 flex-1">
         <BotOverview bot={bot} />
       </ScrollArea>
