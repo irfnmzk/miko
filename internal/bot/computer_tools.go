@@ -59,7 +59,7 @@ func (box toolbox) requestComputer(ctx context.Context, arguments json.RawMessag
 		return "", err
 	}
 	return box.service.options.Computers.Request(ctx, fleet.ComputerRequestInput{
-		BotID: box.botID, BotSessionID: bot.SessionID, ChatSessionID: box.service.cardChat(ctx, bot),
+		BotID: box.botID, BotSessionID: box.service.botSession(ctx, bot), ChatSessionID: box.service.cardChat(ctx, bot),
 		Action: input.Action, Name: input.Name, Machine: input.Machine, CPUs: input.CPUs, MemoryGB: input.MemoryGB,
 	})
 }

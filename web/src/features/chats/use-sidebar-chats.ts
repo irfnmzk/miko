@@ -32,6 +32,7 @@ export function useSidebarChats() {
   const seen = useBotSeenStore((state) => state.seen);
   const params = useParams({ strict: false });
   const activeBotId = params.botId ?? null;
+  const inThread = params.threadId !== undefined;
   const activeGroupId = params.groupId ?? null;
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState(allTags);
@@ -52,7 +53,7 @@ export function useSidebarChats() {
     tag,
     setTag,
     isOpen: (sectionId: string) => isFiltering(filter) || !collapsed.includes(sectionId),
-    isBotActive: (botId: string) => botId === activeBotId,
+    isBotActive: (botId: string) => botId === activeBotId && !inThread,
     isBotUnread: (botId: string) => {
       const bot = bots.find((candidate) => candidate.id === botId);
       return bot !== undefined && botIsUnread(bot, seen, activeBotId);

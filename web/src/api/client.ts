@@ -33,6 +33,8 @@ import {
   isMe,
   isMemberList,
   isRoutineList,
+  isThread,
+  isThreadList,
   isWatcherList,
   isSection,
   isSectionList,
@@ -101,6 +103,7 @@ import type {
   UpdateWorkspaceRequest,
   Routine,
   Section,
+  Thread,
   UpdateRoutineRequest,
   UpdateWatcherRequest,
   Watcher,
@@ -330,6 +333,26 @@ export async function runRoutineNow(routineId: string): Promise<void> {
 
 export async function deleteRoutine(routineId: string): Promise<void> {
   await send(`/api/routines/${encodeURIComponent(routineId)}`, { method: "DELETE" });
+}
+
+export function listThreads(botId: string): Promise<Thread[]> {
+  return requestJson(`${botPath(botId)}/threads`, isThreadList);
+}
+
+export function startThread(botId: string): Promise<Thread> {
+  return requestJson(`${botPath(botId)}/threads`, isThread, { method: "POST" });
+}
+
+function threadPath(threadId: string): string {
+  return `/api/threads/${encodeURIComponent(threadId)}`;
+}
+
+export async function finishThread(threadId: string): Promise<void> {
+  await send(`${threadPath(threadId)}/finish`, { method: "POST" });
+}
+
+export async function stopThread(threadId: string): Promise<void> {
+  await send(`${threadPath(threadId)}/stop`, { method: "POST" });
 }
 
 export function listWatchers(botId: string): Promise<Watcher[]> {

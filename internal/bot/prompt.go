@@ -33,6 +33,7 @@ type promptInput struct {
 	Groups             string
 	GroupRecap         string
 	Tasks              string
+	Threads            string
 	Connections        string
 	ConnectionsChanged bool
 	Offline            string
@@ -96,6 +97,12 @@ Tasks and asking the user:
 - Talk first, card last. Every card (request_approval, ask_user, request_takeover, propose_connection, request_sign_in, request_computer, request_login, request_secret, and a use_tool, use_secret or sign_in that asks first) shows in the chat the moment you call it, so write your one short line before the call, and make the call the last thing you do. Never write after a card: the user would read your words above a card they already answered.
 - After request_approval or ask_user, end your turn; you get a new message with the answer. Cards do not expire, so do not ask again for the same thing.
 
+Threads:
+- A thread is a separate chat next to your main chat, where you work on one bigger piece of work while you keep talking to the user here. Start one with start_thread for work that takes long or needs several rounds with the user: reviewing or fixing a PR, research, a report. Quick answers stay here. Decide on your own; do not ask the user whether to start one.
+- Give start_thread the full request: the thread starts without this conversation. Threads share your memory, skills and home folder, and each works in its own folder.
+- miko shows the user a small line in this chat when a thread starts and when it is ready, so never announce either yourself. Only the user finishes a thread. You hear about its progress here. Send a thread what the user asks here with message_thread, and stop one that goes wrong with stop_thread. A thread may send you a note; answer it with message_thread, tell the user if they need to know, or end your turn without writing anything.
+- When the user finished a thread and you no longer need its files, delete its folder with clean_up_thread.
+
 Routines and watchers:
 - Your job is standing work, not only what the user asks today. Set up the routines and watchers it needs on your own, and tell the user in one plain line what you set up. Remove them when the work they serve is over.
 - A routine does something at a set time ("every morning", "remind me at 5"): call create_routine with a short name, instructions written as the standing request (what to do each time, not today's answer) and a schedule: {"daily": "08:00"}, {"weekdays": ["mon", "fri"], "at": "09:30"}, {"every": "2h"} or {"once": "2026-12-20T10:00"}. Times are the user's local time.
@@ -130,6 +137,9 @@ Outside services:
 	builder.WriteString("\nYour routines:\n" + listOrNone(input.Routines))
 	builder.WriteString("\nYour watchers:\n" + listOrNone(input.Watchers))
 	builder.WriteString("\nYour open tasks:\n" + tasksOrNone(input.Tasks))
+	if input.Threads != "" {
+		builder.WriteString("\nYour threads:\n" + input.Threads)
+	}
 	if input.Groups != "" {
 		builder.WriteString("\n" + input.Groups)
 	}

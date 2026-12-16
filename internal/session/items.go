@@ -70,6 +70,7 @@ func toAPIItem(record store.Item) api.Item {
 		item.Attachments = payload.Attachments
 		item.Routine = payload.Routine
 		item.Watcher = payload.Watcher
+		item.Thread = payload.Thread
 		item.BotID = payload.BotID
 		item.MemberID = payload.MemberID
 		item.Files = payload.Files

@@ -37,6 +37,7 @@ import type {
   MemberLimits,
   MemberUsage,
   Routine,
+  Thread,
   Watcher,
   Secret,
   SecretUse,
@@ -196,6 +197,16 @@ export function isRoutine(value: unknown): value is Routine {
 
 export function isRoutineList(value: unknown): value is Routine[] {
   return Array.isArray(value) && value.every(isRoutine);
+}
+
+export function isThread(value: unknown): value is Thread {
+  if (!isRecord(value)) return false;
+  const stringKeys = ["id", "botId", "sessionId", "title", "state", "summary", "createdAt"];
+  return hasStrings(value, stringKeys) && hasBooleans(value, ["running"]);
+}
+
+export function isThreadList(value: unknown): value is Thread[] {
+  return Array.isArray(value) && value.every(isThread);
 }
 
 export function isWatcher(value: unknown): value is Watcher {

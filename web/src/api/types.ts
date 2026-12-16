@@ -43,6 +43,47 @@ export interface PushNotice {
 }
 
 //////////
+// source: thread.go
+
+export type ThreadState = string;
+export const ThreadOpen: ThreadState = "open";
+export const ThreadReady: ThreadState = "ready";
+export const ThreadFinished: ThreadState = "finished";
+export const ThreadCleaned: ThreadState = "cleaned";
+export const EventThreadsChanged: EventType = "threads.changed";
+export interface Thread {
+  id: string;
+  botId: string;
+  sessionId: string;
+  title: string;
+  state: ThreadState;
+  running: boolean;
+  summary: string;
+  startedBy: string;
+  createdAt: string;
+  readyAt: string;
+  finishedAt: string;
+}
+export type ThreadEvent = string;
+export const ThreadEventRequest: ThreadEvent = "request";
+export const ThreadEventStarted: ThreadEvent = "started";
+export const ThreadEventReady: ThreadEvent = "ready";
+export const ThreadEventFinished: ThreadEvent = "finished";
+export const ThreadEventClosed: ThreadEvent = "closed";
+export const ThreadEventNote: ThreadEvent = "note";
+export interface ThreadMention {
+  id: string;
+  botId: string;
+  title: string;
+  event: ThreadEvent;
+}
+export interface ThreadSettings {
+  askFirst: boolean;
+  maxOpen: number /* int */;
+  closeReadyDays: number /* int */;
+}
+
+//////////
 // source: types.go
 
 export interface Session {
@@ -85,6 +126,7 @@ export interface Item {
   takeover?: Takeover;
   routine?: string;
   watcher?: string;
+  thread?: ThreadMention;
   botId?: string;
   memberId?: string;
   files?: string[];
@@ -234,6 +276,7 @@ export interface Bot {
   workingIn: string;
   needsYou: boolean;
   waiting: WaitingItem[];
+  threads: ThreadSettings;
   createdAt: string;
   updatedAt: string;
 }
@@ -257,6 +300,7 @@ export interface UpdateBotRequest {
   pinned?: boolean;
   hidden?: boolean;
   sectionId?: string;
+  threads?: ThreadSettings;
 }
 export interface BotMemory {
   text: string;
@@ -400,6 +444,7 @@ export interface Event {
   botId?: string;
   routines?: Routine[];
   watchers?: Watcher[];
+  threads?: Thread[];
   sections?: Section[];
   group?: Group;
   groupId?: string;

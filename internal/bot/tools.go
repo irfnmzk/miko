@@ -45,16 +45,17 @@ var requestTakeoverSchema = json.RawMessage(`{
 const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person should do: signing in, a password, a captcha, 2FA, a passkey or a payment. Shows a card in the chat. Never ask the user to type passwords or codes in the chat. Write your short message first and call this last; after calling it, stop and end your turn; you get a new message when the user is done or skips. Only one request is open at a time: asking again replaces the open one. A request expires unanswered after 30 minutes."
 
 type toolbox struct {
-	service *Service
-	botID   string
+	service  *Service
+	botID    string
+	threadID string
 }
 
 func (service *Service) ResolveTools(token string) (mcp.Toolbox, bool) {
-	botID, found := service.botForToken(token)
+	owner, found := service.ownerOfToken(token)
 	if !found {
 		return nil, false
 	}
-	return toolbox{service: service, botID: botID}, true
+	return toolbox{service: service, botID: owner.botID, threadID: owner.threadID}, true
 }
 
 func (box toolbox) Tools() []mcp.Tool {
@@ -62,7 +63,7 @@ func (box toolbox) Tools() []mcp.Tool {
 	if box.inAnyGroup(context.Background()) {
 		tools = append(tools, groupTools()...)
 	}
-	return tools
+	return append(tools, box.threadTools()...)
 }
 
 func (box toolbox) ownTools() []mcp.Tool {
@@ -95,6 +96,7 @@ func (box toolbox) ownTools() []mcp.Tool {
 }
 
 func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMessage) (mcp.Result, error) {
+	ctx = box.inThread(ctx)
 	switch name {
 	case "set_job":
 		return textOrError(box.setJob(ctx, arguments))
@@ -130,6 +132,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return box.callConnectionTool(ctx, name, arguments)
 	case "list_secrets", "request_login", "request_secret", "use_secret", "sign_in":
 		return textOrError(box.callVaultTool(ctx, name, arguments))
+	case "start_thread", "list_threads", "message_thread", "stop_thread", "clean_up_thread", "ready_for_review", "message_main_chat":
+		return textOrError(box.callThreadTool(ctx, name, arguments))
 	}
 	return mcp.Result{}, mcp.ErrUnknownTool
 }
@@ -247,7 +251,7 @@ func (service *Service) RequestTakeover(ctx context.Context, botID string, reaso
 	chatSessionID := service.cardChat(ctx, record)
 	replaced, err := service.options.Sessions.RequestTakeover(ctx, session.TakeoverRequest{
 		ChatSessionID: chatSessionID,
-		BotSessionID:  record.SessionID,
+		BotSessionID:  service.botSession(ctx, record),
 		BotID:         botID,
 		Reason:        reason,
 	})

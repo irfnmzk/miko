@@ -15,13 +15,20 @@ func (service *Service) ToolServers(ctx context.Context, record store.Session) [
 	if record.BotID == "" {
 		return nil
 	}
+	if thread, found := service.threadOfSession(ctx, record.ID); found {
+		return []harness.ToolServer{service.toolServerFor(toolOwner{botID: record.BotID, threadID: thread.ID})}
+	}
 	return []harness.ToolServer{service.toolServer(record.BotID)}
 }
 
 func (service *Service) BeforeTurn(ctx context.Context, record store.Session) {
-	if record.BotID != "" {
-		service.PublishBotOfSession(ctx, record.ID)
+	if record.BotID == "" {
+		return
 	}
+	if service.options.Threads != nil {
+		service.options.Threads.TurnStarted(ctx, record.ID)
+	}
+	service.PublishBotOfSession(ctx, record.ID)
 }
 
 func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, prompt harness.Prompt) harness.Prompt {
@@ -66,8 +73,15 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 	if turn.Origin.IsGroup() {
 		prompt.Text = service.groupContext(ctx, botID) + prompt.Text
 	}
+	if isUserInput(turn.Trigger) && service.options.Threads != nil {
+		service.options.Threads.UserSpoke(ctx, turn.Session.ID)
+	}
+	if thread, found := service.threadOfSession(ctx, turn.Session.ID); found {
+		prompt.Text = service.options.Threads.PromptBlock(thread, turn.Fresh) + prompt.Text
+	}
 	if turn.Session.ID == record.SessionID {
-		input.Updates = service.routineUpdates(ctx, botID) + service.watcherUpdates(ctx, botID)
+		input.Updates = service.routineUpdates(ctx, botID) + service.watcherUpdates(ctx, botID) + service.threadUpdates(ctx, botID)
+		input.Threads = service.threadsOverview(ctx, botID)
 	}
 	service.mutex.Lock()
 	lastInjected, known := service.injected[botID]
@@ -90,6 +104,9 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 func (service *Service) AfterTurn(ctx context.Context, record store.Session) {
 	if record.BotID == "" {
 		return
+	}
+	if service.options.Threads != nil {
+		service.options.Threads.TurnEnded(ctx, record.ID)
 	}
 	service.PublishBotOfSession(ctx, record.ID)
 	go service.recordHistory(context.WithoutCancel(ctx), record.BotID)
