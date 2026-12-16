@@ -11,6 +11,13 @@ const (
 	SecretFieldTOTP     = "totp"
 )
 
+type SecretKind string
+
+const (
+	SecretKindLogin  SecretKind = "login"
+	SecretKindSecret SecretKind = "secret"
+)
+
 type SecretField struct {
 	Name string `json:"name"`
 	File bool   `json:"file"`
@@ -19,6 +26,7 @@ type SecretField struct {
 type Secret struct {
 	ID         string        `json:"id"`
 	Name       string        `json:"name"`
+	Kind       SecretKind    `json:"kind"`
 	Site       string        `json:"site"`
 	Fields     []SecretField `json:"fields"`
 	LastUsedAt string        `json:"lastUsedAt"`
@@ -95,12 +103,14 @@ const (
 )
 
 type SecretCard struct {
-	BotID  string           `json:"botId"`
-	Action SecretCardAction `json:"action"`
-	Secret string           `json:"secret"`
-	Kind   SecretUseKind    `json:"kind"`
-	Fields []SecretField    `json:"fields"`
-	State  SecretCardState  `json:"state"`
+	BotID      string           `json:"botId"`
+	Action     SecretCardAction `json:"action"`
+	Secret     string           `json:"secret"`
+	Kind       SecretUseKind    `json:"kind"`
+	SecretKind SecretKind       `json:"secretKind"`
+	Site       string           `json:"site"`
+	Fields     []SecretField    `json:"fields"`
+	State      SecretCardState  `json:"state"`
 }
 
 type ApproveSecretRequest struct {

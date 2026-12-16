@@ -82,7 +82,7 @@ func (service *Service) FillForm(ctx context.Context, itemID string, fields []ap
 	if current.card.Action != api.SecretCardSave {
 		return errNotThisAction
 	}
-	record, err := service.save(ctx, current.bot.OwnerID, current.card.Secret, fields)
+	record, err := service.save(ctx, current.bot.OwnerID, current.card.Secret, formInputs(current.card, fields))
 	if err != nil {
 		return err
 	}

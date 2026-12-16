@@ -4,7 +4,6 @@ import {
   addedRow,
   fieldInputs,
   fieldsProblem,
-  requestedRows,
   secretNameProblem,
   storedRows,
   valueInputKind,
@@ -32,9 +31,6 @@ describe("secret form", () => {
   it("needs a value for every new field but not for stored ones", () => {
     expect(fieldsProblem(storedRows([{ name: "GH_TOKEN", file: false }]))).toBeNull();
     expect(fieldsProblem([addedRow([], "GH_TOKEN")])).toBe("GH_TOKEN needs a value.");
-    expect(fieldsProblem(requestedRows([{ name: "password", file: false }]))).toBe(
-      "password needs a value.",
-    );
   });
 
   it("refuses field names that are neither env vars nor login fields", () => {

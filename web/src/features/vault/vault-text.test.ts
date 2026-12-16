@@ -9,6 +9,7 @@ const names = new Map([["bot-1", "Ada"]]);
 const secret: Secret = {
   id: "secret-1",
   name: "github",
+  kind: "secret",
   site: "",
   fields: [
     { name: "GH_TOKEN", file: false },

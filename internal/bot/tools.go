@@ -128,7 +128,7 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.callGroupTool(ctx, name, arguments))
 	case "find_tools", "use_tool", "propose_connection", "request_sign_in":
 		return box.callConnectionTool(ctx, name, arguments)
-	case "list_secrets", "request_secret", "use_secret", "sign_in":
+	case "list_secrets", "request_login", "request_secret", "use_secret", "sign_in":
 		return textOrError(box.callVaultTool(ctx, name, arguments))
 	}
 	return mcp.Result{}, mcp.ErrUnknownTool
