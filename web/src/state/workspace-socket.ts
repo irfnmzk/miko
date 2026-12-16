@@ -24,6 +24,12 @@ function parseEvent(data: unknown): Event | null {
   }
 }
 
+function sendPresence(socket: WebSocket | null) {
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  const visible = document.visibilityState === "visible";
+  socket.send(JSON.stringify({ type: "presence", visible }));
+}
+
 function handleMessage(message: MessageEvent) {
   const event = parseEvent(message.data);
   if (event) applyEvent(event);
@@ -45,16 +51,23 @@ export function connectWorkspaceSocket({ onOpen }: SocketOptions): () => void {
     socket = new WebSocket(socketUrl());
     socket.addEventListener("open", () => {
       retryDelayMs = initialRetryDelayMs;
+      sendPresence(socket);
       onOpen();
     });
     socket.addEventListener("message", handleMessage);
     socket.addEventListener("close", scheduleReconnect);
   }
 
+  function reportVisibility() {
+    sendPresence(socket);
+  }
+
   open();
+  document.addEventListener("visibilitychange", reportVisibility);
 
   return () => {
     stopped = true;
+    document.removeEventListener("visibilitychange", reportVisibility);
     clearTimeout(retryTimer);
     socket?.close();
   };
