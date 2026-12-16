@@ -13,6 +13,7 @@ export const sectionLabels: Record<SettingsSection, string> = {
   computers: "Computers",
   providers: "Providers",
   devices: "Devices",
+  appearance: "Appearance",
   about: "About",
 };
 

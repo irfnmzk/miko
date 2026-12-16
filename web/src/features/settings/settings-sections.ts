@@ -4,6 +4,7 @@ import {
   KeyRoundIcon,
   LaptopIcon,
   type LucideIcon,
+  PaletteIcon,
   PlugIcon,
   ServerIcon,
   UsersIcon,
@@ -27,6 +28,7 @@ export const settingsSections: SettingsSectionEntry[] = [
   { section: "computers", label: "Computers", icon: ServerIcon, ownerOnly: false },
   { section: "providers", label: "Providers", icon: KeyRoundIcon, ownerOnly: true },
   { section: "devices", label: "Devices", icon: LaptopIcon, ownerOnly: false },
+  { section: "appearance", label: "Appearance", icon: PaletteIcon, ownerOnly: false },
   { section: "about", label: "About", icon: InfoIcon, ownerOnly: false },
 ];
 

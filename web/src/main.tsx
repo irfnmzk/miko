@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 
 import { AuthGate } from "~/features/auth/auth-gate";
 import { DesktopWindowFrame } from "~/features/desktop/desktop-window-frame";
-import { followSystemTheme } from "~/lib/theme";
+import { followAppearance } from "~/lib/theme";
 import { routeTree } from "~/routeTree.gen";
 import { registerServiceWorker } from "~/service-worker/register-service-worker";
 
@@ -32,6 +32,6 @@ function mountApp() {
   );
 }
 
-followSystemTheme();
+followAppearance();
 mountApp();
 registerServiceWorker();

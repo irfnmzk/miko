@@ -8,6 +8,7 @@ export type SettingsSection =
   | "computers"
   | "providers"
   | "devices"
+  | "appearance"
   | "about";
 
 interface SettingsState {
