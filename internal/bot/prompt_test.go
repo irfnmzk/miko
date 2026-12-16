@@ -24,6 +24,14 @@ func TestSessionBlockTellsTheBotHowToUseItsBrowserAndLogins(t *testing.T) {
 	}
 }
 
+func TestTheBotIsToldToBringBackAReleasedComputerBeforeCreatingOne(t *testing.T) {
+	block := sessionBlock(promptInput{Name: "Miko", Now: time.Now(), Trigger: "user"})
+
+	if !strings.Contains(block, "If one of your computers is released, join it before creating a new one") {
+		t.Fatal("expected the computer rules to prefer a released computer")
+	}
+}
+
 func TestAFreshSessionHearsWhatTheBotSaidInItsGroups(t *testing.T) {
 	recap := "In Broo (id g1):\n[i1] User: compare pricing\n[i2] Writer: Linear is cheaper\n"
 	block := sessionBlock(promptInput{Name: "Writer", Now: time.Now(), Trigger: "user", GroupRecap: recap})
