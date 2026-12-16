@@ -5,8 +5,10 @@ const ComputerBuiltInId = "built-in";
 
 export const noComputerValue = "";
 
-export function choosableComputers(computers: Computer[]): Computer[] {
-  return computers.filter((computer) => computer.status !== ComputerReleased);
+export function choosableComputers(computers: Computer[], ownerId: string): Computer[] {
+  return computers.filter(
+    (computer) => computer.ownerId === ownerId && computer.status !== ComputerReleased,
+  );
 }
 
 export function isOnThisMachine(computer: Computer | undefined): boolean {

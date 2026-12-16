@@ -86,7 +86,7 @@ export function ComposerComputerPicker({ bot }: { bot: Bot }) {
           <MenuRadioItem value={noComputerValue} closeOnClick>
             No computer
           </MenuRadioItem>
-          {choosableComputers(computers).map((computer) => (
+          {choosableComputers(computers, bot.ownerId).map((computer) => (
             <MenuRadioItem key={computer.id} value={computer.id} closeOnClick>
               {computer.name}
             </MenuRadioItem>
