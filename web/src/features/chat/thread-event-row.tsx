@@ -22,6 +22,7 @@ function ThreadChangeLine({ thread }: { thread: ThreadMention }) {
       <Link
         to="/bots/$botId/threads/$threadId"
         params={{ botId: thread.botId, threadId: thread.id }}
+        search={{ from: "main" }}
         className="inline-flex min-w-0 items-center gap-1.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <MessagesSquareIcon aria-hidden className="size-3.5 shrink-0" />

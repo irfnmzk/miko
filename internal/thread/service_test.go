@@ -436,7 +436,10 @@ func TestTheThreadBlockTellsTheThreadWhenToNoteItsMainChat(t *testing.T) {
 			t.Fatalf("expected the first thread block to mention %q, got %q", want, fresh)
 		}
 	}
-	if !strings.Contains(later, "message_main_chat") || strings.Contains(later, "%!") {
+	if !strings.Contains(fresh, "End every turn in one of two ways") {
+		t.Fatalf("expected the first thread block to say how every turn ends, got %q", fresh)
+	}
+	if !strings.Contains(later, "message_main_chat") || !strings.Contains(later, "never any other way") || strings.Contains(later, "%!") {
 		t.Fatalf("unexpected later thread block %q", later)
 	}
 }

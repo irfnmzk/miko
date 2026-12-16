@@ -74,7 +74,7 @@ func (box toolbox) threadTools() []mcp.Tool {
 	}
 	if box.threadID != "" {
 		return []mcp.Tool{
-			{Name: "ready_for_review", Description: "Tell the user this thread is ready for them: the work is done or needs their eyes. Shows the summary in the thread and a line in your main chat. Only the user finishes a thread; when they reply, keep working.", InputSchema: readyForReviewSchema},
+			{Name: "ready_for_review", Description: "End your turn with this whenever nothing is left for you to do right now: the work is done, or the user needs to check it. Call it again after each reply of the user's that you finish. Shows a line in your main chat. Only the user finishes a thread; when they reply, keep working.", InputSchema: readyForReviewSchema},
 			{Name: "message_main_chat", Description: "Send a note to your main chat, where you talk with the user one to one, when it needs to know something or act: start other work, pass something on to the user, or answer you. It wakes your main chat at once. After 10 notes and answers between you without the user, ask the user instead.", InputSchema: messageMainChatSchema},
 		}
 	}
