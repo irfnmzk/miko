@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
 
@@ -27,17 +28,17 @@ func (service *Service) runPrompt(ctx context.Context, routine store.Routine, ch
 		fmt.Fprintf(&builder, "This run is %s late because miko was not running at the scheduled time.\n", describeDelay(lateBy))
 	}
 	builder.WriteString("\nInstructions:\n" + routine.Instructions + "\n")
-	builder.WriteString(service.recentChat(ctx, chatSessionID))
+	builder.WriteString(RecentChat(ctx, service.options.Sessions, chatSessionID))
 	builder.WriteString(service.earlierResults(ctx, routine.ID))
 	builder.WriteString("\nWhen you finish, reply with only what the user should read in your chat; keep it short. ")
-	builder.WriteString("If there is nothing new worth telling them, reply exactly " + quietMarker + ". ")
+	builder.WriteString("If there is nothing new worth telling them, reply exactly " + QuietMarker + ". ")
 	builder.WriteString("Do not change or delete this routine unless its instructions say so.\n")
 	builder.WriteString("</miko_routine>\n")
 	return builder.String()
 }
 
-func (service *Service) recentChat(ctx context.Context, chatSessionID string) string {
-	items, err := service.options.Sessions.Items(ctx, chatSessionID)
+func RecentChat(ctx context.Context, sessions *session.Service, chatSessionID string) string {
+	items, err := sessions.Items(ctx, chatSessionID)
 	if err != nil {
 		return ""
 	}
@@ -70,6 +71,9 @@ func chatLine(item api.Item) string {
 	}
 	if item.Routine != "" {
 		speaker = "You (routine " + item.Routine + ")"
+	}
+	if item.Watcher != "" {
+		speaker = "You (watcher " + item.Watcher + ")"
 	}
 	return speaker + ": " + Shorten(item.Text, chatMessageBytes)
 }

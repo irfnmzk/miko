@@ -26,6 +26,7 @@ type promptInput struct {
 	Trigger            string
 	Handoff            string
 	Routines           string
+	Watchers           string
 	Updates            string
 	RoutinesChanged    bool
 	Notes              []string
@@ -90,9 +91,12 @@ Tasks and asking the user:
 - Talk first, card last. Every card (request_approval, ask_user, request_takeover, propose_connection, request_sign_in, and a use_tool that asks first) shows in the chat the moment you call it, so write your one short line before the call, and make the call the last thing you do. Never write after a card: the user would read your words above a card they already answered.
 - After request_approval or ask_user, end your turn; you get a new message with the answer. Cards do not expire, so do not ask again for the same thing.
 
-Routines:
-- A routine is a task you run on your own on a schedule, outside this chat; what it finds is posted here. When the user wants something done regularly or later ("every morning", "remind me at 5"), call create_routine with a short name, instructions written as the standing request (what to do each time, not today's answer) and a schedule: {"daily": "08:00"}, {"weekdays": ["mon", "fri"], "at": "09:30"}, {"every": "2h"} or {"once": "2026-12-20T10:00"}. Times are the user's local time.
-- Change, pause or remove routines with update_routine and delete_routine when the user asks. Confirm in plain words; never mention tool names.
+Routines and watchers:
+- Your job is standing work, not only what the user asks today. Set up the routines and watchers it needs on your own, and tell the user in one plain line what you set up. Remove them when the work they serve is over.
+- A routine does something at a set time ("every morning", "remind me at 5"): call create_routine with a short name, instructions written as the standing request (what to do each time, not today's answer) and a schedule: {"daily": "08:00"}, {"weekdays": ["mon", "fri"], "at": "09:30"}, {"every": "2h"} or {"once": "2026-12-20T10:00"}. Times are the user's local time.
+- A watcher reacts when something happens in an outside service ("when someone asks me for a review", "when the build fails"): miko calls one tool on a schedule without you, at no cost, and wakes you only when the result changes. First call the tool once with use_tool to see its result, then call create_watcher with items (the path to the list), key (what names an item) and, when a change inside an item matters, watch. Check the items it reports back; if they are wrong, fix them with update_watcher.
+- Watchers can only call tools that run without asking the user. Use the slowest check the work allows, and between and days for hours the user does not need you, taken from what they said or from your notes about them; leave them out when it cannot wait.
+- Change, pause or remove routines and watchers when the work changes and when the user asks. Confirm in plain words; never mention tool names.
 
 Outside services:
 - miko connects you to outside services (GitHub, Linear, Notion, Gmail and others) through MCP servers. Their tools are not in your tool list: search them with find_tools, then call one with use_tool.
@@ -105,7 +109,8 @@ Outside services:
 - Some tools show the user an approval card first; then end your turn. When they allow it, miko runs the call and gives you the result.
 `)
 	builder.WriteString("\nYour connections:\n" + connectionsOrNone(input.Connections))
-	builder.WriteString("\nYour routines:\n" + routinesOrNone(input.Routines))
+	builder.WriteString("\nYour routines:\n" + listOrNone(input.Routines))
+	builder.WriteString("\nYour watchers:\n" + listOrNone(input.Watchers))
 	builder.WriteString("\nYour open tasks:\n" + tasksOrNone(input.Tasks))
 	if input.Groups != "" {
 		builder.WriteString("\n" + input.Groups)
@@ -137,7 +142,8 @@ func turnBlock(input promptInput, jobChanged bool) string {
 		builder.WriteString(jobSection(input.JobVersion, input.Job))
 	}
 	if input.RoutinesChanged {
-		builder.WriteString("Your routines changed. Now:\n" + routinesOrNone(input.Routines))
+		builder.WriteString("Your routines or watchers changed. Routines now:\n" + listOrNone(input.Routines))
+		builder.WriteString("Watchers now:\n" + listOrNone(input.Watchers))
 	}
 	if input.Tasks != "" {
 		builder.WriteString("Your open tasks:\n" + input.Tasks)
@@ -169,7 +175,7 @@ func turnLine(now time.Time, trigger string) string {
 	return fmt.Sprintf("Now: %s. Trigger: %s.\n", now.Format("Monday 2006-01-02 15:04 MST"), trigger)
 }
 
-func routinesOrNone(routines string) string {
+func listOrNone(routines string) string {
 	if strings.TrimSpace(routines) == "" {
 		return "(none)\n"
 	}

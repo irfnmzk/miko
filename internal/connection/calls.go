@@ -45,6 +45,18 @@ func (service *Service) UseTool(ctx context.Context, botID string, name string, 
 	return Outcome{Result: result}, err
 }
 
+func (service *Service) ReadForWatcher(ctx context.Context, botID string, name string, arguments json.RawMessage) (string, error) {
+	resolved, err := service.resolveTool(ctx, botID, name)
+	if err != nil {
+		return "", err
+	}
+	if api.ToolRule(resolved.tool.Rule) != api.ToolAllow {
+		return "", fmt.Errorf("watchers can only call tools that run without asking the user; %s does not", name)
+	}
+	result, err := service.call(ctx, resolved, arguments)
+	return result.Text, err
+}
+
 func approvalText(resolved resolvedTool) string {
 	label := resolved.tool.Title
 	if label == "" {

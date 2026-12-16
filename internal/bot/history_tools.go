@@ -145,10 +145,14 @@ func speakerOf(item store.Item) string {
 	}
 	var payload struct {
 		Routine string `json:"routine"`
+		Watcher string `json:"watcher"`
 	}
 	json.Unmarshal([]byte(item.Payload), &payload)
 	if payload.Routine != "" {
 		return "you (routine " + payload.Routine + ")"
+	}
+	if payload.Watcher != "" {
+		return "you (watcher " + payload.Watcher + ")"
 	}
 	return "you"
 }

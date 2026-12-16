@@ -19,6 +19,7 @@ import (
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/watcher"
 )
 
 const (
@@ -45,6 +46,7 @@ type Options struct {
 	HomeOfNew   func(ctx context.Context) string
 	Screen      ScreenControl
 	Routines    *routine.Service
+	Watchers    *watcher.Service
 	Groups      *group.Service
 	Connections *connection.Service
 	Now         func() time.Time

@@ -28,6 +28,7 @@ import type {
   Item,
   Job,
   Routine,
+  Watcher,
   Session,
 } from "~/api/types";
 
@@ -182,6 +183,27 @@ export function isRoutine(value: unknown): value is Routine {
 
 export function isRoutineList(value: unknown): value is Routine[] {
   return Array.isArray(value) && value.every(isRoutine);
+}
+
+export function isWatcher(value: unknown): value is Watcher {
+  if (!isRecord(value)) return false;
+  const stringKeys = [
+    "id",
+    "botId",
+    "name",
+    "tool",
+    "instruction",
+    "schedule",
+    "pausedReason",
+    "lastError",
+    "lastCheckedAt",
+    "nextCheckAt",
+  ];
+  return hasStrings(value, stringKeys) && hasBooleans(value, ["paused", "sleeping"]);
+}
+
+export function isWatcherList(value: unknown): value is Watcher[] {
+  return Array.isArray(value) && value.every(isWatcher);
 }
 
 export function isComputer(value: unknown): value is Computer {

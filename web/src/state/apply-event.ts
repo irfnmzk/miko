@@ -10,12 +10,14 @@ import {
   EventItemDelta,
   EventItemUpdated,
   EventRoutinesChanged,
+  EventWatchersChanged,
   EventSectionsChanged,
   EventSessionChanged,
 } from "~/api/types";
 import { removeBotFromStore, upsertBot } from "~/state/bots-store";
 import { removeGroupFromStore, upsertGroup } from "~/state/groups-store";
 import { replaceRoutines } from "~/state/routines-store";
+import { replaceWatchers } from "~/state/watchers-store";
 import { replaceSections } from "~/state/sections-store";
 import { refreshComputers, refreshConnections } from "~/state/sync";
 import { appendItemText, upsertItem, upsertSession } from "~/state/sessions-store";
@@ -54,6 +56,9 @@ function applyGroupEvent(event: Event) {
 function applyRoutinesEvent(event: Event) {
   if (event.type === EventRoutinesChanged && event.botId) {
     replaceRoutines(event.botId, event.routines ?? []);
+  }
+  if (event.type === EventWatchersChanged && event.botId) {
+    replaceWatchers(event.botId, event.watchers ?? []);
   }
 }
 

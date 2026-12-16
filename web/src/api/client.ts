@@ -26,6 +26,7 @@ import {
   isItem,
   isItemList,
   isRoutineList,
+  isWatcherList,
   isSection,
   isSectionList,
   isSession,
@@ -81,6 +82,8 @@ import type {
   Routine,
   Section,
   UpdateRoutineRequest,
+  UpdateWatcherRequest,
+  Watcher,
 } from "~/api/types";
 import { markSignedOut } from "~/state/auth-store";
 
@@ -302,6 +305,23 @@ export async function runRoutineNow(routineId: string): Promise<void> {
 
 export async function deleteRoutine(routineId: string): Promise<void> {
   await send(`/api/routines/${encodeURIComponent(routineId)}`, { method: "DELETE" });
+}
+
+export function listWatchers(botId: string): Promise<Watcher[]> {
+  return requestJson(`/api/bots/${encodeURIComponent(botId)}/watchers`, isWatcherList);
+}
+
+export async function setWatcherPaused(watcherId: string, paused: boolean): Promise<void> {
+  const body: UpdateWatcherRequest = { paused };
+  await send(`/api/watchers/${encodeURIComponent(watcherId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteWatcher(watcherId: string): Promise<void> {
+  await send(`/api/watchers/${encodeURIComponent(watcherId)}`, { method: "DELETE" });
 }
 
 export function listBots(): Promise<Bot[]> {
