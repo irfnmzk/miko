@@ -97,7 +97,14 @@ describe("no computer", () => {
 describe("computer choices", () => {
   it("leaves released computers out of the picker", () => {
     const released: Computer = { ...bazzite, id: "old", status: "released" };
-    expect(choosableComputers([bazzite, released]).map((computer) => computer.id)).toEqual([
+    expect(choosableComputers([bazzite, released], "me").map((computer) => computer.id)).toEqual([
+      "bazzite",
+    ]);
+  });
+
+  it("leaves another member's computers out of the picker", () => {
+    const theirs: Computer = { ...bazzite, id: "theirs", ownerId: "ada" };
+    expect(choosableComputers([bazzite, theirs], "me").map((computer) => computer.id)).toEqual([
       "bazzite",
     ]);
   });
