@@ -71,6 +71,7 @@ Every request passes a guard first: the `Host` must be loopback, the `--listen` 
 
 - Each turn records who started it (`session` turn `startedBy`): the person who wrote, the person whose group message woke the bot (passed on through bot mentions and bot messages), else the bot's owner for routines, watchers, reviews and other hidden turns. Its credits are saved in `turn_costs.member_id` for that person.
 - The owner sets per-member limits (`members` columns): credits per calendar month (0 = none), bots, and the CPUs, memory and number of computers a member's computers on machines may take together (2 CPUs, 4 GB and 1 computer by default; standalone computers don't count). The owner has no limits. A turn whose payer is over their credits is refused before it starts ("this month's credit limit is used up"; in a group the notice names the bot that did not answer). Creating a bot over the limit, and creating, resizing or bringing back a computer over the quota, are refused with the limit in the message. Disk is not limited.
+- A member with a credit limit sees what is left above Settings in the sidebar ("58 credits left this month", warning color from 80% used, red when none is left; it opens Settings → Account, which shows every limit and when credits reset). Each saved turn cost sends `usage.changed` to the payer's pages only, which read `/api/me` again, so the number moves as they work.
 - `GET /api/usage` shows each member their own credits per bot and group; the owner also gets credits per person and the Kiro accounts.
 
 ## Bot tasks and cards

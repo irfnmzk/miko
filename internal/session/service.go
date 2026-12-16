@@ -38,6 +38,7 @@ type Options struct {
 	BotHarness      harness.Harness
 	BotMachine      func(botID string) harness.Machine
 	CheckCredits    func(ctx context.Context, memberID string) error
+	Charged         func(memberID string)
 	Hooks           Hooks
 	AttachmentsRoot string
 	Publisher       Publisher

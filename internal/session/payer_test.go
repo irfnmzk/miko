@@ -79,3 +79,23 @@ func botChatOf(t *testing.T, test fixture, ownerID string) store.Session {
 	chat.BotID = botID
 	return chat
 }
+
+func TestThePayerHearsWhenATurnCostThemCredits(t *testing.T) {
+	fake := &fakeHarness{reply: []string{"done"}, events: []harness.Event{{Kind: harness.EventTurnCost, Credits: 0.5}}}
+	test := newFixture(t, fake)
+	charged := make(chan string, 1)
+	test.service.options.Charged = func(memberID string) { charged <- memberID }
+	chat := botChatOf(t, test, "irfan")
+
+	test.service.StartOriginTurn(context.Background(), chat.ID, Origin{GroupID: "launch", StartedBy: "rina"}, nil)
+	turnFinishes(t, test, chat.ID)
+
+	select {
+	case memberID := <-charged:
+		if memberID != "rina" {
+			t.Fatalf("expected Rina told, got %q", memberID)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected the payer to be told")
+	}
+}

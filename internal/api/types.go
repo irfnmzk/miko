@@ -400,6 +400,7 @@ const (
 	EventConnectionsChanged EventType = "connections.changed"
 	EventComputersChanged   EventType = "computers.changed"
 	EventMembersChanged     EventType = "members.changed"
+	EventUsageChanged       EventType = "usage.changed"
 )
 
 type Event struct {

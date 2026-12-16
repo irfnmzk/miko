@@ -355,6 +355,7 @@ export const EventSectionsChanged: EventType = "sections.changed";
 export const EventConnectionsChanged: EventType = "connections.changed";
 export const EventComputersChanged: EventType = "computers.changed";
 export const EventMembersChanged: EventType = "members.changed";
+export const EventUsageChanged: EventType = "usage.changed";
 export interface Event {
   type: EventType;
   sessionId?: string;

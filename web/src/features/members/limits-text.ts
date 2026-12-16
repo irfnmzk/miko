@@ -56,3 +56,26 @@ export function usageLines(usage: MemberUsage, limits: MemberLimits): UsageLine[
     { label: "Memory", value: memoryText(usage.memoryMb, limits.memoryMb, unlimited) },
   ];
 }
+
+export type CreditLevel = "fine" | "low" | "out";
+
+export interface CreditsLeft {
+  text: string;
+  level: CreditLevel;
+}
+
+export function creditsLeft(usage: MemberUsage, limits: MemberLimits): CreditsLeft | null {
+  if (limits.unlimited || limits.credits <= 0) return null;
+  const left = Math.max(0, limits.credits - usage.credits);
+  const share = usage.credits / limits.credits;
+  if (left === 0) return { text: "No credits left this month", level: "out" };
+  return {
+    text: `${formatCredits(left)} credits left this month`,
+    level: share >= 0.8 ? "low" : "fine",
+  };
+}
+
+export function creditsPercent(usage: MemberUsage, limits: MemberLimits): number | null {
+  if (limits.unlimited || limits.credits <= 0) return null;
+  return Math.min(100, Math.round((usage.credits / limits.credits) * 100));
+}

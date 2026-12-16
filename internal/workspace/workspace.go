@@ -200,6 +200,9 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		AttachmentsRoot: filepath.Join(home, "attachments"),
 		Publisher:       hub,
 		CheckCredits:    members.CheckCredits,
+		Charged: func(memberID string) {
+			hub.PublishTo(memberID, api.Event{Type: api.EventUsageChanged})
+		},
 	})
 	workspace.sessions = sessions
 	computers.SetSessions(sessions)

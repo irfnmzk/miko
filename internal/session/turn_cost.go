@@ -25,6 +25,10 @@ func (service *Service) recordTurnCost(event harness.Event) {
 	}
 	if err := service.options.Store.AddTurnCost(ctx, cost); err != nil {
 		log.Print(err)
+		return
+	}
+	if service.options.Charged != nil && cost.MemberID != "" {
+		service.options.Charged(cost.MemberID)
 	}
 }
 

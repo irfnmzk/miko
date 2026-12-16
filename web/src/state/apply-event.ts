@@ -10,6 +10,7 @@ import {
   EventItemDelta,
   EventItemUpdated,
   EventMembersChanged,
+  EventUsageChanged,
   EventRoutinesChanged,
   EventWatchersChanged,
   EventSectionsChanged,
@@ -90,6 +91,7 @@ function applyConnectionsEvent(event: Event) {
     void refreshMembers();
     void refreshMe();
   }
+  if (event.type === EventUsageChanged) void refreshMe();
 }
 
 export function applyEvent(event: Event) {
