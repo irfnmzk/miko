@@ -57,6 +57,8 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | `make build` | Builds the web UI, embeds it, builds `bin/miko` |
 | `make desktop` | Builds the web UI and `bin/miko-desktop` (workspace and window in one process) |
 | `make desktop-dev` | Runs the desktop app on `./.dev` |
+| `make release` | Builds the web UI and `miko` for linux and macOS (amd64, arm64) into `bin/release/` with checksums; pushing a `v*` tag runs it in CI and publishes the release and image |
+| `make miko-image` | Builds the release and the miko image locally as `miko:dev` |
 
 ## Repository map
 
@@ -85,6 +87,7 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | `internal/selfupdate/` | Build from `main`, swap binary, health check, rollback |
 | `web/` | React app: routes in `src/routes/`, features in `src/features/<feature>/`, shared UI in `src/components/ui/`, generated types in `src/api/` |
 | `tools/` | Our checks, such as the comment check |
+| `deploy/` | The miko image (`Dockerfile`) and `compose.yaml` for running miko on a server |
 | `docs/` | How the code works now, and decisions |
 
 ## Hard rules
