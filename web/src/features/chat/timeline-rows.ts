@@ -3,6 +3,7 @@ import {
   ItemApproval,
   ItemConnection,
   ItemBotMessage,
+  ItemComputer,
   ItemError,
   ItemHandoff,
   ItemMessage,
@@ -90,22 +91,44 @@ function isWorkEntry(item: Item): boolean {
   return item.kind === ItemToolCall || item.kind === ItemThought;
 }
 
+const cardKinds = new Set([ItemApproval, ItemQuestion, ItemConnection, ItemSignIn, ItemComputer]);
+
+function isCard(item: Item): boolean {
+  return cardKinds.has(item.kind);
+}
+
+export function cardsAfterReplies(items: Item[]): Item[] {
+  const lastReplyIndex = items.findLastIndex(isTurnReply);
+  if (lastReplyIndex === -1) return items;
+  const before = items.slice(0, lastReplyIndex + 1);
+  const movedCards = before.filter(isCard);
+  if (movedCards.length === 0) return items;
+  return [
+    ...before.filter((item) => !isCard(item)),
+    ...movedCards,
+    ...items.slice(lastReplyIndex + 1),
+  ];
+}
+
 export function splitTurns(items: Item[]): Turn[] {
   const turns: Turn[] = [];
   let current: Turn = { prompt: null, items: [] };
+  const finish = () => {
+    if (current.prompt !== null || current.items.length > 0) {
+      turns.push({ prompt: current.prompt, items: cardsAfterReplies(current.items) });
+    }
+  };
   for (const item of items) {
     if (startsTurn(item)) {
-      if (current.prompt !== null || current.items.length > 0) turns.push(current);
+      finish();
       current = { prompt: item, items: [] };
       continue;
     }
     current.items.push(item);
   }
-  if (current.prompt !== null || current.items.length > 0) turns.push(current);
+  finish();
   return turns;
 }
-
-const cardKinds = new Set([ItemApproval, ItemQuestion, ItemConnection, ItemSignIn]);
 
 const unfoldedKinds = new Set([ItemError, ItemNotice, ItemTakeover, ...cardKinds]);
 
@@ -173,6 +196,7 @@ function itemRow(item: Item, context: TurnContext): TimelineRow | null {
     case ItemQuestion:
     case ItemConnection:
     case ItemSignIn:
+    case ItemComputer:
       return { kind: "card", id: item.id, item };
     case ItemError:
       return { kind: "error", id: item.id, error: item.text };
@@ -267,7 +291,7 @@ function messageTurnRows(turn: Turn, context: TurnContext): TimelineRow[] {
 }
 
 function turnContext(turn: Turn, live: boolean, expandedIds: ReadonlySet<string>): TurnContext {
-  const lastItem = turn.items.at(-1);
+  const lastItem = turn.items.findLast((item) => !isCard(item));
   const streamingItemId = live && lastItem ? lastItem.id : null;
   return { live, streamingItemId, expandedIds };
 }

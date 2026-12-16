@@ -19,7 +19,8 @@ func (computer *Computer) ReadFile(ctx context.Context, hostPath string) ([]byte
 	if err := computer.Ensure(ctx); err != nil {
 		return nil, err
 	}
-	content, err := computer.docker(ctx, nil, "exec", computer.options.Name, "cat", "--", boxPath)
+	computer.markUsed()
+	content, err := computer.inside(ctx, nil, execution{}, "cat", "--", boxPath)
 	if err != nil {
 		computer.forgetIfStopped(err)
 		if strings.Contains(err.Error(), "No such file") {
@@ -38,7 +39,8 @@ func (computer *Computer) WriteFile(ctx context.Context, hostPath string, conten
 	if err := computer.Ensure(ctx); err != nil {
 		return err
 	}
-	_, err = computer.docker(ctx, content, "exec", "--interactive", computer.options.Name, "bash", "-c", writeFileScript, "miko-write", boxPath)
+	computer.markUsed()
+	_, err = computer.inside(ctx, nil, execution{input: content}, "bash", "-c", writeFileScript, "miko-write", boxPath)
 	if err != nil {
 		computer.forgetIfStopped(err)
 		return fmt.Errorf("write %s: %w", boxPath, err)

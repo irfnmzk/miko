@@ -14,14 +14,15 @@ import { TimeRow } from "~/features/chat/time-row";
 import { UserMessageRow } from "~/features/chat/user-message-row";
 import { WorkGroupRow } from "~/features/chat/work-group-row";
 import { WorkingRow } from "~/features/chat/working-row";
+import type { PageView } from "~/features/pages/collect-pages";
 
 export function TimelineRowContent({
   row,
-  pageVersion,
+  pages,
   onToggle,
 }: {
   row: TimelineRow;
-  pageVersion: string;
+  pages: PageView;
   onToggle: (id: string) => void;
 }) {
   switch (row.kind) {
@@ -46,9 +47,7 @@ export function TimelineRowContent({
     case "replying":
       return <ReplyingRow step={row.step} place={row.place} />;
     case "assistant":
-      return (
-        <AssistantMessageRow item={row.item} streaming={row.streaming} pageVersion={pageVersion} />
-      );
+      return <AssistantMessageRow item={row.item} streaming={row.streaming} pages={pages} />;
     case "work":
       return <WorkGroupRow row={row} onToggle={() => onToggle(row.id)} />;
     case "plan":

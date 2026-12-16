@@ -1,5 +1,6 @@
 import type { Item } from "~/api/types";
 import { EmptyTimeline } from "~/features/chat/empty-timeline";
+import { pageView } from "~/features/pages/collect-pages";
 import { pageVersion } from "~/features/pages/page-version";
 import { TimelineRowContent } from "~/features/chat/timeline-row-content";
 import { TimelineRowFrame } from "~/features/chat/timeline-row-frame";
@@ -31,7 +32,7 @@ export function MessagesTimeline({
   const rows = withTimeMarkers(
     buildTimelineRows({ items, running, error, expandedIds, showActivity }),
   );
-  const version = pageVersion(items, running);
+  const pages = pageView(items, pageVersion(items, running));
   useFocusItemScroll(scrollRef, rows.length, stopFollowing);
 
   if (rows.length === 0) return <EmptyTimeline bottomInset={bottomInset} running={running} />;
@@ -50,7 +51,7 @@ export function MessagesTimeline({
           spacingClassName={timelineRowSpacing(row)}
           itemId={rowItemId(row)}
         >
-          <TimelineRowContent row={row} pageVersion={version} onToggle={toggle} />
+          <TimelineRowContent row={row} pages={pages} onToggle={toggle} />
         </TimelineRowFrame>
       ))}
       <div aria-hidden className="h-6" />

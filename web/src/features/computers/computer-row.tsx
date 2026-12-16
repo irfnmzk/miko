@@ -1,49 +1,40 @@
-import { MonitorIcon, ServerIcon, Trash2Icon } from "lucide-react";
+import { BoxIcon } from "lucide-react";
 
-import type { Computer } from "~/api/types";
-import { ComputerBuiltIn } from "~/api/types";
-import { Button } from "~/components/ui/button";
-import { ComputerStatusLabel } from "~/features/computers/computer-status-label";
-import { computerAddress } from "~/features/computers/computer-text";
+import type { Bot, Computer } from "~/api/types";
+import { ComputerReleased } from "~/api/types";
+import { ComputerBots } from "~/features/computers/computer-bots";
+import { ComputerRowMenu } from "~/features/computers/computer-row-menu";
+import { canJoinAgain, computerSize, computerStatusText } from "~/features/computers/computer-text";
 import { useComputerRow } from "~/features/computers/use-computer-row";
 
-export function ComputerRow({ computer, bots }: { computer: Computer; bots: string }) {
+export function ComputerRow({ computer, bots }: { computer: Computer; bots: Bot[] }) {
   const row = useComputerRow(computer.id);
-  const builtIn = computer.kind === ComputerBuiltIn;
-  const Icon = builtIn ? MonitorIcon : ServerIcon;
+  const resizable = !computer.standalone && computer.status !== ComputerReleased;
 
   return (
-    <li className="flex flex-col gap-1.5 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-medium text-foreground">{computer.name}</span>
-          <span className="truncate text-xs text-muted-foreground">
-            {computerAddress(computer)}
-          </span>
-          <span className="truncate text-xs text-muted-foreground">{bots}</span>
+    <li className="flex min-w-0 items-center gap-3 px-4 py-3">
+      <BoxIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-medium text-foreground">{computer.name}</span>
+        <span className="truncate text-xs text-muted-foreground">
+          {computerSize(computer)}
+          {bots.length === 0 ? " · No bots" : ""}
         </span>
-        <ComputerStatusLabel check={row.check} builtIn={builtIn} />
-        {builtIn ? null : (
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label={`Remove ${computer.name}`}
-            disabled={row.removing}
-            onClick={row.remove}
-          >
-            <Trash2Icon />
-          </Button>
-        )}
-      </div>
-      {row.check?.online === false && row.check.message ? (
-        <p className="ps-8 text-xs text-muted-foreground">{row.check.message}</p>
-      ) : null}
-      {row.error ? (
-        <p role="alert" className="ps-8 text-xs text-destructive-foreground">
-          {row.error}
-        </p>
-      ) : null}
+        <ComputerBots bots={bots} />
+        {row.error || computer.problem ? (
+          <span role="alert" className="truncate text-xs text-destructive-foreground">
+            {row.error ?? computer.problem}
+          </span>
+        ) : null}
+      </span>
+      <span className="shrink-0 text-xs text-muted-foreground">{computerStatusText(computer)}</span>
+      <ComputerRowMenu
+        name={computer.name}
+        busy={row.busy}
+        onResize={resizable ? row.resize : null}
+        onJoinAgain={canJoinAgain(computer) ? row.joinAgain : null}
+        onDelete={row.remove}
+      />
     </li>
   );
 }

@@ -40,9 +40,7 @@ func runFakeDocker(state string, arguments []string) int {
 		if _, err := os.Stat(filepath.Join(state, "image")); err != nil {
 			return 1
 		}
-	case arguments[0] == "build":
-		content, _ := io.ReadAll(os.Stdin)
-		os.WriteFile(filepath.Join(state, "built"), content, 0o600)
+	case arguments[0] == "pull":
 		os.WriteFile(filepath.Join(state, "image"), nil, 0o600)
 	case slices.Equal(arguments[:2], []string{"network", "inspect"}):
 		if _, err := os.Stat(filepath.Join(state, "network")); err != nil {
@@ -150,7 +148,7 @@ func newFakeDocker(t *testing.T) *fakeDocker {
 
 func testOptions() Options {
 	return Options{
-		Command: os.Args[0], Image: "miko-computer:test", Name: "miko-computer-test",
+		Command: os.Args[0], Image: "miko-computer:test", Name: "miko-computer-test", CPUs: 2, MemoryMB: 4096,
 		Volume: "miko-computer-test-home", Network: "miko-computer-test-network", HostRoot: filepath.FromSlash("/home/user/.miko/bots"),
 	}
 }
@@ -172,23 +170,46 @@ func (fake *fakeDocker) calledWith(prefix string) bool {
 	return slices.ContainsFunc(fake.calls(), func(call string) bool { return strings.HasPrefix(call, prefix) })
 }
 
-func TestTheComputerIsBuiltAndCreatedWithItsLimitsAndNetwork(t *testing.T) {
+func TestTheComputerIsPulledAndCreatedWithItsLimitsAndNetwork(t *testing.T) {
 	fake := newFakeDocker(t)
 
 	if err := fake.computer.Ensure(context.Background()); err != nil {
 		t.Fatalf("ensure: %v", err)
 	}
 
-	built, _ := os.ReadFile(filepath.Join(fake.state, "built"))
-	if !fake.calledWith("build --tag miko-computer:test -") || !strings.Contains(string(built), "FROM debian") || !strings.Contains(string(built), "miko-desktop") {
-		t.Fatalf("expected the image built from the embedded Dockerfile, got %v and %q", fake.calls(), built)
+	if !fake.calledWith("pull miko-computer:test") || fake.calledWith("build") {
+		t.Fatalf("expected the image pulled and never built, got %v", fake.calls())
 	}
 	if !fake.calledWith("network create miko-computer-test-network") {
 		t.Fatalf("expected the computer's own network, got %v", fake.calls())
 	}
-	expected := "--hostname miko-computer --init --network miko-computer-test-network --volume miko-computer-test-home:/home/miko --memory 4g --shm-size 1g --pids-limit 2048 --publish 127.0.0.1::6080 miko-computer:test"
+	expected := "--hostname miko-computer --init --network miko-computer-test-network --volume miko-computer-test-home:/home/miko --shm-size 1g --pids-limit 2048 --publish 127.0.0.1::6080 --cpus 2 --memory 4096m --memory-swap 4096m miko-computer:test"
 	if !fake.calledWith("run --detach --name miko-computer-test --label miko.spec=" + fake.computer.spec() + " " + expected) {
 		t.Fatalf("expected %q in %v", expected, fake.calls())
+	}
+}
+
+func TestAnImageAlreadyOnTheMachineIsNotPulledAgain(t *testing.T) {
+	fake := newFakeDocker(t)
+	os.WriteFile(filepath.Join(fake.state, "image"), nil, 0o600)
+
+	fake.computer.Ensure(context.Background())
+
+	if fake.calledWith("pull") || !fake.calledWith("run --detach") {
+		t.Fatalf("expected the computer created from the image on hand, got %v", fake.calls())
+	}
+}
+
+func TestALocalImageIsNeverPulled(t *testing.T) {
+	fake := newFakeDocker(t)
+	options := testOptions()
+	options.LocalImage = true
+	fake.computer = New(options)
+
+	err := fake.computer.Ensure(context.Background())
+
+	if !IsOffline(err) || !strings.Contains(err.Error(), "make computer-image") || fake.calledWith("pull") {
+		t.Fatalf("expected an offline computer pointing at make computer-image, got %v and %v", err, fake.calls())
 	}
 }
 
@@ -199,8 +220,8 @@ func TestARunningComputerIsReusedWithoutAskingAgain(t *testing.T) {
 	fake.computer.Ensure(context.Background())
 	fake.computer.Ensure(context.Background())
 
-	if len(fake.calls()) != 1 || fake.calledWith("run") {
-		t.Fatalf("expected one inspect and nothing else, got %v", fake.calls())
+	if len(fake.calls()) != 2 || fake.calledWith("run") || !fake.calledWith("update --cpus 2 --memory 4096m --memory-swap 4096m miko-computer-test") {
+		t.Fatalf("expected one inspect and one limits update, got %v", fake.calls())
 	}
 }
 
@@ -255,20 +276,44 @@ func TestAComputerStartsAgainAfterItWasStopped(t *testing.T) {
 	}
 }
 
-func TestChangingALimitReplacesTheComputerButKeepsItsVolume(t *testing.T) {
+func TestANewImageReplacesTheComputerButKeepsItsVolume(t *testing.T) {
 	fake := newFakeDocker(t)
 	fake.running()
 	options := testOptions()
-	options.Memory = "8g"
+	options.Image = "miko-computer:next"
 	fake.computer = New(options)
 
 	fake.computer.Ensure(context.Background())
 
-	if !fake.calledWith("rm --force miko-computer-test") || !fake.calledWith("run --detach") {
-		t.Fatalf("expected the old computer removed and a new one created, got %v", fake.calls())
+	if !fake.calledWith("pull miko-computer:next") || !fake.calledWith("rm --force miko-computer-test") || !fake.calledWith("run --detach") {
+		t.Fatalf("expected the new image pulled, the old computer removed and a new one created, got %v", fake.calls())
 	}
 	if fake.calledWith("volume") {
 		t.Fatalf("the volume must never be touched, got %v", fake.calls())
+	}
+}
+
+func TestResizingUpdatesTheRunningComputerWithoutReplacingIt(t *testing.T) {
+	fake := newFakeDocker(t)
+	fake.running()
+
+	err := fake.computer.Resize(context.Background(), 4, 8192)
+
+	if err != nil || !fake.calledWith("update --cpus 4 --memory 8192m --memory-swap 8192m miko-computer-test") || fake.calledWith("rm") {
+		t.Fatalf("expected the limits updated in place, got %v and %v", err, fake.calls())
+	}
+}
+
+func TestAComputerWithoutLimitsGetsNoLimitFlags(t *testing.T) {
+	fake := newFakeDocker(t)
+	options := testOptions()
+	options.CPUs, options.MemoryMB = 0, 0
+	fake.computer = New(options)
+
+	fake.computer.Ensure(context.Background())
+
+	if fake.calledWith("update") || strings.Contains(strings.Join(fake.calls(), "\n"), "--cpus") {
+		t.Fatalf("expected no limit flags, got %v", fake.calls())
 	}
 }
 
@@ -309,11 +354,24 @@ func TestOddBotIDsNeverReachTheComputer(t *testing.T) {
 	}
 }
 
-func TestTheBuiltInImageIsNamedAfterItsFiles(t *testing.T) {
-	image := BuiltInImage()
+func TestTheDefaultImageIsThePublishedOneForThisVersion(t *testing.T) {
+	image := Image()
 
-	if !strings.HasPrefix(image, "miko-computer:") || len(image) != len("miko-computer:")+12 || New(Options{}).options.Image != image {
-		t.Fatalf("unexpected built-in image %q", image)
+	if image != ImageRepository+":"+ImageTag || New(Options{}).options.Image != image {
+		t.Fatalf("unexpected default image %q", image)
+	}
+}
+
+func TestCommandsRunThroughDockerExecOnAMachineAndDirectlyOnAStandaloneComputer(t *testing.T) {
+	run := execution{input: strings.NewReader(""), root: true, environment: []string{"A=1"}}
+	onMachine := New(testOptions()).insideArguments(run, []string{"cat", "file"})
+	standalone := New(Options{Standalone: true}).insideArguments(run, []string{"cat", "file"})
+
+	if !slices.Equal(onMachine, []string{"exec", "--interactive", "--user", "root", "--env", "A=1", "miko-computer-test", "cat", "file"}) {
+		t.Fatalf("unexpected machine arguments %q", onMachine)
+	}
+	if !slices.Equal(standalone, []string{"sudo", "--non-interactive", "env", "A=1", "cat", "file"}) {
+		t.Fatalf("unexpected standalone arguments %q", standalone)
 	}
 }
 

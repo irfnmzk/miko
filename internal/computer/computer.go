@@ -25,16 +25,23 @@ const (
 
 type Options struct {
 	SSH          *SSHTarget
+	Standalone   bool
 	Command      string
 	Image        string
+	LocalImage   bool
 	Name         string
 	Volume       string
 	Network      string
 	HostRoot     string
-	Memory       string
+	CPUs         float64
+	MemoryMB     int
 	SharedMemory string
 	Processes    int
+	IdleAfter    time.Duration
+	Now          func() time.Time
 }
+
+type Progress func(step string)
 
 type Computer struct {
 	options  Options
@@ -45,17 +52,15 @@ type Computer struct {
 	running  map[string]*process
 	gateway  gatewayAddress
 	desktops desktopStates
+	use      usage
 }
 
 func New(options Options) *Computer {
-	if options.Command == "" {
+	if options.Command == "" && !options.Standalone {
 		options.Command = "docker"
 	}
 	if options.Image == "" {
-		options.Image = BuiltInImage()
-	}
-	if options.Memory == "" {
-		options.Memory = "4g"
+		options.Image = Image()
 	}
 	if options.SharedMemory == "" {
 		options.SharedMemory = "1g"
@@ -63,7 +68,15 @@ func New(options Options) *Computer {
 	if options.Processes == 0 {
 		options.Processes = 2048
 	}
-	return &Computer{options: options, runner: runnerFor(options), running: map[string]*process{}, desktops: desktopStates{awake: map[string]time.Time{}}}
+	if options.IdleAfter == 0 {
+		options.IdleAfter = DefaultIdleAfter
+	}
+	if options.Now == nil {
+		options.Now = time.Now
+	}
+	computer := &Computer{options: options, runner: runnerFor(options), running: map[string]*process{}, desktops: desktopStates{awake: map[string]time.Time{}}}
+	computer.use.lastUsed = options.Now()
+	return computer
 }
 
 func runnerFor(options Options) runner {
@@ -77,20 +90,36 @@ func (computer *Computer) IsRemote() bool {
 	return computer.options.SSH != nil
 }
 
+func (computer *Computer) IsStandalone() bool {
+	return computer.options.Standalone
+}
+
 func (computer *Computer) Ensure(ctx context.Context) error {
+	return computer.EnsureWithProgress(ctx, func(string) {})
+}
+
+func (computer *Computer) EnsureWithProgress(ctx context.Context, progress Progress) error {
 	computer.ensuring.Lock()
 	defer computer.ensuring.Unlock()
 	if computer.ready {
+		return nil
+	}
+	if computer.options.Standalone {
+		if _, err := computer.inside(ctx, nil, execution{}, "true"); err != nil {
+			return err
+		}
+		computer.ready = true
 		return nil
 	}
 	state, err := computer.containerState(ctx)
 	if err != nil {
 		return err
 	}
-	if err := computer.bringUp(ctx, state); err != nil {
+	if err := computer.bringUp(ctx, state, progress); err != nil {
 		return err
 	}
 	computer.forgetGateway()
+	computer.markUsed()
 	computer.ready = true
 	return nil
 }
@@ -106,6 +135,45 @@ func (computer *Computer) Close() {
 		run.Kill()
 	}
 	computer.runner.close()
+}
+
+type execution struct {
+	input       io.Reader
+	root        bool
+	environment []string
+}
+
+func (computer *Computer) insideArguments(run execution, command []string) []string {
+	if computer.options.Standalone {
+		arguments := []string{}
+		if run.root {
+			arguments = append(arguments, "sudo", "--non-interactive")
+		}
+		if len(run.environment) > 0 {
+			arguments = append(append(arguments, "env"), run.environment...)
+		}
+		return append(arguments, command...)
+	}
+	arguments := []string{"exec"}
+	if run.input != nil {
+		arguments = append(arguments, "--interactive")
+	}
+	if run.root {
+		arguments = append(arguments, "--user", "root")
+	}
+	for _, variable := range run.environment {
+		arguments = append(arguments, "--env", variable)
+	}
+	arguments = append(arguments, computer.options.Name)
+	return append(arguments, command...)
+}
+
+func (computer *Computer) inside(ctx context.Context, output io.Writer, run execution, command ...string) ([]byte, error) {
+	arguments := computer.insideArguments(run, command)
+	if output != nil {
+		return nil, computer.stream(ctx, run.input, output, arguments...)
+	}
+	return computer.docker(ctx, run.input, arguments...)
 }
 
 func (computer *Computer) docker(ctx context.Context, input io.Reader, arguments ...string) ([]byte, error) {
@@ -134,27 +202,27 @@ func (computer *Computer) dockerProblem(err error, errorOutput string) error {
 	if IsOffline(err) {
 		return err
 	}
+	message := strings.TrimSpace(errorOutput)
+	if computer.options.Standalone {
+		return withMessage(err, message)
+	}
 	if errors.Is(err, exec.ErrNotFound) || (!computer.IsRemote() && errors.Is(err, fs.ErrNotExist)) {
 		return offlineProblem(fmt.Sprintf("%s isn't installed on this machine.", computer.runtimeName()))
 	}
-	message := strings.TrimSpace(errorOutput)
 	if computer.IsRemote() && exitCodeOf(err) == commandNotFoundExitCode {
-		return offlineProblem(fmt.Sprintf("%s is not installed on %s. Install it there, then try again.", computer.runtimeName(), computer.remotePlace()))
+		return offlineProblem(fmt.Sprintf("%s is not installed on %s. Install it there, then try again.", computer.runtimeName(), computer.options.SSH.Host))
 	}
 	if isDaemonDown(message) {
 		return offlineProblem(fmt.Sprintf("%s is installed but not running.", computer.runtimeName()))
 	}
+	return withMessage(err, message)
+}
+
+func withMessage(err error, message string) error {
 	if message == "" {
 		return err
 	}
 	return fmt.Errorf("%w: %s", err, message)
-}
-
-func (computer *Computer) remotePlace() string {
-	if computer.options.SSH.Host == "" {
-		return "that device"
-	}
-	return computer.options.SSH.Host
 }
 
 func (computer *Computer) runtimeName() string {

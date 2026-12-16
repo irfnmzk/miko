@@ -26,7 +26,8 @@ func (computer *Computer) ExportBotHome(ctx context.Context, botID string, archi
 	ctx, cancel := context.WithTimeout(ctx, moveTimeout)
 	defer cancel()
 	folder := path.Join(BoxBotsRoot, botID)
-	if err := computer.stream(ctx, nil, archive, "exec", computer.options.Name, "bash", "-c", exportHomeScript, "miko-export", folder); err != nil {
+	computer.markUsed()
+	if _, err := computer.inside(ctx, archive, execution{}, "bash", "-c", exportHomeScript, "miko-export", folder); err != nil {
 		return fmt.Errorf("pack the bot's home: %w", err)
 	}
 	return nil
@@ -42,7 +43,8 @@ func (computer *Computer) ImportBotHome(ctx context.Context, botID string, archi
 	ctx, cancel := context.WithTimeout(ctx, moveTimeout)
 	defer cancel()
 	folder := path.Join(BoxBotsRoot, botID)
-	if err := computer.stream(ctx, archive, io.Discard, "exec", "--interactive", "--user", "root", computer.options.Name, "bash", "-c", importHomeScript, "miko-import", folder, BoxBotsRoot); err != nil {
+	computer.markUsed()
+	if _, err := computer.inside(ctx, io.Discard, execution{input: archive, root: true}, "bash", "-c", importHomeScript, "miko-import", folder, BoxBotsRoot); err != nil {
 		return fmt.Errorf("unpack the bot's home: %w", err)
 	}
 	return nil
@@ -51,6 +53,10 @@ func (computer *Computer) ImportBotHome(ctx context.Context, botID string, archi
 func (computer *Computer) Check(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
+	if computer.options.Standalone {
+		_, err := computer.inside(ctx, nil, execution{}, "true")
+		return err
+	}
 	if _, err := computer.docker(ctx, nil, "info"); err != nil {
 		return err
 	}

@@ -1,3 +1,12 @@
+FROM golang:1.27-trixie AS agent
+
+WORKDIR /source
+COPY go.mod go.sum ./
+COPY internal/agent internal/agent
+COPY internal/api internal/api
+COPY cmd/miko-computer-agent cmd/miko-computer-agent
+RUN CGO_ENABLED=0 go build -trimpath -o /miko-computer-agent ./cmd/miko-computer-agent
+
 FROM debian:trixie-slim
 
 LABEL org.opencontainers.image.description="The computer miko bots work in"
@@ -23,15 +32,18 @@ RUN case "$TARGETARCH" in \
  && echo "$sum  /usr/local/bin/agent-browser" | sha256sum --check - \
  && chmod 0755 /usr/local/bin/agent-browser
 
-COPY --chmod=0755 miko-computer-init miko-desktop miko-screen browser /usr/local/bin/
-COPY --chmod=0755 fbsetbg /usr/bin/fbsetbg
-COPY --chmod=0644 fluxbox-init /etc/miko/fluxbox/init
-COPY --chmod=0644 fluxbox-apps /etc/miko/fluxbox/apps
-COPY --chmod=0644 fluxbox-menu /etc/miko/fluxbox/menu
-COPY --chmod=0644 fluxbox-keys /etc/miko/fluxbox/keys
-COPY --chmod=0644 fluxbox-overlay /etc/miko/fluxbox/overlay
+COPY --from=agent --chmod=0755 /miko-computer-agent /usr/local/bin/miko-computer-agent
+COPY --chmod=0755 internal/computer/image/miko-computer-init internal/computer/image/miko-desktop internal/computer/image/miko-screen internal/computer/image/browser /usr/local/bin/
+COPY --chmod=0755 internal/computer/image/fbsetbg /usr/bin/fbsetbg
+COPY --chmod=0644 internal/computer/image/fluxbox-init /etc/miko/fluxbox/init
+COPY --chmod=0644 internal/computer/image/fluxbox-apps /etc/miko/fluxbox/apps
+COPY --chmod=0644 internal/computer/image/fluxbox-menu /etc/miko/fluxbox/menu
+COPY --chmod=0644 internal/computer/image/fluxbox-keys /etc/miko/fluxbox/keys
+COPY --chmod=0644 internal/computer/image/fluxbox-overlay /etc/miko/fluxbox/overlay
 RUN chmod 0755 /etc/miko /etc/miko/fluxbox
 
+ARG MIKO_IMAGE_TAG=dev
+ENV MIKO_IMAGE_TAG=$MIKO_IMAGE_TAG
 ENV PATH=/home/miko/.local/bin:$PATH
 USER miko
 WORKDIR /home/miko

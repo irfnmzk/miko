@@ -47,7 +47,9 @@ describe("setup", () => {
     );
     const withLaptop = setupFixture({ system: "darwin" });
     withLaptop.computer.otherComputers = 1;
-    expect(computerAdvice(withLaptop)).toBe("Your bots can use the computers you added.");
+    expect(computerAdvice(withLaptop)).toBe(
+      "Your bots can ask for computers on the machines you added.",
+    );
   });
 
   it("asks to install before signing in", () => {
@@ -68,7 +70,7 @@ describe("setup", () => {
       computer: { builtIn: false, ready: false, message: "", runtime: "docker", otherComputers: 0 },
     });
     expect(computerAdvice(setup)).toBe(
-      "This server doesn't run a computer itself. Bots still chat without one; you can add one later in Settings → Computers.",
+      "This server doesn't run computers itself. Bots still chat without one; add a machine later in Settings → Computers.",
     );
   });
 

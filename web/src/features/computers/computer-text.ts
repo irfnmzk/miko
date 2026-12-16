@@ -1,45 +1,56 @@
-import type { Computer } from "~/api/types";
-import { ComputerBuiltIn, ComputerDevice } from "~/api/types";
+import type { Bot, Computer, Machine } from "~/api/types";
+import {
+  ComputerActive,
+  ComputerOffline,
+  ComputerOnline,
+  ComputerReleased,
+  ComputerWaiting,
+} from "~/api/types";
+import { limitsText } from "~/features/computers/machine-text";
 
-export function computerAddress(computer: Computer): string {
-  if (computer.kind === ComputerBuiltIn) return "Runs next to miko";
-  if (computer.kind === ComputerDevice) return "A desktop app, while it's open";
-  const port = computer.port === 22 ? "" : `:${computer.port}`;
-  return `${computer.user}@${computer.host}${port} · ${runtimeLabel(computer.runtime)}`;
+export function botsOn(computer: Computer, bots: Bot[]): Bot[] {
+  const byId = new Map(bots.map((bot) => [bot.id, bot]));
+  return computer.botIds
+    .map((botId) => byId.get(botId))
+    .filter((bot): bot is Bot => bot !== undefined);
 }
 
-export function runtimeLabel(runtime: string): string {
-  return runtime === "podman" ? "Podman" : "Docker";
+const statusTexts: Record<string, string> = {
+  [ComputerActive]: "Active",
+  [ComputerReleased]: "Released",
+  [ComputerWaiting]: "Waiting to join",
+  [ComputerOnline]: "Online",
+  [ComputerOffline]: "Offline",
+};
+
+export function computerStatusText(computer: Computer): string {
+  const text = statusTexts[computer.status] ?? computer.status;
+  return computer.outdated ? `${text} · image outdated` : text;
 }
 
-export function botNamesOn(computer: Computer, names: Map<string, string>): string {
-  const listed = computer.botIds
-    .map((botId) => names.get(botId))
-    .filter((name): name is string => name !== undefined);
-  if (listed.length === 0) return "No bots";
-  return listed.join(", ");
+export function computerSize(computer: Computer): string {
+  return limitsText(computer.cpus, computer.memoryMb);
 }
 
-export interface ThisDeviceStatus {
-  name: string;
-  on: boolean;
-  connected: boolean;
-  runtimeChecked: boolean;
-  runtimeProblem: string;
+export function canJoinAgain(computer: Computer): boolean {
+  return computer.standalone && computer.status !== ComputerOnline;
 }
 
-export function canTurnOnThisDevice(status: ThisDeviceStatus): boolean {
-  return status.runtimeChecked && status.runtimeProblem === "";
+export interface ComputerGroup {
+  id: string;
+  label: string;
+  computers: Computer[];
 }
 
-export function thisDeviceNote(status: ThisDeviceStatus): string {
-  if (status.on) {
-    if (status.connected) return `Connected. Bots on ${status.name} work while this app is open.`;
-    return "Connecting…";
+export function groupByMachine(machines: Machine[], computers: Computer[]): ComputerGroup[] {
+  const groups: ComputerGroup[] = machines.map((machine) => ({
+    id: machine.id,
+    label: `On ${machine.name}`,
+    computers: computers.filter((computer) => computer.machineId === machine.id),
+  }));
+  const standalone = computers.filter((computer) => computer.standalone);
+  if (standalone.length > 0) {
+    groups.push({ id: "standalone", label: "Standalone", computers: standalone });
   }
-  if (!status.runtimeChecked) return "Checking for Docker or Podman on this device…";
-  if (status.runtimeProblem !== "") {
-    return `${status.runtimeProblem} Install Docker or Podman here to lend this device to your bots.`;
-  }
-  return `Bots can work on ${status.name} while this app is open.`;
+  return groups.filter((group) => group.computers.length > 0);
 }

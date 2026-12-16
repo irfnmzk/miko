@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-import { describeError, dismissMove, moveBot } from "~/api/client";
+import { describeError, dismissMove, moveBot, releaseBotComputer } from "~/api/client";
 import type { Bot } from "~/api/types";
-import { isMoving } from "~/features/bots/move-text";
+import { isMoving, noComputerValue } from "~/features/bots/move-text";
 
 export function useMoveBot(bot: Bot) {
   const [error, setError] = useState<string | null>(null);
@@ -18,12 +18,23 @@ export function useMoveBot(bot: Bot) {
     }
   }
 
+  async function release() {
+    setError(null);
+    try {
+      await releaseBotComputer(bot.id);
+    } catch (caught) {
+      setError(describeError(caught, "Could not release the computer."));
+    }
+  }
+
   return {
     move,
     moving,
     error,
     choose: (computerId: string) => {
-      if (computerId !== bot.computerId) void start(computerId, false);
+      if (computerId === bot.computerId) return;
+      if (computerId === noComputerValue) void release();
+      else void start(computerId, false);
     },
     forceMove: () => {
       if (move !== undefined) void start(move.computerId, true);

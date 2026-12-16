@@ -1,13 +1,23 @@
 import type { Bot, BotMove, Computer } from "~/api/types";
-import { MoveCopying, MoveFailed } from "~/api/types";
+import { ComputerReleased, MoveCopying, MoveFailed } from "~/api/types";
 
 const ComputerBuiltInId = "built-in";
+
+export const noComputerValue = "";
+
+export function choosableComputers(computers: Computer[]): Computer[] {
+  return computers.filter((computer) => computer.status !== ComputerReleased);
+}
+
+export function isOnThisMachine(computer: Computer | undefined): boolean {
+  return computer?.machineId === "local";
+}
 
 export function moveProgressText(move: BotMove, computers: Computer[]): string {
   const name =
     computers.find((computer) => computer.id === move.computerId)?.name ?? "the new computer";
   if (move.step === MoveCopying) return `Moving to ${name}: copying the home folder.`;
-  return `Moving to ${name}: setting it up. The first time builds its image and can take a few minutes.`;
+  return `Moving to ${name}: setting it up. The first time downloads its image and can take a few minutes.`;
 }
 
 export function isMoving(bot: Bot): boolean {

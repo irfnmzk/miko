@@ -3,4 +3,7 @@ set -u
 state=/tmp/miko-desktops
 mkdir -p "$state"
 touch "$state/tokens"
+if [[ -n "${MIKO_SERVER:-}" ]]; then
+  miko-computer-agent &
+fi
 exec websockify --token-plugin TokenFile --token-source "$state/tokens" 6080

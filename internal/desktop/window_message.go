@@ -17,8 +17,6 @@ const (
 	actionToggleMaximise windowAction = "toggle-maximise"
 	actionClose          windowAction = "close"
 	actionReportState    windowAction = "report-state"
-	actionDeviceOn       windowAction = "device-on"
-	actionDeviceOff      windowAction = "device-off"
 	actionLeaveServer    windowAction = "leave-server"
 	windowStateEvent                  = "miko:window-state"
 	windowKeyEvent                    = "miko:window-key"
@@ -33,24 +31,21 @@ func newWindowKey() (string, error) {
 	return hex.EncodeToString(random), nil
 }
 
-func parseWindowMessage(message string, key string) (windowAction, string, bool) {
+func parseWindowMessage(message string, key string) (windowAction, bool) {
 	rest, found := strings.CutPrefix(message, windowMessagePrefix)
 	if !found {
-		return "", "", false
+		return "", false
 	}
 	sentKey, request, found := strings.Cut(rest, ":")
 	if !found || subtle.ConstantTimeCompare([]byte(sentKey), []byte(key)) != 1 {
-		return "", "", false
+		return "", false
 	}
-	name, payload, _ := strings.Cut(request, ":")
-	action := windowAction(name)
+	action := windowAction(request)
 	switch action {
-	case actionMinimise, actionToggleMaximise, actionClose, actionReportState, actionDeviceOff, actionLeaveServer:
-		return action, "", payload == ""
-	case actionDeviceOn:
-		return action, payload, payload != ""
+	case actionMinimise, actionToggleMaximise, actionClose, actionReportState, actionLeaveServer:
+		return action, true
 	}
-	return "", "", false
+	return "", false
 }
 
 func windowKeyScript(key string) string {
@@ -59,6 +54,11 @@ func windowKeyScript(key string) string {
 
 func windowStateScript(maximised bool) string {
 	return fmt.Sprintf("window.dispatchEvent(new CustomEvent(%q, { detail: { maximised: %t } }));", windowStateEvent, maximised)
+}
+
+type deviceState struct {
+	Mode   string `json:"mode"`
+	Server string `json:"server"`
 }
 
 func deviceStateScript(state deviceState) string {

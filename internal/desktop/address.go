@@ -14,17 +14,9 @@ import (
 const settingsFile = "desktop.json"
 
 type savedSettings struct {
-	Port   int          `json:"port"`
-	Mode   string       `json:"mode,omitempty"`
-	Server string       `json:"server,omitempty"`
-	Device *savedDevice `json:"device,omitempty"`
-}
-
-type savedDevice struct {
-	Server     string `json:"server"`
-	ComputerID string `json:"computerId"`
-	Token      string `json:"token"`
-	ServerKey  string `json:"serverKey"`
+	Port   int    `json:"port"`
+	Mode   string `json:"mode,omitempty"`
+	Server string `json:"server,omitempty"`
 }
 
 func ListenOnSavedPort(home string) func() (net.Listener, error) {

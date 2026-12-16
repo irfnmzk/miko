@@ -211,6 +211,8 @@ func isPendingCard(item store.Item) bool {
 		return decodeCard(item.Payload).State == api.CardPending
 	case store.ItemConnection:
 		return decodeConnectionCard(item.Payload).State == api.ConnectionCardPending
+	case store.ItemComputer:
+		return decodeComputerCard(item.Payload).State == api.ComputerCardPending
 	}
 	return false
 }

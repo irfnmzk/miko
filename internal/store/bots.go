@@ -37,7 +37,7 @@ const botColumns = `id, name, picture_shape, picture_color, picture_eyes, pictur
 
 func (store *Store) CreateBot(ctx context.Context, bot Bot) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO bots (`+botColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO bots (`+botColumns+`, computer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')`,
 		bot.ID, bot.Name, bot.PictureShape, bot.PictureColor, bot.PictureEyes, bot.PictureMouth, bot.Label, bot.SessionID, bot.Pinned, bot.Hidden, bot.SectionID,
 		optionalTime(bot.ArchivedAt), formatTime(bot.CreatedAt), formatTime(bot.UpdatedAt),
 	)

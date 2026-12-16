@@ -30,7 +30,8 @@ func (computer *Computer) Desktop(ctx context.Context, botID string, token strin
 	if err := computer.Ensure(ctx); err != nil {
 		return Desktop{}, err
 	}
-	output, err := computer.docker(ctx, nil, "exec", computer.options.Name, "miko-desktop", "ensure", botID, token)
+	computer.markUsed()
+	output, err := computer.inside(ctx, nil, execution{}, "miko-desktop", "ensure", botID, token)
 	if err != nil {
 		computer.forgetIfStopped(err)
 		return Desktop{}, fmt.Errorf("start desktop: %w", err)
@@ -75,6 +76,10 @@ func (computer *Computer) gatewayAddress(ctx context.Context) (string, error) {
 	computer.gateway.mutex.Lock()
 	defer computer.gateway.mutex.Unlock()
 	if computer.gateway.address != "" {
+		return computer.gateway.address, nil
+	}
+	if computer.options.Standalone {
+		computer.gateway.address = "127.0.0.1:" + gatewayPort
 		return computer.gateway.address, nil
 	}
 	output, err := computer.docker(ctx, nil, "port", computer.options.Name, gatewayPort+"/tcp")

@@ -12,7 +12,7 @@ func TestKnownWindowMessagesWithTheKeyAreUnderstood(t *testing.T) {
 		"miko:window:" + testKey + ":report-state":    actionReportState,
 	}
 	for message, expected := range cases {
-		action, _, ok := parseWindowMessage(message, testKey)
+		action, ok := parseWindowMessage(message, testKey)
 		if !ok || action != expected {
 			t.Fatalf("expected %q to mean %q, got %q (%v)", message, expected, action, ok)
 		}
@@ -30,7 +30,7 @@ func TestWindowMessagesWithoutTheRightKeyAreIgnored(t *testing.T) {
 		"wails:drag",
 		"",
 	} {
-		if _, _, ok := parseWindowMessage(message, testKey); ok {
+		if _, ok := parseWindowMessage(message, testKey); ok {
 			t.Fatalf("expected %q to be ignored", message)
 		}
 	}
@@ -67,13 +67,5 @@ func TestTheWindowScriptsAnnounceTheKeyAndTheMaximisedState(t *testing.T) {
 	expectedState := `window.dispatchEvent(new CustomEvent("miko:window-state", { detail: { maximised: true } }));`
 	if got := windowStateScript(true); got != expectedState {
 		t.Fatalf("expected %s, got %s", expectedState, got)
-	}
-}
-
-func TestTurningOnTheDeviceCarriesItsLink(t *testing.T) {
-	action, payload, ok := parseWindowMessage("miko:window:"+testKey+":device-on:eyJ0b2tlbiI6IngifQ", testKey)
-
-	if !ok || action != actionDeviceOn || payload != "eyJ0b2tlbiI6IngifQ" {
-		t.Fatalf("expected device-on with its payload, got %q %q %v", action, payload, ok)
 	}
 }

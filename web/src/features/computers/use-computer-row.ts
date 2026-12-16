@@ -1,38 +1,34 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { checkComputer, describeError, removeComputer } from "~/api/client";
-import type { ComputerCheck } from "~/api/types";
+import { describeError, newJoinToken, removeComputer } from "~/api/client";
+import { showJoin, showResize } from "~/state/computer-dialogs-store";
 
 export function useComputerRow(computerId: string) {
-  const [check, setCheck] = useState<ComputerCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [removing, setRemoving] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let current = true;
-    checkComputer(computerId)
-      .then((checked) => {
-        if (current) setCheck(checked);
-      })
-      .catch((caught: unknown) => {
-        if (current) setCheck({ online: false, message: describeError(caught, "Not reachable.") });
-      });
-    return () => {
-      current = false;
-    };
-  }, [computerId]);
-
-  async function remove() {
+  async function attempt(action: () => Promise<void>, fallback: string) {
     setError(null);
-    setRemoving(true);
+    setBusy(true);
     try {
-      await removeComputer(computerId);
+      await action();
     } catch (caught) {
-      setError(describeError(caught, "Could not remove the computer."));
+      setError(describeError(caught, fallback));
     } finally {
-      setRemoving(false);
+      setBusy(false);
     }
   }
 
-  return { check, error, removing, remove: () => void remove() };
+  function remove() {
+    void attempt(() => removeComputer(computerId), "Could not delete the computer.");
+  }
+
+  function joinAgain() {
+    void attempt(
+      async () => showJoin(await newJoinToken(computerId)),
+      "Could not make a join command.",
+    );
+  }
+
+  return { error, busy, remove, joinAgain, resize: () => showResize(computerId) };
 }

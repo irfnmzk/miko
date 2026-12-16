@@ -69,7 +69,7 @@ func Run(settings workspace.Settings) error {
 	window.RegisterHook(events.Common.WindowClosing, confirmQuitWhileWorking(app, window, opened))
 	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		window.ExecJS(windowKeyScript(windowKey))
-		go opened.recheckRuntime()
+		go opened.announceState()
 	})
 	reportMaximisedChanges(window)
 	go quitWhenTheWorkspaceFails(app, opened)
@@ -107,7 +107,7 @@ func handleWindowMessage(window *application.WebviewWindow, opened *shell, windo
 		log.Printf("ignored a window message from %s", origin.Origin)
 		return
 	}
-	action, payload, known := parseWindowMessage(message, windowKey)
+	action, known := parseWindowMessage(message, windowKey)
 	if !known {
 		return
 	}
@@ -120,19 +120,8 @@ func handleWindowMessage(window *application.WebviewWindow, opened *shell, windo
 		go window.Close()
 	case actionReportState:
 		window.ExecJS(windowStateScript(window.IsMaximised()))
-	case actionDeviceOn:
-		go turnDeviceOn(opened, payload)
-	case actionDeviceOff:
-		go opened.deviceOff()
 	case actionLeaveServer:
 		go opened.leaveServer()
-	}
-}
-
-func turnDeviceOn(opened *shell, payload string) {
-	if err := opened.deviceOn(payload); err != nil {
-		log.Printf("use this device as a computer: %v", err)
-		opened.announceState()
 	}
 }
 

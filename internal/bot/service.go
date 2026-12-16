@@ -13,6 +13,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/connection"
+	"github.com/irfnmzk/miko/internal/fleet"
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/problem"
@@ -43,7 +44,7 @@ type Options struct {
 	Machine     harness.Machine
 	Reach       func(ctx context.Context, botID string) error
 	MoveState   func(botID string) *api.BotMove
-	HomeOfNew   func(ctx context.Context) string
+	Computers   *fleet.Service
 	Screen      ScreenControl
 	Routines    *routine.Service
 	Watchers    *watcher.Service
@@ -102,25 +103,11 @@ func (service *Service) Create(ctx context.Context, request api.CreateBotRequest
 	if err := service.options.Store.MarkIdentityImported(ctx, id); err != nil {
 		return api.Bot{}, err
 	}
-	if err := service.placeOnComputer(ctx, id); err != nil {
-		return api.Bot{}, err
-	}
 	created := service.publish(ctx, record)
 	if err := service.options.Sessions.StartHiddenTurn(ctx, chat.ID, session.TriggerCreated, greeting); err != nil {
 		return api.Bot{}, err
 	}
 	return created, nil
-}
-
-func (service *Service) placeOnComputer(ctx context.Context, botID string) error {
-	if service.options.HomeOfNew == nil {
-		return nil
-	}
-	computerID := service.options.HomeOfNew(ctx)
-	if computerID == "" || computerID == store.BuiltInComputerID {
-		return nil
-	}
-	return service.options.Store.SetBotComputer(ctx, botID, computerID)
 }
 
 func (service *Service) CreateFirst(ctx context.Context, request api.CreateBotRequest) (api.Bot, bool, error) {

@@ -8,6 +8,7 @@ import { MessageSpeaker } from "~/features/chat/message-speaker";
 import { RoutineLabel } from "~/features/chat/routine-label";
 import { WatcherLabel } from "~/features/chat/watcher-label";
 import { ChatMarkdown } from "~/features/markdown/chat-markdown";
+import { isShownAgainLater, type PageView } from "~/features/pages/collect-pages";
 import { PageCard } from "~/features/pages/page-card";
 import { splitPageDirectives } from "~/features/pages/page-directives";
 import { cn } from "~/lib/utils";
@@ -17,11 +18,11 @@ import { useBot } from "~/state/bots-store";
 export function AssistantMessageRow({
   item,
   streaming,
-  pageVersion,
+  pages,
 }: {
   item: Item;
   streaming: boolean;
-  pageVersion: string;
+  pages: PageView;
 }) {
   const parts = useMemo(() => splitPageDirectives(item.text), [item.text]);
   const speaker = useBot(item.botId ?? "");
@@ -51,7 +52,12 @@ export function AssistantMessageRow({
           </div>
         ) : (
           <div key={`page:${part.line}`} className="w-full min-w-0">
-            <PageCard sessionId={pageSessionId} page={part.page} version={pageVersion} />
+            <PageCard
+              sessionId={pageSessionId}
+              page={part.page}
+              version={pages.version}
+              collapsed={isShownAgainLater(pages, part.page.file, item.id)}
+            />
           </div>
         ),
       )}

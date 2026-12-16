@@ -7,8 +7,6 @@ export type WindowAction =
   | "toggle-maximise"
   | "close"
   | "report-state"
-  | "device-on"
-  | "device-off"
   | "leave-server";
 
 export const desktopMessages = {
@@ -24,9 +22,8 @@ export function resizeMessage(edge: string): string {
   return `wails:resize:${edge}-resize`;
 }
 
-export function windowActionMessage(key: string, action: WindowAction, payload = ""): string {
-  const message = `miko:window:${key}:${action}`;
-  return payload === "" ? message : `${message}:${payload}`;
+export function windowActionMessage(key: string, action: WindowAction): string {
+  return `miko:window:${key}:${action}`;
 }
 
 function propertyOf(value: unknown, name: string): unknown {
@@ -67,9 +64,9 @@ export function rememberWindowKey(key: string): void {
   windowKey = key;
 }
 
-export function sendWindowAction(action: WindowAction, payload = ""): void {
+export function sendWindowAction(action: WindowAction): void {
   if (windowKey === null) return;
-  sendToDesktop(windowActionMessage(windowKey, action, payload));
+  sendToDesktop(windowActionMessage(windowKey, action));
 }
 
 function textOf(value: unknown, name: string): string | null {
@@ -80,24 +77,6 @@ function textOf(value: unknown, name: string): string | null {
 export function readDeviceState(detail: unknown): DeviceState | null {
   const mode = textOf(detail, "mode");
   const server = textOf(detail, "server");
-  const name = textOf(detail, "name");
-  const hostKey = textOf(detail, "hostKey");
-  const computerId = textOf(detail, "computerId");
-  const connected = propertyOf(detail, "connected");
-  const runtimeChecked = propertyOf(detail, "runtimeChecked");
-  const runtimeProblem = textOf(detail, "runtimeProblem");
-  if (mode === null || server === null || name === null || hostKey === null) return null;
-  if (computerId === null || typeof connected !== "boolean") return null;
-  if (typeof runtimeChecked !== "boolean" || runtimeProblem === null) return null;
-  return { mode, server, name, hostKey, computerId, connected, runtimeChecked, runtimeProblem };
-}
-
-export function encodeDeviceLink(link: {
-  computerId: string;
-  token: string;
-  serverKey: string;
-}): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(link));
-  const text = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
-  return btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  if (mode === null || server === null) return null;
+  return { mode, server };
 }

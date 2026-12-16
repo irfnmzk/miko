@@ -30,6 +30,7 @@ const (
 	ItemQuestion   ItemKind = "question"
 	ItemConnection ItemKind = "connection"
 	ItemSignIn     ItemKind = "sign_in"
+	ItemComputer   ItemKind = "computer"
 )
 
 type Item struct {
@@ -51,6 +52,7 @@ type Item struct {
 	BotMessage  *BotMessage     `json:"botMessage,omitempty"`
 	Card        *Card           `json:"card,omitempty"`
 	Connection  *ConnectionCard `json:"connection,omitempty"`
+	Computer    *ComputerCard   `json:"computer,omitempty"`
 	CreatedAt   string          `json:"createdAt"`
 	UpdatedAt   string          `json:"updatedAt"`
 }
@@ -543,43 +545,47 @@ type AboutResponse struct {
 	BuiltAt  string `json:"builtAt"`
 }
 
-type ComputerKind string
+type MachineKind string
 
 const (
-	ComputerBuiltIn ComputerKind = "built-in"
-	ComputerSSH     ComputerKind = "ssh"
-	ComputerDevice  ComputerKind = "device"
+	MachineLocal MachineKind = "local"
+	MachineSSH   MachineKind = "ssh"
 )
 
-type Computer struct {
-	ID          string       `json:"id"`
-	Name        string       `json:"name"`
-	Kind        ComputerKind `json:"kind"`
-	Host        string       `json:"host"`
-	Port        int          `json:"port"`
-	User        string       `json:"user"`
-	Runtime     string       `json:"runtime"`
-	Fingerprint string       `json:"fingerprint"`
-	BotIDs      []string     `json:"botIds"`
-	CreatedAt   string       `json:"createdAt"`
+type Machine struct {
+	ID               string      `json:"id"`
+	Name             string      `json:"name"`
+	Kind             MachineKind `json:"kind"`
+	Host             string      `json:"host"`
+	Port             int         `json:"port"`
+	User             string      `json:"user"`
+	Runtime          string      `json:"runtime"`
+	Fingerprint      string      `json:"fingerprint"`
+	CPUs             float64     `json:"cpus"`
+	MemoryMB         int         `json:"memoryMb"`
+	AssignedCPUs     float64     `json:"assignedCpus"`
+	AssignedMemoryMB int         `json:"assignedMemoryMb"`
+	RoomCPUs         float64     `json:"roomCpus"`
+	RoomMemoryMB     int         `json:"roomMemoryMb"`
+	CreatedAt        string      `json:"createdAt"`
 }
 
-type ComputerAccess struct {
+type MachineAccess struct {
 	PublicKey string `json:"publicKey"`
 	Command   string `json:"command"`
 }
 
-type ScanComputerRequest struct {
+type ScanMachineRequest struct {
 	Host string `json:"host"`
 	Port int    `json:"port"`
 }
 
-type ScanComputerResponse struct {
+type ScanMachineResponse struct {
 	HostKey     string `json:"hostKey"`
 	Fingerprint string `json:"fingerprint"`
 }
 
-type CreateComputerRequest struct {
+type CreateMachineRequest struct {
 	Name    string `json:"name"`
 	Host    string `json:"host"`
 	Port    int    `json:"port"`
@@ -588,9 +594,106 @@ type CreateComputerRequest struct {
 	HostKey string `json:"hostKey"`
 }
 
-type ComputerCheck struct {
+type RemovedImages struct {
+	Removed int `json:"removed"`
+}
+
+type MachineCheck struct {
 	Online  bool   `json:"online"`
 	Message string `json:"message"`
+}
+
+type ComputerStatus string
+
+const (
+	ComputerActive   ComputerStatus = "active"
+	ComputerReleased ComputerStatus = "released"
+	ComputerWaiting  ComputerStatus = "waiting"
+	ComputerOnline   ComputerStatus = "online"
+	ComputerOffline  ComputerStatus = "offline"
+)
+
+type Computer struct {
+	ID         string         `json:"id"`
+	Name       string         `json:"name"`
+	MachineID  string         `json:"machineId"`
+	Standalone bool           `json:"standalone"`
+	CPUs       float64        `json:"cpus"`
+	MemoryMB   int            `json:"memoryMb"`
+	Status     ComputerStatus `json:"status"`
+	Outdated   bool           `json:"outdated"`
+	Problem    string         `json:"problem"`
+	BotIDs     []string       `json:"botIds"`
+	CreatedAt  string         `json:"createdAt"`
+}
+
+type CreateComputerRequest struct {
+	Name      string  `json:"name"`
+	MachineID string  `json:"machineId"`
+	CPUs      float64 `json:"cpus"`
+	MemoryMB  int     `json:"memoryMb"`
+}
+
+type UpdateComputerRequest struct {
+	CPUs     float64 `json:"cpus"`
+	MemoryMB int     `json:"memoryMb"`
+}
+
+type CreateStandaloneRequest struct {
+	Name string `json:"name"`
+}
+
+type StandaloneJoin struct {
+	Computer   Computer `json:"computer"`
+	JoinToken  string   `json:"joinToken"`
+	ExpiresAt  string   `json:"expiresAt"`
+	Docker     string   `json:"docker"`
+	Podman     string   `json:"podman"`
+	Kubernetes string   `json:"kubernetes"`
+}
+
+type JoinComputerRequest struct {
+	Token    string `json:"token"`
+	HostKey  string `json:"hostKey"`
+	Image    string `json:"image"`
+	Protocol int    `json:"protocol"`
+}
+
+type JoinComputerResponse struct {
+	ComputerID string `json:"computerId"`
+	Token      string `json:"token"`
+	ServerKey  string `json:"serverKey"`
+}
+
+type ComputerCardAction string
+
+const (
+	ComputerCardCreate  ComputerCardAction = "create"
+	ComputerCardJoin    ComputerCardAction = "join"
+	ComputerCardResize  ComputerCardAction = "resize"
+	ComputerCardMove    ComputerCardAction = "move"
+	ComputerCardRelease ComputerCardAction = "release"
+)
+
+type ComputerCardState string
+
+const (
+	ComputerCardPending  ComputerCardState = "pending"
+	ComputerCardWorking  ComputerCardState = "working"
+	ComputerCardDone     ComputerCardState = "done"
+	ComputerCardFailed   ComputerCardState = "failed"
+	ComputerCardRejected ComputerCardState = "rejected"
+	ComputerCardReplaced ComputerCardState = "replaced"
+)
+
+type ComputerCard struct {
+	RequestID string             `json:"requestId"`
+	BotID     string             `json:"botId"`
+	Action    ComputerCardAction `json:"action"`
+	Computer  string             `json:"computer"`
+	State     ComputerCardState  `json:"state"`
+	Progress  string             `json:"progress"`
+	Error     string             `json:"error"`
 }
 
 type MoveStep string
@@ -716,15 +819,4 @@ type AuthSession struct {
 	CreatedAt  string `json:"createdAt"`
 	LastSeenAt string `json:"lastSeenAt"`
 	Current    bool   `json:"current"`
-}
-
-type CreateDeviceRequest struct {
-	Name    string `json:"name"`
-	HostKey string `json:"hostKey"`
-}
-
-type DeviceComputer struct {
-	Computer  Computer `json:"computer"`
-	Token     string   `json:"token"`
-	ServerKey string   `json:"serverKey"`
 }
