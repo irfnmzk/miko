@@ -1,6 +1,10 @@
 import { SidebarTrigger } from "~/components/ui/sidebar-trigger";
+import { isSetupShown, useSetupStore } from "~/state/setup-store";
 
 export function SidebarControl() {
+  const setupShown = useSetupStore((state) => isSetupShown(state.setup));
+  if (setupShown) return null;
+
   return (
     <div
       className="pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center"

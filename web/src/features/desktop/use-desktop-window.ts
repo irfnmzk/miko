@@ -2,7 +2,9 @@ import { useEffect } from "react";
 
 import {
   desktopMessages,
+  deviceStateEvent,
   isDesktopWindow,
+  readDeviceState,
   readWindowKey,
   rememberWindowKey,
   sendToDesktop,
@@ -18,6 +20,7 @@ import {
   type Point,
   type PressOnPage,
 } from "~/features/desktop/window-drag";
+import { replaceDeviceState } from "~/state/device-store";
 
 const fallbackTopbarHeight = 52;
 
@@ -46,6 +49,12 @@ function handleWindowKey(event: Event): void {
   if (key === null) return;
   rememberWindowKey(key);
   sendWindowAction("report-state");
+}
+
+function handleDeviceState(event: Event): void {
+  if (!(event instanceof CustomEvent)) return;
+  const state = readDeviceState(event.detail);
+  if (state !== null) replaceDeviceState(state);
 }
 
 function handleDoubleClick(event: MouseEvent): void {
@@ -89,10 +98,12 @@ function attachToDesktopWindow(): () => void {
   const root = document.documentElement;
   root.dataset.desktopWindow = "";
   window.addEventListener(windowKeyEvent, handleWindowKey);
+  window.addEventListener(deviceStateEvent, handleDeviceState);
   const stopWatchingDrag = watchTitlebarDrag();
   sendToDesktop(desktopMessages.runtimeReady);
   return () => {
     window.removeEventListener(windowKeyEvent, handleWindowKey);
+    window.removeEventListener(deviceStateEvent, handleDeviceState);
     stopWatchingDrag();
     delete root.dataset.desktopWindow;
   };

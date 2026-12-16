@@ -58,6 +58,14 @@ func (store *Store) Bot(ctx context.Context, id string) (Bot, error) {
 	return bot, err
 }
 
+func (store *Store) EverHadBots(ctx context.Context) (bool, error) {
+	var count int
+	if err := store.database.QueryRowContext(ctx, `SELECT COUNT(*) FROM bots`).Scan(&count); err != nil {
+		return false, fmt.Errorf("count bots: %w", err)
+	}
+	return count > 0, nil
+}
+
 func (store *Store) Bots(ctx context.Context) ([]Bot, error) {
 	rows, err := store.database.QueryContext(ctx, `SELECT `+botColumns+` FROM bots WHERE archived_at = '' ORDER BY created_at`)
 	if err != nil {

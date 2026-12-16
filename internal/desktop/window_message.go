@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -16,8 +17,12 @@ const (
 	actionToggleMaximise windowAction = "toggle-maximise"
 	actionClose          windowAction = "close"
 	actionReportState    windowAction = "report-state"
+	actionDeviceOn       windowAction = "device-on"
+	actionDeviceOff      windowAction = "device-off"
+	actionLeaveServer    windowAction = "leave-server"
 	windowStateEvent                  = "miko:window-state"
 	windowKeyEvent                    = "miko:window-key"
+	deviceStateEvent                  = "miko:device-state"
 )
 
 func newWindowKey() (string, error) {
@@ -28,25 +33,24 @@ func newWindowKey() (string, error) {
 	return hex.EncodeToString(random), nil
 }
 
-func parseWindowMessage(message string, key string) (windowAction, bool) {
+func parseWindowMessage(message string, key string) (windowAction, string, bool) {
 	rest, found := strings.CutPrefix(message, windowMessagePrefix)
 	if !found {
-		return "", false
+		return "", "", false
 	}
-	sentKey, name, found := strings.Cut(rest, ":")
+	sentKey, request, found := strings.Cut(rest, ":")
 	if !found || subtle.ConstantTimeCompare([]byte(sentKey), []byte(key)) != 1 {
-		return "", false
+		return "", "", false
 	}
+	name, payload, _ := strings.Cut(request, ":")
 	action := windowAction(name)
 	switch action {
-	case actionMinimise, actionToggleMaximise, actionClose, actionReportState:
-		return action, true
+	case actionMinimise, actionToggleMaximise, actionClose, actionReportState, actionDeviceOff, actionLeaveServer:
+		return action, "", payload == ""
+	case actionDeviceOn:
+		return action, payload, payload != ""
 	}
-	return "", false
-}
-
-func fromMikoPage(pageURL string, address string) bool {
-	return strings.HasPrefix(pageURL, "http://"+address+"/")
+	return "", "", false
 }
 
 func windowKeyScript(key string) string {
@@ -55,4 +59,9 @@ func windowKeyScript(key string) string {
 
 func windowStateScript(maximised bool) string {
 	return fmt.Sprintf("window.dispatchEvent(new CustomEvent(%q, { detail: { maximised: %t } }));", windowStateEvent, maximised)
+}
+
+func deviceStateScript(state deviceState) string {
+	encoded, _ := json.Marshal(state)
+	return fmt.Sprintf("window.dispatchEvent(new CustomEvent(%q, { detail: %s }));", deviceStateEvent, encoded)
 }

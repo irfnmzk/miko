@@ -1,0 +1,60 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"path/filepath"
+	"strings"
+
+	"github.com/irfnmzk/miko/internal/auth"
+	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/workspace"
+)
+
+func pair(arguments []string) error {
+	flags := flag.NewFlagSet("pair", flag.ExitOnError)
+	home := flags.String("home", defaultHome(), "folder where miko keeps its state")
+	address := flags.String("url", "http://127.0.0.1:7420", "address people open miko at, such as https://miko.example.ts.net")
+	flags.Parse(arguments)
+	prepared, err := workspace.PrepareHome(*home)
+	if err != nil {
+		return err
+	}
+	database, err := store.Open(filepath.Join(prepared, "miko.db"))
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	code, _, err := auth.NewService(auth.Options{Store: database}).NewPairingCode(context.Background())
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Open this link on the device to sign it in (works once, for %d minutes):\n\n  %s\n\n", int(auth.PairingLifetime.Minutes()), pairingLink(*address, code))
+	return nil
+}
+
+func offerFirstSignIn(running *workspace.Workspace, address string) {
+	ctx := context.Background()
+	if running.HasSignIns(ctx) {
+		return
+	}
+	code, err := running.NewPairingCode(ctx)
+	if err != nil {
+		log.Printf("make the first pairing link: %v", err)
+		return
+	}
+	log.Printf("No device is signed in yet. Open this link to sign in (works once, for %d minutes; `miko pair` makes another):\n\n  %s\n", int(auth.PairingLifetime.Minutes()), pairingLink(address, code))
+}
+
+func publicAddress(configured string, listening string) string {
+	if configured != "" {
+		return configured
+	}
+	return "http://" + listening
+}
+
+func pairingLink(address string, code string) string {
+	return strings.TrimRight(address, "/") + "/pair#code=" + code
+}

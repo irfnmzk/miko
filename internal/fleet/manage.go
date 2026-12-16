@@ -28,6 +28,9 @@ func (service *Service) List(ctx context.Context) ([]api.Computer, error) {
 	}
 	computers := make([]api.Computer, 0, len(records))
 	for _, record := range records {
+		if record.ID == store.BuiltInComputerID && !service.BuiltInOn() {
+			continue
+		}
 		botIDs, err := service.options.Store.BotsOnComputer(ctx, record.ID)
 		if err != nil {
 			return nil, err
@@ -96,8 +99,28 @@ func (service *Service) Create(ctx context.Context, request api.CreateComputerRe
 		}
 		return api.Computer{}, err
 	}
+	adopted := service.adoptStrandedBots(ctx, record.ID)
 	service.publishChanged()
-	return toAPI(record, []string{}), nil
+	return toAPI(record, adopted), nil
+}
+
+func (service *Service) adoptStrandedBots(ctx context.Context, computerID string) []string {
+	if service.BuiltInOn() {
+		return []string{}
+	}
+	stranded, err := service.options.Store.BotsOnComputer(ctx, store.BuiltInComputerID)
+	if err != nil {
+		return []string{}
+	}
+	adopted := []string{}
+	for _, botID := range stranded {
+		if err := service.options.Store.SetBotComputer(ctx, botID, computerID); err != nil {
+			continue
+		}
+		adopted = append(adopted, botID)
+		service.botChanged(ctx, botID)
+	}
+	return adopted
 }
 
 func connectProblem(err error) error {
@@ -162,6 +185,7 @@ func (service *Service) Delete(ctx context.Context, computerID string) error {
 		return err
 	}
 	service.forget(computerID)
+	service.dropTunnel(computerID)
 	service.publishChanged()
 	return nil
 }
@@ -197,6 +221,9 @@ func newID() string {
 }
 
 func (service *Service) CheckBuiltIn(ctx context.Context) api.ComputerCheck {
+	if !service.BuiltInOn() {
+		return api.ComputerCheck{Online: false}
+	}
 	check, err := service.Check(ctx, store.BuiltInComputerID)
 	if err != nil {
 		return api.ComputerCheck{Online: false, Message: describe(err)}

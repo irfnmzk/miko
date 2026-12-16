@@ -5,6 +5,8 @@ import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { AuthGate } from "~/features/auth/auth-gate";
+import { DesktopWindowFrame } from "~/features/desktop/desktop-window-frame";
 import { followSystemTheme } from "~/lib/theme";
 import { routeTree } from "~/routeTree.gen";
 
@@ -21,7 +23,10 @@ function mountApp() {
   if (rootElement === null) throw new Error("Missing #root element.");
   createRoot(rootElement).render(
     <StrictMode>
-      <RouterProvider router={router} />
+      <AuthGate>
+        <RouterProvider router={router} />
+      </AuthGate>
+      <DesktopWindowFrame />
     </StrictMode>,
   );
 }

@@ -427,6 +427,7 @@ export interface AboutResponse {
 export type ComputerKind = string;
 export const ComputerBuiltIn: ComputerKind = "built-in";
 export const ComputerSSH: ComputerKind = "ssh";
+export const ComputerDevice: ComputerKind = "device";
 export interface Computer {
   id: string;
   name: string;
@@ -491,6 +492,7 @@ export interface AgentSetup {
   signInCommand: string;
 }
 export interface ComputerSetup {
+  builtIn: boolean;
   ready: boolean;
   message: string;
   runtime: string;
@@ -545,4 +547,32 @@ export interface Spend {
   id: string;
   name: string;
   credits: number /* float64 */;
+}
+export interface AuthStatus {
+  signedIn: boolean;
+  desktopSetup: boolean;
+}
+export interface PairRequest {
+  code: string;
+  name: string;
+}
+export interface PairingCode {
+  code: string;
+  expiresAt: string;
+}
+export interface AuthSession {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string;
+  current: boolean;
+}
+export interface CreateDeviceRequest {
+  name: string;
+  hostKey: string;
+}
+export interface DeviceComputer {
+  computer: Computer;
+  token: string;
+  serverKey: string;
 }

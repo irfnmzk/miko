@@ -172,6 +172,17 @@ func TestAnUnreachableComputerDelaysTheImport(t *testing.T) {
 	}
 }
 
+func TestANewBotHasNothingToImportFromItsComputer(t *testing.T) {
+	test := newComputerFixture(t)
+	created := createBot(t, test.fixture)
+
+	imported, err := test.store.IdentityImported(context.Background(), created.ID)
+
+	if err != nil || !imported {
+		t.Fatalf("expected a new bot to need no import, got %v, %v", imported, err)
+	}
+}
+
 func TestABotWhoseComputerIsOfflineStillAnswersAndIsToldWhy(t *testing.T) {
 	test := newComputerFixture(t)
 	created := createBot(t, test.fixture)

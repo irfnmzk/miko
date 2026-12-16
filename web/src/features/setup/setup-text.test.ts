@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { Setup } from "~/api/types";
 import { computerAdvice, signInText } from "~/features/setup/setup-text";
-import { isAgentReady } from "~/state/setup-store";
+import { isAgentReady, isSetupShown } from "~/state/setup-store";
 
 function setupFixture(patch: Partial<Setup> = {}): Setup {
   return {
@@ -16,6 +16,7 @@ function setupFixture(patch: Partial<Setup> = {}): Setup {
       signInCommand: "kiro-cli login",
     },
     computer: {
+      builtIn: true,
       ready: false,
       message: "Docker is installed but not running.",
       runtime: "docker",
@@ -40,9 +41,9 @@ describe("setup", () => {
     );
   });
 
-  it("offers another computer where miko can't run one yet", () => {
-    expect(computerAdvice(setupFixture({ system: "windows" }))).toContain(
-      "Add another computer over SSH",
+  it("says bots still chat where miko can't run a computer yet", () => {
+    expect(computerAdvice(setupFixture({ system: "windows" }))).toBe(
+      "miko can't run a computer on this system yet. Bots still chat and use their connections, without a browser or shell.",
     );
     const withLaptop = setupFixture({ system: "darwin" });
     withLaptop.computer.otherComputers = 1;
@@ -60,5 +61,23 @@ describe("setup", () => {
     signedIn.agent.signedIn = true;
     signedIn.agent.account = "you@example.com";
     expect(signInText(signedIn)).toBe("Signed in as you@example.com.");
+  });
+
+  it("leaves adding a computer on a server for later", () => {
+    const setup = setupFixture({
+      computer: { builtIn: false, ready: false, message: "", runtime: "docker", otherComputers: 0 },
+    });
+    expect(computerAdvice(setup)).toBe(
+      "This server doesn't run a computer itself. Bots still chat without one; you can add one later in Settings → Computers.",
+    );
+  });
+
+  it("covers the app until the first check answers and while kiro isn't ready", () => {
+    const signedOut = setupFixture();
+    expect(isSetupShown(null)).toBe(true);
+    expect(isSetupShown(signedOut)).toBe(true);
+    expect(isSetupShown({ ...signedOut, agent: { ...signedOut.agent, signedIn: true } })).toBe(
+      false,
+    );
   });
 });

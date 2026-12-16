@@ -445,6 +445,21 @@ func TestMissingDockerIsExplainedToTheUser(t *testing.T) {
 	}
 }
 
+func TestAMissingRuntimeGivenByPathIsExplainedToTheUser(t *testing.T) {
+	for command, expected := range map[string]string{
+		"/nonexistent/docker": "Docker isn't installed on this machine.",
+		"/nonexistent/podman": "Podman isn't installed on this machine.",
+	} {
+		computer := New(Options{Command: command, Image: "image", Name: "name"})
+
+		message, isProblem := problem.Message(computer.Check(context.Background()))
+
+		if !isProblem || message != expected {
+			t.Fatalf("expected %q for %s, got %q", expected, command, message)
+		}
+	}
+}
+
 func TestTheOutputKeepsOnlyItsNewestBytes(t *testing.T) {
 	buffer := newTailBuffer(5)
 

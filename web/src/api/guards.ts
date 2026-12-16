@@ -1,9 +1,13 @@
 import type {
   AboutResponse,
   AgentAccount,
+  AuthSession,
+  AuthStatus,
+  PairingCode,
   Computer,
   ComputerAccess,
   ComputerCheck,
+  DeviceComputer,
   ScanComputerResponse,
   Setup,
   Usage,
@@ -186,6 +190,30 @@ export function isComputer(value: unknown): value is Computer {
   return (
     hasStrings(value, stringKeys) && typeof value.port === "number" && isStringList(value.botIds)
   );
+}
+
+export function isDeviceComputer(value: unknown): value is DeviceComputer {
+  return isRecord(value) && isComputer(value.computer) && hasStrings(value, ["token", "serverKey"]);
+}
+
+export function isAuthStatus(value: unknown): value is AuthStatus {
+  return isRecord(value) && hasBooleans(value, ["signedIn", "desktopSetup"]);
+}
+
+export function isPairingCode(value: unknown): value is PairingCode {
+  return isRecord(value) && hasStrings(value, ["code", "expiresAt"]);
+}
+
+function isAuthSession(value: unknown): value is AuthSession {
+  return (
+    isRecord(value) &&
+    hasStrings(value, ["id", "name", "createdAt", "lastSeenAt"]) &&
+    hasBooleans(value, ["current"])
+  );
+}
+
+export function isAuthSessionList(value: unknown): value is AuthSession[] {
+  return Array.isArray(value) && value.every(isAuthSession);
 }
 
 export function isSetup(value: unknown): value is Setup {

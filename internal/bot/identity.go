@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/harness"
 )
 
@@ -49,6 +50,9 @@ func (service *Service) importIdentity(ctx context.Context, botID string) {
 		return
 	}
 	if err := service.importIdentityFiles(ctx, botID); err != nil {
+		if computer.IsOffline(err) {
+			return
+		}
 		log.Printf("import soul, user and memory of bot %s: %v", botID, err)
 		return
 	}
