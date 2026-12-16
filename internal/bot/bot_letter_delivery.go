@@ -79,7 +79,7 @@ func (service *Service) startLetterTurn(ctx context.Context, next letter) error 
 		row.Automatic = next.automatic
 		trigger = session.TriggerBotReply
 	}
-	return service.options.Sessions.StartBotMessageTurn(ctx, receiver.SessionID, row, next.text, trigger, letterPrompt(senderName, next))
+	return service.options.Sessions.StartBotMessageTurn(ctx, receiver.SessionID, row, next.text, trigger, letterPrompt(senderName, next), next.startedBy)
 }
 
 func (service *Service) botName(ctx context.Context, botID string) string {
@@ -123,7 +123,7 @@ func (service *Service) replyForTheBot(ctx context.Context, answered *letter, fi
 		}
 		service.PublishBot(ctx, answered.toBotID)
 	}
-	service.post(letter{fromBotID: answered.toBotID, toBotID: answered.fromBotID, text: text, reply: true, automatic: true, hops: answered.hops})
+	service.post(letter{fromBotID: answered.toBotID, toBotID: answered.fromBotID, text: text, reply: true, automatic: true, hops: answered.hops, startedBy: finished.StartedBy})
 	service.deliverLetters(ctx, answered.fromBotID)
 }
 

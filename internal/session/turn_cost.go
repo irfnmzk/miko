@@ -19,6 +19,7 @@ func (service *Service) recordTurnCost(event harness.Event) {
 		SessionID: record.ID,
 		BotID:     record.BotID,
 		GroupID:   service.groupOfTurn(event.HarnessSessionID),
+		MemberID:  service.payerOfTurn(ctx, record, event.HarnessSessionID),
 		Credits:   event.Credits,
 		CreatedAt: service.options.Now(),
 	}

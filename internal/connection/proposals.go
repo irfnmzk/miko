@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
@@ -42,7 +43,11 @@ func (service *Service) Propose(ctx context.Context, request ProposalRequest) (s
 	if _, err := service.options.Store.OpenConnectionProposal(ctx, request.BotID, request.URL); err == nil {
 		return "The user already has a card for this server. End your turn and wait for their answer.", nil
 	}
-	existing, err := service.options.Store.ConnectionByURL(ctx, request.URL)
+	ownerID, err := service.ownerOfBot(ctx, request.BotID)
+	if err != nil {
+		return "", err
+	}
+	existing, err := service.options.Store.ConnectionByURL(ctx, ownerID, request.URL)
 	if err == nil {
 		return service.proposeAccess(ctx, request, existing)
 	}
@@ -105,6 +110,9 @@ func (service *Service) pendingProposal(ctx context.Context, id string, kind api
 	if err != nil {
 		return store.ConnectionProposal{}, err
 	}
+	if _, err := service.requireOwnBot(ctx, proposal.BotID); err != nil {
+		return store.ConnectionProposal{}, err
+	}
 	if proposal.Kind != string(kind) {
 		return store.ConnectionProposal{}, store.ErrNotFound
 	}
@@ -125,12 +133,13 @@ func (service *Service) ConnectProposal(ctx context.Context, id string, request 
 		note := fmt.Sprintf("The user connected %s. Its tools are yours now: find them with find_tools, then call them with use_tool.", connection.Title)
 		service.settle(ctx, proposal, api.ConnectionCardConnected, connection.ID, note)
 	}
-	if existing, err := service.options.Store.ConnectionByURL(ctx, proposal.URL); err == nil {
+	ownerID := member.CurrentID(ctx)
+	if existing, err := service.options.Store.ConnectionByURL(ctx, ownerID, proposal.URL); err == nil {
 		onConnected(ctx, existing)
 		summary := service.summary(ctx, existing)
 		return api.ConnectResponse{Connection: &summary}, nil
 	}
-	draft := connectionDraft{url: proposal.URL, title: proposal.Title, icon: proposal.Icon}
+	draft := connectionDraft{ownerID: ownerID, url: proposal.URL, title: proposal.Title, icon: proposal.Icon}
 	return service.connect(ctx, draft, api.ConnectionAuthKind(proposal.AuthKind), request.Origin, onConnected)
 }
 
@@ -158,6 +167,9 @@ func (service *Service) DismissCard(ctx context.Context, itemID string) error {
 func (service *Service) DismissProposal(ctx context.Context, id string) error {
 	proposal, err := service.options.Store.ConnectionProposal(ctx, id)
 	if err != nil {
+		return err
+	}
+	if _, err := service.requireOwnBot(ctx, proposal.BotID); err != nil {
 		return err
 	}
 	if proposal.State != proposalPending {

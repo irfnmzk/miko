@@ -1,7 +1,6 @@
 package group
 
 import (
-	"context"
 	"testing"
 
 	"github.com/irfnmzk/miko/internal/api"
@@ -11,8 +10,8 @@ import (
 func TestAGroupCanBePinnedAndMovedIntoASection(t *testing.T) {
 	test := newFixture(t)
 	created := test.addGroup(t, test.addBot(t, "Writer"), test.addBot(t, "Editor"))
-	ctx := context.Background()
-	test.store.CreateSection(ctx, store.Section{ID: "website", Name: "Website"})
+	ctx := test.ctx
+	test.store.CreateSection(ctx, store.Section{ID: "website", OwnerID: "ada", Name: "Website"})
 	section := "website"
 	pinned := true
 
@@ -31,7 +30,7 @@ func TestAGroupCannotMoveIntoAMissingSection(t *testing.T) {
 	created := test.addGroup(t, test.addBot(t, "Writer"), test.addBot(t, "Editor"))
 	missing := "gone"
 
-	_, err := test.groups.Update(context.Background(), created.ID, api.UpdateGroupRequest{SectionID: &missing})
+	_, err := test.groups.Update(test.ctx, created.ID, api.UpdateGroupRequest{SectionID: &missing})
 
 	if err == nil {
 		t.Fatal("expected a missing section to be refused")
@@ -43,7 +42,7 @@ func TestAGroupWithoutANameIsNamedAfterItsBots(t *testing.T) {
 	writer := test.addBot(t, "Writer")
 	editor := test.addBot(t, "Editor")
 
-	created, err := test.groups.Create(context.Background(), api.CreateGroupRequest{BotIDs: []string{writer.ID, editor.ID}})
+	created, err := test.groups.Create(test.ctx, api.CreateGroupRequest{BotIDs: []string{writer.ID, editor.ID}})
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}

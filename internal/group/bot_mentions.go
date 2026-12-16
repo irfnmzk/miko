@@ -14,7 +14,7 @@ type wakeResult struct {
 	limited bool
 }
 
-func (service *Service) wakeMentioned(ctx context.Context, record store.Group, botID string, message store.Item) wakeResult {
+func (service *Service) wakeMentioned(ctx context.Context, record store.Group, botID string, message store.Item, startedBy string) wakeResult {
 	targets := mentionedOthers(message.Text, service.liveMembers(ctx, record), botID)
 	if len(targets) == 0 {
 		return wakeResult{}
@@ -35,6 +35,7 @@ func (service *Service) wakeMentioned(ctx context.Context, record store.Group, b
 			fromBotID:     botID,
 			request:       message.Text,
 			attachments:   attachments,
+			startedBy:     startedBy,
 		})
 		result.woken = append(result.woken, target.Name)
 	}
@@ -42,6 +43,14 @@ func (service *Service) wakeMentioned(ctx context.Context, record store.Group, b
 		service.pump(ctx, target.ID)
 	}
 	return result
+}
+
+func (service *Service) startedByOf(ctx context.Context, botID string) string {
+	bot, err := service.options.Store.Bot(ctx, botID)
+	if err != nil {
+		return ""
+	}
+	return service.options.Sessions.StartedBy(bot.SessionID)
 }
 
 func mentionedOthers(text string, members []store.Bot, botID string) []store.Bot {

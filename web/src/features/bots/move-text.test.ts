@@ -12,6 +12,7 @@ import {
 
 const bazzite: Computer = {
   id: "bazzite",
+  ownerId: "me",
   name: "Bazzite",
   machineId: "m-bazzite",
   standalone: false,

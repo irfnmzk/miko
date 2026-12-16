@@ -2,12 +2,21 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { createGroup, describeError, sendGroupMessage } from "~/api/client";
-import type { Bot } from "~/api/types";
 import type { ComposerMessage } from "~/features/composer/use-composer-input";
 import { useComposerInput } from "~/features/composer/use-composer-input";
-import { hasValidMemberCount, maximumGroupMembers } from "~/features/groups/member-selection";
-import { useBotsStore } from "~/state/bots-store";
+import { hasValidParticipants, newGroupHint } from "~/features/groups/member-selection";
+import {
+  type Recipient,
+  botRecipient,
+  personRecipient,
+  recipientIds,
+  withinBotLimit,
+} from "~/features/groups/recipients";
+import { otherMembers } from "~/features/members/member-names";
+import { useOwnBots } from "~/features/members/use-own-bots";
 import { upsertGroup } from "~/state/groups-store";
+import { useMyId } from "~/state/me-store";
+import { useMembersStore } from "~/state/members-store";
 import { upsertItem } from "~/state/sessions-store";
 
 export const newGroupPlaceholder = "Write the first message";
@@ -16,20 +25,27 @@ const escapeClearsAll = "escape-key";
 
 export function useNewGroup() {
   const navigate = useNavigate();
-  const allBots = useBotsStore((state) => state.bots);
-  const bots = allBots.filter((bot) => !bot.hidden);
-  const [members, setMembers] = useState<Bot[]>([]);
+  const myId = useMyId();
+  const bots = useOwnBots().filter((bot) => !bot.hidden);
+  const people = otherMembers(
+    useMembersStore((state) => state.members),
+    myId,
+  );
+  const [chosen, setChosen] = useState<Recipient[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const ready = hasValidMemberCount(members.map((bot) => bot.id));
+  const ids = recipientIds(chosen);
+  const ready = hasValidParticipants(ids.botIds.length, ids.peopleIds.length + 1);
+  const hint = newGroupHint(ids.botIds.length, ids.peopleIds.length);
+  const options = [...bots.map(botRecipient), ...people.map(personRecipient)];
 
   async function submit(message: ComposerMessage): Promise<boolean> {
     if (!ready) {
-      setError("Pick at least 2 bots first.");
+      setError(hint);
       return false;
     }
     setError(null);
     try {
-      const group = await createGroup({ name: "", botIds: members.map((bot) => bot.id) });
+      const group = await createGroup({ name: "", ...ids });
       upsertGroup(group);
       upsertItem(await sendGroupMessage(group.id, message.text, message.attachmentIds));
       await navigate({ to: "/groups/$groupId", params: { groupId: group.id } });
@@ -53,12 +69,13 @@ export function useNewGroup() {
   });
 
   return {
-    available: bots.filter((bot) => !members.some((member) => member.id === bot.id)),
-    members,
-    changeMembers: (next: Bot[], reason: string) => {
+    options: options.filter((option) => !chosen.some((each) => each.id === option.id)),
+    chosen,
+    changeChosen: (next: Recipient[], reason: string) => {
       if (reason === escapeClearsAll) return;
-      setMembers(next.slice(0, maximumGroupMembers));
+      setChosen(withinBotLimit(next));
     },
+    hint,
     ready,
     error,
     input,

@@ -139,3 +139,63 @@ func TestTheDeviceStateScriptCarriesTheState(t *testing.T) {
 		t.Fatalf("unexpected script %s", script)
 	}
 }
+
+func TestTheAppSwitchesFromThisComputerToAServerAndBack(t *testing.T) {
+	opened, seen := newTestShell(t)
+	opened.begin()
+	opened.runHere()
+	connectThenComeBack(t, opened)
+
+	opened.switchTo("https://miko.example.ts.net")
+	saved, _ := opened.file.read()
+	if saved.Mode != modeServer || seen.addresses[len(seen.addresses)-1] != "https://miko.example.ts.net/" {
+		t.Fatalf("expected the server opened, got %+v and %q", saved, seen.addresses)
+	}
+
+	opened.switchTo(localTarget)
+	saved, _ = opened.file.read()
+	if saved.Mode != modeLocal || !strings.Contains(seen.addresses[len(seen.addresses)-1], "/pair#code=") {
+		t.Fatalf("expected this computer again, got %+v and %q", saved, seen.addresses)
+	}
+	if !saved.knows("https://miko.example.ts.net") {
+		t.Fatal("expected the server to stay saved for later")
+	}
+}
+
+func connectThenComeBack(t *testing.T, opened *shell) {
+	t.Helper()
+	if err := opened.connect("https://miko.example.ts.net/pair#code=abcdefghijklmnopqrstuv"); err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	opened.switchTo(localTarget)
+}
+
+func TestTheAppOpensOnlyServersItWasPairedWith(t *testing.T) {
+	opened, seen := newTestShell(t)
+	opened.begin()
+	before := len(seen.addresses)
+
+	opened.switchTo("https://evil.example")
+
+	if len(seen.addresses) != before {
+		t.Fatalf("expected no navigation, got %q", seen.addresses[before:])
+	}
+}
+
+func TestForgettingAnotherServerKeepsTheCurrentWorkspace(t *testing.T) {
+	opened, seen := newTestShell(t)
+	opened.begin()
+	opened.connect("https://one.example.ts.net/pair#code=abcdefghijklmnopqrstuv")
+	opened.connect("https://two.example.ts.net/pair#code=abcdefghijklmnopqrstuv")
+	before := len(seen.addresses)
+
+	opened.forget("https://one.example.ts.net")
+
+	saved, _ := opened.file.read()
+	if saved.Server != "https://two.example.ts.net" || saved.knows("https://one.example.ts.net") || len(seen.addresses) != before {
+		t.Fatalf("expected only the other server forgotten, got %+v", saved)
+	}
+	if state := seen.lastState(); len(state.Servers) != 1 {
+		t.Fatalf("expected the page told about one server, got %+v", state)
+	}
+}

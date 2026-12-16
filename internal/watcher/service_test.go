@@ -64,6 +64,8 @@ type nopPublisher struct{}
 
 func (nopPublisher) Publish(api.Event) {}
 
+func (nopPublisher) PublishTo(string, api.Event) {}
+
 type fakeTool struct {
 	mutex  sync.Mutex
 	result string

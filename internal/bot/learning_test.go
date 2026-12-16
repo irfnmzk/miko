@@ -35,7 +35,7 @@ func waitForCountedTurn(t *testing.T, test fixture, botID string) {
 
 func reviewSession(t *testing.T, test fixture) (api.Session, bool) {
 	t.Helper()
-	sessions, err := test.sessions.Sessions(context.Background())
+	sessions, err := test.sessions.SessionsOf(context.Background(), "")
 	if err != nil {
 		t.Fatalf("sessions: %v", err)
 	}

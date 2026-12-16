@@ -8,11 +8,14 @@ import { CardShell } from "~/features/cards/card-shell";
 import { CardStatus } from "~/features/cards/card-status";
 import { ConnectionIcon } from "~/features/connections/connection-icon";
 import { useSignIn } from "~/features/connections/use-sign-in";
+import { CardWaiting } from "~/features/cards/card-waiting";
+import { useWaitingForOwner } from "~/features/cards/use-waiting-for-owner";
 import { setSessionError } from "~/state/sessions-store";
 
 export function ConnectionCard({ card }: { card: Item }) {
   const connection = card.connection;
   const signIn = useSignIn();
+  const waiting = useWaitingForOwner(connection?.botId ?? "");
   if (connection === undefined) return null;
   const pending = connection.state === ConnectionCardPending;
   const access = connection.kind === ConnectionCardAccess;
@@ -43,7 +46,9 @@ export function ConnectionCard({ card }: { card: Item }) {
       icon={<ConnectionIcon icon={connection.icon} className="size-5" />}
       note={connection.domain}
       trailing={
-        pending ? (
+        pending && waiting !== null ? (
+          <CardWaiting text={waiting} />
+        ) : pending ? (
           <CardActions>
             <CardButton
               disabled={signIn.phase === "working"}

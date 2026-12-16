@@ -17,6 +17,7 @@ const (
 type turn struct {
 	mutex            sync.Mutex
 	sessionID        string
+	startedBy        string
 	harnessSessionID string
 	cancelled        bool
 	streaming        *store.Item
@@ -67,6 +68,7 @@ func (service *Service) runTurn(record store.Session, current *turn, message tur
 	finished := service.finishTurn(ctx, current, stopReason, err)
 	finished.Session = record
 	finished.Trigger = trigger
+	finished.StartedBy = current.startedBy
 	service.endTurn(ctx, record.ID)
 	service.hooks().AfterTurn(ctx, record)
 	service.publishSession(ctx, record.ID)

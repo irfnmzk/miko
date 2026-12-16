@@ -17,6 +17,7 @@ import (
 	"github.com/irfnmzk/miko/internal/agent"
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/computer"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -82,7 +83,7 @@ func (service *Service) CreateStandalone(ctx context.Context, name string, serve
 		return api.StandaloneJoin{}, problem.New(fmt.Sprintf("A computer named %s already exists.", name))
 	}
 	now := service.options.Now()
-	record := store.Computer{ID: newID(), Name: name, CreatedAt: now, UpdatedAt: now}
+	record := store.Computer{ID: newID(), OwnerID: member.CurrentID(ctx), Name: name, CreatedAt: now, UpdatedAt: now}
 	if err := service.options.Store.CreateComputer(ctx, record); err != nil {
 		return api.StandaloneJoin{}, err
 	}
@@ -91,7 +92,7 @@ func (service *Service) CreateStandalone(ctx context.Context, name string, serve
 }
 
 func (service *Service) NewJoinToken(ctx context.Context, computerID string, server string) (api.StandaloneJoin, error) {
-	record, err := service.options.Store.Computer(ctx, computerID)
+	record, err := service.ownComputer(ctx, computerID)
 	if err != nil {
 		return api.StandaloneJoin{}, err
 	}

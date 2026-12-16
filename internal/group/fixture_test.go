@@ -11,6 +11,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -80,6 +81,8 @@ type nopPublisher struct{}
 
 func (nopPublisher) Publish(api.Event) {}
 
+func (nopPublisher) PublishTo(string, api.Event) {}
+
 type contextHooks struct {
 	groups *Service
 }
@@ -98,6 +101,7 @@ func (hooks contextHooks) PreparePrompt(ctx context.Context, turn session.Turn, 
 }
 
 type fixture struct {
+	ctx      context.Context
 	groups   *Service
 	sessions *session.Service
 	store    *store.Store
@@ -126,10 +130,25 @@ func newFixtureWithComputers(t *testing.T, machines func(botID string) harness.M
 	groups := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "groups")})
 	sessions.SetHooks(contextHooks{groups: groups})
 	sessions.SetTurnListener(groups.OnTurnFinished)
-	return fixture{groups: groups, sessions: sessions, store: database, harness: fake}
+	return fixture{ctx: signedInAs(t, database, "ada"), groups: groups, sessions: sessions, store: database, harness: fake}
+}
+
+func signedInAs(t *testing.T, database *store.Store, memberID string) context.Context {
+	t.Helper()
+	now := time.Now()
+	person := store.Member{ID: memberID, Name: strings.ToUpper(memberID[:1]) + memberID[1:], Role: store.RoleOwner, CreatedAt: now, UpdatedAt: now}
+	if err := database.CreateMember(context.Background(), person); err != nil {
+		t.Fatalf("create member: %v", err)
+	}
+	return member.WithCurrent(context.Background(), person)
 }
 
 func (test fixture) addBot(t *testing.T, name string) store.Bot {
+	t.Helper()
+	return test.addBotOf(t, "ada", name)
+}
+
+func (test fixture) addBotOf(t *testing.T, ownerID string, name string) store.Bot {
 	t.Helper()
 	ctx := context.Background()
 	chat, err := test.sessions.CreateBotChat(ctx, t.TempDir(), name, api.SelectionRequest{})
@@ -137,7 +156,7 @@ func (test fixture) addBot(t *testing.T, name string) store.Bot {
 		t.Fatalf("create bot chat: %v", err)
 	}
 	now := time.Now()
-	record := store.Bot{ID: "bot-" + strings.ToLower(strings.ReplaceAll(name, " ", "-")), Name: name, SessionID: chat.ID, CreatedAt: now, UpdatedAt: now}
+	record := store.Bot{ID: "bot-" + strings.ToLower(strings.ReplaceAll(name, " ", "-")), OwnerID: ownerID, Name: name, SessionID: chat.ID, CreatedAt: now, UpdatedAt: now}
 	if err := test.store.CreateBot(ctx, record); err != nil {
 		t.Fatalf("create bot: %v", err)
 	}
@@ -150,7 +169,7 @@ func (test fixture) addGroup(t *testing.T, bots ...store.Bot) api.Group {
 	for _, bot := range bots {
 		ids = append(ids, bot.ID)
 	}
-	created, err := test.groups.Create(context.Background(), api.CreateGroupRequest{Name: "launch", BotIDs: ids})
+	created, err := test.groups.Create(test.ctx, api.CreateGroupRequest{Name: "launch", BotIDs: ids})
 	if err != nil {
 		t.Fatalf("create group: %v", err)
 	}
@@ -159,7 +178,7 @@ func (test fixture) addGroup(t *testing.T, bots ...store.Bot) api.Group {
 
 func (test fixture) send(t *testing.T, group api.Group, text string) {
 	t.Helper()
-	if _, err := test.groups.SendMessage(context.Background(), group.ID, api.SendMessageRequest{Text: text}); err != nil {
+	if _, err := test.groups.SendMessage(test.ctx, group.ID, api.SendMessageRequest{Text: text}); err != nil {
 		t.Fatalf("send: %v", err)
 	}
 }

@@ -46,6 +46,7 @@ type Item struct {
 	Routine     string          `json:"routine,omitempty"`
 	Watcher     string          `json:"watcher,omitempty"`
 	BotID       string          `json:"botId,omitempty"`
+	MemberID    string          `json:"memberId,omitempty"`
 	Files       []string        `json:"files,omitempty"`
 	Origin      *TurnOrigin     `json:"origin,omitempty"`
 	Handoff     *Handoff        `json:"handoff,omitempty"`
@@ -206,6 +207,7 @@ const (
 
 type Bot struct {
 	ID          string        `json:"id"`
+	OwnerID     string        `json:"ownerId"`
 	Name        string        `json:"name"`
 	Picture     BotPicture    `json:"picture"`
 	Label       string        `json:"label"`
@@ -331,14 +333,17 @@ type SendMessageRequest struct {
 
 type Group struct {
 	ID            string        `json:"id"`
+	OwnerID       string        `json:"ownerId"`
 	Name          string        `json:"name"`
 	SessionID     string        `json:"sessionId"`
 	SectionID     string        `json:"sectionId"`
 	Pinned        bool          `json:"pinned"`
 	BotIDs        []string      `json:"botIds"`
+	PeopleIDs     []string      `json:"peopleIds"`
 	WaitingBotIDs []string      `json:"waitingBotIds"`
 	LastMessage   string        `json:"lastMessage"`
 	LastSpeakerID string        `json:"lastSpeakerId"`
+	LastPersonID  string        `json:"lastPersonId"`
 	LastMessageAt string        `json:"lastMessageAt"`
 	NeedsYou      bool          `json:"needsYou"`
 	Waiting       []WaitingItem `json:"waiting"`
@@ -347,13 +352,15 @@ type Group struct {
 }
 
 type CreateGroupRequest struct {
-	Name   string   `json:"name"`
-	BotIDs []string `json:"botIds"`
+	Name      string   `json:"name"`
+	BotIDs    []string `json:"botIds"`
+	PeopleIDs []string `json:"peopleIds"`
 }
 
 type UpdateGroupRequest struct {
 	Name      *string  `json:"name,omitempty"`
 	BotIDs    []string `json:"botIds,omitempty"`
+	PeopleIDs []string `json:"peopleIds,omitempty"`
 	SectionID *string  `json:"sectionId,omitempty"`
 	Pinned    *bool    `json:"pinned,omitempty"`
 }
@@ -392,6 +399,7 @@ const (
 	EventSectionsChanged    EventType = "sections.changed"
 	EventConnectionsChanged EventType = "connections.changed"
 	EventComputersChanged   EventType = "computers.changed"
+	EventMembersChanged     EventType = "members.changed"
 )
 
 type Event struct {
@@ -608,6 +616,7 @@ type ComputerStatus string
 const (
 	ComputerActive   ComputerStatus = "active"
 	ComputerReleased ComputerStatus = "released"
+	ComputerArchived ComputerStatus = "archived"
 	ComputerWaiting  ComputerStatus = "waiting"
 	ComputerOnline   ComputerStatus = "online"
 	ComputerOffline  ComputerStatus = "offline"
@@ -615,6 +624,7 @@ const (
 
 type Computer struct {
 	ID         string         `json:"id"`
+	OwnerID    string         `json:"ownerId"`
 	Name       string         `json:"name"`
 	MachineID  string         `json:"machineId"`
 	Standalone bool           `json:"standalone"`
@@ -650,19 +660,6 @@ type StandaloneJoin struct {
 	Docker     string   `json:"docker"`
 	Podman     string   `json:"podman"`
 	Kubernetes string   `json:"kubernetes"`
-}
-
-type JoinComputerRequest struct {
-	Token    string `json:"token"`
-	HostKey  string `json:"hostKey"`
-	Image    string `json:"image"`
-	Protocol int    `json:"protocol"`
-}
-
-type JoinComputerResponse struct {
-	ComputerID string `json:"computerId"`
-	Token      string `json:"token"`
-	ServerKey  string `json:"serverKey"`
 }
 
 type ComputerCardAction string
@@ -754,6 +751,7 @@ type Usage struct {
 	Counting  string         `json:"counting"`
 	Bots      []Spend        `json:"bots"`
 	Groups    []Spend        `json:"groups"`
+	People    []Spend        `json:"people"`
 	Accounts  []AgentAccount `json:"accounts"`
 }
 
@@ -819,4 +817,64 @@ type AuthSession struct {
 	CreatedAt  string `json:"createdAt"`
 	LastSeenAt string `json:"lastSeenAt"`
 	Current    bool   `json:"current"`
+}
+
+type MemberRole string
+
+const (
+	MemberRoleOwner  MemberRole = "owner"
+	MemberRoleMember MemberRole = "member"
+)
+
+type Me struct {
+	ID            string       `json:"id"`
+	Name          string       `json:"name"`
+	Role          MemberRole   `json:"role"`
+	WorkspaceName string       `json:"workspaceName"`
+	Limits        MemberLimits `json:"limits"`
+	Usage         MemberUsage  `json:"usage"`
+}
+
+type MemberLimits struct {
+	Credits       float64 `json:"credits"`
+	Bots          int     `json:"bots"`
+	CPUs          float64 `json:"cpus"`
+	MemoryMB      int     `json:"memoryMb"`
+	Computers     int     `json:"computers"`
+	Unlimited     bool    `json:"unlimited"`
+	CreditsResets string  `json:"creditsResets"`
+}
+
+type MemberUsage struct {
+	Credits   float64 `json:"credits"`
+	Bots      int     `json:"bots"`
+	CPUs      float64 `json:"cpus"`
+	MemoryMB  int     `json:"memoryMb"`
+	Computers int     `json:"computers"`
+}
+
+type Member struct {
+	ID        string        `json:"id"`
+	Name      string        `json:"name"`
+	Role      MemberRole    `json:"role"`
+	Me        bool          `json:"me"`
+	Limits    *MemberLimits `json:"limits,omitempty"`
+	Usage     *MemberUsage  `json:"usage,omitempty"`
+	CreatedAt string        `json:"createdAt"`
+}
+
+type UpdateMeRequest struct {
+	Name string `json:"name"`
+}
+
+type UpdateWorkspaceRequest struct {
+	Name string `json:"name"`
+}
+
+type UpdateMemberLimitsRequest struct {
+	Credits   float64 `json:"credits"`
+	Bots      int     `json:"bots"`
+	CPUs      float64 `json:"cpus"`
+	MemoryMB  int     `json:"memoryMb"`
+	Computers int     `json:"computers"`
 }

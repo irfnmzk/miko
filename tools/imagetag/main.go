@@ -7,17 +7,26 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 )
 
-const tagFile = "internal/computer/image_tag.go"
+const (
+	tagFile      = "internal/computer/image_tag.go"
+	agentCommand = "./cmd/miko-computer-agent"
+	modulePath   = "github.com/irfnmzk/miko"
+)
 
-var imageSources = []string{
+var imageFolders = []string{
 	"internal/computer/image",
 	"internal/agent",
 	"cmd/miko-computer-agent",
+}
+
+var sharedFiles = []string{
+	"internal/api/computer_join.go",
 }
 
 func main() {
@@ -44,6 +53,10 @@ func imageTag() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	modules, err := agentModules()
+	if err != nil {
+		return "", err
+	}
 	digest := sha256.New()
 	for _, path := range files {
 		content, err := os.ReadFile(path)
@@ -55,12 +68,16 @@ func imageTag() (string, error) {
 		digest.Write(content)
 		digest.Write([]byte{0})
 	}
+	for _, module := range modules {
+		digest.Write([]byte(module))
+		digest.Write([]byte{0})
+	}
 	return hex.EncodeToString(digest.Sum(nil)[:6]), nil
 }
 
 func sourceFiles() ([]string, error) {
-	files := []string{}
-	for _, root := range imageSources {
+	files := append([]string{}, sharedFiles...)
+	for _, root := range imageFolders {
 		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -77,4 +94,43 @@ func sourceFiles() ([]string, error) {
 	}
 	sort.Strings(files)
 	return files, nil
+}
+
+func agentModules() ([]string, error) {
+	lines, err := goList(`{{if .Module}}{{if ne .Module.Path "` + modulePath + `"}}{{.Module.Path}}@{{.Module.Version}}{{end}}{{end}}`)
+	if err != nil {
+		return nil, err
+	}
+	return unique(lines), nil
+}
+
+func agentPackages() ([]string, error) {
+	lines, err := goList(`{{if .Module}}{{if eq .Module.Path "` + modulePath + `"}}{{.ImportPath}}{{end}}{{end}}`)
+	if err != nil {
+		return nil, err
+	}
+	return unique(lines), nil
+}
+
+func goList(format string) ([]string, error) {
+	command := exec.Command("go", "list", "-deps", "-f", format, agentCommand)
+	command.Env = append(os.Environ(), "GOOS=linux", "CGO_ENABLED=0")
+	output, err := command.Output()
+	if err != nil {
+		return nil, fmt.Errorf("list the agent's packages: %w", err)
+	}
+	return strings.Fields(string(output)), nil
+}
+
+func unique(lines []string) []string {
+	seen := map[string]bool{}
+	kept := []string{}
+	for _, line := range lines {
+		if !seen[line] {
+			seen[line] = true
+			kept = append(kept, line)
+		}
+	}
+	sort.Strings(kept)
+	return kept
 }

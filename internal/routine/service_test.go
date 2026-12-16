@@ -62,6 +62,8 @@ type nopPublisher struct{}
 
 func (nopPublisher) Publish(api.Event) {}
 
+func (nopPublisher) PublishTo(string, api.Event) {}
+
 type fixture struct {
 	service  *Service
 	sessions *session.Service

@@ -93,6 +93,8 @@ type nopPublisher struct{}
 
 func (nopPublisher) Publish(api.Event) {}
 
+func (nopPublisher) PublishTo(string, api.Event) {}
+
 type fixture struct {
 	bots     *Service
 	sessions *session.Service
@@ -164,7 +166,7 @@ func TestCreatingABotGreetsWithItsContextAndTools(t *testing.T) {
 	if len(listed) != 1 || listed[0].Role != "assistant" {
 		t.Fatalf("expected only the greeting, got %+v", listed)
 	}
-	sessions, _ := test.sessions.Sessions(context.Background())
+	sessions, _ := test.sessions.SessionsOf(context.Background(), "")
 	if len(sessions) != 1 || sessions[0].Location != session.LocationBot || sessions[0].Model != "" {
 		t.Fatalf("expected the bot chat listed as a bot location, got %+v", sessions)
 	}

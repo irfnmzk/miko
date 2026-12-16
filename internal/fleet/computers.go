@@ -33,7 +33,7 @@ func (service *Service) Computers(ctx context.Context) ([]api.Computer, error) {
 	hidden := service.hiddenMachines()
 	computers := make([]api.Computer, 0, len(records))
 	for _, record := range records {
-		if hidden[record.MachineID] {
+		if hidden[record.MachineID] || !service.visibleTo(ctx, record) {
 			continue
 		}
 		summary, err := service.summary(ctx, record)
@@ -55,7 +55,7 @@ func (service *Service) summary(ctx context.Context, record store.Computer) (api
 		return api.Computer{}, err
 	}
 	return api.Computer{
-		ID: record.ID, Name: record.Name, MachineID: record.MachineID, Standalone: record.Standalone(),
+		ID: record.ID, OwnerID: record.OwnerID, Name: record.Name, MachineID: record.MachineID, Standalone: record.Standalone(),
 		CPUs: record.CPUs, MemoryMB: record.MemoryMB, Status: service.status(record),
 		Outdated: record.Standalone() && record.AgentImage != "" && record.AgentImage != service.imageTag(),
 		Problem:  service.refusal(record.ID),
@@ -64,6 +64,9 @@ func (service *Service) summary(ctx context.Context, record store.Computer) (api
 }
 
 func (service *Service) status(record store.Computer) api.ComputerStatus {
+	if record.Archived() {
+		return api.ComputerArchived
+	}
 	if !record.Standalone() {
 		if record.Released() {
 			return api.ComputerReleased
@@ -80,6 +83,7 @@ func (service *Service) status(record store.Computer) api.ComputerStatus {
 }
 
 type NewComputer struct {
+	OwnerID   string
 	Name      string
 	MachineID string
 	CPUs      float64
@@ -103,6 +107,10 @@ func (service *Service) CheckNewComputer(ctx context.Context, request NewCompute
 	if err != nil {
 		return store.Machine{}, err
 	}
+	quota := quotaChange{ownerID: request.OwnerID, cpus: request.CPUs, memoryMB: request.MemoryMB, addsComputer: true}
+	if err := service.checkQuota(ctx, quota); err != nil {
+		return store.Machine{}, err
+	}
 	return machine, service.checkRoom(ctx, machine, "", request.CPUs, request.MemoryMB)
 }
 
@@ -111,7 +119,7 @@ func (service *Service) CreateComputer(ctx context.Context, request NewComputer,
 		return api.Computer{}, err
 	}
 	now := service.options.Now()
-	record := store.Computer{ID: newID(), Name: request.Name, MachineID: request.MachineID, CPUs: request.CPUs, MemoryMB: request.MemoryMB, CreatedAt: now, UpdatedAt: now}
+	record := store.Computer{ID: newID(), OwnerID: request.OwnerID, Name: request.Name, MachineID: request.MachineID, CPUs: request.CPUs, MemoryMB: request.MemoryMB, CreatedAt: now, UpdatedAt: now}
 	if err := service.options.Store.CreateComputer(ctx, record); err != nil {
 		return api.Computer{}, err
 	}
@@ -146,7 +154,7 @@ func checkLimits(cpus float64, memoryMB int) error {
 }
 
 func (service *Service) Resize(ctx context.Context, computerID string, cpus float64, memoryMB int) (api.Computer, error) {
-	record, err := service.options.Store.Computer(ctx, computerID)
+	record, err := service.ownComputer(ctx, computerID)
 	if err != nil {
 		return api.Computer{}, err
 	}
@@ -155,6 +163,11 @@ func (service *Service) Resize(ctx context.Context, computerID string, cpus floa
 	}
 	if err := checkLimits(cpus, memoryMB); err != nil {
 		return api.Computer{}, err
+	}
+	if !record.Released() {
+		if err := service.checkQuota(ctx, quotaChange{ownerID: record.OwnerID, exceptID: record.ID, cpus: cpus, memoryMB: memoryMB, addsComputer: true}); err != nil {
+			return api.Computer{}, err
+		}
 	}
 	if err := service.checkMachineRoom(ctx, record, cpus, memoryMB); err != nil {
 		return api.Computer{}, err
@@ -185,7 +198,7 @@ func (service *Service) checkMachineRoom(ctx context.Context, record store.Compu
 }
 
 func (service *Service) DeleteComputer(ctx context.Context, computerID string) error {
-	record, err := service.options.Store.Computer(ctx, computerID)
+	record, err := service.ownComputer(ctx, computerID)
 	if err != nil {
 		return err
 	}
@@ -193,8 +206,8 @@ func (service *Service) DeleteComputer(ctx context.Context, computerID string) e
 	if err != nil {
 		return err
 	}
-	if len(botIDs) > 0 {
-		return problem.New("Move this computer's bots to another computer first.")
+	if err := service.clearForDelete(ctx, record, botIDs); err != nil {
+		return err
 	}
 	if !record.Standalone() && !record.Released() {
 		if err := service.removeContainer(ctx, record.ID); err != nil {
@@ -270,6 +283,9 @@ func (service *Service) Assign(ctx context.Context, botID string, computerID str
 		return err
 	}
 	if record.Released() {
+		if err := service.checkQuota(ctx, quotaChange{ownerID: record.OwnerID, cpus: record.CPUs, memoryMB: record.MemoryMB, addsComputer: true}); err != nil {
+			return err
+		}
 		if err := service.checkMachineRoom(ctx, record, record.CPUs, record.MemoryMB); err != nil {
 			return err
 		}

@@ -29,6 +29,10 @@ import type {
   HarnessOption,
   Item,
   Job,
+  Me,
+  Member,
+  MemberLimits,
+  MemberUsage,
   Routine,
   Watcher,
   Session,
@@ -291,6 +295,7 @@ export function isUsage(value: unknown): value is Usage {
     numbers &&
     Array.isArray(value.bots) &&
     Array.isArray(value.groups) &&
+    Array.isArray(value.people) &&
     isStringList(value.details) &&
     Array.isArray(value.accounts) &&
     value.accounts.every(isAgentAccount)
@@ -366,4 +371,40 @@ export function isSignInState(value: unknown): value is SignInState {
 
 export function isAboutResponse(value: unknown): value is AboutResponse {
   return isRecord(value) && hasStrings(value, ["version", "revision", "builtAt"]);
+}
+
+function isMemberLimits(value: unknown): value is MemberLimits {
+  if (!isRecord(value)) return false;
+  return (
+    hasNumbers(value, ["credits", "bots", "cpus", "memoryMb", "computers"]) &&
+    hasBooleans(value, ["unlimited"]) &&
+    hasStrings(value, ["creditsResets"])
+  );
+}
+
+function isMemberUsage(value: unknown): value is MemberUsage {
+  return isRecord(value) && hasNumbers(value, ["credits", "bots", "cpus", "memoryMb", "computers"]);
+}
+
+export function isMe(value: unknown): value is Me {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["id", "name", "role", "workspaceName"]) &&
+    isMemberLimits(value.limits) &&
+    isMemberUsage(value.usage)
+  );
+}
+
+function isMember(value: unknown): value is Member {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["id", "name", "role", "createdAt"]) &&
+    hasBooleans(value, ["me"]) &&
+    (value.limits === undefined || isMemberLimits(value.limits)) &&
+    (value.usage === undefined || isMemberUsage(value.usage))
+  );
+}
+
+export function isMemberList(value: unknown): value is Member[] {
+  return Array.isArray(value) && value.every(isMember);
 }

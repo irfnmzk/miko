@@ -99,7 +99,11 @@ func (service *Service) checkCreate(ctx context.Context, input ComputerRequestIn
 	if err != nil {
 		return store.ComputerRequest{}, "", err
 	}
-	request := NewComputer{Name: strings.TrimSpace(input.Name), MachineID: machine.ID, CPUs: orDefault(input.CPUs, DefaultCPUs), MemoryMB: memoryOf(input.MemoryGB)}
+	ownerID, err := service.botOwner(ctx, input.BotID)
+	if err != nil {
+		return store.ComputerRequest{}, "", err
+	}
+	request := NewComputer{OwnerID: ownerID, Name: strings.TrimSpace(input.Name), MachineID: machine.ID, CPUs: orDefault(input.CPUs, DefaultCPUs), MemoryMB: memoryOf(input.MemoryGB)}
 	if _, err := service.CheckNewComputer(ctx, request); err != nil {
 		return store.ComputerRequest{}, "", errors.New(describe(err))
 	}
@@ -133,6 +137,9 @@ func (service *Service) checkSwitch(ctx context.Context, input ComputerRequestIn
 	if err != nil {
 		return store.ComputerRequest{}, "", err
 	}
+	if _, err := service.computerForBot(ctx, input.BotID, target.ID); err != nil {
+		return store.ComputerRequest{}, "", errors.New("that computer belongs to someone else; use one of your owner's computers from list_computers, or ask to create one")
+	}
 	if current != nil && current.ID == target.ID {
 		return store.ComputerRequest{}, "", fmt.Errorf("you are already on %s", target.Name)
 	}
@@ -163,6 +170,9 @@ func (service *Service) checkResize(ctx context.Context, input ComputerRequestIn
 		memory = memoryOf(input.MemoryGB)
 	}
 	if err := checkLimits(cpus, memory); err != nil {
+		return store.ComputerRequest{}, "", errors.New(describe(err))
+	}
+	if err := service.checkQuota(ctx, quotaChange{ownerID: current.OwnerID, exceptID: current.ID, cpus: cpus, memoryMB: memory, addsComputer: true}); err != nil {
 		return store.ComputerRequest{}, "", errors.New(describe(err))
 	}
 	if err := service.checkMachineRoom(ctx, *current, cpus, memory); err != nil {
@@ -207,6 +217,9 @@ func (service *Service) Approve(ctx context.Context, requestID string) error {
 	if err != nil {
 		return err
 	}
+	if err := service.requireBotOwner(ctx, request.BotID); err != nil {
+		return err
+	}
 	if service.hasWorkingRequest(ctx, request.BotID) {
 		return problem.New("Another computer change for this bot is still running.")
 	}
@@ -236,6 +249,9 @@ func (service *Service) hasWorkingRequest(ctx context.Context, botID string) boo
 func (service *Service) Reject(ctx context.Context, requestID string) error {
 	request, err := service.pendingRequest(ctx, requestID)
 	if err != nil {
+		return err
+	}
+	if err := service.requireBotOwner(ctx, request.BotID); err != nil {
 		return err
 	}
 	note := fmt.Sprintf("The user rejected: %s\nDo not ask again the same way. Ask them in the chat what they want instead.", CardText(request.Action, request.Name))
@@ -279,7 +295,11 @@ func (service *Service) carryOutRequest(request store.ComputerRequest) {
 func (service *Service) perform(ctx context.Context, request store.ComputerRequest, progress func(step string)) (string, error) {
 	switch api.ComputerCardAction(request.Action) {
 	case api.ComputerCardCreate:
-		created, err := service.CreateComputer(ctx, NewComputer{Name: request.Name, MachineID: request.MachineID, CPUs: request.CPUs, MemoryMB: request.MemoryMB}, progress)
+		ownerID, err := service.botOwner(ctx, request.BotID)
+		if err != nil {
+			return "", err
+		}
+		created, err := service.CreateComputer(ctx, NewComputer{OwnerID: ownerID, Name: request.Name, MachineID: request.MachineID, CPUs: request.CPUs, MemoryMB: request.MemoryMB}, progress)
 		if err != nil {
 			return "", err
 		}

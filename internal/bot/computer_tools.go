@@ -69,9 +69,19 @@ func (service *Service) computersOverview(ctx context.Context, botID string) (st
 	if err != nil {
 		return "", err
 	}
-	computers, err := service.options.Computers.Computers(ctx)
+	everyComputer, err := service.options.Computers.Computers(ctx)
 	if err != nil {
 		return "", err
+	}
+	self, err := service.options.Store.Bot(ctx, botID)
+	if err != nil {
+		return "", err
+	}
+	computers := []api.Computer{}
+	for _, each := range everyComputer {
+		if each.OwnerID == self.OwnerID {
+			computers = append(computers, each)
+		}
 	}
 	var builder strings.Builder
 	builder.WriteString("Machines:\n")

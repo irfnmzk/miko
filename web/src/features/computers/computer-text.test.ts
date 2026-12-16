@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Computer, Machine } from "~/api/types";
+import { ComputerArchived } from "~/api/types";
 import { botFixture } from "~/features/bots/bot-fixture";
 import {
   botsOn,
   canJoinAgain,
+  canResize,
+  computerDetails,
   computerSize,
   computerStatusText,
   groupByMachine,
@@ -44,6 +47,7 @@ function machineFixture(patch: Partial<Machine> = {}): Machine {
 function computerFixture(patch: Partial<Computer> = {}): Computer {
   return {
     id: "builds",
+    ownerId: "me",
     name: "builds",
     machineId: "vps",
     standalone: false,
@@ -157,5 +161,26 @@ describe("add machine form", () => {
     };
     expect(isFormComplete(form)).toBe(true);
     expect(isFormComplete({ ...form, user: " " })).toBe(false);
+  });
+});
+
+describe("computerDetails", () => {
+  it("names the member and counts their bots on someone else's computer", () => {
+    const computer = computerFixture({
+      ownerId: "rina",
+      botIds: ["a", "b"],
+      cpus: 2,
+      memoryMb: 4096,
+    });
+    expect(computerDetails(computer, "irfan", "Rina")).toBe("Rina's · 2 CPU · 4 GB · 2 bots");
+  });
+
+  it("keeps your own computer's line as before", () => {
+    const computer = computerFixture({ ownerId: "irfan", botIds: [], cpus: 2, memoryMb: 4096 });
+    expect(computerDetails(computer, "irfan", "Irfan")).toBe("2 CPU · 4 GB · No bots");
+  });
+
+  it("does not offer resizing an archived computer", () => {
+    expect(canResize(computerFixture({ status: ComputerArchived }))).toBe(false);
   });
 });

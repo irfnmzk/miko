@@ -8,6 +8,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/store"
 )
 
@@ -39,6 +40,15 @@ func New(options Options) *Service {
 }
 
 func (service *Service) Current(ctx context.Context, fresh bool) api.Usage {
+	current := service.workspace(ctx, fresh)
+	if member.RequireOwner(ctx) != nil {
+		current.Accounts = []api.AgentAccount{}
+		current.People = []api.Spend{}
+	}
+	return current
+}
+
+func (service *Service) workspace(ctx context.Context, fresh bool) api.Usage {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 	if accounts := service.accounts(ctx, fresh); len(accounts) > 0 {
@@ -103,24 +113,29 @@ func (service *Service) read(ctx context.Context) api.Usage {
 }
 
 func (service *Service) addSpending(ctx context.Context, usage *api.Usage) {
-	usage.Bots, usage.Groups = []api.Spend{}, []api.Spend{}
+	usage.Bots, usage.Groups, usage.People = []api.Spend{}, []api.Spend{}, []api.Spend{}
 	if service.options.Store == nil {
 		return
 	}
+	memberID := member.CurrentID(ctx)
 	since := periodStart(usage.ResetsOn, service.options.Now())
 	usage.Since = since.Format(dayLayout)
 	if first, found, err := service.options.Store.FirstTurnCost(ctx); err == nil && found {
 		usage.Counting = first.Local().Format(dayLayout)
 	}
-	bots, err := service.options.Store.CreditsByBot(ctx, since)
+	bots, err := service.options.Store.CreditsByBot(ctx, memberID, since)
 	if err != nil {
 		log.Print(err)
 	}
-	groups, err := service.options.Store.CreditsByGroup(ctx, since)
+	groups, err := service.options.Store.CreditsByGroup(ctx, memberID, since)
 	if err != nil {
 		log.Print(err)
 	}
-	usage.Bots, usage.Groups = spends(bots), spends(groups)
+	people, err := service.options.Store.CreditsByMember(ctx, since)
+	if err != nil {
+		log.Print(err)
+	}
+	usage.Bots, usage.Groups, usage.People = spends(bots), spends(groups), spends(people)
 }
 
 func periodStart(resetsOn string, now time.Time) time.Time {

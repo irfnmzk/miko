@@ -12,20 +12,22 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
 
 const (
-	minimumMembers    = 2
-	maximumMembers    = 10
-	maxNameLength     = 60
-	lastMessageLength = 200
+	minimumParticipants = 3
+	maximumMembers      = 10
+	maxNameLength       = 60
+	lastMessageLength   = 200
 )
 
 type Publisher interface {
 	Publish(event api.Event)
+	PublishTo(memberID string, event api.Event)
 }
 
 type Options struct {
@@ -52,9 +54,19 @@ func NewService(options Options) *Service {
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateGroupRequest) (api.Group, error) {
-	members, err := service.checkMembers(ctx, request.BotIDs)
+	ownerID := member.CurrentID(ctx)
+	people, err := service.checkPeople(ctx, ownerID, request.PeopleIDs)
 	if err != nil {
 		return api.Group{}, err
+	}
+	members, err := service.checkMembers(ctx, request.BotIDs, len(people))
+	if err != nil {
+		return api.Group{}, err
+	}
+	for _, bot := range members {
+		if bot.OwnerID != ownerID {
+			return api.Group{}, errNotYourBot
+		}
 	}
 	name := strings.TrimSpace(request.Name)
 	if name == "" {
@@ -73,7 +85,7 @@ func (service *Service) Create(ctx context.Context, request api.CreateGroupReque
 		return api.Group{}, err
 	}
 	now := service.options.Now()
-	record := store.Group{ID: id, Name: name, SessionID: chat.ID, BotIDs: botIDs(members), CreatedAt: now, UpdatedAt: now}
+	record := store.Group{ID: id, OwnerID: ownerID, Name: name, SessionID: chat.ID, BotIDs: botIDs(members), PeopleIDs: people, CreatedAt: now, UpdatedAt: now}
 	if err := service.options.Store.CreateGroup(ctx, record); err != nil {
 		return api.Group{}, err
 	}
@@ -81,22 +93,24 @@ func (service *Service) Create(ctx context.Context, request api.CreateGroupReque
 }
 
 func (service *Service) List(ctx context.Context) ([]api.Group, error) {
-	records, err := service.options.Store.Groups(ctx)
+	viewerID := member.CurrentID(ctx)
+	records, err := service.options.Store.GroupsOf(ctx, viewerID)
 	if err != nil {
 		return nil, err
 	}
 	groups := make([]api.Group, 0, len(records))
 	for _, record := range records {
-		groups = append(groups, service.toAPI(ctx, record))
+		groups = append(groups, service.toAPI(ctx, record, viewerID))
 	}
 	return groups, nil
 }
 
 func (service *Service) Update(ctx context.Context, id string, request api.UpdateGroupRequest) (api.Group, error) {
-	record, err := service.options.Store.Group(ctx, id)
+	record, err := service.groupOfViewer(ctx, id)
 	if err != nil {
 		return api.Group{}, err
 	}
+	audience := record.PeopleIDs
 	if request.Name != nil {
 		if err := service.rename(ctx, record, *request.Name); err != nil {
 			return api.Group{}, err
@@ -108,7 +122,10 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 		}
 	}
 	if request.BotIDs != nil {
-		members, err := service.checkMembers(ctx, request.BotIDs)
+		if err := service.checkBotChanges(ctx, record, request.BotIDs); err != nil {
+			return api.Group{}, err
+		}
+		members, err := service.checkMembers(ctx, request.BotIDs, len(record.PeopleIDs))
 		if err != nil {
 			return api.Group{}, err
 		}
@@ -116,7 +133,36 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 			return api.Group{}, err
 		}
 	}
-	return service.publish(ctx, id)
+	if request.PeopleIDs != nil {
+		if err := service.changePeople(ctx, record, request.PeopleIDs); err != nil {
+			return api.Group{}, err
+		}
+	}
+	updated, err := service.publish(ctx, id)
+	if err != nil {
+		return api.Group{}, err
+	}
+	service.publishRemovedTo(goneFrom(audience, updated.PeopleIDs), id)
+	return service.groupForViewer(ctx, id)
+}
+
+func (service *Service) groupForViewer(ctx context.Context, id string) (api.Group, error) {
+	viewerID := member.CurrentID(ctx)
+	record, err := service.options.Store.GroupFor(ctx, id, viewerID)
+	if err != nil {
+		return api.Group{}, nil
+	}
+	return service.toAPI(ctx, record, viewerID), nil
+}
+
+func goneFrom(before []string, after []string) []string {
+	gone := []string{}
+	for _, id := range before {
+		if !contains(after, id) {
+			gone = append(gone, id)
+		}
+	}
+	return gone
 }
 
 func (service *Service) place(ctx context.Context, record store.Group, request api.UpdateGroupRequest) error {
@@ -130,15 +176,15 @@ func (service *Service) place(ctx context.Context, record store.Group, request a
 	if err := service.checkSection(ctx, sectionID); err != nil {
 		return err
 	}
-	return service.options.Store.PlaceGroup(ctx, record.ID, sectionID, pinned, service.options.Now())
+	return service.options.Store.PlaceGroup(ctx, record.ID, member.CurrentID(ctx), sectionID, pinned, service.options.Now())
 }
 
 func (service *Service) checkSection(ctx context.Context, sectionID string) error {
 	if sectionID == "" {
 		return nil
 	}
-	_, err := service.options.Store.Section(ctx, sectionID)
-	if errors.Is(err, store.ErrNotFound) {
+	section, err := service.options.Store.Section(ctx, sectionID)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && section.OwnerID != member.CurrentID(ctx)) {
 		return problem.New("That section no longer exists.")
 	}
 	return err
@@ -159,15 +205,22 @@ func (service *Service) rename(ctx context.Context, record store.Group, name str
 }
 
 func (service *Service) Delete(ctx context.Context, id string) error {
+	record, err := service.groupOfViewer(ctx, id)
+	if err != nil {
+		return err
+	}
+	if record.OwnerID != member.CurrentID(ctx) {
+		return errNotGroupOwner
+	}
 	if err := service.options.Store.DeleteGroup(ctx, id); err != nil {
 		return err
 	}
 	service.dropDeliveriesOf(id)
-	service.options.Publisher.Publish(api.Event{Type: api.EventGroupRemoved, GroupID: id})
+	service.publishRemovedTo(record.PeopleIDs, id)
 	return nil
 }
 
-func (service *Service) checkMembers(ctx context.Context, ids []string) ([]store.Bot, error) {
+func (service *Service) checkMembers(ctx context.Context, ids []string, people int) ([]store.Bot, error) {
 	members := []store.Bot{}
 	seen := map[string]bool{}
 	for _, id := range ids {
@@ -184,8 +237,11 @@ func (service *Service) checkMembers(ctx context.Context, ids []string) ([]store
 		}
 		members = append(members, record)
 	}
-	if len(members) < minimumMembers || len(members) > maximumMembers {
-		return nil, problem.New("A group needs 2 to 10 bots.")
+	if len(members) > maximumMembers {
+		return nil, problem.New("A group can have up to 10 bots.")
+	}
+	if len(members) == 0 || len(members)+people < minimumParticipants {
+		return nil, problem.New("A group needs at least one bot and two others: bots or people.")
 	}
 	return members, nil
 }
@@ -195,18 +251,29 @@ func (service *Service) publish(ctx context.Context, id string) (api.Group, erro
 	if err != nil {
 		return api.Group{}, err
 	}
-	group := service.toAPI(ctx, record)
-	service.options.Publisher.Publish(api.Event{Type: api.EventGroupChanged, GroupID: id, Group: &group})
-	return group, nil
+	var shown api.Group
+	for _, personID := range record.PeopleIDs {
+		placed, err := service.options.Store.GroupFor(ctx, id, personID)
+		if err != nil {
+			continue
+		}
+		group := service.toAPI(ctx, placed, personID)
+		service.options.Publisher.PublishTo(personID, api.Event{Type: api.EventGroupChanged, GroupID: id, Group: &group})
+		shown = group
+	}
+	return shown, nil
 }
 
-func (service *Service) toAPI(ctx context.Context, record store.Group) api.Group {
+func (service *Service) toAPI(ctx context.Context, record store.Group, viewerID string) api.Group {
 	members := []string{}
-	for _, member := range service.liveMembers(ctx, record) {
-		members = append(members, member.ID)
+	waiting := []api.WaitingItem{}
+	for _, bot := range service.liveMembers(ctx, record) {
+		members = append(members, bot.ID)
+		if bot.OwnerID == viewerID {
+			waiting = append(waiting, service.options.Sessions.WaitingItems(ctx, record.SessionID, bot.ID)...)
+		}
 	}
 	last := service.lastMessage(ctx, record)
-	waiting := service.options.Sessions.WaitingItems(ctx, record.SessionID, "")
 	for index := range waiting {
 		waiting[index].GroupID = record.ID
 		waiting[index].GroupName = record.Name
@@ -214,15 +281,18 @@ func (service *Service) toAPI(ctx context.Context, record store.Group) api.Group
 	return api.Group{
 		LastMessage:   last.text,
 		LastSpeakerID: last.speakerID,
+		LastPersonID:  last.personID,
 		LastMessageAt: last.at,
 		NeedsYou:      len(waiting) > 0,
 		Waiting:       waiting,
 		ID:            record.ID,
+		OwnerID:       record.OwnerID,
 		Name:          record.Name,
 		SessionID:     record.SessionID,
 		SectionID:     record.SectionID,
 		Pinned:        record.Pinned,
 		BotIDs:        members,
+		PeopleIDs:     record.PeopleIDs,
 		WaitingBotIDs: service.waitingIn(record.ID),
 		CreatedAt:     record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:     record.UpdatedAt.UTC().Format(time.RFC3339Nano),
@@ -270,6 +340,7 @@ func newID() string {
 type lastMessage struct {
 	text      string
 	speakerID string
+	personID  string
 	at        string
 }
 
@@ -283,16 +354,19 @@ func (service *Service) lastMessage(ctx context.Context, record store.Group) las
 		return lastMessage{}
 	}
 	item := messages[len(messages)-1]
-	speakerID := ""
+	speakerID, personID := "", ""
 	switch {
 	case item.Kind == store.ItemHandoff:
 		speakerID = decodeHandoff(item).FromBotID
 	case item.Role == store.RoleAssistant:
 		speakerID = decodeMessage(item).BotID
+	default:
+		personID = decodeMessage(item).MemberID
 	}
 	return lastMessage{
 		text:      shorten(strings.Join(strings.Fields(item.Text), " "), lastMessageLength),
 		speakerID: speakerID,
+		personID:  personID,
 		at:        item.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }

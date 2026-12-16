@@ -11,14 +11,20 @@ import {
 } from "~/features/chats/chat-list";
 import { groupIsBusy, membersOf } from "~/features/groups/group-members";
 import { groupPreview } from "~/features/groups/group-preview";
+import { useOwnBots } from "~/features/members/use-own-bots";
 import { rememberNewBots, useBotSeenStore } from "~/state/bot-seen-store";
 import { useBotsStore } from "~/state/bots-store";
 import { useGroupsStore } from "~/state/groups-store";
+import { useMyId } from "~/state/me-store";
+import { useMembersStore } from "~/state/members-store";
 import { useSectionsStore } from "~/state/sections-store";
 import { useSidebarSectionsStore } from "~/state/sidebar-sections-store";
 
 export function useSidebarChats() {
   const bots = useBotsStore((state) => state.bots);
+  const myId = useMyId();
+  const members = useMembersStore((state) => state.members);
+  const ownBots = useOwnBots();
   const botsLoaded = useBotsStore((state) => state.botsLoaded);
   const groups = useGroupsStore((state) => state.groups);
   const sections = useSectionsStore((state) => state.sections);
@@ -32,15 +38,15 @@ export function useSidebarChats() {
   const filter = { query, tag };
 
   useEffect(() => {
-    if (botsLoaded) rememberNewBots(bots);
-  }, [bots, botsLoaded]);
+    if (botsLoaded) rememberNewBots(ownBots);
+  }, [ownBots, botsLoaded]);
 
   return {
-    list: buildChatList(chatEntries(bots, groups), sections, bots, filter),
-    tags: tagsInUse(bots),
+    list: buildChatList(chatEntries(ownBots, groups), sections, bots, filter),
+    tags: tagsInUse(ownBots),
     loaded: botsLoaded,
     filtering: isFiltering(filter),
-    hiddenCount: bots.filter((bot) => bot.hidden).length,
+    hiddenCount: ownBots.filter((bot) => bot.hidden).length,
     query,
     setQuery,
     tag,
@@ -58,7 +64,7 @@ export function useSidebarChats() {
         group,
         members: membersOf(group, bots),
         busy: groupIsBusy(group, bots),
-        preview: groupPreview(group, bots),
+        preview: groupPreview(group, bots, { myId, members }),
         isActive: group.id === activeGroupId,
       };
     },

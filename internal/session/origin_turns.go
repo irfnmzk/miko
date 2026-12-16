@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/store"
 )
 
@@ -17,6 +18,7 @@ type Origin struct {
 	GroupID   string
 	GroupName string
 	Request   string
+	StartedBy string
 }
 
 func (origin Origin) IsGroup() bool {
@@ -25,6 +27,7 @@ func (origin Origin) IsGroup() bool {
 
 type FinishedTurn struct {
 	Session   store.Session
+	StartedBy string
 	Trigger   string
 	Origin    Origin
 	LastReply *store.Item
@@ -55,7 +58,7 @@ func (service *Service) StartOriginTurn(ctx context.Context, sessionID string, o
 	if err != nil {
 		return err
 	}
-	current, err := service.beginTurn(ctx, sessionID)
+	current, err := service.beginTurn(ctx, sessionID, origin.StartedBy)
 	if err != nil {
 		return err
 	}
@@ -96,9 +99,7 @@ func (service *Service) AddUserMessage(ctx context.Context, sessionID string, re
 	message := service.newItem(sessionID, store.ItemMessage)
 	message.Role = store.RoleUser
 	message.Text = text
-	if len(attachments) > 0 {
-		message.Payload = encode(messagePayload{Attachments: attachments})
-	}
+	message.Payload = encode(messagePayload{Attachments: attachments, MemberID: member.CurrentID(ctx)})
 	if err := service.addItem(ctx, message); err != nil {
 		return store.Item{}, err
 	}

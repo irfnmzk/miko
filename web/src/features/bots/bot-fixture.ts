@@ -3,6 +3,7 @@ import type { Bot } from "~/api/types";
 export function botFixture(patch: Partial<Bot> = {}): Bot {
   return {
     id: "bot",
+    ownerId: "me",
     name: "Scout",
     picture: { shape: "circle", eyes: "dot", mouth: "smile", color: "blue" },
     label: "",

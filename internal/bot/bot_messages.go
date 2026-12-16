@@ -28,6 +28,7 @@ type letter struct {
 	automatic bool
 	replied   bool
 	hops      int
+	startedBy string
 }
 
 func (service *Service) SendBotMessage(ctx context.Context, fromBotID string, name string, text string, intent string) (string, error) {
@@ -64,7 +65,8 @@ func (service *Service) SendBotMessage(ctx context.Context, fromBotID string, na
 	if err := service.options.Sessions.AddBotMessageRow(ctx, sender.SessionID, row, text); err != nil {
 		return "", err
 	}
-	service.post(letter{fromBotID: fromBotID, toBotID: target.ID, text: text, intent: intent, hops: hops})
+	startedBy := service.options.Sessions.StartedBy(sender.SessionID)
+	service.post(letter{fromBotID: fromBotID, toBotID: target.ID, text: text, intent: intent, hops: hops, startedBy: startedBy})
 	service.deliverLetters(ctx, target.ID)
 	if intent == intentUpdate {
 		return "Sent to " + target.Name + ". No answer comes back.", nil
@@ -93,7 +95,8 @@ func (service *Service) replyToBot(ctx context.Context, senderSessionID string, 
 	if err := service.options.Sessions.AddBotMessageRow(ctx, senderSessionID, row, text); err != nil {
 		return "", err
 	}
-	service.post(letter{fromBotID: fromBotID, toBotID: target.ID, text: text, reply: true, hops: hops})
+	startedBy := service.options.Sessions.StartedBy(senderSessionID)
+	service.post(letter{fromBotID: fromBotID, toBotID: target.ID, text: text, reply: true, hops: hops, startedBy: startedBy})
 	service.deliverLetters(ctx, target.ID)
 	return "Replied to " + target.Name + ". End your turn now; nothing else you write here is shown to the user.", nil
 }
@@ -153,7 +156,11 @@ func (service *Service) teammate(ctx context.Context, fromBotID string, name str
 }
 
 func (service *Service) teammates(ctx context.Context, botID string) ([]store.Bot, error) {
-	records, err := service.options.Store.Bots(ctx)
+	self, err := service.options.Store.Bot(ctx, botID)
+	if err != nil {
+		return nil, err
+	}
+	records, err := service.options.Store.BotsOf(ctx, self.OwnerID)
 	if err != nil {
 		return nil, err
 	}

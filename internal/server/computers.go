@@ -5,6 +5,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/fleet"
+	"github.com/irfnmzk/miko/internal/member"
 )
 
 func (server *Server) listMachines(writer http.ResponseWriter, request *http.Request) {
@@ -91,7 +92,7 @@ func (server *Server) addComputer(writer http.ResponseWriter, request *http.Requ
 	if !readJSON(writer, request, &body) {
 		return
 	}
-	created, err := server.fleet.CreateComputer(request.Context(), fleet.NewComputer{Name: body.Name, MachineID: body.MachineID, CPUs: body.CPUs, MemoryMB: body.MemoryMB}, func(string) {})
+	created, err := server.fleet.CreateComputer(request.Context(), fleet.NewComputer{OwnerID: member.CurrentID(request.Context()), Name: body.Name, MachineID: body.MachineID, CPUs: body.CPUs, MemoryMB: body.MemoryMB}, func(string) {})
 	if err != nil {
 		writeError(writer, err)
 		return

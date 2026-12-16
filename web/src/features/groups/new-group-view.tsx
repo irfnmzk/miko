@@ -6,12 +6,6 @@ import { newGroupPlaceholder, useNewGroup } from "~/features/groups/use-new-grou
 import { cn } from "~/lib/utils";
 import { collapsedSidebarTitlebarInsetClassName } from "~/lib/workspace-titlebar";
 
-function hint(memberCount: number): string {
-  if (memberCount === 0) return "Pick 2 or more bots, then write the first message.";
-  if (memberCount === 1) return "Pick one more bot.";
-  return "Write the first message to start the group.";
-}
-
 export function NewGroupView() {
   const draft = useNewGroup();
 
@@ -27,9 +21,9 @@ export function NewGroupView() {
         >
           New group
         </header>
-        <ToBar bots={draft.available} members={draft.members} onChange={draft.changeMembers} />
+        <ToBar options={draft.options} chosen={draft.chosen} onChange={draft.changeChosen} />
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <p className="text-sm text-muted-foreground">{hint(draft.members.length)}</p>
+          <p className="text-sm text-muted-foreground">{draft.hint}</p>
           {draft.error ? (
             <p role="alert" className="text-xs text-destructive-foreground">
               {draft.error}

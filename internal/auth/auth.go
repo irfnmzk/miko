@@ -46,33 +46,97 @@ func NewService(options Options) *Service {
 }
 
 func (service *Service) NewPairingCode(ctx context.Context) (string, time.Time, error) {
-	code, err := randomText(20)
+	owner, err := service.options.Store.WorkspaceOwner(ctx)
+	if errors.Is(err, store.ErrNotFound) {
+		return service.newCode(ctx, store.PairingCode{Role: store.RoleOwner})
+	}
 	if err != nil {
 		return "", time.Time{}, err
 	}
-	expiresAt := service.options.Now().Add(PairingLifetime)
-	if err := service.options.Store.CreatePairingCode(ctx, hash(code), expiresAt); err != nil {
+	return service.NewDeviceCode(ctx, owner.ID)
+}
+
+func (service *Service) NewInvite(ctx context.Context) (string, time.Time, error) {
+	return service.newCode(ctx, store.PairingCode{Role: store.RoleMember})
+}
+
+func (service *Service) NewDeviceCode(ctx context.Context, memberID string) (string, time.Time, error) {
+	return service.newCode(ctx, store.PairingCode{MemberID: memberID})
+}
+
+func (service *Service) newCode(ctx context.Context, code store.PairingCode) (string, time.Time, error) {
+	text, err := randomText(20)
+	if err != nil {
 		return "", time.Time{}, err
 	}
-	return code, expiresAt, nil
+	code.CodeHash = hash(text)
+	code.ExpiresAt = service.options.Now().Add(PairingLifetime)
+	if err := service.options.Store.CreatePairingCode(ctx, code); err != nil {
+		return "", time.Time{}, err
+	}
+	return text, code.ExpiresAt, nil
 }
 
 func (service *Service) Pair(ctx context.Context, code string, name string) (string, error) {
 	if service.tooManyFailures() {
 		return "", problem.New("Too many wrong pairing codes. Wait a minute and try again.")
 	}
-	taken, err := service.options.Store.TakePairingCode(ctx, hash(strings.TrimSpace(code)), service.options.Now())
+	taken, found, err := service.options.Store.TakePairingCode(ctx, hash(strings.TrimSpace(code)), service.options.Now())
 	if err != nil {
 		return "", err
 	}
-	if !taken {
+	if !found {
 		service.noteFailure()
 		return "", errWrongCode
 	}
-	return service.startSession(ctx, name)
+	memberID, err := service.memberFor(ctx, taken)
+	if err != nil {
+		return "", err
+	}
+	return service.startSession(ctx, memberID, name)
 }
 
-func (service *Service) startSession(ctx context.Context, name string) (string, error) {
+func (service *Service) memberFor(ctx context.Context, code store.PairingCode) (string, error) {
+	if code.MemberID != "" {
+		member, err := service.options.Store.Member(ctx, code.MemberID)
+		if err != nil || member.Removed() {
+			return "", errWrongCode
+		}
+		return member.ID, nil
+	}
+	if code.Role == store.RoleOwner {
+		if owner, err := service.options.Store.WorkspaceOwner(ctx); err == nil {
+			return owner.ID, nil
+		}
+	}
+	return service.newMember(ctx, code.Role)
+}
+
+func (service *Service) newMember(ctx context.Context, role string) (string, error) {
+	id, err := randomText(9)
+	if err != nil {
+		return "", err
+	}
+	now := service.options.Now()
+	limits := store.DefaultMemberLimits
+	member := store.Member{
+		ID:            id,
+		Role:          role,
+		CreditLimit:   limits.CreditLimit,
+		BotLimit:      limits.BotLimit,
+		CPULimit:      limits.CPULimit,
+		MemoryLimitMB: limits.MemoryLimitMB,
+		ComputerLimit: limits.ComputerLimit,
+		CreatedAt:     now,
+		UpdatedAt:     now,
+	}
+	if err := service.options.Store.CreateMember(ctx, member); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+func (service *Service) startSession(ctx context.Context, memberID string, name string) (string, error) {
 	token, err := randomText(32)
 	if err != nil {
 		return "", err
@@ -82,7 +146,7 @@ func (service *Service) startSession(ctx context.Context, name string) (string, 
 		return "", err
 	}
 	now := service.options.Now()
-	session := store.AuthSession{ID: id, TokenHash: hash(token), Name: cleanName(name), CreatedAt: now, LastSeenAt: now}
+	session := store.AuthSession{ID: id, TokenHash: hash(token), MemberID: memberID, Name: cleanName(name), CreatedAt: now, LastSeenAt: now}
 	if err := service.options.Store.CreateAuthSession(ctx, session); err != nil {
 		return "", err
 	}
@@ -109,8 +173,12 @@ func (service *Service) SessionOf(ctx context.Context, token string) (store.Auth
 	return session, true
 }
 
-func (service *Service) Sessions(ctx context.Context) ([]store.AuthSession, error) {
-	return service.options.Store.AuthSessions(ctx)
+func (service *Service) Sessions(ctx context.Context, memberID string) ([]store.AuthSession, error) {
+	return service.options.Store.AuthSessionsOf(ctx, memberID)
+}
+
+func (service *Service) Session(ctx context.Context, sessionID string) (store.AuthSession, error) {
+	return service.options.Store.AuthSession(ctx, sessionID)
 }
 
 func (service *Service) HasSessions(ctx context.Context) bool {
@@ -127,6 +195,12 @@ func (service *Service) Revoke(ctx context.Context, sessionID string) error {
 	}
 	service.endLiveRequests(sessionID)
 	return nil
+}
+
+func (service *Service) EndMemberSessions(sessionIDs []string) {
+	for _, sessionID := range sessionIDs {
+		service.endLiveRequests(sessionID)
+	}
 }
 
 func (service *Service) Hold(sessionID string, cancel context.CancelFunc) func() {

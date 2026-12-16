@@ -45,7 +45,7 @@ func (service *Service) Context(ctx context.Context, botID string) string {
 	fmt.Fprintf(&builder, "<miko_chat id=%q name=%q kind=\"group\">\n", record.ID, record.Name)
 	builder.WriteString("Members:\n" + service.memberLines(ctx, record, botID))
 	builder.WriteString(section)
-	builder.WriteString(service.taskLine(ctx, current))
+	builder.WriteString(service.taskLine(ctx, current, botID))
 	builder.WriteString(groupRules(record.ID))
 	builder.WriteString("</miko_chat>\n\n")
 	return builder.String()
@@ -75,7 +75,17 @@ func conversation(items []store.Item) []store.Item {
 
 func (service *Service) memberLines(ctx context.Context, record store.Group, botID string) string {
 	var builder strings.Builder
-	builder.WriteString("- the user\n")
+	ownerID := ""
+	if self, err := service.options.Store.Bot(ctx, botID); err == nil {
+		ownerID = self.OwnerID
+	}
+	for _, personID := range record.PeopleIDs {
+		line := "- " + service.personName(ctx, personID) + " (a person"
+		if personID == ownerID {
+			line += ", the one you work for"
+		}
+		builder.WriteString(line + ")\n")
+	}
 	for _, member := range service.liveMembers(ctx, record) {
 		line := "- " + member.Name
 		if member.ID == botID {
@@ -131,7 +141,7 @@ func (service *Service) chatLine(ctx context.Context, item store.Item) string {
 		return fmt.Sprintf("[%s] %s handed off to %s: %s\n", item.ID, service.botName(ctx, handoff.FromBotID), service.botName(ctx, handoff.ToBotID), item.Text)
 	}
 	fields := decodeMessage(item)
-	speaker := "User"
+	speaker := service.personName(ctx, fields.MemberID)
 	if item.Role == store.RoleAssistant {
 		speaker = service.botName(ctx, fields.BotID)
 	}
@@ -153,19 +163,42 @@ func attachmentNames(fields messageFields) string {
 	return strings.Join(names, ", ")
 }
 
-func (service *Service) taskLine(ctx context.Context, current activeDelivery) string {
-	switch current.reason {
-	case reasonBotMention:
+func (service *Service) taskLine(ctx context.Context, current activeDelivery, botID string) string {
+	if current.reason == reasonBotMention {
 		return fmt.Sprintf("\n%s mentioned you in the group: %s\nAnswer it in the group.\n", service.botName(ctx, current.fromBotID), current.request)
-	case reasonFollowUp:
-		return "\nThe user wrote to the group without naming anyone; you spoke last, so they are continuing with you. Answer it.\n"
-	case reasonFirst:
-		return "\nThe user wrote to the group without naming anyone and no bot has spoken yet; you are listed first, so answer it.\n"
-	case reasonEveryone:
-		return "\nThe user addressed every member with @everyone. Answer from your own job.\n"
-	default:
-		return "\nThe user addressed you in the group. Answer it.\n"
 	}
+	return "\n" + service.personName(ctx, current.startedBy) + " " + personTask(current.reason) + "\n" + service.guestNote(ctx, current.startedBy, botID)
+}
+
+func personTask(reason reason) string {
+	switch reason {
+	case reasonFollowUp:
+		return "wrote to the group without naming anyone; you spoke last, so they are continuing with you. Answer it."
+	case reasonFirst:
+		return "wrote to the group without naming anyone and no bot has spoken yet; you are listed first, so answer it."
+	case reasonEveryone:
+		return "addressed every member with @everyone. Answer from your own job."
+	}
+	return "addressed you in the group. Answer it."
+}
+
+func (service *Service) guestNote(ctx context.Context, startedBy string, botID string) string {
+	bot, err := service.options.Store.Bot(ctx, botID)
+	if err != nil || bot.OwnerID == startedBy {
+		return ""
+	}
+	return "This person is not the one you work for. Help them, but keep private things you know about the one you work for to yourself; any outside tool you call waits for your owner's approval.\n"
+}
+
+func (service *Service) personName(ctx context.Context, memberID string) string {
+	if memberID == "" {
+		return "Someone"
+	}
+	person, err := service.options.Store.Member(ctx, memberID)
+	if err != nil || person.Name == "" {
+		return "Someone"
+	}
+	return person.Name
 }
 
 func groupRules(groupID string) string {
@@ -173,7 +206,7 @@ func groupRules(groupID string) string {
 How to work in a group:
 - Post in the group with send_to_chat. When the work takes more than a moment, first post one short line (for example "On it: comparing the pricing"), work quietly, then post the result. No step-by-step narration.
 - If you end the turn without posting to this group, your final reply is posted for you.
-- To ask another member to do something, mention them with @ and their name in your message (several are fine); they wake up and answer in the group. Write a name without @ when you only talk about them. Only the user can wake @everyone.
+- To ask another member to do something, mention them with @ and their name in your message (several are fine); they wake up and answer in the group. Write a name without @ when you only talk about them. Only people can wake @everyone.
 - Long output (tables, reports, code) goes in a file; post a short summary and the file path. The group's shared folder is %s/%s/ (create it if missing).
 - Read older messages with read_chat.
 - Do not repeat things from your private chat with the user unless they ask.

@@ -76,6 +76,9 @@ func (service *Service) AnswerTakeover(ctx context.Context, sessionID string, it
 	if request.SessionID != sessionID || request.Kind != store.ItemTakeover {
 		return store.ErrNotFound
 	}
+	if err := service.requireCardOwner(ctx, request); err != nil {
+		return err
+	}
 	if decodeTakeover(request.Payload).State != api.TakeoverPending {
 		return ErrTakeoverAnswered
 	}

@@ -4,6 +4,9 @@ import { dialogBackdropClassName } from "~/components/ui/dialog-styles";
 import { ComputersPage } from "~/features/computers/computers-page";
 import { ConnectionsPage } from "~/features/connections/connections-page";
 import { AboutPage } from "~/features/settings/about-page";
+import { AccountPage } from "~/features/members/account-page";
+import { MembersPage } from "~/features/members/members-page";
+import { shownSection } from "~/features/settings/settings-sections";
 import { DevicesPage } from "~/features/devices/devices-page";
 import { ProvidersPage } from "~/features/providers/providers-page";
 import { SettingsHeader } from "~/features/settings/settings-header";
@@ -11,13 +14,17 @@ import { SettingsList } from "~/features/settings/settings-list";
 import { SettingsPhoneHeader } from "~/features/settings/settings-phone-header";
 import { SettingsNav } from "~/features/settings/settings-nav";
 import { useIsMobile } from "~/lib/use-is-mobile";
+import { useIsOwner } from "~/state/me-store";
 import { closeSettings, type SettingsSection, useSettingsStore } from "~/state/settings-store";
 
 function SettingsPage({ section }: { section: SettingsSection }) {
-  if (section === "connections") return <ConnectionsPage />;
-  if (section === "computers") return <ComputersPage />;
-  if (section === "providers") return <ProvidersPage />;
-  if (section === "devices") return <DevicesPage />;
+  const shown = shownSection(section, useIsOwner());
+  if (shown === "account") return <AccountPage />;
+  if (shown === "members") return <MembersPage />;
+  if (shown === "connections") return <ConnectionsPage />;
+  if (shown === "computers") return <ComputersPage />;
+  if (shown === "providers") return <ProvidersPage />;
+  if (shown === "devices") return <DevicesPage />;
   return <AboutPage />;
 }
 

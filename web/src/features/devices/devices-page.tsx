@@ -4,7 +4,6 @@ import { Button } from "~/components/ui/button";
 import { LoadingState } from "~/components/ui/loading-state";
 import { DeviceRow } from "~/features/devices/device-row";
 import { PairingBox } from "~/features/devices/pairing-box";
-import { ServerConnectionRow } from "~/features/devices/server-connection-row";
 import { useDevices } from "~/features/devices/use-devices";
 import { SettingsGroup, SettingsSection } from "~/features/settings/settings-section";
 
@@ -24,7 +23,6 @@ export function DevicesPage() {
       {devices.pairing ? (
         <PairingBox pairing={devices.pairing} onClose={devices.closePairing} />
       ) : null}
-      <ServerConnectionRow />
       {devices.sessions === null ? <LoadingState label="Reading devices" /> : null}
       {devices.sessions === null ? null : (
         <SettingsGroup label="Signed-in devices">
