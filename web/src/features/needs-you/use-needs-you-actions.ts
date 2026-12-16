@@ -7,6 +7,7 @@ import {
   answerTakeover,
   dismissConnectionCard,
   rejectComputerCard,
+  rejectSecretCard,
 } from "~/api/client";
 import { dismissAnswer } from "~/features/needs-you/dismiss-answer";
 import { focusItem } from "~/state/focus-item-store";
@@ -38,6 +39,10 @@ export function useNeedsYouActions(botId: string | null) {
       }
       if (answer.kind === "computer") {
         await rejectComputerCard(item.itemId);
+        return;
+      }
+      if (answer.kind === "secret") {
+        await rejectSecretCard(item.itemId);
         return;
       }
       await answerCard(item.sessionId, item.itemId, answer.answer);

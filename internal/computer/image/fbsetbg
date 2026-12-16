@@ -1,2 +1,2 @@
 #!/bin/sh
-exec xsetroot -solid "#111113"
+exec feh --no-fehbg --bg-fill /usr/share/miko/wallpaper.png

@@ -26,6 +26,7 @@ const (
 	ItemConnection ItemKind = "connection"
 	ItemSignIn     ItemKind = "sign_in"
 	ItemComputer   ItemKind = "computer"
+	ItemSecret     ItemKind = "secret"
 )
 
 type Role string

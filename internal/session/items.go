@@ -100,6 +100,9 @@ func toAPIItem(record store.Item) api.Item {
 	case store.ItemComputer:
 		card := decodeComputerCard(record.Payload).ComputerCard
 		item.Computer = &card
+	case store.ItemSecret:
+		card := decodeSecretCard(record.Payload).SecretCard
+		item.Secret = &card
 	}
 	return item
 }

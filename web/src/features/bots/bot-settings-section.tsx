@@ -3,6 +3,7 @@ import { BotActivityOption } from "~/features/bots/bot-activity-option";
 import { BotComputerField } from "~/features/bots/bot-computer-field";
 import { BotIdentitySection } from "~/features/bots/bot-identity-section";
 import { BotJobSection } from "~/features/bots/bot-job-section";
+import { BotAlwaysAllowOption } from "~/features/vault/bot-always-allow-option";
 
 export function BotSettingsSections({ bot }: { bot: Bot }) {
   return (
@@ -10,6 +11,7 @@ export function BotSettingsSections({ bot }: { bot: Bot }) {
       <BotIdentitySection bot={bot} />
       <BotJobSection bot={bot} />
       <BotComputerField bot={bot} />
+      <BotAlwaysAllowOption bot={bot} />
       <BotActivityOption />
     </>
   );

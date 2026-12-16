@@ -13,6 +13,7 @@ import { SettingsHeader } from "~/features/settings/settings-header";
 import { SettingsList } from "~/features/settings/settings-list";
 import { SettingsPhoneHeader } from "~/features/settings/settings-phone-header";
 import { SettingsNav } from "~/features/settings/settings-nav";
+import { VaultPage } from "~/features/vault/vault-page";
 import { useIsMobile } from "~/lib/use-is-mobile";
 import { useIsOwner } from "~/state/me-store";
 import { closeSettings, type SettingsSection, useSettingsStore } from "~/state/settings-store";
@@ -22,6 +23,7 @@ function SettingsPage({ section }: { section: SettingsSection }) {
   if (shown === "account") return <AccountPage />;
   if (shown === "members") return <MembersPage />;
   if (shown === "connections") return <ConnectionsPage />;
+  if (shown === "vault") return <VaultPage />;
   if (shown === "computers") return <ComputersPage />;
   if (shown === "providers") return <ProvidersPage />;
   if (shown === "devices") return <DevicesPage />;

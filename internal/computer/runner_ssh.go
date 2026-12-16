@@ -89,11 +89,12 @@ func (locked *lockedBuffer) String() string {
 	return locked.buffer.String()
 }
 
-func (remote *sshRunner) start(ctx context.Context, arguments []string, output io.Writer, onCancel func()) (func() error, error) {
+func (remote *sshRunner) start(ctx context.Context, input io.Reader, arguments []string, output io.Writer, onCancel func()) (func() error, error) {
 	session, err := remote.session(ctx)
 	if err != nil {
 		return nil, err
 	}
+	session.Stdin = input
 	session.Stdout = output
 	session.Stderr = output
 	if err := session.Start(remote.commandLine(arguments)); err != nil {

@@ -12,7 +12,7 @@ import (
 
 type runner interface {
 	run(ctx context.Context, input io.Reader, output io.Writer, arguments []string) (errorOutput string, err error)
-	start(ctx context.Context, arguments []string, output io.Writer, onCancel func()) (wait func() error, err error)
+	start(ctx context.Context, input io.Reader, arguments []string, output io.Writer, onCancel func()) (wait func() error, err error)
 	dial(ctx context.Context, address string) (net.Conn, error)
 	installed() bool
 	close()

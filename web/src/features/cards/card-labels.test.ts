@@ -6,6 +6,7 @@ import {
   computerCardStatus,
   connectionCardStatus,
   isPendingCard,
+  secretCardStatus,
   settledAnswer,
   signInCardStatus,
 } from "~/features/cards/card-labels";
@@ -94,5 +95,23 @@ describe("computer card status", () => {
     expect(computerCardStatus({ ...base, state: "failed", error: "vps-1 is offline" })?.text).toBe(
       "Failed: vps-1 is offline",
     );
+  });
+});
+
+describe("secret card status", () => {
+  const base = { botId: "bot", action: "use", secret: "github", kind: "use", fields: [] };
+
+  it("shows nothing while the card waits", () => {
+    expect(secretCardStatus({ ...base, state: "pending" })).toBeNull();
+  });
+
+  it("says a rejected use was rejected and a rejected form was closed", () => {
+    expect(secretCardStatus({ ...base, state: "rejected" })?.text).toBe("Rejected");
+    expect(secretCardStatus({ ...base, action: "save", state: "rejected" })?.text).toBe("Closed");
+  });
+
+  it("says approved or saved once settled", () => {
+    expect(secretCardStatus({ ...base, state: "approved" })?.text).toBe("Approved");
+    expect(secretCardStatus({ ...base, action: "save", state: "saved" })?.text).toBe("Saved");
   });
 });

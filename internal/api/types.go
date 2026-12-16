@@ -54,6 +54,7 @@ type Item struct {
 	Card        *Card           `json:"card,omitempty"`
 	Connection  *ConnectionCard `json:"connection,omitempty"`
 	Computer    *ComputerCard   `json:"computer,omitempty"`
+	Secret      *SecretCard     `json:"secret,omitempty"`
 	CreatedAt   string          `json:"createdAt"`
 	UpdatedAt   string          `json:"updatedAt"`
 }

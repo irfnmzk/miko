@@ -32,5 +32,8 @@ func cardBotID(item store.Item) string {
 	if item.Kind == store.ItemComputer {
 		return decodeComputerCard(item.Payload).BotID
 	}
+	if item.Kind == store.ItemSecret {
+		return decodeSecretCard(item.Payload).BotID
+	}
 	return decodeCard(item.Payload).BotID
 }

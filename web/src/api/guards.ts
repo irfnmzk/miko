@@ -35,6 +35,10 @@ import type {
   MemberUsage,
   Routine,
   Watcher,
+  Secret,
+  SecretUse,
+  BotSecretAccess,
+  Vault,
   Session,
 } from "~/api/types";
 
@@ -407,4 +411,38 @@ function isMember(value: unknown): value is Member {
 
 export function isMemberList(value: unknown): value is Member[] {
   return Array.isArray(value) && value.every(isMember);
+}
+
+function isSecretFieldList(value: unknown): boolean {
+  if (!Array.isArray(value)) return false;
+  return value.every(
+    (field) => isRecord(field) && hasStrings(field, ["name"]) && hasBooleans(field, ["file"]),
+  );
+}
+
+export function isSecret(value: unknown): value is Secret {
+  if (!isRecord(value)) return false;
+  const stringKeys = ["id", "name", "site", "lastUsedAt", "lastUsedBy", "createdAt", "updatedAt"];
+  return hasStrings(value, stringKeys) && isSecretFieldList(value.fields);
+}
+
+function isBotSecretAccess(value: unknown): value is BotSecretAccess {
+  return isRecord(value) && hasStrings(value, ["botId"]) && hasBooleans(value, ["alwaysAllow"]);
+}
+
+function isSecretUse(value: unknown): value is SecretUse {
+  if (!isRecord(value)) return false;
+  return hasStrings(value, ["id", "secretName", "botId", "kind", "approval", "createdAt"]);
+}
+
+export function isVault(value: unknown): value is Vault {
+  if (!isRecord(value)) return false;
+  return (
+    Array.isArray(value.secrets) &&
+    value.secrets.every(isSecret) &&
+    Array.isArray(value.bots) &&
+    value.bots.every(isBotSecretAccess) &&
+    Array.isArray(value.activity) &&
+    value.activity.every(isSecretUse)
+  );
 }
