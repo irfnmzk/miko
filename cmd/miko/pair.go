@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"path/filepath"
 	"strings"
 
@@ -16,7 +17,7 @@ import (
 func pair(arguments []string) error {
 	flags := flag.NewFlagSet("pair", flag.ExitOnError)
 	home := flags.String("home", defaultHome(), "folder where miko keeps its state")
-	address := flags.String("url", "http://127.0.0.1:7420", "address people open miko at, such as https://miko.example.ts.net")
+	address := flags.String("url", environmentOr("MIKO_URL", "http://127.0.0.1:7420"), "address people open miko at, such as https://miko.example.ts.net")
 	flags.Parse(arguments)
 	prepared, err := workspace.PrepareHome(*home)
 	if err != nil {
@@ -52,7 +53,14 @@ func publicAddress(configured string, listening string) string {
 	if configured != "" {
 		return configured
 	}
-	return "http://" + listening
+	host, port, err := net.SplitHostPort(listening)
+	if err != nil {
+		return "http://" + listening
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
+		host = "localhost"
+	}
+	return "http://" + net.JoinHostPort(host, port)
 }
 
 func pairingLink(address string, code string) string {

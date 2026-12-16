@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 
@@ -280,7 +281,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	workspace.auth = auth.NewService(auth.Options{Store: database})
 	return server.New(server.Dependencies{
 		ListenAddress: workspace.address,
-		AllowedHosts:  settings.AllowedHosts,
+		AllowedHosts:  allowedHosts(settings),
 		Bots:          bots,
 		Groups:        groups,
 		Sections:      section.NewService(section.Options{Store: database, Publisher: hub}),
@@ -398,4 +399,12 @@ func screenTarget(bots *bot.Service, computers *fleet.Service) server.ScreenFind
 func computerName(home string) string {
 	digest := sha256.Sum256([]byte(home))
 	return "miko-computer-" + hex.EncodeToString(digest[:4])
+}
+
+func allowedHosts(settings Settings) []string {
+	hosts := append([]string{}, settings.AllowedHosts...)
+	if address, err := url.Parse(settings.PublicURL); err == nil && address.Hostname() != "" {
+		hosts = append(hosts, address.Hostname())
+	}
+	return hosts
 }
