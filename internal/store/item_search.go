@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-const routineNameOf = `(CASE WHEN json_valid(payload) THEN coalesce(json_extract(payload, '$.routine'), '') ELSE '' END)`
+const standingNameOf = `(CASE WHEN json_valid(payload) THEN coalesce(json_extract(payload, '$.routine'), json_extract(payload, '$.watcher'), '') ELSE '' END)`
 
 const itemSelect = `SELECT id, session_id, kind, role, text, payload, created_at, updated_at FROM items`
 
@@ -17,7 +17,7 @@ func (store *Store) SearchMessages(ctx context.Context, sessionID string, words 
 	arguments := []any{sessionID, string(ItemMessage)}
 	for _, word := range words {
 		pattern := "%" + escapeLike(word) + "%"
-		conditions = append(conditions, `(text LIKE ? ESCAPE '\' OR `+routineNameOf+` LIKE ? ESCAPE '\')`)
+		conditions = append(conditions, `(text LIKE ? ESCAPE '\' OR `+standingNameOf+` LIKE ? ESCAPE '\')`)
 		arguments = append(arguments, pattern, pattern)
 	}
 	arguments = append(arguments, limit)

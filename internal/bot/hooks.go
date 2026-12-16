@@ -42,6 +42,7 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Trigger:     turn.Trigger,
 		Handoff:     turn.Handoff,
 		Routines:    service.routinesText(ctx, botID),
+		Watchers:    service.watchersText(ctx, botID),
 		Notes:       turn.Notes,
 		Groups:      service.groupsLine(ctx, botID),
 		Tasks:       service.tasksText(ctx, botID),
@@ -61,13 +62,13 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		prompt.Text = service.groupContext(ctx, botID) + prompt.Text
 	}
 	if turn.Session.ID == record.SessionID {
-		input.Updates = service.routineUpdates(ctx, botID)
+		input.Updates = service.routineUpdates(ctx, botID) + service.watcherUpdates(ctx, botID)
 	}
 	service.mutex.Lock()
 	lastInjected, known := service.injected[botID]
 	service.injected[botID] = job.Version
 	lastRoutines, routinesKnown := service.injectedRoutines[turn.Session.ID]
-	service.injectedRoutines[turn.Session.ID] = input.Routines
+	service.injectedRoutines[turn.Session.ID] = input.Routines + input.Watchers
 	lastConnections, connectionsKnown := service.injectedConnections[turn.Session.ID]
 	service.injectedConnections[turn.Session.ID] = input.Connections
 	service.mutex.Unlock()
@@ -75,7 +76,7 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		prompt.Text = sessionBlock(input) + prompt.Text
 		return prompt
 	}
-	input.RoutinesChanged = routinesKnown && lastRoutines != input.Routines
+	input.RoutinesChanged = routinesKnown && lastRoutines != input.Routines+input.Watchers
 	input.ConnectionsChanged = connectionsKnown && lastConnections != input.Connections
 	prompt.Text = turnBlock(input, job.Version != lastInjected) + prompt.Text
 	return prompt

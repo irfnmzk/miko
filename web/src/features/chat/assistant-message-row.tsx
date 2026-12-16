@@ -6,6 +6,7 @@ import { BotMessageFiles } from "~/features/chat/bot-message-files";
 import { hasMessageFiles } from "~/features/chat/message-file-kind";
 import { MessageSpeaker } from "~/features/chat/message-speaker";
 import { RoutineLabel } from "~/features/chat/routine-label";
+import { WatcherLabel } from "~/features/chat/watcher-label";
 import { ChatMarkdown } from "~/features/markdown/chat-markdown";
 import { PageCard } from "~/features/pages/page-card";
 import { splitPageDirectives } from "~/features/pages/page-directives";
@@ -32,6 +33,7 @@ export function AssistantMessageRow({
       <h3 className="sr-only select-none">Assistant</h3>
       {item.botId ? <MessageSpeaker botId={item.botId} /> : null}
       {item.routine ? <RoutineLabel name={item.routine} /> : null}
+      {item.watcher ? <WatcherLabel name={item.watcher} /> : null}
       {parts.map((part) =>
         part.kind === "markdown" ? (
           <div

@@ -276,7 +276,7 @@ func TestARunWithOnlyAnErrorCountsAsFailed(t *testing.T) {
 
 	result := outcomeOf(items)
 
-	if result.status != store.RunFailed || result.result != "kiro crashed" {
+	if result.Status != store.RunFailed || result.Result != "kiro crashed" {
 		t.Fatalf("got %+v", result)
 	}
 }

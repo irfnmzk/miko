@@ -74,12 +74,16 @@ function isAssistantMessage(item: Item): boolean {
   return item.kind === ItemMessage && item.role !== "user";
 }
 
-function isRoutineResult(item: Item): boolean {
-  return isAssistantMessage(item) && Boolean(item.routine);
+function isStandingResult(item: Item): boolean {
+  return Boolean(item.routine) || Boolean(item.watcher);
+}
+
+function isRoutineOrWatcherResult(item: Item): boolean {
+  return isAssistantMessage(item) && isStandingResult(item);
 }
 
 function isTurnReply(item: Item): boolean {
-  return isAssistantMessage(item) && !item.routine;
+  return isAssistantMessage(item) && !isStandingResult(item);
 }
 
 function isWorkEntry(item: Item): boolean {
@@ -106,7 +110,7 @@ const cardKinds = new Set([ItemApproval, ItemQuestion, ItemConnection, ItemSignI
 const unfoldedKinds = new Set([ItemError, ItemNotice, ItemTakeover, ...cardKinds]);
 
 function staysOutsideFold(item: Item): boolean {
-  if (unfoldedKinds.has(item.kind) || isRoutineResult(item)) return true;
+  if (unfoldedKinds.has(item.kind) || isRoutineOrWatcherResult(item)) return true;
   return item.kind === ItemToolCall && toolCallFailed(item.toolCall);
 }
 

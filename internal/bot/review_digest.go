@@ -64,6 +64,9 @@ func digestLine(item api.Item, limit int) string {
 		if item.Routine != "" {
 			speaker = "You (routine " + item.Routine + ")"
 		}
+		if item.Watcher != "" {
+			speaker = "You (watcher " + item.Watcher + ")"
+		}
 		return fmt.Sprintf("%s: %s", speaker, shorten(item.Text, limit))
 	case api.ItemOrigin:
 		group := "a group"
