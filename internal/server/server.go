@@ -22,6 +22,7 @@ import (
 	"github.com/irfnmzk/miko/internal/setup"
 	"github.com/irfnmzk/miko/internal/store"
 	"github.com/irfnmzk/miko/internal/usage"
+	"github.com/irfnmzk/miko/internal/vault"
 	"github.com/irfnmzk/miko/internal/watcher"
 )
 
@@ -30,6 +31,7 @@ type Server struct {
 	groups        *group.Service
 	sections      *section.Service
 	connections   *connection.Service
+	vault         *vault.Service
 	fleet         *fleet.Service
 	setup         *setup.Service
 	usage         *usage.Service
@@ -53,6 +55,7 @@ type Dependencies struct {
 	Groups        *group.Service
 	Sections      *section.Service
 	Connections   *connection.Service
+	Vault         *vault.Service
 	Fleet         *fleet.Service
 	Setup         *setup.Service
 	Usage         *usage.Service
@@ -67,7 +70,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -148,6 +151,13 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/connection-proposals/{id}/allow", server.allowProposal)
 	routes.HandleFunc("POST /api/connection-proposals/{id}/dismiss", server.dismissProposal)
 	routes.HandleFunc("POST /api/connection-cards/{itemId}/dismiss", server.dismissConnectionCard)
+	routes.HandleFunc("GET /api/vault", server.showVault)
+	routes.HandleFunc("POST /api/vault/secrets", server.saveSecret)
+	routes.HandleFunc("DELETE /api/vault/secrets/{id}", server.deleteSecret)
+	routes.HandleFunc("PUT /api/vault/bots/{id}", server.guarded(server.ownBot, server.setAlwaysAllowSecrets))
+	routes.HandleFunc("POST /api/secret-cards/{itemId}/approve", server.approveSecretCard)
+	routes.HandleFunc("POST /api/secret-cards/{itemId}/reject", server.rejectSecretCard)
+	routes.HandleFunc("POST /api/secret-cards/{itemId}/save", server.fillSecretCard)
 	routes.HandleFunc("PUT /api/sessions/{id}/selection", server.guarded(server.visibleSession, server.setSelection))
 	routes.HandleFunc("POST /api/sessions/{id}/commands", server.guarded(server.visibleSession, server.runCommand))
 	routes.HandleFunc("POST /api/attachments", server.uploadAttachment)

@@ -1,4 +1,4 @@
-import type { CardState, ComputerCard, ConnectionCardState, Item } from "~/api/types";
+import type { CardState, ComputerCard, ConnectionCardState, Item, SecretCard } from "~/api/types";
 import {
   CardAllowed,
   CardDenied,
@@ -14,6 +14,10 @@ import {
   ConnectionCardConnected,
   ConnectionCardDenied,
   ConnectionCardDismissed,
+  SecretCardApproved,
+  SecretCardRejected,
+  SecretCardSave,
+  SecretCardSaved,
 } from "~/api/types";
 import type { CardStatusKind } from "~/features/cards/card-status";
 
@@ -69,4 +73,11 @@ export function computerCardStatus(card: ComputerCard): SettledStatus | null {
   if (card.state === ComputerCardReplaced)
     return { kind: "negative", text: "Replaced by a newer request" };
   return null;
+}
+
+export function secretCardStatus(card: SecretCard): SettledStatus | null {
+  if (card.state === SecretCardApproved) return { kind: "positive", text: "Approved" };
+  if (card.state === SecretCardSaved) return { kind: "positive", text: "Saved" };
+  if (card.state !== SecretCardRejected) return null;
+  return { kind: "negative", text: card.action === SecretCardSave ? "Closed" : "Rejected" };
 }

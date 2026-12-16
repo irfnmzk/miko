@@ -67,6 +67,7 @@ export interface Item {
   card?: Card;
   connection?: ConnectionCard;
   computer?: ComputerCard;
+  secret?: SecretCard;
   createdAt: string;
   updatedAt: string;
 }
@@ -733,4 +734,84 @@ export interface UpdateMemberLimitsRequest {
   cpus: number /* float64 */;
   memoryMb: number /* int */;
   computers: number /* int */;
+}
+
+//////////
+// source: vault.go
+
+export const ItemSecret: ItemKind = "secret";
+export const EventVaultChanged: EventType = "vault.changed";
+export const SecretFieldSite = "site";
+export const SecretFieldUser = "username";
+export const SecretFieldPassword = "password";
+export const SecretFieldTOTP = "totp";
+export interface SecretField {
+  name: string;
+  file: boolean;
+}
+export interface Secret {
+  id: string;
+  name: string;
+  site: string;
+  fields: SecretField[];
+  lastUsedAt: string;
+  lastUsedBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface SecretFieldInput {
+  name: string;
+  file: boolean;
+  value: string;
+  keep: boolean;
+}
+export interface SaveSecretRequest {
+  name: string;
+  fields: SecretFieldInput[];
+}
+export type SecretUseKind = string;
+export const SecretUseSignIn: SecretUseKind = "sign_in";
+export const SecretUseEnv: SecretUseKind = "use";
+export type SecretApproval = string;
+export const SecretApproved: SecretApproval = "approved";
+export const SecretAutomatic: SecretApproval = "automatic";
+export const SecretRejected: SecretApproval = "rejected";
+export interface SecretUse {
+  id: string;
+  secretName: string;
+  botId: string;
+  kind: SecretUseKind;
+  approval: SecretApproval;
+  createdAt: string;
+}
+export interface BotSecretAccess {
+  botId: string;
+  alwaysAllow: boolean;
+}
+export interface Vault {
+  secrets: Secret[];
+  bots: BotSecretAccess[];
+  activity: SecretUse[];
+}
+export interface SetAlwaysAllowRequest {
+  alwaysAllow: boolean;
+}
+export type SecretCardAction = string;
+export const SecretCardUse: SecretCardAction = "use";
+export const SecretCardSave: SecretCardAction = "save";
+export type SecretCardState = string;
+export const SecretCardPending: SecretCardState = "pending";
+export const SecretCardApproved: SecretCardState = "approved";
+export const SecretCardRejected: SecretCardState = "rejected";
+export const SecretCardSaved: SecretCardState = "saved";
+export interface SecretCard {
+  botId: string;
+  action: SecretCardAction;
+  secret: string;
+  kind: SecretUseKind;
+  fields: SecretField[];
+  state: SecretCardState;
+}
+export interface ApproveSecretRequest {
+  always: boolean;
 }

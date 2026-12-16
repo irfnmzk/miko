@@ -36,6 +36,8 @@ import {
   isSectionList,
   isSession,
   isSessionList,
+  isSecret,
+  isVault,
 } from "~/api/guards";
 import type {
   AboutResponse,
@@ -97,6 +99,11 @@ import type {
   UpdateRoutineRequest,
   UpdateWatcherRequest,
   Watcher,
+  ApproveSecretRequest,
+  SaveSecretRequest,
+  Secret,
+  SetAlwaysAllowRequest,
+  Vault,
 } from "~/api/types";
 import { markSignedOut } from "~/state/auth-store";
 
@@ -711,4 +718,38 @@ export function listMemberDevices(memberId: string): Promise<AuthSession[]> {
 
 export async function removeMember(memberId: string): Promise<void> {
   await send(memberPath(memberId), { method: "DELETE" });
+}
+
+export function getVault(): Promise<Vault> {
+  return requestJson("/api/vault", isVault);
+}
+
+export function saveSecret(request: SaveSecretRequest): Promise<Secret> {
+  return requestJson("/api/vault/secrets", isSecret, jsonBody(request));
+}
+
+export async function deleteSecret(secretId: string): Promise<void> {
+  await send(`/api/vault/secrets/${encodeURIComponent(secretId)}`, { method: "DELETE" });
+}
+
+export async function setAlwaysAllowSecrets(botId: string, alwaysAllow: boolean): Promise<void> {
+  const body: SetAlwaysAllowRequest = { alwaysAllow };
+  await send(`/api/vault/bots/${encodeURIComponent(botId)}`, { ...jsonBody(body), method: "PUT" });
+}
+
+function secretCardPath(itemId: string): string {
+  return `/api/secret-cards/${encodeURIComponent(itemId)}`;
+}
+
+export async function approveSecretCard(itemId: string, always: boolean): Promise<void> {
+  const body: ApproveSecretRequest = { always };
+  await send(`${secretCardPath(itemId)}/approve`, jsonBody(body));
+}
+
+export async function rejectSecretCard(itemId: string): Promise<void> {
+  await send(`${secretCardPath(itemId)}/reject`, { method: "POST" });
+}
+
+export async function saveSecretCard(itemId: string, request: SaveSecretRequest): Promise<void> {
+  await send(`${secretCardPath(itemId)}/save`, jsonBody(request));
 }

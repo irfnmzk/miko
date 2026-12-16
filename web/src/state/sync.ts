@@ -9,6 +9,7 @@ import {
   listItems,
   listSections,
   listSessions,
+  getVault,
 } from "~/api/client";
 import { replaceBots } from "~/state/bots-store";
 import { replaceComputers } from "~/state/computers-store";
@@ -17,6 +18,7 @@ import { replaceGroups } from "~/state/groups-store";
 import { replaceMe } from "~/state/me-store";
 import { replaceMembers } from "~/state/members-store";
 import { replaceSections } from "~/state/sections-store";
+import { replaceVault } from "~/state/vault-store";
 import { loadedItemSessionIds, replaceItems, replaceSessions } from "~/state/sessions-store";
 
 export async function refreshSessions() {
@@ -52,6 +54,10 @@ export async function refreshMembers() {
   replaceMembers(await listMembers());
 }
 
+export async function refreshVault() {
+  replaceVault(await getVault());
+}
+
 export async function refreshItems(sessionId: string) {
   replaceItems(sessionId, await listItems(sessionId));
 }
@@ -66,6 +72,7 @@ export async function refreshEverything() {
     refreshComputers(),
     refreshMe(),
     refreshMembers(),
+    refreshVault(),
     ...loadedItemSessionIds().map(refreshItems),
   ]);
 }

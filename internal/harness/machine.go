@@ -12,6 +12,7 @@ type MachineCommand struct {
 	Line        string
 	Directory   string
 	Environment []string
+	Secrets     []string
 }
 
 type MachineProcess interface {

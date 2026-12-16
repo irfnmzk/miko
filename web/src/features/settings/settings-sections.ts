@@ -7,6 +7,7 @@ import {
   PlugIcon,
   ServerIcon,
   UsersIcon,
+  VaultIcon,
 } from "lucide-react";
 
 import type { SettingsSection } from "~/state/settings-store";
@@ -22,6 +23,7 @@ export const settingsSections: SettingsSectionEntry[] = [
   { section: "account", label: "Account", icon: CircleUserIcon, ownerOnly: false },
   { section: "members", label: "Members", icon: UsersIcon, ownerOnly: true },
   { section: "connections", label: "Connections", icon: PlugIcon, ownerOnly: false },
+  { section: "vault", label: "Vault", icon: VaultIcon, ownerOnly: false },
   { section: "computers", label: "Computers", icon: ServerIcon, ownerOnly: false },
   { section: "providers", label: "Providers", icon: KeyRoundIcon, ownerOnly: true },
   { section: "devices", label: "Devices", icon: LaptopIcon, ownerOnly: false },

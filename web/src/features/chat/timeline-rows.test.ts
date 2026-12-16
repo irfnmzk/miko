@@ -120,6 +120,11 @@ describe("buildTimelineRows with bot activity hidden", () => {
     expect(botRowKinds(botTurn(), false, false)).toEqual(["user", "assistant", "assistant"]);
   });
 
+  it("shows a secret card in the chat", () => {
+    const items = [...botTurn(), item("secret", { role: "assistant", text: "Use github?" })];
+    expect(botRowKinds(items, false, false)).toEqual(["user", "assistant", "assistant", "card"]);
+  });
+
   it("keeps errors", () => {
     const items = [...botTurn(), item("error", { text: "boom" })];
     expect(botRowKinds(items, false, false)).toEqual(["user", "assistant", "assistant", "error"]);
