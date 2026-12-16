@@ -5,6 +5,7 @@ import { LoadingState } from "~/components/ui/loading-state";
 import { DeviceRow } from "~/features/devices/device-row";
 import { PairingBox } from "~/features/devices/pairing-box";
 import { useDevices } from "~/features/devices/use-devices";
+import { NotificationsRow } from "~/features/notifications/notifications-row";
 import { SettingsGroup, SettingsSection } from "~/features/settings/settings-section";
 
 export function DevicesPage() {
@@ -23,6 +24,9 @@ export function DevicesPage() {
       {devices.pairing ? (
         <PairingBox pairing={devices.pairing} onClose={devices.closePairing} />
       ) : null}
+      <SettingsGroup label="Notifications">
+        <NotificationsRow />
+      </SettingsGroup>
       {devices.sessions === null ? <LoadingState label="Reading devices" /> : null}
       {devices.sessions === null ? null : (
         <SettingsGroup label="Signed-in devices">

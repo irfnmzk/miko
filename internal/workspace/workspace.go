@@ -25,6 +25,7 @@ import (
 	"github.com/irfnmzk/miko/internal/instance"
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/member"
+	"github.com/irfnmzk/miko/internal/push"
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/secret"
 	"github.com/irfnmzk/miko/internal/section"
@@ -182,6 +183,11 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	hub := server.NewHub()
 	hub.SetAudience(access.NewAudience(database))
 	members := member.NewService(member.Options{Store: database, Publisher: hub})
+	notices, err := push.NewService(context.Background(), push.Options{Store: database, PublicURL: settings.PublicURL, Watching: hub.Watching})
+	if err != nil {
+		return nil, nil, err
+	}
+	hub.OnPublish(notices.OnPublished)
 	var sessions *session.Service
 	listener := func(event harness.Event) { sessions.HandleHarnessEvent(event) }
 	computers := fleet.New(fleet.Options{
@@ -259,6 +265,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		groups.OnTurnFinished(ctx, finished)
 		bots.OnTurnFinished(ctx, finished)
 		secrets.OnTurnFinished(ctx, finished)
+		notices.OnTurnFinished(ctx, finished)
 	})
 	bots = bot.NewService(bot.Options{
 		Store:       database,
@@ -338,6 +345,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Watchers:      watchers,
 		Sessions:      sessions,
 		Hub:           hub,
+		Push:          notices,
 		Screens:       screenTarget(bots, computers),
 		UserInterface: web.Files(),
 	}), mcp.NewServer("miko", bots.ResolveTools), nil

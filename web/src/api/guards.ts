@@ -4,6 +4,9 @@ import type {
   AuthSession,
   AuthStatus,
   PairingCode,
+  PushKey,
+  PushNotice,
+  PushTestResult,
   Computer,
   Machine,
   MachineAccess,
@@ -255,6 +258,18 @@ export function isRemovedImages(value: unknown): value is RemovedImages {
 
 export function isAuthStatus(value: unknown): value is AuthStatus {
   return isRecord(value) && hasBooleans(value, ["signedIn", "desktopSetup"]);
+}
+
+export function isPushKey(value: unknown): value is PushKey {
+  return isRecord(value) && hasStrings(value, ["publicKey"]);
+}
+
+export function isPushTestResult(value: unknown): value is PushTestResult {
+  return isRecord(value) && typeof value.sent === "number";
+}
+
+export function isPushNotice(value: unknown): value is PushNotice {
+  return isRecord(value) && hasStrings(value, ["title", "body", "url", "tag"]);
 }
 
 export function isPairingCode(value: unknown): value is PairingCode {

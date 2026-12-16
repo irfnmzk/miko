@@ -4,6 +4,7 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-16 | Web Push is built on the Go standard library (`crypto/ecdh`, `crypto/hkdf`, `crypto/ecdsa`), with no web push library | Encryption and signing are about 150 lines and checked against RFC 8291's example; no new dependency |
 | 2026-12-16 | The service worker is hand-written (`src/service-worker/sw.ts`, built by Vite as `sw.js`), with no `vite-plugin-pwa`; it never caches `/api` or `/ws` | No new dependency for three fetch rules; workspace data and tokens must never sit in a cache |
 | 2026-12-16 | The logo is a white shrine gate on the primary blue, a nod to the name miko; icon files are generated once from `icon.svg` and committed, with no build-time tool | Reads at 16 px; no image tool in the build |
 | 2026-12-16 | In groups, bots reply only when tagged with `@Name` or `@everyone`; a message with no mention starts no turn (the old fallback woke the last bot that spoke, or the first member) | People talk first and bring bots in on purpose; untagged messages still reach a bot in its catch-up when it is tagged |

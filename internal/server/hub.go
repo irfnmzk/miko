@@ -20,16 +20,42 @@ type AudienceFinder interface {
 	Saw(event api.Event)
 }
 
+type PublishListener func(event api.Event, memberIDs []string)
+
 type Hub struct {
-	mutex    sync.Mutex
-	clients  map[chan []byte]string
-	audience AudienceFinder
+	mutex     sync.Mutex
+	clients   map[chan []byte]string
+	visible   map[chan []byte]bool
+	audience  AudienceFinder
+	listeners []PublishListener
+}
+
+type presenceMessage struct {
+	Type    string `json:"type"`
+	Visible bool   `json:"visible"`
 }
 
 var allowedOrigins = []string{"localhost:*", "127.0.0.1:*"}
 
 func NewHub() *Hub {
-	return &Hub{clients: map[chan []byte]string{}}
+	return &Hub{clients: map[chan []byte]string{}, visible: map[chan []byte]bool{}}
+}
+
+func (hub *Hub) OnPublish(listener PublishListener) {
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	hub.listeners = append(hub.listeners, listener)
+}
+
+func (hub *Hub) Watching(memberID string) bool {
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	for outbox, visible := range hub.visible {
+		if visible && hub.clients[outbox] == memberID {
+			return true
+		}
+	}
+	return false
 }
 
 func (hub *Hub) SetAudience(audience AudienceFinder) {
@@ -44,6 +70,7 @@ func (hub *Hub) Publish(event api.Event) {
 		hub.send(event, func(string) bool { return true })
 		return
 	}
+	hub.tellListeners(event, memberIDs)
 	hub.send(event, func(memberID string) bool { return containsMember(memberIDs, memberID) })
 }
 
@@ -52,6 +79,15 @@ func (hub *Hub) PublishTo(memberID string, event api.Event) {
 		audience.Saw(event)
 	}
 	hub.send(event, func(clientMember string) bool { return clientMember == memberID })
+}
+
+func (hub *Hub) tellListeners(event api.Event, memberIDs []string) {
+	hub.mutex.Lock()
+	listeners := append([]PublishListener{}, hub.listeners...)
+	hub.mutex.Unlock()
+	for _, listener := range listeners {
+		listener(event, memberIDs)
+	}
 }
 
 func (hub *Hub) audienceOf(event api.Event) (bool, []string) {
@@ -105,7 +141,9 @@ func (hub *Hub) ServeWebSocket(writer http.ResponseWriter, request *http.Request
 	defer socket.CloseNow()
 	outbox := hub.subscribe(member.CurrentID(request.Context()))
 	defer hub.unsubscribe(outbox)
-	ctx := socket.CloseRead(request.Context())
+	ctx, cancel := context.WithCancel(request.Context())
+	defer cancel()
+	go hub.readPresence(ctx, cancel, socket, outbox)
 	for {
 		select {
 		case encoded := <-outbox:
@@ -115,6 +153,28 @@ func (hub *Hub) ServeWebSocket(writer http.ResponseWriter, request *http.Request
 		case <-ctx.Done():
 			return
 		}
+	}
+}
+
+func (hub *Hub) readPresence(ctx context.Context, cancel context.CancelFunc, socket *websocket.Conn, outbox chan []byte) {
+	defer cancel()
+	for {
+		_, data, err := socket.Read(ctx)
+		if err != nil {
+			return
+		}
+		var message presenceMessage
+		if json.Unmarshal(data, &message) == nil && message.Type == "presence" {
+			hub.setVisible(outbox, message.Visible)
+		}
+	}
+}
+
+func (hub *Hub) setVisible(outbox chan []byte, visible bool) {
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	if _, connected := hub.clients[outbox]; connected {
+		hub.visible[outbox] = visible
 	}
 }
 
@@ -136,4 +196,5 @@ func (hub *Hub) unsubscribe(outbox chan []byte) {
 	hub.mutex.Lock()
 	defer hub.mutex.Unlock()
 	delete(hub.clients, outbox)
+	delete(hub.visible, outbox)
 }

@@ -4,6 +4,8 @@ import {
   isAuthSessionList,
   isAuthStatus,
   isPairingCode,
+  isPushKey,
+  isPushTestResult,
   isComputer,
   isComputerList,
   isMachine,
@@ -45,6 +47,9 @@ import type {
   AuthSession,
   AuthStatus,
   PairingCode,
+  PushKey,
+  PushSubscription,
+  PushTestResult,
   CreateAgentAccountRequest,
   UpdateAgentAccountRequest,
   Computer,
@@ -665,6 +670,22 @@ export async function revokeAuthSession(sessionId: string): Promise<void> {
 
 export function makePairingCode(): Promise<PairingCode> {
   return requestJson("/api/auth/pairing-codes", isPairingCode, { method: "POST" });
+}
+
+export function getPushKey(): Promise<PushKey> {
+  return requestJson("/api/push/key", isPushKey);
+}
+
+export async function savePushSubscription(subscription: PushSubscription): Promise<void> {
+  await send("/api/push/subscriptions", jsonBody(subscription));
+}
+
+export async function removePushSubscription(endpoint: string): Promise<void> {
+  await send("/api/push/subscriptions", { ...jsonBody({ endpoint }), method: "DELETE" });
+}
+
+export function sendTestPush(): Promise<PushTestResult> {
+  return requestJson("/api/push/test", isPushTestResult, { method: "POST" });
 }
 
 export async function runMikoHere(): Promise<void> {
