@@ -21,6 +21,7 @@ import (
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/vault"
 	"github.com/irfnmzk/miko/internal/watcher"
 )
 
@@ -52,6 +53,7 @@ type Options struct {
 	Watchers    *watcher.Service
 	Groups      *group.Service
 	Connections *connection.Service
+	Vault       *vault.Service
 	CheckNewBot func(ctx context.Context, memberID string) error
 	Now         func() time.Time
 }

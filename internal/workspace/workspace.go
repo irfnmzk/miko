@@ -33,6 +33,7 @@ import (
 	"github.com/irfnmzk/miko/internal/setup"
 	"github.com/irfnmzk/miko/internal/store"
 	"github.com/irfnmzk/miko/internal/usage"
+	"github.com/irfnmzk/miko/internal/vault"
 	"github.com/irfnmzk/miko/internal/watcher"
 	"github.com/irfnmzk/miko/web"
 )
@@ -190,7 +191,10 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	})
 	workspace.fleet = computers
 	sealer := secret.ForHome(home)
-	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: computers.ForAgentSession}
+	var secrets *vault.Service
+	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: func(ctx context.Context, agentSessionID string) (harness.Machine, error) {
+		return secrets.Machines(computers.ForAgentSession)(ctx, agentSessionID)
+	}}
 	botAgent, accounts := startAgents(home, database, sealer, agentOptions)
 	workspace.agents = []*kiro.Pool{botAgent}
 	sessions = session.NewService(session.Options{
@@ -206,6 +210,22 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		},
 	})
 	workspace.sessions = sessions
+	secrets = vault.NewService(vault.Options{
+		Store:     database,
+		Sealer:    sealer,
+		Publisher: hub,
+		Cards: vault.Cards{
+			Add:         sessions.AddSecretCard,
+			Find:        sessions.SecretCard,
+			Settle:      sessions.SettleSecretCard,
+			IsGuestTurn: sessions.IsGuestTurn,
+		},
+		Computers: vault.Computers{
+			WriteFiles: computers.WriteSecretFiles,
+			ClearFiles: computers.ClearSecretFiles,
+			FillLogin:  computers.FillLogin,
+		},
+	})
 	computers.SetSessions(sessions)
 	routines := routine.NewService(routine.Options{Store: database, Sessions: sessions, Publisher: hub})
 	var bots *bot.Service
@@ -231,6 +251,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	sessions.SetTurnListener(func(ctx context.Context, finished session.FinishedTurn) {
 		groups.OnTurnFinished(ctx, finished)
 		bots.OnTurnFinished(ctx, finished)
+		secrets.OnTurnFinished(ctx, finished)
 	})
 	bots = bot.NewService(bot.Options{
 		Store:       database,
@@ -246,6 +267,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Watchers:    watchers,
 		Groups:      groups,
 		Connections: connections,
+		Vault:       secrets,
 		CheckNewBot: members.CheckNewBot,
 		Screen: bot.ScreenControl{
 			Look:  computers.LookAtScreen,
@@ -254,8 +276,12 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 			Awake: computers.IsAwake,
 		},
 	})
+	secrets.SetBotChanged(bots.PublishBot)
 	members.SetRemover(func(ctx context.Context, memberID string) error {
-		return removeMemberThings(ctx, memberID, groups, bots, computers, connections)
+		if err := removeMemberThings(ctx, memberID, groups, bots, computers, connections); err != nil {
+			return err
+		}
+		return secrets.RemoveAllOf(ctx, memberID)
 	})
 	computers.SetDesktopListener(func(botID string) { bots.ComputerChanged(context.Background(), botID) })
 	computers.SetBotHooks(bots.IsBusy, func(ctx context.Context, botID string) { bots.PublishBot(ctx, botID) })
@@ -286,6 +312,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Groups:        groups,
 		Sections:      section.NewService(section.Options{Store: database, Publisher: hub}),
 		Connections:   connections,
+		Vault:         secrets,
 		Fleet:         computers,
 		Setup: setup.New(setup.Options{
 			Agent:         accounts.Readiness(botAgent.Readiness),

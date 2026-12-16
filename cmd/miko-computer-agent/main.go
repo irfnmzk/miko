@@ -9,11 +9,18 @@ import (
 	"syscall"
 
 	"github.com/irfnmzk/miko/internal/agent"
+	"github.com/irfnmzk/miko/internal/agent/login"
 )
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if len(os.Args) == 3 && os.Args[1] == "fill-login" {
+		if err := login.Run(ctx, os.Args[2], os.Stdin, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	settings := agent.Settings{
 		Server:      os.Getenv("MIKO_SERVER"),
 		JoinToken:   os.Getenv("MIKO_JOIN_TOKEN"),

@@ -87,6 +87,11 @@ func fakeExec(state string, arguments []string) int {
 		return fakeDesktop(state, arguments[slices.Index(arguments, "miko-desktop")+1:])
 	case slices.Contains(arguments, "miko-run"):
 		line := arguments[slices.Index(arguments, "miko-run")+1]
+		if line == "show input" {
+			input, _ := io.ReadAll(os.Stdin)
+			fmt.Print(strings.ReplaceAll(string(input), "\x00", "\n"))
+			return 0
+		}
 		if line == "wait forever" {
 			time.Sleep(time.Minute)
 		}

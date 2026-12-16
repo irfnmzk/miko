@@ -24,8 +24,9 @@ func (local localRunner) run(ctx context.Context, input io.Reader, output io.Wri
 	return errorOutput.String(), err
 }
 
-func (local localRunner) start(ctx context.Context, arguments []string, output io.Writer, onCancel func()) (func() error, error) {
+func (local localRunner) start(ctx context.Context, input io.Reader, arguments []string, output io.Writer, onCancel func()) (func() error, error) {
 	command := exec.CommandContext(ctx, local.command, arguments...)
+	command.Stdin = input
 	command.Stdout = output
 	command.Stderr = output
 	command.Cancel = func() error {

@@ -15,6 +15,7 @@ import {
   EventWatchersChanged,
   EventSectionsChanged,
   EventSessionChanged,
+  EventVaultChanged,
 } from "~/api/types";
 import { removeBotFromStore, upsertBot, useBotsStore } from "~/state/bots-store";
 import { removeGroupFromStore, upsertGroup } from "~/state/groups-store";
@@ -28,6 +29,7 @@ import {
   refreshConnections,
   refreshMe,
   refreshMembers,
+  refreshVault,
 } from "~/state/sync";
 import { appendItemText, upsertItem, upsertSession } from "~/state/sessions-store";
 
@@ -92,6 +94,7 @@ function applyConnectionsEvent(event: Event) {
     void refreshMe();
   }
   if (event.type === EventUsageChanged) void refreshMe();
+  if (event.type === EventVaultChanged) void refreshVault();
 }
 
 export function applyEvent(event: Event) {

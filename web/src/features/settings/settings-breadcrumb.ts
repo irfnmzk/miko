@@ -9,6 +9,7 @@ export const sectionLabels: Record<SettingsSection, string> = {
   account: "Account",
   members: "Members",
   connections: "Connections",
+  vault: "Vault",
   computers: "Computers",
   providers: "Providers",
   devices: "Devices",

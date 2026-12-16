@@ -11,6 +11,7 @@ import {
   ItemNotice,
   ItemPlan,
   ItemQuestion,
+  ItemSecret,
   ItemSignIn,
   ItemTakeover,
   ItemThought,
@@ -91,7 +92,14 @@ function isWorkEntry(item: Item): boolean {
   return item.kind === ItemToolCall || item.kind === ItemThought;
 }
 
-const cardKinds = new Set([ItemApproval, ItemQuestion, ItemConnection, ItemSignIn, ItemComputer]);
+const cardKinds = new Set([
+  ItemApproval,
+  ItemQuestion,
+  ItemConnection,
+  ItemSignIn,
+  ItemComputer,
+  ItemSecret,
+]);
 
 function isCard(item: Item): boolean {
   return cardKinds.has(item.kind);
@@ -184,6 +192,7 @@ function itemRow(item: Item, context: TurnContext): TimelineRow | null {
     case ItemConnection:
     case ItemSignIn:
     case ItemComputer:
+    case ItemSecret:
       return { kind: "card", id: item.id, item };
     case ItemError:
       return { kind: "error", id: item.id, error: item.text };

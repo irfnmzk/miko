@@ -15,6 +15,7 @@ export function CardShell({
   icon,
   note,
   trailing,
+  wide = false,
   children,
 }: {
   label: string;
@@ -26,6 +27,7 @@ export function CardShell({
   icon?: ReactNode;
   note?: string;
   trailing?: ReactNode;
+  wide?: boolean;
   children?: ReactNode;
 }) {
   const inGroup = useGroupOfSession(sessionId) !== null;
@@ -38,7 +40,13 @@ export function CardShell({
       data-card-settled={settled || undefined}
     >
       {inGroup && botId ? <MessageSpeaker botId={botId} /> : null}
-      <div className={cn(botBubbleClassName, "flex flex-col gap-2.5 py-2.5")}>
+      <div
+        className={cn(
+          botBubbleClassName,
+          "flex flex-col gap-2.5 py-2.5",
+          wide && "max-sm:w-full max-sm:max-w-full",
+        )}
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2.5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className={cn(botBubbleTextClassName, "flex items-center gap-2 select-text")}>

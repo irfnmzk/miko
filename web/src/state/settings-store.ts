@@ -4,6 +4,7 @@ export type SettingsSection =
   | "account"
   | "members"
   | "connections"
+  | "vault"
   | "computers"
   | "providers"
   | "devices"

@@ -15,7 +15,8 @@ RUN apt-get update \
  && apt-get install --yes --no-install-recommends \
     bash ca-certificates curl git less nano openssh-client procps sudo unzip xz-utils \
     tigervnc-standalone-server fluxbox x11-xserver-utils xterm chromium websockify xdotool scrot \
-    fonts-liberation fonts-noto-core fonts-noto-color-emoji dbus-x11 xdg-utils \
+    fonts-liberation fonts-noto-core fonts-noto-color-emoji dbus-x11 xdg-utils feh \
+    build-essential python3 python3-venv python3-pip nodejs npm jq ripgrep wget zip \
  && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --shell /bin/bash --uid 1000 miko \
@@ -33,14 +34,16 @@ RUN case "$TARGETARCH" in \
  && chmod 0755 /usr/local/bin/agent-browser
 
 COPY --from=agent --chmod=0755 /miko-computer-agent /usr/local/bin/miko-computer-agent
-COPY --chmod=0755 internal/computer/image/miko-computer-init internal/computer/image/miko-desktop internal/computer/image/miko-screen internal/computer/image/browser /usr/local/bin/
+COPY --chmod=0755 internal/computer/image/miko-computer-init internal/computer/image/miko-desktop internal/computer/image/miko-screen internal/computer/image/browser internal/computer/image/miko-git-credential /usr/local/bin/
 COPY --chmod=0755 internal/computer/image/fbsetbg /usr/bin/fbsetbg
 COPY --chmod=0644 internal/computer/image/fluxbox-init /etc/miko/fluxbox/init
 COPY --chmod=0644 internal/computer/image/fluxbox-apps /etc/miko/fluxbox/apps
 COPY --chmod=0644 internal/computer/image/fluxbox-menu /etc/miko/fluxbox/menu
 COPY --chmod=0644 internal/computer/image/fluxbox-keys /etc/miko/fluxbox/keys
 COPY --chmod=0644 internal/computer/image/fluxbox-overlay /etc/miko/fluxbox/overlay
-RUN chmod 0755 /etc/miko /etc/miko/fluxbox
+COPY --chmod=0644 internal/computer/image/wallpaper.png /usr/share/miko/wallpaper.png
+RUN chmod 0755 /etc/miko /etc/miko/fluxbox /usr/share/miko \
+ && git config --system credential.https://github.com.helper /usr/local/bin/miko-git-credential
 
 ARG MIKO_IMAGE_TAG=dev
 ENV MIKO_IMAGE_TAG=$MIKO_IMAGE_TAG

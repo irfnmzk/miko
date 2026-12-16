@@ -16,6 +16,10 @@ describe("dismissAnswer", () => {
     expect(dismissAnswer("computer")).toEqual({ kind: "computer" });
   });
 
+  it("rejects a secret card through the vault api", () => {
+    expect(dismissAnswer("secret")).toEqual({ kind: "secret" });
+  });
+
   it("skips a sign-in card", () => {
     expect(dismissAnswer("sign_in")).toEqual({ kind: "card", answer: "skip" });
   });

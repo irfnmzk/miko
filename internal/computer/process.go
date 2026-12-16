@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,6 +18,7 @@ const (
 	outputLimit    = 1 << 20
 	runsFolder     = "/tmp/miko-runs"
 	runScript      = `mkdir -p ` + runsFolder + ` && echo $$ > ` + runsFolder + `/"$3" && mkdir -p "$2" && cd "$2" && exec bash -c "$1"`
+	secretsScript  = `while IFS= read -r -d '' variable; do export "$variable"; done; exec bash -c '` + runScript + `' miko-run "$1" "$2" "$3" </dev/null`
 	killScript     = `kill -KILL -- -"$(cat ` + runsFolder + `/"$1")" 2>/dev/null; rm -f ` + runsFolder + `/"$1"`
 )
 
@@ -42,7 +45,8 @@ func (computer *Computer) Start(ctx context.Context, request harness.MachineComm
 	run := &process{computer: computer, id: newRunID(), output: newTailBuffer(outputLimit), done: make(chan struct{})}
 	runCtx, stop := context.WithTimeout(context.Background(), commandTimeout)
 	run.stop = stop
-	wait, err := computer.runner.start(runCtx, computer.execArguments(request, directory, run.id), run.output, func() { computer.killRun(run.id) })
+	input := secretsInput(request.Secrets)
+	wait, err := computer.runner.start(runCtx, input, computer.execArguments(request, directory, run.id, input), run.output, func() { computer.killRun(run.id) })
 	if err != nil {
 		stop()
 		return nil, fmt.Errorf("run %q on the computer: %w", request.Line, computer.dockerProblem(err, ""))
@@ -53,12 +57,24 @@ func (computer *Computer) Start(ctx context.Context, request harness.MachineComm
 	return run, nil
 }
 
-func (computer *Computer) execArguments(request harness.MachineCommand, directory string, runID string) []string {
+func (computer *Computer) execArguments(request harness.MachineCommand, directory string, runID string, input io.Reader) []string {
 	environment := append([]string{}, request.Environment...)
 	if botID, found := botOfBoxPath(directory); found {
 		environment = append(environment, "MIKO_BOT_ID="+botID, "HOME="+BotHome(botID))
 	}
-	return computer.insideArguments(execution{environment: environment}, []string{"setsid", "--wait", "bash", "-c", runScript, "miko-run", request.Line, directory, runID})
+	script := runScript
+	if input != nil {
+		script = secretsScript
+	}
+	run := execution{environment: environment, input: input}
+	return computer.insideArguments(run, []string{"setsid", "--wait", "bash", "-c", script, "miko-run", request.Line, directory, runID})
+}
+
+func secretsInput(secrets []string) io.Reader {
+	if len(secrets) == 0 {
+		return nil
+	}
+	return strings.NewReader(strings.Join(secrets, "\x00") + "\x00")
 }
 
 func (run *process) wait() {
