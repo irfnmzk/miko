@@ -15,11 +15,13 @@ import {
   EventWatchersChanged,
   EventSectionsChanged,
   EventSessionChanged,
+  EventThreadsChanged,
   EventVaultChanged,
 } from "~/api/types";
 import { removeBotFromStore, upsertBot, useBotsStore } from "~/state/bots-store";
 import { removeGroupFromStore, upsertGroup } from "~/state/groups-store";
 import { replaceRoutines } from "~/state/routines-store";
+import { replaceThreads } from "~/state/threads-store";
 import { replaceWatchers } from "~/state/watchers-store";
 import { hasMember } from "~/state/members-store";
 import { replaceSections } from "~/state/sections-store";
@@ -77,6 +79,9 @@ function applyRoutinesEvent(event: Event) {
   }
   if (event.type === EventWatchersChanged && event.botId) {
     replaceWatchers(event.botId, event.watchers ?? []);
+  }
+  if (event.type === EventThreadsChanged && event.botId) {
+    replaceThreads(event.botId, event.threads ?? []);
   }
 }
 

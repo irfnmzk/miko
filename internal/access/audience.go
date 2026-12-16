@@ -23,7 +23,7 @@ func (audience *Audience) Of(event api.Event) (everyone bool, memberIDs []string
 	switch event.Type {
 	case api.EventSessionChanged, api.EventItemAdded, api.EventItemUpdated, api.EventItemDelta:
 		return false, audience.ofSession(ctx, event.SessionID)
-	case api.EventRoutinesChanged, api.EventWatchersChanged:
+	case api.EventRoutinesChanged, api.EventWatchersChanged, api.EventThreadsChanged:
 		return false, audience.ownerOf(ctx, botOf(event))
 	case api.EventBotChanged:
 		audience.forget()

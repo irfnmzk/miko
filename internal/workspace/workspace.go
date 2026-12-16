@@ -33,6 +33,7 @@ import (
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/setup"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/thread"
 	"github.com/irfnmzk/miko/internal/usage"
 	"github.com/irfnmzk/miko/internal/vault"
 	"github.com/irfnmzk/miko/internal/watcher"
@@ -242,6 +243,15 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	computers.SetSessions(sessions)
 	routines := routine.NewService(routine.Options{Store: database, Sessions: sessions, Publisher: hub})
 	var bots *bot.Service
+	threads := thread.NewService(thread.Options{
+		Store:     database,
+		Sessions:  sessions,
+		Publisher: hub,
+		Home:      func(botID string) string { return bots.WorkingHome(botID) },
+		RunInHome: func(ctx context.Context, botID string, line string) (string, error) {
+			return bots.RunInHome(ctx, botID, line)
+		},
+	})
 	connections := connection.NewService(connection.Options{
 		Store:      database,
 		Sessions:   sessions,
@@ -282,6 +292,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Groups:      groups,
 		Connections: connections,
 		Vault:       secrets,
+		Threads:     threads,
 		CheckNewBot: members.CheckNewBot,
 		Screen: bot.ScreenControl{
 			Look:  computers.LookAtScreen,
@@ -308,6 +319,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	}
 	go routines.Run(watchContext)
 	go watchers.Run(watchContext)
+	go threads.Watch(watchContext)
 	go accounts.WatchUsage(watchContext)
 	go botAgent.WatchIdle(watchContext)
 	go sessions.WatchTakeovers(watchContext)
@@ -343,6 +355,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Store:         database,
 		Routines:      routines,
 		Watchers:      watchers,
+		Threads:       threads,
 		Sessions:      sessions,
 		Hub:           hub,
 		Push:          notices,

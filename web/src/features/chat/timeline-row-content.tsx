@@ -10,6 +10,7 @@ import { ReplyingRow } from "~/features/chat/replying-row";
 import type { TimelineRow } from "~/features/chat/timeline-rows";
 import { TurnErrorRow } from "~/features/chat/turn-error-row";
 import { TurnFoldRow } from "~/features/chat/turn-fold-row";
+import { ThreadEventRow } from "~/features/chat/thread-event-row";
 import { TimeRow } from "~/features/chat/time-row";
 import { UserMessageRow } from "~/features/chat/user-message-row";
 import { WorkGroupRow } from "~/features/chat/work-group-row";
@@ -67,6 +68,8 @@ export function TimelineRowContent({
       return <CardItem card={row.item} />;
     case "time":
       return <TimeRow date={row.date} />;
+    case "thread":
+      return row.item.thread ? <ThreadEventRow item={row.item} thread={row.item.thread} /> : null;
   }
   return <TurnErrorRow error={row.error} />;
 }

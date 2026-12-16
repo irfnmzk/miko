@@ -124,7 +124,7 @@ func (box toolbox) proposeConnection(ctx context.Context, arguments json.RawMess
 	}
 	return box.service.options.Connections.Propose(ctx, connection.ProposalRequest{
 		BotID:         box.botID,
-		BotSessionID:  bot.SessionID,
+		BotSessionID:  box.service.botSession(ctx, bot),
 		ChatSessionID: box.service.cardChat(ctx, bot),
 		URL:           input.URL,
 		Service:       input.Service,
@@ -151,7 +151,7 @@ func (box toolbox) requestSignIn(ctx context.Context, arguments json.RawMessage)
 		return "", err
 	}
 	chatSessionID := box.service.cardChat(ctx, bot)
-	request := session.CardRequest{ChatSessionID: chatSessionID, BotSessionID: bot.SessionID, BotID: box.botID, Text: "Please sign in to " + link.Service, SignIn: &link}
+	request := session.CardRequest{ChatSessionID: chatSessionID, BotSessionID: box.service.botSession(ctx, bot), BotID: box.botID, Text: "Please sign in to " + link.Service, SignIn: &link}
 	if _, err := box.service.options.Sessions.RequestSignIn(ctx, request); err != nil {
 		return "", err
 	}
@@ -166,7 +166,7 @@ func (service *Service) postToolApproval(ctx context.Context, botID string, text
 		return err
 	}
 	chatSessionID := service.cardChat(ctx, bot)
-	request := session.CardRequest{ChatSessionID: chatSessionID, BotSessionID: bot.SessionID, BotID: botID, Text: text, ToolCall: call}
+	request := session.CardRequest{ChatSessionID: chatSessionID, BotSessionID: service.botSession(ctx, bot), BotID: botID, Text: text, ToolCall: call}
 	if _, err := service.options.Sessions.RequestApproval(ctx, request); err != nil {
 		return err
 	}
@@ -176,6 +176,9 @@ func (service *Service) postToolApproval(ctx context.Context, botID string, text
 }
 
 func (service *Service) RunApprovedToolCall(ctx context.Context, botID string, call session.HeldToolCall) string {
+	if call.Tool == "start_thread" && service.options.Threads != nil {
+		return service.runApprovedStartThread(ctx, botID, call)
+	}
 	if service.options.Connections == nil {
 		return "It did not run: connections are not available."
 	}

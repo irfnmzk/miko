@@ -129,7 +129,7 @@ func (service *Service) postCard(ctx context.Context, botID string, kind store.I
 		return err
 	}
 	chatSessionID := service.cardChat(ctx, bot)
-	request := session.CardRequest{ChatSessionID: chatSessionID, BotSessionID: bot.SessionID, BotID: botID, Text: text, Choices: cleanChoices(choices)}
+	request := session.CardRequest{ChatSessionID: chatSessionID, BotSessionID: service.botSession(ctx, bot), BotID: botID, Text: text, Choices: cleanChoices(choices)}
 	if kind == store.ItemApproval {
 		_, err = service.options.Sessions.RequestApproval(ctx, request)
 	} else {
@@ -144,6 +144,9 @@ func (service *Service) postCard(ctx context.Context, botID string, kind store.I
 }
 
 func (service *Service) cardChat(ctx context.Context, bot store.Bot) string {
+	if sessionID, found := threadSessionOf(ctx); found {
+		return sessionID
+	}
 	origin := service.options.Sessions.RunningOrigin(bot.SessionID)
 	if !origin.IsGroup() {
 		return bot.SessionID
