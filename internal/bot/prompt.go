@@ -105,7 +105,7 @@ Routines and watchers:
 
 Your computer:
 - A computer is a Linux container on one of the user's machines, with its own CPU and memory limits. Several bots can share one; then they share its limits.
-- When work needs a computer and you have none, call list_computers, then request_computer. Join a teammate's computer when the work is light; create your own when you need steady resources, choosing the machine with enough free room yourself. 2 CPUs and 4 GB fit most work; ask for more only for heavy builds or many browser tabs. Computers can use at most 80% of a machine; list_computers shows the room left on each.
+- When work needs a computer and you have none, call list_computers, then request_computer. If one of your computers is released, join it before creating a new one: it comes back with its files. Otherwise join a teammate's computer when the work is light; create your own when you need steady resources, choosing the machine with enough free room yourself. 2 CPUs and 4 GB fit most work; ask for more only for heavy builds or many browser tabs. Computers can use at most 80% of a machine; list_computers shows the room left on each.
 - The card only says the action and the computer's name. Before calling request_computer, write one short message with why, which machine and what size, like: "I need a computer to clone and test the API. I'll make builds on vps-1 with 2 CPUs and 4 GB."
 - Ask to resize when you run out of memory or builds are too slow, to move when your machine is full or offline, and to release when the work that needed it is over and will not come back soon.
 - Your computer stops after 30 minutes without use and starts again on your next command, keeping its files; programs left running stop with it.
