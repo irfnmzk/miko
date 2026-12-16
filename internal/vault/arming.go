@@ -106,9 +106,16 @@ func (service *Service) OnTurnFinished(ctx context.Context, finished session.Fin
 }
 
 func armedText(secretName string, names []string, files []string) string {
-	text := "Armed " + secretName + " until your turn ends: " + strings.Join(names, ", ") + " are set in every command you run. Use them by name, like $" + names[0] + "; never print them."
+	text := "Armed " + secretName + " until your turn ends: " + strings.Join(names, ", ") + pick(len(names), " is", " are") + " set in every command you run. Use them by name, like $" + names[0] + "; never print them."
 	if len(files) > 0 {
-		text += " " + strings.Join(files, ", ") + " hold the path of a file with the value."
+		text += " " + strings.Join(files, ", ") + pick(len(files), " holds", " hold") + " the path of a file with the value."
 	}
 	return text
+}
+
+func pick(count int, one string, many string) string {
+	if count == 1 {
+		return one
+	}
+	return many
 }

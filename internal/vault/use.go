@@ -150,7 +150,7 @@ func (service *Service) approve(ctx context.Context, bot store.Bot, secret opene
 }
 
 func (service *Service) approvalFor(ctx context.Context, bot store.Bot, secret opened, kind api.SecretUseKind) (api.SecretApproval, bool, error) {
-	if service.takeGrant(grant{botID: bot.ID, secretID: secret.record.ID, kind: kind}) {
+	if service.hasGrant(grant{botID: bot.ID, secretID: secret.record.ID, kind: kind}) {
 		return api.SecretApproved, true, nil
 	}
 	if service.options.Cards.IsGuestTurn(ctx, bot.SessionID) {
@@ -163,12 +163,15 @@ func (service *Service) approvalFor(ctx context.Context, bot store.Bot, secret o
 	return api.SecretAutomatic, always, nil
 }
 
-func (service *Service) takeGrant(key grant) bool {
+func (service *Service) hasGrant(key grant) bool {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 	until, found := service.grants[key]
-	delete(service.grants, key)
-	return found && service.options.Now().Before(until)
+	if found && !service.options.Now().Before(until) {
+		delete(service.grants, key)
+		return false
+	}
+	return found
 }
 
 func (service *Service) addGrant(key grant) {

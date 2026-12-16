@@ -67,8 +67,10 @@ func TestAUseWithoutAlwaysAllowPostsACardAndArmsNothingUntilApproved(t *testing.
 	}
 }
 
-func TestAnApprovalIsUsedOnce(t *testing.T) {
+func TestAnApprovalCoversThatSecretForFifteenMinutes(t *testing.T) {
 	test := newFixture(t)
+	now := time.Now()
+	test.service.options.Now = func() time.Time { return now }
 	ada := addMember(t, test, "ada")
 	addBot(t, test, "writer", "ada")
 	saveSecret(t, test, ada, "github", field("GH_TOKEN", "ghp_secret_value"))
@@ -76,10 +78,16 @@ func TestAnApprovalIsUsedOnce(t *testing.T) {
 	test.service.Approve(ada, test.cards.last(t).item.ID, false)
 	test.service.UseSecret(context.Background(), "writer", "github")
 
-	again, _ := test.service.UseSecret(context.Background(), "writer", "github")
+	now = now.Add(14 * time.Minute)
+	within, _ := test.service.UseSecret(context.Background(), "writer", "github")
+	now = now.Add(2 * time.Minute)
+	after, _ := test.service.UseSecret(context.Background(), "writer", "github")
 
-	if again != waitForCard || test.cards.count() != 2 {
-		t.Fatalf("expected a second card for the next use, got %q", again)
+	if !strings.HasPrefix(within, "Armed github until your turn ends: GH_TOKEN is set") {
+		t.Fatalf("expected a use within 15 minutes to need no card, got %q", within)
+	}
+	if after != waitForCard || test.cards.count() != 2 {
+		t.Fatalf("expected a new card after 15 minutes, got %q", after)
 	}
 }
 
