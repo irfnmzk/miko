@@ -2,7 +2,6 @@ package desktop
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -22,8 +21,6 @@ const (
 type shell struct {
 	settings workspace.Settings
 	file     *savedFile
-	link     *deviceLink
-	runtime  *runtimeCheck
 	navigate func(url string)
 	announce func(state deviceState)
 	failed   chan error
@@ -34,10 +31,7 @@ type shell struct {
 }
 
 func newShell(settings workspace.Settings) *shell {
-	opened := &shell{settings: settings, file: &savedFile{home: settings.Home}, failed: make(chan error, 1), navigate: func(string) {}, announce: func(deviceState) {}}
-	opened.link = &deviceLink{home: settings.Home, runtime: settings.ContainerCommand, announce: opened.announceState}
-	opened.runtime = &runtimeCheck{runtime: settings.ContainerCommand}
-	return opened
+	return &shell{settings: settings, file: &savedFile{home: settings.Home}, failed: make(chan error, 1), navigate: func(string) {}, announce: func(deviceState) {}}
 }
 
 func (opened *shell) begin() (string, error) {
@@ -49,7 +43,6 @@ func (opened *shell) begin() (string, error) {
 	case modeLocal:
 		return opened.startHere()
 	case modeServer:
-		opened.resumeDevice(saved)
 		return saved.Server, nil
 	}
 	return opened.openChooser()
@@ -75,11 +68,6 @@ func (opened *shell) connect(link string) error {
 	if err := opened.file.update(func(saved *savedSettings) { saved.Mode, saved.Server = modeServer, server }); err != nil {
 		return err
 	}
-	saved, err := opened.file.read()
-	if err != nil {
-		return err
-	}
-	opened.resumeDevice(saved)
 	opened.leaveChooser(link)
 	return nil
 }
@@ -93,7 +81,6 @@ func (opened *shell) leaveChooser(address string) {
 }
 
 func (opened *shell) leaveServer() {
-	opened.deviceOff()
 	if err := opened.file.update(func(saved *savedSettings) { saved.Mode, saved.Server = "", "" }); err != nil {
 		log.Printf("forget the server: %v", err)
 	}
@@ -193,87 +180,17 @@ func (opened *shell) workspace() *workspace.Workspace {
 	return opened.running
 }
 
-func (opened *shell) resumeDevice(saved savedSettings) {
-	if saved.Device == nil || saved.Device.Server != saved.Server {
-		return
-	}
-	if err := opened.link.start(*saved.Device, opened.forgetDevice); err != nil {
-		log.Printf("connect this device: %v", err)
-	}
-}
-
-func (opened *shell) deviceOn(payload string) error {
-	request, err := decodeDeviceRequest(payload)
-	if err != nil {
-		return err
-	}
-	saved, err := opened.file.read()
-	if err != nil {
-		return err
-	}
-	if saved.Mode != modeServer {
-		return errors.New("this app runs miko itself; its built-in computer is already this device")
-	}
-	if found := opened.runtime.refresh(context.Background()); found != "" {
-		opened.announceState()
-		return errors.New(found)
-	}
-	device := savedDevice{Server: saved.Server, ComputerID: request.ComputerID, Token: request.Token, ServerKey: request.ServerKey}
-	if err := opened.file.update(func(saved *savedSettings) { saved.Device = &device }); err != nil {
-		return err
-	}
-	if err := opened.link.start(device, opened.forgetDevice); err != nil {
-		return err
-	}
-	log.Printf("this device is now computer %s on %s", device.ComputerID, device.Server)
-	opened.announceState()
-	return nil
-}
-
-func (opened *shell) deviceOff() {
-	opened.link.end()
-	saved, err := opened.file.read()
-	if err != nil || saved.Device == nil {
-		return
-	}
-	opened.link.stopContainer(saved.Device.ComputerID)
-	opened.forgetDevice()
-}
-
-func (opened *shell) forgetDevice() {
-	if err := opened.file.update(func(saved *savedSettings) { saved.Device = nil }); err != nil {
-		log.Printf("forget this device: %v", err)
-	}
-	opened.announceState()
-}
-
 func (opened *shell) state() deviceState {
 	saved, _ := opened.file.read()
-	state := deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server, Name: machineName(), HostKey: opened.link.publicKey()}
-	state.Checked, state.Problem = opened.runtime.last()
-	if saved.Device != nil && saved.Device.Server == saved.Server {
-		state.ComputerID = saved.Device.ComputerID
-		state.Connected = opened.link.isConnected()
-	}
-	return state
+	return deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server}
 }
 
 func (opened *shell) announceState() {
 	opened.announce(opened.state())
 }
 
-func (opened *shell) recheckRuntime() {
-	opened.announceState()
-	opened.runtime.refresh(context.Background())
-	opened.announceState()
-}
-
 func (opened *shell) shutdown() {
 	opened.closeChooser()
-	opened.link.end()
-	if saved, err := opened.file.read(); err == nil && saved.Device != nil {
-		opened.link.stopContainer(saved.Device.ComputerID)
-	}
 	running := opened.workspace()
 	if running == nil {
 		return

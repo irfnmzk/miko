@@ -1,10 +1,15 @@
-import type { CardState, ConnectionCardState, Item } from "~/api/types";
+import type { CardState, ComputerCard, ConnectionCardState, Item } from "~/api/types";
 import {
   CardAllowed,
   CardDenied,
   CardDone,
   CardPending,
   CardSkipped,
+  ComputerCardDone,
+  ComputerCardFailed,
+  ComputerCardRejected,
+  ComputerCardReplaced,
+  ComputerCardWorking,
   ConnectionCardAllowed,
   ConnectionCardConnected,
   ConnectionCardDenied,
@@ -49,5 +54,19 @@ export function connectionCardStatus(state: ConnectionCardState): SettledStatus 
 export function signInCardStatus(state: CardState | undefined): SettledStatus | null {
   if (state === CardDone) return { kind: "positive", text: "Signed in" };
   if (state === CardSkipped) return { kind: "negative", text: "Skipped" };
+  return null;
+}
+
+export function computerCardStatus(card: ComputerCard): SettledStatus | null {
+  if (card.state === ComputerCardWorking) {
+    return { kind: "answered", text: card.progress === "" ? "Working…" : card.progress };
+  }
+  if (card.state === ComputerCardDone) return { kind: "positive", text: "Done" };
+  if (card.state === ComputerCardFailed) {
+    return { kind: "negative", text: card.error === "" ? "Failed" : `Failed: ${card.error}` };
+  }
+  if (card.state === ComputerCardRejected) return { kind: "negative", text: "Rejected" };
+  if (card.state === ComputerCardReplaced)
+    return { kind: "negative", text: "Replaced by a newer request" };
   return null;
 }

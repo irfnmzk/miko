@@ -13,9 +13,10 @@ import (
 const sessionCookie = "miko_session"
 
 var openPaths = map[string]bool{
-	"/api/auth/status":     true,
-	"/api/auth/pair":       true,
-	"/api/devices/connect": true,
+	"/api/auth/status":       true,
+	"/api/auth/pair":         true,
+	"/api/computers/join":    true,
+	"/api/computers/connect": true,
 }
 
 type sessionKey struct{}

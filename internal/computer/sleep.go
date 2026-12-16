@@ -78,7 +78,8 @@ func (computer *Computer) Attach(ctx context.Context, botID string, token string
 		computer.markAsleep(botID)
 		return ErrComputerSleeping
 	}
-	_, err = computer.docker(ctx, nil, "exec", computer.options.Name, "miko-desktop", "attach", botID, token)
+	computer.markUsed()
+	_, err = computer.inside(ctx, nil, execution{}, "miko-desktop", "attach", botID, token)
 	if isSleepingAnswer(err) {
 		computer.markAsleep(botID)
 		return ErrComputerSleeping
@@ -118,13 +119,18 @@ func (computer *Computer) tickDesktops(ctx context.Context) {
 		computer.replaceAwake(nil, startedAt)
 		return
 	}
-	arguments := []string{"exec", computer.options.Name, "miko-desktop", "tick", strconv.Itoa(DesktopIdleMinutes)}
-	arguments = append(arguments, computer.botsToKeepAwake(ctx)...)
-	output, err := computer.docker(ctx, nil, arguments...)
+	keepAwake := computer.botsToKeepAwake(ctx)
+	command := append([]string{"miko-desktop", "tick", strconv.Itoa(DesktopIdleMinutes)}, keepAwake...)
+	output, err := computer.inside(ctx, nil, execution{}, command...)
 	if err != nil {
 		return
 	}
-	computer.replaceAwake(strings.Fields(string(output)), startedAt)
+	awake := strings.Fields(string(output))
+	computer.replaceAwake(awake, startedAt)
+	if len(awake) > 0 || len(keepAwake) > 0 {
+		computer.markUsed()
+	}
+	computer.stopIfIdle(ctx)
 }
 
 func (computer *Computer) markAwake(botID string) {

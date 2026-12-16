@@ -38,6 +38,7 @@ func (computer *Computer) Start(ctx context.Context, request harness.MachineComm
 	if err := computer.Ensure(ctx); err != nil {
 		return nil, err
 	}
+	computer.markUsed()
 	run := &process{computer: computer, id: newRunID(), output: newTailBuffer(outputLimit), done: make(chan struct{})}
 	runCtx, stop := context.WithTimeout(context.Background(), commandTimeout)
 	run.stop = stop
@@ -53,14 +54,11 @@ func (computer *Computer) Start(ctx context.Context, request harness.MachineComm
 }
 
 func (computer *Computer) execArguments(request harness.MachineCommand, directory string, runID string) []string {
-	arguments := []string{"exec"}
-	for _, variable := range request.Environment {
-		arguments = append(arguments, "--env", variable)
-	}
+	environment := append([]string{}, request.Environment...)
 	if botID, found := botOfBoxPath(directory); found {
-		arguments = append(arguments, "--env", "MIKO_BOT_ID="+botID, "--env", "HOME="+BotHome(botID))
+		environment = append(environment, "MIKO_BOT_ID="+botID, "HOME="+BotHome(botID))
 	}
-	return append(arguments, computer.options.Name, "setsid", "--wait", "bash", "-c", runScript, "miko-run", request.Line, directory, runID)
+	return computer.insideArguments(execution{environment: environment}, []string{"setsid", "--wait", "bash", "-c", runScript, "miko-run", request.Line, directory, runID})
 }
 
 func (run *process) wait() {
@@ -99,7 +97,7 @@ func (run *process) Kill() {
 func (computer *Computer) killRun(runID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	computer.docker(ctx, nil, "exec", "--user", "root", computer.options.Name, "bash", "-c", killScript, "miko-kill", runID)
+	computer.inside(ctx, nil, execution{root: true}, "bash", "-c", killScript, "miko-kill", runID)
 }
 
 func (computer *Computer) track(run *process) {

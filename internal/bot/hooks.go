@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"errors"
 
 	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/harness"
@@ -47,8 +48,9 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Groups:      service.groupsLine(ctx, botID),
 		Tasks:       service.tasksText(ctx, botID),
 		Connections: service.connectionsText(ctx, botID),
-		Offline:     service.offlineReason(ctx, botID),
+		Computer:    service.computerText(ctx, botID),
 	}
+	input.Offline, input.NoComputer = service.computerProblem(ctx, botID)
 	if turn.Fresh || !service.knowsJob(botID) {
 		service.addSelfKnowledge(ctx, botID, &input)
 	}
@@ -128,25 +130,31 @@ func (service *Service) addSelfKnowledge(ctx context.Context, botID string, inpu
 	input.Soul = service.soulSection(ctx, botID)
 	input.User = bookSection(userBook, service.readBook(ctx, botID, userBook), "who the user is and how they want you to work")
 	input.Memory = bookSection(notesBook, service.readBook(ctx, botID, notesBook), "facts true in every conversation")
-	input.Skills = service.skillsSection(ctx, botID, input.Offline != "")
+	input.Skills = service.skillsSection(ctx, botID, input.Offline != "", input.NoComputer)
 	input.Teammates = service.teammatesSection(ctx, botID)
 }
 
-func (service *Service) offlineReason(ctx context.Context, botID string) string {
+func (service *Service) computerProblem(ctx context.Context, botID string) (string, bool) {
 	if service.options.Reach == nil {
-		return ""
+		return "", false
 	}
 	err := service.options.Reach(ctx, botID)
+	if errors.Is(err, computer.ErrNoComputer) {
+		return "", true
+	}
 	if !computer.IsOffline(err) {
-		return ""
+		return "", false
 	}
 	if message, known := problem.Message(err); known {
-		return message
+		return message, false
 	}
-	return err.Error()
+	return err.Error(), false
 }
 
-func (service *Service) skillsSection(ctx context.Context, botID string, offline bool) string {
+func (service *Service) skillsSection(ctx context.Context, botID string, offline bool, noComputer bool) string {
+	if noComputer {
+		return "\nYour skills: none yet; they live on your computer, and you have none.\n"
+	}
 	if offline {
 		return "\nYour skills: unavailable this turn, because your computer is offline.\n"
 	}

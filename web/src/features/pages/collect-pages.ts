@@ -22,3 +22,20 @@ export function collectPages(items: readonly Item[]): ListedPage[] {
   }
   return pages;
 }
+
+export interface PageView {
+  readonly version: string;
+  readonly latestItemOf: ReadonlyMap<string, string>;
+}
+
+export function pageView(items: readonly Item[], version: string): PageView {
+  return {
+    version,
+    latestItemOf: new Map(collectPages(items).map((page) => [page.file, page.itemId])),
+  };
+}
+
+export function isShownAgainLater(view: PageView, file: string, itemId: string): boolean {
+  const latest = view.latestItemOf.get(file);
+  return latest !== undefined && latest !== itemId;
+}

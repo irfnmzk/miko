@@ -96,6 +96,9 @@ func toAPIItem(record store.Item) api.Item {
 	case store.ItemConnection:
 		card := decodeConnectionCard(record.Payload).ConnectionCard
 		item.Connection = &card
+	case store.ItemComputer:
+		card := decodeComputerCard(record.Payload).ComputerCard
+		item.Computer = &card
 	}
 	return item
 }

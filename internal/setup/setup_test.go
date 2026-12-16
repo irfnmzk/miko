@@ -13,13 +13,13 @@ func TestTheStatusJoinsTheAgentAndTheBuiltInComputer(t *testing.T) {
 		Agent: func(context.Context) harness.Readiness {
 			return harness.Readiness{Name: "Kiro", Installed: true, InstallCommand: "install", SignInCommand: "kiro-cli login"}
 		},
-		BuiltIn: func(context.Context) api.ComputerCheck {
-			return api.ComputerCheck{Online: false, Message: "Podman is installed but not running."}
+		BuiltIn: func(context.Context) api.MachineCheck {
+			return api.MachineCheck{Online: false, Message: "Podman is installed but not running."}
 		},
-		BuiltInOn:      true,
-		OtherComputers: func(context.Context) int { return 1 },
-		Runtime:        "podman",
-		System:         "linux",
+		BuiltInOn:     true,
+		OtherMachines: func(context.Context) int { return 1 },
+		Runtime:       "podman",
+		System:        "linux",
 	})
 
 	status := service.Status(context.Background())
@@ -36,11 +36,11 @@ func TestWithoutTheBuiltInTheComputerIsReadyOnceAnotherIsAdded(t *testing.T) {
 	added := 0
 	service := New(Options{
 		Agent: func(context.Context) harness.Readiness { return harness.Readiness{Name: "Kiro"} },
-		BuiltIn: func(context.Context) api.ComputerCheck {
+		BuiltIn: func(context.Context) api.MachineCheck {
 			t.Fatal("the built-in computer is off and should not be checked")
-			return api.ComputerCheck{}
+			return api.MachineCheck{}
 		},
-		OtherComputers: func(context.Context) int { return added },
+		OtherMachines: func(context.Context) int { return added },
 	})
 
 	if status := service.Status(context.Background()); status.Computer.Ready || status.Computer.BuiltIn {

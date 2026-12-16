@@ -9,12 +9,12 @@ import (
 )
 
 type Options struct {
-	Agent          func(ctx context.Context) harness.Readiness
-	BuiltIn        func(ctx context.Context) api.ComputerCheck
-	BuiltInOn      bool
-	OtherComputers func(ctx context.Context) int
-	Runtime        string
-	System         string
+	Agent         func(ctx context.Context) harness.Readiness
+	BuiltIn       func(ctx context.Context) api.MachineCheck
+	BuiltInOn     bool
+	OtherMachines func(ctx context.Context) int
+	Runtime       string
+	System        string
 }
 
 type Service struct {
@@ -48,7 +48,7 @@ func (service *Service) Status(ctx context.Context) api.Setup {
 }
 
 func (service *Service) computer(ctx context.Context) api.ComputerSetup {
-	others := service.options.OtherComputers(ctx)
+	others := service.options.OtherMachines(ctx)
 	setup := api.ComputerSetup{BuiltIn: service.options.BuiltInOn, Runtime: service.options.Runtime, OtherComputers: others}
 	if !service.options.BuiltInOn {
 		setup.Ready = others > 0

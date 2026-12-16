@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Card, Item } from "~/api/types";
 import {
   chosenApproval,
+  computerCardStatus,
   connectionCardStatus,
   isPendingCard,
   settledAnswer,
@@ -61,5 +62,37 @@ describe("signInCardStatus", () => {
 
   it("shows a skipped sign-in as skipped", () => {
     expect(signInCardStatus("skipped")).toEqual({ kind: "negative", text: "Skipped" });
+  });
+});
+
+describe("computer card status", () => {
+  const base = {
+    requestId: "r1",
+    botId: "bot1",
+    action: "create",
+    computer: "builds",
+    state: "pending",
+    progress: "",
+    error: "",
+  };
+
+  it("shows nothing while the user has not answered", () => {
+    expect(computerCardStatus(base)).toBeNull();
+  });
+
+  it("shows each step while the change runs", () => {
+    expect(
+      computerCardStatus({ ...base, state: "working", progress: "Pulling computer image…" }),
+    ).toEqual({
+      kind: "answered",
+      text: "Pulling computer image…",
+    });
+  });
+
+  it("ends with done or the error", () => {
+    expect(computerCardStatus({ ...base, state: "done" })?.text).toBe("Done");
+    expect(computerCardStatus({ ...base, state: "failed", error: "vps-1 is offline" })?.text).toBe(
+      "Failed: vps-1 is offline",
+    );
   });
 });

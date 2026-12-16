@@ -3,12 +3,6 @@ import { create } from "zustand";
 export interface DeviceState {
   mode: string;
   server: string;
-  name: string;
-  hostKey: string;
-  computerId: string;
-  connected: boolean;
-  runtimeChecked: boolean;
-  runtimeProblem: string;
 }
 
 interface DeviceStore {

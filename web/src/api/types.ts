@@ -30,6 +30,7 @@ export const ItemApproval: ItemKind = "approval";
 export const ItemQuestion: ItemKind = "question";
 export const ItemConnection: ItemKind = "connection";
 export const ItemSignIn: ItemKind = "sign_in";
+export const ItemComputer: ItemKind = "computer";
 export interface Item {
   id: string;
   sessionId: string;
@@ -49,6 +50,7 @@ export interface Item {
   botMessage?: BotMessage;
   card?: Card;
   connection?: ConnectionCard;
+  computer?: ComputerCard;
   createdAt: string;
   updatedAt: string;
 }
@@ -444,35 +446,39 @@ export interface AboutResponse {
   revision: string;
   builtAt: string;
 }
-export type ComputerKind = string;
-export const ComputerBuiltIn: ComputerKind = "built-in";
-export const ComputerSSH: ComputerKind = "ssh";
-export const ComputerDevice: ComputerKind = "device";
-export interface Computer {
+export type MachineKind = string;
+export const MachineLocal: MachineKind = "local";
+export const MachineSSH: MachineKind = "ssh";
+export interface Machine {
   id: string;
   name: string;
-  kind: ComputerKind;
+  kind: MachineKind;
   host: string;
   port: number /* int */;
   user: string;
   runtime: string;
   fingerprint: string;
-  botIds: string[];
+  cpus: number /* float64 */;
+  memoryMb: number /* int */;
+  assignedCpus: number /* float64 */;
+  assignedMemoryMb: number /* int */;
+  roomCpus: number /* float64 */;
+  roomMemoryMb: number /* int */;
   createdAt: string;
 }
-export interface ComputerAccess {
+export interface MachineAccess {
   publicKey: string;
   command: string;
 }
-export interface ScanComputerRequest {
+export interface ScanMachineRequest {
   host: string;
   port: number /* int */;
 }
-export interface ScanComputerResponse {
+export interface ScanMachineResponse {
   hostKey: string;
   fingerprint: string;
 }
-export interface CreateComputerRequest {
+export interface CreateMachineRequest {
   name: string;
   host: string;
   port: number /* int */;
@@ -480,9 +486,85 @@ export interface CreateComputerRequest {
   runtime: string;
   hostKey: string;
 }
-export interface ComputerCheck {
+export interface RemovedImages {
+  removed: number /* int */;
+}
+export interface MachineCheck {
   online: boolean;
   message: string;
+}
+export type ComputerStatus = string;
+export const ComputerActive: ComputerStatus = "active";
+export const ComputerReleased: ComputerStatus = "released";
+export const ComputerWaiting: ComputerStatus = "waiting";
+export const ComputerOnline: ComputerStatus = "online";
+export const ComputerOffline: ComputerStatus = "offline";
+export interface Computer {
+  id: string;
+  name: string;
+  machineId: string;
+  standalone: boolean;
+  cpus: number /* float64 */;
+  memoryMb: number /* int */;
+  status: ComputerStatus;
+  outdated: boolean;
+  problem: string;
+  botIds: string[];
+  createdAt: string;
+}
+export interface CreateComputerRequest {
+  name: string;
+  machineId: string;
+  cpus: number /* float64 */;
+  memoryMb: number /* int */;
+}
+export interface UpdateComputerRequest {
+  cpus: number /* float64 */;
+  memoryMb: number /* int */;
+}
+export interface CreateStandaloneRequest {
+  name: string;
+}
+export interface StandaloneJoin {
+  computer: Computer;
+  joinToken: string;
+  expiresAt: string;
+  docker: string;
+  podman: string;
+  kubernetes: string;
+}
+export interface JoinComputerRequest {
+  token: string;
+  hostKey: string;
+  image: string;
+  protocol: number /* int */;
+}
+export interface JoinComputerResponse {
+  computerId: string;
+  token: string;
+  serverKey: string;
+}
+export type ComputerCardAction = string;
+export const ComputerCardCreate: ComputerCardAction = "create";
+export const ComputerCardJoin: ComputerCardAction = "join";
+export const ComputerCardResize: ComputerCardAction = "resize";
+export const ComputerCardMove: ComputerCardAction = "move";
+export const ComputerCardRelease: ComputerCardAction = "release";
+export type ComputerCardState = string;
+export const ComputerCardPending: ComputerCardState = "pending";
+export const ComputerCardWorking: ComputerCardState = "working";
+export const ComputerCardDone: ComputerCardState = "done";
+export const ComputerCardFailed: ComputerCardState = "failed";
+export const ComputerCardRejected: ComputerCardState = "rejected";
+export const ComputerCardReplaced: ComputerCardState = "replaced";
+export interface ComputerCard {
+  requestId: string;
+  botId: string;
+  action: ComputerCardAction;
+  computer: string;
+  state: ComputerCardState;
+  progress: string;
+  error: string;
 }
 export type MoveStep = string;
 export const MovePreparing: MoveStep = "preparing";
@@ -586,13 +668,4 @@ export interface AuthSession {
   createdAt: string;
   lastSeenAt: string;
   current: boolean;
-}
-export interface CreateDeviceRequest {
-  name: string;
-  hostKey: string;
-}
-export interface DeviceComputer {
-  computer: Computer;
-  token: string;
-  serverKey: string;
 }

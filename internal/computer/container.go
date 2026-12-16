@@ -21,6 +21,9 @@ type containerState struct {
 }
 
 func (computer *Computer) containerState(ctx context.Context) (containerState, error) {
+	if computer.options.Standalone {
+		return containerState{exists: true, running: true}, nil
+	}
 	format := fmt.Sprintf(`{{.State.Running}} {{index .Config.Labels %q}}`, specLabel)
 	output, err := computer.docker(ctx, nil, "container", "inspect", "--format", format, computer.options.Name)
 	if err != nil {
@@ -37,32 +40,46 @@ func (computer *Computer) containerState(ctx context.Context) (containerState, e
 	return state, nil
 }
 
-func (computer *Computer) bringUp(ctx context.Context, state containerState) error {
+func (computer *Computer) Reachable(ctx context.Context) error {
+	if computer.options.Standalone {
+		return computer.Check(ctx)
+	}
+	_, err := computer.containerState(ctx)
+	return err
+}
+
+func (computer *Computer) bringUp(ctx context.Context, state containerState, progress Progress) error {
 	if state.exists && state.spec != computer.spec() {
+		if err := computer.ensureImage(ctx, progress); err != nil {
+			return err
+		}
 		if _, err := computer.docker(ctx, nil, "rm", "--force", computer.options.Name); err != nil {
 			return fmt.Errorf("replace computer: %w", err)
 		}
 		state = containerState{}
 	}
 	if !state.exists {
-		return computer.create(ctx)
+		return computer.create(ctx, progress)
 	}
 	if !state.running {
+		progress("Starting…")
 		if _, err := computer.docker(ctx, nil, "start", computer.options.Name); err != nil {
 			return fmt.Errorf("start computer: %w", err)
 		}
 	}
-	return nil
+	return computer.applyLimits(ctx)
 }
 
-func (computer *Computer) create(ctx context.Context) error {
-	if err := computer.ensureImage(ctx); err != nil {
+func (computer *Computer) create(ctx context.Context, progress Progress) error {
+	if err := computer.ensureImage(ctx, progress); err != nil {
 		return err
 	}
 	if err := computer.ensureNetwork(ctx); err != nil {
 		return err
 	}
+	progress("Starting…")
 	arguments := append([]string{"run", "--detach", "--name", computer.options.Name, "--label", specLabel + "=" + computer.spec()}, computer.settings()...)
+	arguments = append(arguments, computer.limitArguments()...)
 	arguments = append(arguments, computer.options.Image)
 	if _, err := computer.docker(ctx, nil, arguments...); err != nil {
 		return fmt.Errorf("create computer: %w", err)
@@ -76,11 +93,52 @@ func (computer *Computer) settings() []string {
 		"--init",
 		"--network", computer.options.Network,
 		"--volume", computer.options.Volume + ":" + BoxHome,
-		"--memory", computer.options.Memory,
 		"--shm-size", computer.options.SharedMemory,
 		"--pids-limit", strconv.Itoa(computer.options.Processes),
 		"--publish", "127.0.0.1::" + gatewayPort,
 	}
+}
+
+func (computer *Computer) limitArguments() []string {
+	arguments := []string{}
+	if computer.options.CPUs > 0 {
+		arguments = append(arguments, "--cpus", strconv.FormatFloat(computer.options.CPUs, 'f', -1, 64))
+	}
+	if computer.options.MemoryMB > 0 {
+		memory := strconv.Itoa(computer.options.MemoryMB) + "m"
+		arguments = append(arguments, "--memory", memory, "--memory-swap", memory)
+	}
+	return arguments
+}
+
+func (computer *Computer) applyLimits(ctx context.Context) error {
+	limits := computer.limitArguments()
+	if len(limits) == 0 {
+		return nil
+	}
+	arguments := append(append([]string{"update"}, limits...), computer.options.Name)
+	if _, err := computer.docker(ctx, nil, arguments...); err != nil {
+		return fmt.Errorf("set the computer's limits: %w", err)
+	}
+	return nil
+}
+
+func (computer *Computer) Resize(ctx context.Context, cpus float64, memoryMB int) error {
+	if computer.options.Standalone {
+		return fmt.Errorf("a standalone computer's limits are set where it runs")
+	}
+	computer.ensuring.Lock()
+	defer computer.ensuring.Unlock()
+	computer.options.CPUs = cpus
+	computer.options.MemoryMB = memoryMB
+	state, err := computer.containerState(ctx)
+	if err != nil {
+		return err
+	}
+	if !state.exists {
+		return nil
+	}
+	return computer.applyLimits(ctx)
 }
 
 func (computer *Computer) spec() string {
@@ -103,9 +161,13 @@ func (computer *Computer) Stop(ctx context.Context) error {
 	computer.Close()
 	computer.ensuring.Lock()
 	defer computer.ensuring.Unlock()
+	return computer.stopContainer(ctx)
+}
+
+func (computer *Computer) stopContainer(ctx context.Context) error {
 	computer.ready = false
 	computer.forgetGateway()
-	if !computer.runner.installed() {
+	if computer.options.Standalone || !computer.runner.installed() {
 		return nil
 	}
 	state, err := computer.containerState(ctx)
@@ -117,6 +179,28 @@ func (computer *Computer) Stop(ctx context.Context) error {
 	}
 	if _, err := computer.docker(ctx, nil, "stop", "--time", "5", computer.options.Name); err != nil {
 		return fmt.Errorf("stop computer: %w", err)
+	}
+	return nil
+}
+
+func (computer *Computer) Remove(ctx context.Context) error {
+	computer.Close()
+	computer.ensuring.Lock()
+	defer computer.ensuring.Unlock()
+	computer.ready = false
+	computer.forgetGateway()
+	if computer.options.Standalone {
+		return nil
+	}
+	state, err := computer.containerState(ctx)
+	if err != nil {
+		return err
+	}
+	if !state.exists {
+		return nil
+	}
+	if _, err := computer.docker(ctx, nil, "rm", "--force", computer.options.Name); err != nil {
+		return fmt.Errorf("remove computer: %w", err)
 	}
 	return nil
 }

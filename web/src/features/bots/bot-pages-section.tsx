@@ -1,26 +1,21 @@
-import { FileImageIcon, FileTextIcon, PanelsTopLeftIcon } from "lucide-react";
+import { FileTextIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import type { Bot } from "~/api/types";
 import { DetailsPlaceholder } from "~/features/bots/details-placeholder";
 import { DetailsSection } from "~/features/bots/details-section";
 import { collectPages, type ListedPage } from "~/features/pages/collect-pages";
-import { pageSource, pageTitle, type PageKind } from "~/features/pages/page-source";
+import { pageKindIcons } from "~/features/pages/page-kind-icon";
+import { pageSource, pageTitle } from "~/features/pages/page-source";
 import { pageVersion } from "~/features/pages/page-version";
 import { openPageDialog } from "~/state/page-dialog-store";
 import { useSessionsStore } from "~/state/sessions-store";
 
 const noItems: never[] = [];
 
-const kindIcons: Record<PageKind, typeof FileTextIcon> = {
-  html: PanelsTopLeftIcon,
-  image: FileImageIcon,
-  markdown: FileTextIcon,
-};
-
 function PageRow({ page, onOpen }: { page: ListedPage; onOpen: () => void }) {
   const source = pageSource(page.file);
-  const Icon = source === null ? FileTextIcon : kindIcons[source.kind];
+  const Icon = source === null ? FileTextIcon : pageKindIcons[source.kind];
   return (
     <li>
       <button

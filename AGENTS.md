@@ -6,7 +6,7 @@ miko runs AI teammates on your own machines. One Go binary, `miko`, is the **wor
 
 miko is bots only. Two things live in a workspace:
 
-- **Bot**: a persistent teammate with memory, routines, tasks and its own desktop on the bots' **computer**: one Docker container per workspace, where all its commands and files live (`/home/miko/bots/<id>/home/`). kiro runs on the host; miko carries out the bot's file and shell requests inside the computer. The bot installs its own tools, keeps its own clones there and pushes from them. It owns its soul, job, memory and skills and changes them on its own; every change is kept in a git history in its home.
+- **Bot**: a persistent teammate with memory, routines, tasks and its own desktop on a **computer**: a container with its own CPU and memory on a **machine** (a host miko drives over SSH) or a standalone one that dials in. A bot starts without one and asks for one when it needs a shell; all its commands and files live there (`/home/miko/bots/<id>/home/`). kiro runs on the host; miko carries out the bot's file and shell requests inside the computer. The bot installs its own tools, keeps its own clones there and pushes from them. It owns its soul, job, memory and skills and changes them on its own; every change is kept in a git history in its home.
 - **Group**: a chat with several bots. Each bot stays one mind: its group work runs in its own chat's kiro session.
 
 The code calls every chat a **session**: bot chats, group chats and routine runs share one session engine (`internal/session`).
@@ -32,7 +32,7 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | Transport | `net/http`, WebSocket through `github.com/coder/websocket` |
 | Agent CLIs | Our own ACP client (JSON-RPC over stdio) in `internal/acp` |
 | Bot tools | MCP server through `github.com/modelcontextprotocol/go-sdk` |
-| Bots' computer | One container per workspace, driven only through the `docker` command (`--container podman` allowed); image built locally from `internal/computer/Dockerfile`, embedded in the binary |
+| Bots' computers | Containers on machines, driven only through the `docker` command (`--container podman` allowed) locally or over SSH, or standalone containers that dial in; one image, pulled from `ghcr.io/irfnmzk/miko-computer`, never built by miko |
 | Browser | Headed Chromium per bot inside the computer (own Xvnc display, fluxbox with a taskbar, own profile, CDP on container loopback), driven by `agent-browser` through the `browser` command; live view through websockify in the computer and noVNC (`@novnc/novnc`) in the web UI |
 | Web UI | The T3 Code stack: React 19, Vite (Vite+ `vp` for lint, format and tests), TypeScript, Tailwind 4, Base UI, TanStack Router, Zustand, `@pierre/diffs`, lucide-react |
 | Wire types | Go structs in `internal/api`, generated to TypeScript with `tygo` |
@@ -52,7 +52,8 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | `make dev` | Workspace on `127.0.0.1:7420` with `MIKO_HOME=./.dev`, Vite dev server proxying `/api` and `/ws`. `MIKO_ALLOW_HOST=<name> make dev` also answers that host, for `tailscale serve` |
 | `make check` | `gofmt`, `go vet`, `staticcheck`, comment check, `tygo` drift, `vp check` (format, lint, types). Run after every change |
 | `make test` | Go tests and web tests. No test spends model credits |
-| `make gen` | Regenerates `web/src/api/` from `internal/api` |
+| `make gen` | Regenerates `web/src/api/` from `internal/api` and the computer image tag |
+| `make computer-image` | Builds the computer image locally as `miko-computer:dev`; run `MIKO_COMPUTER_IMAGE=miko-computer:dev make dev` to use it. miko itself never builds the image |
 | `make build` | Builds the web UI, embeds it, builds `bin/miko` |
 | `make desktop` | Builds the web UI and `bin/miko-desktop` (workspace and window in one process) |
 | `make desktop-dev` | Runs the desktop app on `./.dev` |
@@ -76,7 +77,9 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | `internal/acp/` | ACP client, independent of any CLI |
 | `internal/mcp/` | MCP server that serves the bot's tools |
 | `internal/files/` | Opening files inside a folder without leaving it |
-| `internal/computer/` | The bots' container: image (`image/`: Dockerfile and scripts), start, files, commands, per-bot desktops and the screen gateway |
+| `internal/computer/` | One computer (a container): image (`image/`: Dockerfile and scripts), pull, start, caps, files, commands, idle stop, per-bot desktops and the screen gateway |
+| `internal/fleet/` | Machines and computers: which computer each bot uses, moves, computer requests and standalone computers joining |
+| `internal/agent/` | The agent inside a standalone computer's image (`cmd/miko-computer-agent`): joins miko and serves SSH over a WebSocket |
 | `internal/selfupdate/` | Build from `main`, swap binary, health check, rollback |
 | `web/` | React app: routes in `src/routes/`, features in `src/features/<feature>/`, shared UI in `src/components/ui/`, generated types in `src/api/` |
 | `tools/` | Our checks, such as the comment check |

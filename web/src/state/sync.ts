@@ -1,6 +1,7 @@
 import {
   listBots,
   listComputers,
+  listMachines,
   listConnections,
   listGroups,
   listItems,
@@ -35,7 +36,8 @@ export async function refreshConnections() {
 }
 
 export async function refreshComputers() {
-  replaceComputers(await listComputers());
+  const [machines, computers] = await Promise.all([listMachines(), listComputers()]);
+  replaceComputers(machines, computers);
 }
 
 export async function refreshItems(sessionId: string) {

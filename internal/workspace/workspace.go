@@ -41,6 +41,8 @@ type Settings struct {
 	KiroCommand           string
 	ContainerCommand      string
 	BuiltInComputer       bool
+	ComputerImage         string
+	PublicURL             string
 	AllowLocalConnections bool
 }
 
@@ -113,7 +115,7 @@ func (workspace *Workspace) Stop(ctx context.Context) error {
 }
 
 func (workspace *Workspace) StopComputer(ctx context.Context) error {
-	return workspace.fleet.StopBuiltIn(ctx)
+	return workspace.fleet.StopLocal(ctx)
 }
 
 func (workspace *Workspace) start(settings Settings) error {
@@ -170,13 +172,16 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	var sessions *session.Service
 	listener := func(event harness.Event) { sessions.HandleHarnessEvent(event) }
 	computers := fleet.New(fleet.Options{
-		Store:          database,
-		Publisher:      hub,
-		Home:           home,
-		HostRoot:       filepath.Join(home, "bots"),
-		BuiltInCommand: settings.ContainerCommand,
-		BuiltInName:    computerName(home),
-		BuiltInOff:     !settings.BuiltInComputer,
+		Store:        database,
+		Publisher:    hub,
+		Home:         home,
+		HostRoot:     filepath.Join(home, "bots"),
+		LocalCommand: settings.ContainerCommand,
+		BuiltInName:  computerName(home),
+		LocalOff:     !settings.BuiltInComputer,
+		Image:        settings.ComputerImage,
+		LocalImage:   settings.ComputerImage != "",
+		PublicURL:    settings.PublicURL,
 	})
 	workspace.fleet = computers
 	sealer := secret.ForHome(home)
@@ -192,6 +197,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Publisher:       hub,
 	})
 	workspace.sessions = sessions
+	computers.SetSessions(sessions)
 	routines := routine.NewService(routine.Options{Store: database, Sessions: sessions, Publisher: hub})
 	var bots *bot.Service
 	connections := connection.NewService(connection.Options{
@@ -226,7 +232,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Machine:     computers,
 		Reach:       computers.Reach,
 		MoveState:   computers.MoveState,
-		HomeOfNew:   computers.DefaultComputer,
+		Computers:   computers,
 		Routines:    routines,
 		Watchers:    watchers,
 		Groups:      groups,
@@ -255,7 +261,10 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	go sessions.WatchIdleBotChats(watchContext)
 	go bots.WatchTasks(watchContext)
 	computers.SetKeepAwake(sessions.BotsWithOpenTakeover)
-	computers.StartBuiltIn()
+	computers.RecoverRequests(context.Background())
+	if err := computers.Open(context.Background()); err != nil {
+		return nil, nil, err
+	}
 	workspace.auth = auth.NewService(auth.Options{Store: database})
 	return server.New(server.Dependencies{
 		ListenAddress: workspace.address,
@@ -266,11 +275,11 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Connections:   connections,
 		Fleet:         computers,
 		Setup: setup.New(setup.Options{
-			Agent:          accounts.Readiness(botAgent.Readiness),
-			BuiltIn:        computers.CheckBuiltIn,
-			BuiltInOn:      computers.BuiltInOn(),
-			OtherComputers: computers.OtherComputers,
-			Runtime:        settings.ContainerCommand,
+			Agent:         accounts.Readiness(botAgent.Readiness),
+			BuiltIn:       computers.CheckLocal,
+			BuiltInOn:     computers.LocalOn(),
+			OtherMachines: computers.OtherMachines,
+			Runtime:       settings.ContainerCommand,
 		}),
 		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Read: botAgent.Usage, Accounts: accountsForUsage(accounts), Store: database}),
 		Accounts:      accounts,

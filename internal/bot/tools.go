@@ -87,6 +87,7 @@ func (box toolbox) ownTools() []mcp.Tool {
 	tools = append(tools, screenTools()...)
 	tools = append(tools, routineTools()...)
 	tools = append(tools, watcherTools()...)
+	tools = append(tools, computerTools()...)
 	tools = append(tools, taskTools()...)
 	tools = append(tools, connectionTools()...)
 	return append(tools, historyTools()...)
@@ -116,6 +117,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.readHistory(ctx, arguments))
 	case "create_routine", "update_routine", "delete_routine", "list_routines":
 		return textOrError(box.callRoutineTool(ctx, name, arguments))
+	case "list_computers", "request_computer":
+		return textOrError(box.callComputerTool(ctx, name, arguments))
 	case "create_watcher", "update_watcher", "delete_watcher", "list_watchers":
 		return textOrError(box.callWatcherTool(ctx, name, arguments))
 	case "add_task", "update_task", "list_tasks", "request_approval", "ask_user":

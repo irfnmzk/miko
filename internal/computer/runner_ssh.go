@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -139,7 +140,10 @@ func (remote *sshRunner) close() {
 }
 
 func (remote *sshRunner) commandLine(arguments []string) string {
-	quoted := []string{shellQuote(remote.command)}
+	quoted := []string{}
+	if remote.command != "" {
+		quoted = append(quoted, shellQuote(remote.command))
+	}
 	for _, argument := range arguments {
 		quoted = append(quoted, shellQuote(argument))
 	}
@@ -197,7 +201,7 @@ func (remote *sshRunner) offline(err error) error {
 	if message, known := problem.Message(err); known {
 		return offlineProblem(message)
 	}
-	return offlineProblem(fmt.Sprintf("Can't reach the computer at %s: %v", remote.target.Host, err))
+	return offlineProblem(fmt.Sprintf("Can't reach %s: %v", remote.target.Host, unwrapDial(err)))
 }
 
 func (remote *sshRunner) forget(client *ssh.Client) {
@@ -275,4 +279,16 @@ func dialWithHostKeyCheck(ctx context.Context, target SSHTarget, check ssh.HostK
 	}
 	connection.SetDeadline(time.Time{})
 	return ssh.NewClient(clientConnection, channels, requests), nil
+}
+
+func unwrapDial(err error) string {
+	var systemError *os.SyscallError
+	if errors.As(err, &systemError) {
+		return systemError.Err.Error()
+	}
+	var networkError *net.OpError
+	if errors.As(err, &networkError) && networkError.Err != nil {
+		return networkError.Err.Error()
+	}
+	return err.Error()
 }

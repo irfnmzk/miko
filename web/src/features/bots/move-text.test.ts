@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Computer } from "~/api/types";
 import { botFixture } from "~/features/bots/bot-fixture";
 import {
+  choosableComputers,
   computerChipText,
   isOnUnreadyBuiltIn,
   movingPlaceholder,
@@ -12,12 +13,13 @@ import {
 const bazzite: Computer = {
   id: "bazzite",
   name: "Bazzite",
-  kind: "ssh",
-  host: "bazzite.local",
-  port: 22,
-  user: "zuck",
-  runtime: "podman",
-  fingerprint: "",
+  machineId: "m-bazzite",
+  standalone: false,
+  cpus: 2,
+  memoryMb: 4096,
+  status: "active",
+  outdated: false,
+  problem: "",
   botIds: [],
   createdAt: "",
 };
@@ -42,7 +44,12 @@ describe("move progress", () => {
 });
 
 describe("composer computer chip", () => {
-  const builtIn: Computer = { ...bazzite, id: "built-in", name: "This machine", kind: "built-in" };
+  const builtIn: Computer = {
+    ...bazzite,
+    id: "built-in",
+    name: "This machine",
+    machineId: "local",
+  };
 
   it("names the bot's computer", () => {
     expect(computerChipText(botFixture(), [builtIn, bazzite])).toBe("This machine");
@@ -83,5 +90,14 @@ describe("no computer", () => {
   it("says so when the bot's computer isn't listed, as on a server without the built-in one", () => {
     expect(computerChipText(botFixture(), [], true)).toBe("No computer");
     expect(computerChipText(botFixture(), [bazzite])).toBe("No computer");
+  });
+});
+
+describe("computer choices", () => {
+  it("leaves released computers out of the picker", () => {
+    const released: Computer = { ...bazzite, id: "old", status: "released" };
+    expect(choosableComputers([bazzite, released]).map((computer) => computer.id)).toEqual([
+      "bazzite",
+    ]);
   });
 });

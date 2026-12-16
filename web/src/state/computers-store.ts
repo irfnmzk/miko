@@ -1,15 +1,17 @@
 import { create } from "zustand";
 
-import type { Computer } from "~/api/types";
+import type { Computer, Machine } from "~/api/types";
 
 interface ComputersState {
+  machines: Machine[];
   computers: Computer[];
 }
 
 export const useComputersStore = create<ComputersState>(() => ({
+  machines: [],
   computers: [],
 }));
 
-export function replaceComputers(computers: Computer[]) {
-  useComputersStore.setState({ computers });
+export function replaceComputers(machines: Machine[], computers: Computer[]) {
+  useComputersStore.setState({ machines, computers });
 }

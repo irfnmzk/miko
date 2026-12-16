@@ -1,89 +1,147 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Computer } from "~/api/types";
+import type { Computer, Machine } from "~/api/types";
+import { botFixture } from "~/features/bots/bot-fixture";
 import {
-  botNamesOn,
-  canTurnOnThisDevice,
-  computerAddress,
-  thisDeviceNote,
+  botsOn,
+  canJoinAgain,
+  computerSize,
+  computerStatusText,
+  groupByMachine,
 } from "~/features/computers/computer-text";
-import { isFormComplete, portNumber } from "~/features/computers/use-add-computer";
+import {
+  capacityText,
+  filterMachines,
+  freeText,
+  roomText,
+  isOverAssigned,
+  limitsText,
+  machineAddress,
+} from "~/features/computers/machine-text";
+import { isFormComplete, portNumber } from "~/features/computers/use-add-machine";
 
-function computerFixture(patch: Partial<Computer> = {}): Computer {
+function machineFixture(patch: Partial<Machine> = {}): Machine {
   return {
-    id: "laptop",
-    name: "Laptop",
+    id: "vps",
+    name: "vps-1",
     kind: "ssh",
-    host: "laptop.local",
+    host: "vps.example",
     port: 22,
     user: "zuck",
     runtime: "podman",
     fingerprint: "SHA256:abc",
+    cpus: 8,
+    memoryMb: 16384,
+    assignedCpus: 2,
+    assignedMemoryMb: 4096,
+    roomCpus: 4.4,
+    roomMemoryMb: 9011,
+    createdAt: "",
+    ...patch,
+  };
+}
+
+function computerFixture(patch: Partial<Computer> = {}): Computer {
+  return {
+    id: "builds",
+    name: "builds",
+    machineId: "vps",
+    standalone: false,
+    cpus: 2,
+    memoryMb: 4096,
+    status: "active",
+    outdated: false,
+    problem: "",
     botIds: [],
     createdAt: "",
     ...patch,
   };
 }
 
-describe("computer text", () => {
+describe("machine text", () => {
   it("shows the sign-in address and leaves out the default port", () => {
-    expect(computerAddress(computerFixture())).toBe("zuck@laptop.local · Podman");
-    expect(computerAddress(computerFixture({ port: 2222, runtime: "docker" }))).toBe(
-      "zuck@laptop.local:2222 · Docker",
+    expect(machineAddress(machineFixture())).toBe("zuck@vps.example · Podman");
+    expect(machineAddress(machineFixture({ port: 2222, runtime: "docker" }))).toBe(
+      "zuck@vps.example:2222 · Docker",
     );
+    expect(machineAddress(machineFixture({ kind: "local", runtime: "docker" }))).toBe("Docker");
   });
 
-  it("describes a desktop app's computer without an address", () => {
-    expect(computerAddress(computerFixture({ kind: "device" }))).toBe(
-      "A desktop app, while it's open",
-    );
+  it("shows how much of a machine its computers take", () => {
+    expect(capacityText(machineFixture())).toBe("2 of 8 CPUs · 4 GB of 16 GB in use");
+    expect(capacityText(machineFixture({ cpus: 0 }))).toBe("size not checked yet");
   });
 
-  it("says what using this device as a computer means", () => {
-    const ready = {
-      name: "laptop",
-      on: false,
-      connected: false,
-      runtimeChecked: true,
-      runtimeProblem: "",
-    };
-    expect(thisDeviceNote(ready)).toBe("Bots can work on laptop while this app is open.");
-    expect(thisDeviceNote({ ...ready, on: true })).toBe("Connecting…");
-    expect(thisDeviceNote({ ...ready, on: true, connected: true })).toBe(
-      "Connected. Bots on laptop work while this app is open.",
-    );
+  it("notices when more is assigned than the machine has", () => {
+    expect(isOverAssigned(machineFixture())).toBe(false);
+    expect(isOverAssigned(machineFixture({ assignedMemoryMb: 20000 }))).toBe(true);
   });
 
-  it("keeps the switch off until the device can run the computer", () => {
-    const missing = {
-      name: "laptop",
-      on: false,
-      connected: false,
-      runtimeChecked: true,
-      runtimeProblem: "Docker isn't installed on this machine.",
-    };
-    expect(canTurnOnThisDevice(missing)).toBe(false);
-    expect(canTurnOnThisDevice({ ...missing, runtimeChecked: false, runtimeProblem: "" })).toBe(
-      false,
-    );
-    expect(canTurnOnThisDevice({ ...missing, runtimeProblem: "" })).toBe(true);
-    expect(thisDeviceNote(missing)).toBe(
-      "Docker isn't installed on this machine. Install Docker or Podman here to lend this device to your bots.",
-    );
-  });
-
-  it("describes the built-in computer without an address", () => {
-    expect(computerAddress(computerFixture({ kind: "built-in" }))).toBe("Runs next to miko");
-  });
-
-  it("names the bots on a computer and skips unknown ones", () => {
-    const names = new Map([["bot1", "Scout"]]);
-    expect(botNamesOn(computerFixture({ botIds: ["bot1", "gone"] }), names)).toBe("Scout");
-    expect(botNamesOn(computerFixture(), names)).toBe("No bots");
+  it("writes limits the way the bot reads them", () => {
+    expect(limitsText(2, 4096)).toBe("2 CPU · 4 GB");
+    expect(limitsText(0.5, 1536)).toBe("0.5 CPU · 1.5 GB");
+    expect(limitsText(0, 0)).toBe("No limits");
   });
 });
 
-describe("add computer form", () => {
+describe("machine search", () => {
+  it("finds machines by name or host and lists all for an empty search", () => {
+    const machines = [
+      machineFixture(),
+      machineFixture({ id: "gpu", name: "gpu-box", host: "10.0.0.9" }),
+    ];
+    expect(filterMachines(machines, "GPU").map((machine) => machine.id)).toEqual(["gpu"]);
+    expect(filterMachines(machines, "10.0").map((machine) => machine.id)).toEqual(["gpu"]);
+    expect(filterMachines(machines, " ")).toHaveLength(2);
+  });
+
+  it("says how much room a computer may take", () => {
+    expect(roomText(machineFixture())).toBe(
+      "Up to 4.4 CPU · 8.8 GB on vps-1 (computers can use 80% of a machine).",
+    );
+    expect(roomText(machineFixture(), 2, 4096)).toContain("Up to 6.4 CPU · 12.8 GB");
+    expect(roomText(machineFixture({ cpus: 0 }))).toBe("miko hasn't checked vps-1's size yet.");
+  });
+
+  it("says how much a machine still has free", () => {
+    expect(freeText(machineFixture())).toBe("4.4 CPU · 8.8 GB free");
+    expect(freeText(machineFixture({ cpus: 0 }))).toBe("");
+  });
+});
+
+describe("computer text", () => {
+  it("finds the bots on a computer and skips unknown ones", () => {
+    const scout = botFixture({ id: "bot1", name: "Scout" });
+    const found = botsOn(computerFixture({ botIds: ["bot1", "gone"] }), [scout]);
+    expect(found.map((bot) => bot.name)).toEqual(["Scout"]);
+    expect(botsOn(computerFixture(), [scout])).toEqual([]);
+  });
+
+  it("says when a standalone computer runs an old image", () => {
+    const outdated = computerFixture({ standalone: true, status: "online", outdated: true });
+    expect(computerStatusText(outdated)).toBe("Online · image outdated");
+    expect(computerStatusText(computerFixture({ status: "waiting" }))).toBe("Waiting to join");
+  });
+
+  it("shows the limits a standalone computer reports", () => {
+    const standalone = computerFixture({ standalone: true, cpus: 0, memoryMb: 0, machineId: "" });
+    expect(computerSize(standalone)).toBe("No limits");
+    expect(computerSize({ ...standalone, cpus: 2, memoryMb: 4096 })).toBe("2 CPU · 4 GB");
+    expect(canJoinAgain({ ...standalone, status: "offline" })).toBe(true);
+    expect(canJoinAgain(computerFixture())).toBe(false);
+  });
+
+  it("groups computers under their machine and standalone ones last", () => {
+    const groups = groupByMachine(
+      [machineFixture(), machineFixture({ id: "empty", name: "empty" })],
+      [computerFixture({ id: "solo", standalone: true, machineId: "" }), computerFixture()],
+    );
+    expect(groups.map((group) => group.label)).toEqual(["On vps-1", "Standalone"]);
+    expect(groups[0]?.computers.map((computer) => computer.id)).toEqual(["builds"]);
+  });
+});
+
+describe("add machine form", () => {
   it("reads the port as a number and treats junk as missing", () => {
     expect(portNumber(" 2222 ")).toBe(2222);
     expect(portNumber("abc")).toBe(0);
@@ -91,8 +149,8 @@ describe("add computer form", () => {
 
   it("needs a name, a host and a user", () => {
     const form = {
-      name: "Laptop",
-      host: "laptop.local",
+      name: "vps-1",
+      host: "vps.example",
       port: "22",
       user: "zuck",
       runtime: "docker" as const,

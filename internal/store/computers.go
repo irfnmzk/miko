@@ -11,23 +11,41 @@ import (
 const BuiltInComputerID = "built-in"
 
 type Computer struct {
-	ID        string
-	Name      string
-	Kind      string
-	Host      string
-	Port      int
-	Username  string
-	HostKey   string
-	Runtime   string
-	TokenHash string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID            string
+	Name          string
+	MachineID     string
+	CPUs          float64
+	MemoryMB      int
+	HostKey       string
+	TokenHash     string
+	JoinHash      string
+	JoinExpiresAt time.Time
+	AgentImage    string
+	ReleasedAt    time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
-const computerColumns = `id, name, kind, host, port, username, host_key, runtime, token_hash, created_at, updated_at`
+func (computer Computer) Standalone() bool {
+	return computer.MachineID == ""
+}
+
+func (computer Computer) Released() bool {
+	return !computer.ReleasedAt.IsZero()
+}
+
+const computerColumns = `id, name, machine_id, cpus, memory_mb, host_key, token_hash, join_hash, join_expires_at, agent_image, released_at, created_at, updated_at`
 
 func (store *Store) Computers(ctx context.Context) ([]Computer, error) {
-	rows, err := store.database.QueryContext(ctx, `SELECT `+computerColumns+` FROM computers ORDER BY created_at`)
+	return store.queryComputers(ctx, `SELECT `+computerColumns+` FROM computers ORDER BY created_at`)
+}
+
+func (store *Store) ComputersOnMachine(ctx context.Context, machineID string) ([]Computer, error) {
+	return store.queryComputers(ctx, `SELECT `+computerColumns+` FROM computers WHERE machine_id = ? ORDER BY created_at`, machineID)
+}
+
+func (store *Store) queryComputers(ctx context.Context, query string, arguments ...any) ([]Computer, error) {
+	rows, err := store.database.QueryContext(ctx, query, arguments...)
 	if err != nil {
 		return nil, fmt.Errorf("list computers: %w", err)
 	}
@@ -44,40 +62,61 @@ func (store *Store) Computers(ctx context.Context) ([]Computer, error) {
 }
 
 func (store *Store) Computer(ctx context.Context, id string) (Computer, error) {
-	computer, err := scanComputer(store.database.QueryRowContext(ctx, `SELECT `+computerColumns+` FROM computers WHERE id = ?`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return Computer{}, ErrNotFound
-	}
-	if err != nil {
-		return Computer{}, fmt.Errorf("read computer %s: %w", id, err)
-	}
-	return computer, nil
+	return store.oneComputer(ctx, `SELECT `+computerColumns+` FROM computers WHERE id = ?`, id)
+}
+
+func (store *Store) ComputerByName(ctx context.Context, name string) (Computer, error) {
+	return store.oneComputer(ctx, `SELECT `+computerColumns+` FROM computers WHERE name = ? COLLATE NOCASE`, name)
 }
 
 func (store *Store) ComputerByToken(ctx context.Context, tokenHash string) (Computer, error) {
 	if tokenHash == "" {
 		return Computer{}, ErrNotFound
 	}
-	computer, err := scanComputer(store.database.QueryRowContext(ctx, `SELECT `+computerColumns+` FROM computers WHERE token_hash = ?`, tokenHash))
+	return store.oneComputer(ctx, `SELECT `+computerColumns+` FROM computers WHERE token_hash = ?`, tokenHash)
+}
+
+func (store *Store) ComputerByJoinToken(ctx context.Context, joinHash string) (Computer, error) {
+	if joinHash == "" {
+		return Computer{}, ErrNotFound
+	}
+	return store.oneComputer(ctx, `SELECT `+computerColumns+` FROM computers WHERE join_hash = ?`, joinHash)
+}
+
+func (store *Store) oneComputer(ctx context.Context, query string, argument string) (Computer, error) {
+	computer, err := scanComputer(store.database.QueryRowContext(ctx, query, argument))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Computer{}, ErrNotFound
 	}
 	if err != nil {
-		return Computer{}, fmt.Errorf("read computer by token: %w", err)
+		return Computer{}, fmt.Errorf("read computer %s: %w", argument, err)
 	}
 	return computer, nil
 }
 
 func (store *Store) CreateComputer(ctx context.Context, computer Computer) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO computers (`+computerColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		computer.ID, computer.Name, computer.Kind, computer.Host, computer.Port, computer.Username, computer.HostKey, computer.Runtime, computer.TokenHash,
+		`INSERT INTO computers (`+computerColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		computer.ID, computer.Name, computer.MachineID, computer.CPUs, computer.MemoryMB, computer.HostKey, computer.TokenHash,
+		computer.JoinHash, optionalTime(computer.JoinExpiresAt), computer.AgentImage, optionalTime(computer.ReleasedAt),
 		formatTime(computer.CreatedAt), formatTime(computer.UpdatedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("create computer: %w", err)
 	}
 	return nil
+}
+
+func (store *Store) UpdateComputer(ctx context.Context, computer Computer) error {
+	result, err := store.database.ExecContext(ctx,
+		`UPDATE computers SET name = ?, cpus = ?, memory_mb = ?, host_key = ?, token_hash = ?, join_hash = ?, join_expires_at = ?, agent_image = ?, released_at = ?, updated_at = ? WHERE id = ?`,
+		computer.Name, computer.CPUs, computer.MemoryMB, computer.HostKey, computer.TokenHash, computer.JoinHash,
+		optionalTime(computer.JoinExpiresAt), computer.AgentImage, optionalTime(computer.ReleasedAt), formatTime(computer.UpdatedAt), computer.ID,
+	)
+	if err != nil {
+		return fmt.Errorf("update computer %s: %w", computer.ID, err)
+	}
+	return requireChange(result)
 }
 
 func (store *Store) DeleteComputer(ctx context.Context, id string) error {
@@ -109,6 +148,9 @@ func (store *Store) SetBotComputer(ctx context.Context, botID string, computerID
 }
 
 func (store *Store) BotsOnComputer(ctx context.Context, computerID string) ([]string, error) {
+	if computerID == "" {
+		return []string{}, nil
+	}
 	rows, err := store.database.QueryContext(ctx, `SELECT id FROM bots WHERE computer_id = ? AND archived_at = '' ORDER BY created_at`, computerID)
 	if err != nil {
 		return nil, fmt.Errorf("list bots on computer %s: %w", computerID, err)
@@ -135,11 +177,14 @@ func (store *Store) SessionByHarnessSessionID(ctx context.Context, harnessSessio
 
 func scanComputer(row rowScanner) (Computer, error) {
 	var computer Computer
-	var createdAt, updatedAt string
-	err := row.Scan(&computer.ID, &computer.Name, &computer.Kind, &computer.Host, &computer.Port, &computer.Username, &computer.HostKey, &computer.Runtime, &computer.TokenHash, &createdAt, &updatedAt)
+	var joinExpiresAt, releasedAt, createdAt, updatedAt string
+	err := row.Scan(&computer.ID, &computer.Name, &computer.MachineID, &computer.CPUs, &computer.MemoryMB, &computer.HostKey, &computer.TokenHash,
+		&computer.JoinHash, &joinExpiresAt, &computer.AgentImage, &releasedAt, &createdAt, &updatedAt)
 	if err != nil {
 		return Computer{}, err
 	}
+	computer.JoinExpiresAt = parseTime(joinExpiresAt)
+	computer.ReleasedAt = parseTime(releasedAt)
 	computer.CreatedAt = parseTime(createdAt)
 	computer.UpdatedAt = parseTime(updatedAt)
 	return computer, nil

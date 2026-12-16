@@ -7,6 +7,7 @@ import { MenuPopup } from "~/components/ui/menu-popup";
 import { MenuRadioItem } from "~/components/ui/menu-radio-item";
 import { BotField } from "~/features/bots/bot-field";
 import { BotMoveStatus } from "~/features/bots/bot-move-status";
+import { choosableComputers, noComputerValue } from "~/features/bots/move-text";
 import { useMoveBot } from "~/features/bots/use-move-bot";
 import { useComputersStore } from "~/state/computers-store";
 
@@ -32,7 +33,10 @@ export function BotComputerField({ bot }: { bot: Bot }) {
               if (typeof value === "string") moving.choose(value);
             }}
           >
-            {computers.map((computer) => (
+            <MenuRadioItem value={noComputerValue} closeOnClick>
+              No computer
+            </MenuRadioItem>
+            {choosableComputers(computers).map((computer) => (
               <MenuRadioItem key={computer.id} value={computer.id} closeOnClick>
                 {computer.name}
               </MenuRadioItem>
