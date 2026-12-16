@@ -2,42 +2,54 @@ import { PlusIcon } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { ComputerRow } from "~/features/computers/computer-row";
-import { ThisDeviceRow } from "~/features/computers/this-device-row";
-import { botNamesOn } from "~/features/computers/computer-text";
-import { useBotNames } from "~/features/connections/use-bot-names";
+import { botsOn, groupByMachine } from "~/features/computers/computer-text";
 import { SettingsGroup, SettingsSection } from "~/features/settings/settings-section";
+import { showAddStandalone, showNewComputer } from "~/state/computer-dialogs-store";
+import { useBotsStore } from "~/state/bots-store";
 import { useComputersStore } from "~/state/computers-store";
-import { showAddComputer } from "~/state/settings-store";
 
 export function ComputerList() {
+  const machines = useComputersStore((state) => state.machines);
   const computers = useComputersStore((state) => state.computers);
-  const names = useBotNames();
+  const bots = useBotsStore((state) => state.bots);
+  const groups = groupByMachine(machines, computers);
 
   return (
     <SettingsSection
       title="Computers"
       action={
-        <Button size="sm" variant="outline" onClick={() => showAddComputer(true)}>
-          <PlusIcon />
-          Add
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => showAddStandalone(true)}>
+            Add standalone
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={machines.length === 0}
+            onClick={() => showNewComputer(true)}
+          >
+            <PlusIcon />
+            New computer
+          </Button>
+        </div>
       }
     >
       <p className="text-sm text-muted-foreground">
-        Each bot works on one computer. Bots keep their soul, memory and job when they move; files
-        and browser logins stay on the old computer.
+        Containers your bots work in, each with its own CPU and memory.
       </p>
-      <ThisDeviceRow />
-      {computers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No computers yet. Add one over SSH, or use your desktop app as one.
-        </p>
+      {groups.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No computers yet.</p>
       ) : (
-        <SettingsGroup label="Computers">
-          {computers.map((computer) => (
-            <ComputerRow key={computer.id} computer={computer} bots={botNamesOn(computer, names)} />
-          ))}
-        </SettingsGroup>
+        groups.map((group) => (
+          <SettingsGroup key={group.id} label={group.label}>
+            <li className="px-4 pt-3 pb-2.5 text-xs font-medium text-muted-foreground">
+              {group.label}
+            </li>
+            {group.computers.map((computer) => (
+              <ComputerRow key={computer.id} computer={computer} bots={botsOn(computer, bots)} />
+            ))}
+          </SettingsGroup>
+        ))
       )}
     </SettingsSection>
   );

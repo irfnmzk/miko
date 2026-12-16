@@ -21,26 +21,46 @@ type move struct {
 }
 
 func (service *Service) Move(ctx context.Context, botID string, computerID string, force bool) error {
+	job, done, err := service.beginMove(ctx, botID, computerID, force, false)
+	if err != nil || done {
+		return err
+	}
+	go service.runMove(job, func(string) {})
+	return nil
+}
+
+func (service *Service) MoveAndWait(ctx context.Context, botID string, computerID string, progress computer.Progress) error {
+	job, done, err := service.beginMove(ctx, botID, computerID, false, true)
+	if err != nil || done {
+		return err
+	}
+	return service.runMove(job, progress)
+}
+
+func (service *Service) beginMove(ctx context.Context, botID string, computerID string, force bool, fromTurn bool) (move, bool, error) {
 	currentID, err := service.options.Store.BotComputer(ctx, botID)
 	if err != nil {
-		return err
+		return move{}, false, err
 	}
 	if currentID == computerID {
 		service.DismissMove(ctx, botID)
-		return nil
+		return move{}, true, nil
 	}
-	if _, err := service.options.Store.Computer(ctx, computerID); err != nil {
-		return err
+	record, err := service.options.Store.Computer(ctx, computerID)
+	if err != nil {
+		return move{}, false, err
 	}
-	if service.botBusy(ctx, botID) {
-		return problem.New("The bot is working. Move it when it's done.")
+	if record.Released() {
+		return move{}, false, problem.New("That computer was released. Ask for it again to bring it back.")
+	}
+	if !fromTurn && service.botBusy(ctx, botID) {
+		return move{}, false, problem.New("The bot is working. Move it when it's done.")
 	}
 	if !service.startMove(botID, computerID) {
-		return problem.New("The bot is already moving.")
+		return move{}, false, problem.New("The bot is already moving.")
 	}
 	service.botChanged(ctx, botID)
-	go service.runMove(move{botID: botID, fromID: currentID, computerID: computerID, force: force})
-	return nil
+	return move{botID: botID, fromID: currentID, computerID: computerID, force: force}, false, nil
 }
 
 func (service *Service) MoveState(botID string) *api.BotMove {
@@ -92,9 +112,9 @@ func (service *Service) startMove(botID string, computerID string) bool {
 	return true
 }
 
-func (service *Service) runMove(job move) {
+func (service *Service) runMove(job move, progress computer.Progress) error {
 	ctx := service.watching
-	err := service.carryOut(ctx, job)
+	err := service.carryOut(ctx, job, progress)
 	service.mutex.Lock()
 	if err == nil {
 		delete(service.moves, job.botID)
@@ -108,35 +128,43 @@ func (service *Service) runMove(job move) {
 	}
 	service.mutex.Unlock()
 	service.botChanged(ctx, job.botID)
+	return err
 }
 
-func (service *Service) carryOut(ctx context.Context, job move) error {
+func (service *Service) carryOut(ctx context.Context, job move, progress computer.Progress) error {
 	destination, err := service.computer(ctx, job.computerID)
 	if err != nil {
 		return err
 	}
-	if err := destination.Ensure(ctx); err != nil {
+	if err := destination.EnsureWithProgress(ctx, progress); err != nil {
 		return problem.New(fmt.Sprintf("The new computer can't be reached: %s", describe(err)))
 	}
-	if err := service.bringHome(ctx, job, destination); err != nil {
+	if err := service.bringHome(ctx, job, destination, progress); err != nil {
 		return err
 	}
 	if err := service.options.Store.SetBotComputer(ctx, job.botID, job.computerID); err != nil {
 		return err
 	}
+	if job.fromID != "" {
+		service.retireIfEmpty(ctx, job.fromID)
+	}
 	service.publishChanged()
 	return nil
 }
 
-func (service *Service) bringHome(ctx context.Context, job move, destination *computer.Computer) error {
+func (service *Service) bringHome(ctx context.Context, job move, destination *computer.Computer, progress computer.Progress) error {
+	if job.fromID == "" {
+		return nil
+	}
 	source, err := service.computer(ctx, job.fromID)
-	if errors.Is(err, errBuiltInOff) {
+	if errors.Is(err, errLocalOff) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
 	service.setMoveStep(ctx, job.botID, api.MoveCopying)
+	progress("Copying the bot's home…")
 	return service.copyHome(ctx, job.botID, source, destination, job.force)
 }
 
@@ -189,11 +217,4 @@ func (service *Service) botChanged(ctx context.Context, botID string) {
 	if changed != nil {
 		changed(ctx, botID)
 	}
-}
-
-func describe(err error) string {
-	if message, known := problem.Message(err); known {
-		return message
-	}
-	return err.Error()
 }

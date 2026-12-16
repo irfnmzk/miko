@@ -2,7 +2,12 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { WaitingItem } from "~/api/types";
-import { answerCard, answerTakeover, dismissConnectionCard } from "~/api/client";
+import {
+  answerCard,
+  answerTakeover,
+  dismissConnectionCard,
+  rejectComputerCard,
+} from "~/api/client";
 import { dismissAnswer } from "~/features/needs-you/dismiss-answer";
 import { focusItem } from "~/state/focus-item-store";
 
@@ -29,6 +34,10 @@ export function useNeedsYouActions(botId: string | null) {
       }
       if (answer.kind === "connection") {
         await dismissConnectionCard(item.itemId);
+        return;
+      }
+      if (answer.kind === "computer") {
+        await rejectComputerCard(item.itemId);
         return;
       }
       await answerCard(item.sessionId, item.itemId, answer.answer);

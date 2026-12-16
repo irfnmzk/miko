@@ -25,6 +25,7 @@ type configuration struct {
 	kiroCommand           string
 	containerCommand      string
 	builtInComputer       bool
+	computerImage         string
 	allowLocalConnections bool
 }
 
@@ -44,11 +45,12 @@ func readConfiguration() configuration {
 	var settings configuration
 	flag.StringVar(&settings.home, "home", defaultHome(), "folder where miko keeps its state")
 	flag.StringVar(&settings.listen, "listen", "127.0.0.1:7420", "address the web interface listens on")
-	flag.StringVar(&settings.address, "url", "", "address people open miko at, such as https://miko.example.ts.net; used in pairing links")
+	flag.StringVar(&settings.address, "url", "", "address people open miko at, such as https://miko.example.ts.net; used in pairing links and in standalone computers' join commands")
 	flag.StringVar(&settings.allowHosts, "allow-host", "", "extra host names the web interface answers, comma separated, such as the name tailscale serve gives this machine")
 	flag.StringVar(&settings.kiroCommand, "kiro", "kiro-cli", "kiro-cli executable")
 	flag.StringVar(&settings.containerCommand, "container", "docker", "container command that runs the bots' computer (docker or podman)")
-	flag.BoolVar(&settings.builtInComputer, "built-in-computer", false, "run the bots' computer on this machine as well; needs docker or podman here")
+	flag.BoolVar(&settings.builtInComputer, "built-in-computer", false, "let this machine run bots' computers as well; needs docker or podman here")
+	flag.StringVar(&settings.computerImage, "computer-image", "", "use this local computer image instead of pulling the published one, such as miko-computer:dev from make computer-image")
 	flag.BoolVar(&settings.allowLocalConnections, "allow-local-connections", false, "let bots connect to MCP servers on this machine over plain http, for development")
 	flag.Parse()
 	return settings
@@ -75,6 +77,8 @@ func run(settings configuration) error {
 		KiroCommand:           settings.kiroCommand,
 		ContainerCommand:      settings.containerCommand,
 		BuiltInComputer:       settings.builtInComputer,
+		ComputerImage:         settings.computerImage,
+		PublicURL:             settings.address,
 		AllowLocalConnections: settings.allowLocalConnections,
 	})
 	if err != nil {

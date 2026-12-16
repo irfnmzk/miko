@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Item, ToolCall } from "~/api/types";
-import { buildTimelineRows, rowItemId, timelineRowSpacing } from "~/features/chat/timeline-rows";
+import {
+  buildTimelineRows,
+  cardsAfterReplies,
+  rowItemId,
+  timelineRowSpacing,
+} from "~/features/chat/timeline-rows";
 
 let nextSecond = 0;
 
@@ -328,15 +333,34 @@ describe("timelineRowSpacing", () => {
 });
 
 describe("buildTimelineRows with cards", () => {
-  it("keeps a bot's card outside the fold and shows it with activity hidden", () => {
+  it("keeps a bot's card outside the fold and shows it below the bot's words", () => {
     const items = [
       item("message", { role: "user", text: "send the invoice" }),
       item("tool_call", { toolCall: toolCall("completed") }),
       item("approval", { role: "assistant", text: "Send the invoice" }),
       item("message", { role: "assistant", text: "Waiting for you" }),
     ];
-    expect(rowKinds(items)).toEqual(["user", "turn-fold", "card", "assistant"]);
-    expect(botRowKinds(items, false, false)).toEqual(["user", "card", "assistant"]);
+    expect(rowKinds(items)).toEqual(["user", "turn-fold", "assistant", "card"]);
+    expect(botRowKinds(items, false, false)).toEqual(["user", "assistant", "card"]);
+  });
+
+  it("shows a computer card after the message the bot wrote about it", () => {
+    const items = [
+      item("message", { role: "user", text: "build the api" }),
+      item("message", { role: "assistant", text: "I need a computer on vps-1, 2 CPU, 4 GB." }),
+      item("computer", { role: "assistant", text: "Create new computer builds?" }),
+      item("message", { role: "assistant", text: "Approve it and I'll start." }),
+    ];
+    const ordered = cardsAfterReplies(items.slice(1));
+    expect(ordered.map((entry) => entry.kind)).toEqual(["message", "message", "computer"]);
+  });
+
+  it("leaves a card alone when no words follow it", () => {
+    const items = [
+      item("message", { role: "assistant", text: "One moment." }),
+      item("approval", { role: "assistant", text: "Send the invoice" }),
+    ];
+    expect(cardsAfterReplies(items)).toBe(items);
   });
 });
 

@@ -5,11 +5,14 @@ import {
   isAuthStatus,
   isPairingCode,
   isComputer,
-  isComputerAccess,
-  isComputerCheck,
   isComputerList,
-  isDeviceComputer,
-  isScanComputerResponse,
+  isMachine,
+  isMachineAccess,
+  isMachineCheck,
+  isMachineList,
+  isRemovedImages,
+  isScanMachineResponse,
+  isStandaloneJoin,
   isSetup,
   isUsage,
   isConnectResponse,
@@ -41,14 +44,17 @@ import type {
   CreateAgentAccountRequest,
   UpdateAgentAccountRequest,
   Computer,
-  ComputerAccess,
-  ComputerCheck,
   CreateComputerRequest,
-  CreateDeviceRequest,
-  DeviceComputer,
+  CreateMachineRequest,
+  CreateStandaloneRequest,
+  Machine,
+  MachineAccess,
+  MachineCheck,
+  StandaloneJoin,
+  UpdateComputerRequest,
   MoveBotRequest,
-  ScanComputerRequest,
-  ScanComputerResponse,
+  ScanMachineRequest,
+  ScanMachineResponse,
   Setup,
   Usage,
   Connection,
@@ -484,37 +490,97 @@ export function aboutMiko(): Promise<AboutResponse> {
   return requestJson("/api/about", isAboutResponse);
 }
 
+function machinePath(machineId: string): string {
+  return `/api/machines/${encodeURIComponent(machineId)}`;
+}
+
 function computerPath(computerId: string): string {
   return `/api/computers/${encodeURIComponent(computerId)}`;
+}
+
+export function listMachines(): Promise<Machine[]> {
+  return requestJson("/api/machines", isMachineList);
+}
+
+export function machineAccess(): Promise<MachineAccess> {
+  return requestJson("/api/machines/access", isMachineAccess);
+}
+
+export function scanMachine(host: string, port: number): Promise<ScanMachineResponse> {
+  const body: ScanMachineRequest = { host, port };
+  return requestJson("/api/machines/scan", isScanMachineResponse, jsonBody(body));
+}
+
+export function addMachine(request: CreateMachineRequest): Promise<Machine> {
+  return requestJson("/api/machines", isMachine, jsonBody(request));
+}
+
+export async function removeMachine(machineId: string): Promise<void> {
+  await send(machinePath(machineId), { method: "DELETE" });
+}
+
+export function checkMachine(machineId: string): Promise<MachineCheck> {
+  return requestJson(`${machinePath(machineId)}/check`, isMachineCheck, { method: "POST" });
+}
+
+export async function removeUnusedImages(machineId: string): Promise<number> {
+  const removed = await requestJson(
+    `${machinePath(machineId)}/remove-unused-images`,
+    isRemovedImages,
+    {
+      method: "POST",
+    },
+  );
+  return removed.removed;
 }
 
 export function listComputers(): Promise<Computer[]> {
   return requestJson("/api/computers", isComputerList);
 }
 
-export function computerAccess(): Promise<ComputerAccess> {
-  return requestJson("/api/computers/access", isComputerAccess);
-}
-
-export function scanComputer(host: string, port: number): Promise<ScanComputerResponse> {
-  const body: ScanComputerRequest = { host, port };
-  return requestJson("/api/computers/scan", isScanComputerResponse, jsonBody(body));
-}
-
 export function addComputer(request: CreateComputerRequest): Promise<Computer> {
   return requestJson("/api/computers", isComputer, jsonBody(request));
 }
 
-export function addDevice(request: CreateDeviceRequest): Promise<DeviceComputer> {
-  return requestJson("/api/computers/devices", isDeviceComputer, jsonBody(request));
+export function updateComputer(
+  computerId: string,
+  request: UpdateComputerRequest,
+): Promise<Computer> {
+  return requestJson(computerPath(computerId), isComputer, {
+    ...jsonBody(request),
+    method: "PATCH",
+  });
 }
 
 export async function removeComputer(computerId: string): Promise<void> {
   await send(computerPath(computerId), { method: "DELETE" });
 }
 
-export function checkComputer(computerId: string): Promise<ComputerCheck> {
-  return requestJson(`${computerPath(computerId)}/check`, isComputerCheck, { method: "POST" });
+export function addStandalone(name: string): Promise<StandaloneJoin> {
+  const body: CreateStandaloneRequest = { name };
+  return requestJson("/api/computers/standalone", isStandaloneJoin, jsonBody(body));
+}
+
+export function newJoinToken(computerId: string): Promise<StandaloneJoin> {
+  return requestJson(`${computerPath(computerId)}/join-token`, isStandaloneJoin, {
+    method: "POST",
+  });
+}
+
+export async function releaseBotComputer(botId: string): Promise<void> {
+  await send(`/api/bots/${encodeURIComponent(botId)}/computer`, { method: "DELETE" });
+}
+
+export async function approveComputerRequest(requestId: string): Promise<void> {
+  await send(`/api/computer-requests/${encodeURIComponent(requestId)}/approve`, { method: "POST" });
+}
+
+export async function rejectComputerCard(itemId: string): Promise<void> {
+  await send(`/api/computer-cards/${encodeURIComponent(itemId)}/reject`, { method: "POST" });
+}
+
+export async function rejectComputerRequest(requestId: string): Promise<void> {
+  await send(`/api/computer-requests/${encodeURIComponent(requestId)}/reject`, { method: "POST" });
 }
 
 export async function moveBot(botId: string, computerId: string, force: boolean): Promise<void> {

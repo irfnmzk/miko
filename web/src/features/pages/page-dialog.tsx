@@ -4,6 +4,7 @@ import { DialogPopup } from "~/components/ui/dialog-popup";
 import { DialogTitle } from "~/components/ui/dialog-title";
 import { PageBody } from "~/features/pages/page-body";
 import { PageNotFound } from "~/features/pages/page-not-found";
+import { PageDownloadLink } from "~/features/pages/page-download-link";
 import { PageOpenLink } from "~/features/pages/page-open-link";
 import { pageSource, pageTitle } from "~/features/pages/page-source";
 import { closePageDialog, usePageDialogStore, type ExpandedPage } from "~/state/page-dialog-store";
@@ -16,7 +17,10 @@ function ExpandedPageContent({ page }: { page: ExpandedPage }) {
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border/70 pr-12 pl-4">
         <DialogTitle className="min-w-0 flex-1 truncate text-sm">{title}</DialogTitle>
         {source === null ? null : (
-          <PageOpenLink sessionId={page.sessionId} source={source} version={page.version} />
+          <>
+            <PageDownloadLink sessionId={page.sessionId} source={source} />
+            <PageOpenLink sessionId={page.sessionId} source={source} version={page.version} />
+          </>
         )}
       </div>
       {source === null ? (

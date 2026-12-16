@@ -91,5 +91,5 @@ func (service *Service) Reach(ctx context.Context, botID string) error {
 	if err != nil {
 		return err
 	}
-	return target.Ensure(ctx)
+	return target.Reachable(ctx)
 }

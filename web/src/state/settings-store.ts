@@ -7,7 +7,7 @@ interface SettingsState {
   section: SettingsSection;
   connectionId: string | null;
   adding: boolean;
-  addingComputer: boolean;
+  addingMachine: boolean;
   showingList: boolean;
 }
 
@@ -16,7 +16,7 @@ export const useSettingsStore = create<SettingsState>(() => ({
   section: "connections",
   connectionId: null,
   adding: false,
-  addingComputer: false,
+  addingMachine: false,
   showingList: true,
 }));
 
@@ -26,7 +26,7 @@ export function openSettings(section?: SettingsSection) {
     section: section ?? "connections",
     connectionId: null,
     adding: false,
-    addingComputer: false,
+    addingMachine: false,
     showingList: section === undefined,
   });
 }
@@ -36,7 +36,7 @@ export function showSettingsList() {
     showingList: true,
     connectionId: null,
     adding: false,
-    addingComputer: false,
+    addingMachine: false,
   });
 }
 
@@ -49,7 +49,7 @@ export function showSettingsSection(section: SettingsSection) {
     section,
     connectionId: null,
     adding: false,
-    addingComputer: false,
+    addingMachine: false,
     showingList: false,
   });
 }
@@ -62,6 +62,6 @@ export function showAddConnection(adding: boolean) {
   useSettingsStore.setState({ adding });
 }
 
-export function showAddComputer(addingComputer: boolean) {
-  useSettingsStore.setState({ addingComputer });
+export function showAddMachine(addingMachine: boolean) {
+  useSettingsStore.setState({ addingMachine });
 }

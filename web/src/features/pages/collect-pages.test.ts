@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Item } from "~/api/types";
-import { collectPages } from "~/features/pages/collect-pages";
+import { collectPages, isShownAgainLater, pageView } from "~/features/pages/collect-pages";
 
 function message(id: string, role: string, text: string): Item {
   return {
@@ -30,5 +30,17 @@ describe("collectPages", () => {
       ["a.html", "New A", "3"],
       ["b.html", null, "3"],
     ]);
+  });
+});
+
+describe("pages shown again later", () => {
+  it("collapses every earlier showing of a page and keeps the newest", () => {
+    const first = message("a", "assistant", '::miko-page{file="snake.html"}');
+    const second = message("b", "assistant", '::miko-page{file="snake.html"}');
+    const other = message("c", "assistant", '::miko-page{file="chart.html"}');
+    const view = pageView([first, second, other], "1");
+    expect(isShownAgainLater(view, "snake.html", "a")).toBe(true);
+    expect(isShownAgainLater(view, "snake.html", "b")).toBe(false);
+    expect(isShownAgainLater(view, "chart.html", "c")).toBe(false);
   });
 });

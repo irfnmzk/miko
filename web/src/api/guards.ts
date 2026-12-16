@@ -5,10 +5,12 @@ import type {
   AuthStatus,
   PairingCode,
   Computer,
-  ComputerAccess,
-  ComputerCheck,
-  DeviceComputer,
-  ScanComputerResponse,
+  Machine,
+  MachineAccess,
+  MachineCheck,
+  RemovedImages,
+  ScanMachineResponse,
+  StandaloneJoin,
   Setup,
   Usage,
   Connection,
@@ -206,16 +208,41 @@ export function isWatcherList(value: unknown): value is Watcher[] {
   return Array.isArray(value) && value.every(isWatcher);
 }
 
-export function isComputer(value: unknown): value is Computer {
+function hasNumbers(record: UnknownRecord, keys: string[]): boolean {
+  return keys.every((key) => typeof record[key] === "number");
+}
+
+export function isMachine(value: unknown): value is Machine {
   if (!isRecord(value)) return false;
   const stringKeys = ["id", "name", "kind", "host", "user", "runtime", "fingerprint", "createdAt"];
+  const numberKeys = ["port", "cpus", "memoryMb", "assignedCpus", "assignedMemoryMb"];
+  return hasStrings(value, stringKeys) && hasNumbers(value, numberKeys);
+}
+
+export function isMachineList(value: unknown): value is Machine[] {
+  return Array.isArray(value) && value.every(isMachine);
+}
+
+export function isComputer(value: unknown): value is Computer {
+  if (!isRecord(value)) return false;
   return (
-    hasStrings(value, stringKeys) && typeof value.port === "number" && isStringList(value.botIds)
+    hasStrings(value, ["id", "name", "machineId", "status", "createdAt"]) &&
+    hasNumbers(value, ["cpus", "memoryMb"]) &&
+    hasBooleans(value, ["standalone", "outdated"]) &&
+    isStringList(value.botIds)
   );
 }
 
-export function isDeviceComputer(value: unknown): value is DeviceComputer {
-  return isRecord(value) && isComputer(value.computer) && hasStrings(value, ["token", "serverKey"]);
+export function isStandaloneJoin(value: unknown): value is StandaloneJoin {
+  return (
+    isRecord(value) &&
+    isComputer(value.computer) &&
+    hasStrings(value, ["joinToken", "expiresAt", "docker", "podman", "kubernetes"])
+  );
+}
+
+export function isRemovedImages(value: unknown): value is RemovedImages {
+  return isRecord(value) && typeof value.removed === "number";
 }
 
 export function isAuthStatus(value: unknown): value is AuthStatus {
@@ -298,15 +325,15 @@ export function isComputerList(value: unknown): value is Computer[] {
   return Array.isArray(value) && value.every(isComputer);
 }
 
-export function isComputerAccess(value: unknown): value is ComputerAccess {
+export function isMachineAccess(value: unknown): value is MachineAccess {
   return isRecord(value) && hasStrings(value, ["publicKey", "command"]);
 }
 
-export function isScanComputerResponse(value: unknown): value is ScanComputerResponse {
+export function isScanMachineResponse(value: unknown): value is ScanMachineResponse {
   return isRecord(value) && hasStrings(value, ["hostKey", "fingerprint"]);
 }
 
-export function isComputerCheck(value: unknown): value is ComputerCheck {
+export function isMachineCheck(value: unknown): value is MachineCheck {
   return isRecord(value) && hasStrings(value, ["message"]) && hasBooleans(value, ["online"]);
 }
 

@@ -2,14 +2,20 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { MonitorIcon, ServerIcon, TriangleAlertIcon } from "lucide-react";
 
 import type { Bot } from "~/api/types";
-import { ComputerBuiltIn, MoveFailed } from "~/api/types";
+import { MoveFailed } from "~/api/types";
 import { MenuItem } from "~/components/ui/menu-item";
 import { MenuPopup } from "~/components/ui/menu-popup";
 import { MenuRadioItem } from "~/components/ui/menu-radio-item";
 import { MenuSeparator } from "~/components/ui/menu-separator";
 import { Spinner } from "~/components/ui/spinner";
 import { composerControlClassName } from "~/features/chat/composer-control-classes";
-import { computerChipText, isOnUnreadyBuiltIn } from "~/features/bots/move-text";
+import {
+  choosableComputers,
+  computerChipText,
+  isOnThisMachine,
+  isOnUnreadyBuiltIn,
+  noComputerValue,
+} from "~/features/bots/move-text";
 import { useMoveBot } from "~/features/bots/use-move-bot";
 import { useComputersStore } from "~/state/computers-store";
 import { openSettings } from "~/state/settings-store";
@@ -53,7 +59,7 @@ export function ComposerComputerPicker({ bot }: { bot: Bot }) {
         <ChipIcon
           moving={moving.moving}
           failed={failed || notSetUp}
-          builtIn={current?.kind === ComputerBuiltIn}
+          builtIn={isOnThisMachine(current)}
         />
         <span className="min-w-0 truncate max-sm:sr-only" data-composer-control-label>
           {label}
@@ -77,13 +83,16 @@ export function ComposerComputerPicker({ bot }: { bot: Bot }) {
             if (typeof value === "string") moving.choose(value);
           }}
         >
-          {computers.map((computer) => (
+          <MenuRadioItem value={noComputerValue} closeOnClick>
+            No computer
+          </MenuRadioItem>
+          {choosableComputers(computers).map((computer) => (
             <MenuRadioItem key={computer.id} value={computer.id} closeOnClick>
               {computer.name}
             </MenuRadioItem>
           ))}
         </MenuPrimitive.RadioGroup>
-        {computers.length > 0 ? <MenuSeparator /> : null}
+        <MenuSeparator />
         <MenuItem onClick={() => openSettings("computers")}>Manage computers…</MenuItem>
       </MenuPopup>
     </MenuPrimitive.Root>

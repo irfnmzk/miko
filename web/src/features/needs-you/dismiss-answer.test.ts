@@ -13,6 +13,7 @@ describe("dismissAnswer", () => {
 
   it("dismisses a connection card through the connection api", () => {
     expect(dismissAnswer("connection")).toEqual({ kind: "connection" });
+    expect(dismissAnswer("computer")).toEqual({ kind: "computer" });
   });
 
   it("skips a sign-in card", () => {
