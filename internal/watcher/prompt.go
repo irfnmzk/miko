@@ -18,17 +18,15 @@ const (
 	earlierRunCount  = 3
 )
 
-func (service *Service) wakePrompt(ctx context.Context, watcher store.Watcher, events Events, chatSessionID string) string {
+func (service *Service) wakePrompt(ctx context.Context, watcher store.Watcher, events Events) string {
 	var builder strings.Builder
 	builder.WriteString("<miko_watcher>\n")
-	fmt.Fprintf(&builder, "Your watcher %q saw something change, so you were woken on your own, outside the chat. The user is not watching this run.\n", watcher.Name)
+	fmt.Fprintf(&builder, "Your watcher %q saw something change, so this run started.\n", watcher.Name)
 	fmt.Fprintf(&builder, "It calls %s %s.\n", watcher.Tool, service.Describe(watcher))
 	builder.WriteString("\nInstruction:\n" + watcher.Instruction + "\n\n")
 	builder.WriteString(describeEvents(filterOf(watcher), events))
-	builder.WriteString(routine.RecentChat(ctx, service.options.Sessions, chatSessionID))
 	builder.WriteString(service.earlierResults(ctx, watcher.ID))
-	builder.WriteString("\nWhen you finish, reply with only what the user should read in your chat; keep it short. ")
-	builder.WriteString("If nothing here is worth telling them, reply exactly " + routine.QuietMarker + ". ")
+	builder.WriteString(routine.BackgroundRules)
 	builder.WriteString("If this watcher wakes you for things that do not matter, make it stricter with update_watcher. ")
 	builder.WriteString("Do not delete it unless the work it serves is over.\n")
 	builder.WriteString("</miko_watcher>\n")
@@ -99,7 +97,7 @@ func (service *Service) RunSummary(run store.WatcherRun) string {
 	case store.RunPaused:
 		return when + ": paused, because " + routine.Shorten(run.Result, routine.ResultBytes)
 	}
-	return when + ": " + routine.Shorten(run.Result, routine.ResultBytes)
+	return when + routine.ReportedMark(run.Reported) + ": " + routine.Shorten(run.Result, routine.ResultBytes)
 }
 
 func (service *Service) Describe(watcher store.Watcher) string {

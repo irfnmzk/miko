@@ -27,7 +27,7 @@ func (service *Service) Tasks(ctx context.Context, botID string) ([]api.Task, er
 		if found {
 			sessionID = thread.SessionID
 		}
-		listed = append(listed, service.taskToAPI(task, thread, found, service.stateIn(task, sessionID)))
+		listed = append(listed, service.taskToAPI(task, thread, found, service.stateIn(task, sessionID, found)))
 	}
 	return listed, nil
 }
@@ -84,35 +84,25 @@ func (service *Service) taskToAPI(task store.BotTask, thread store.Thread, hasTh
 }
 
 func (service *Service) StateOf(ctx context.Context, task store.BotTask) api.TaskState {
-	if task.Status != store.TaskWorking {
-		return api.TaskState(task.Status)
+	thread, err := service.options.Store.ThreadOfTask(ctx, task.ID)
+	if err == nil {
+		return service.stateIn(task, thread.SessionID, true)
 	}
-	return service.stateIn(task, service.sessionOfTask(ctx, task))
+	return service.stateIn(task, service.mainChatOf(ctx, task.BotID), false)
 }
 
-func (service *Service) stateIn(task store.BotTask, sessionID string) api.TaskState {
-	if task.Status != store.TaskWorking {
+func (service *Service) stateIn(task store.BotTask, sessionID string, inThread bool) api.TaskState {
+	if task.Status.Closed() {
 		return api.TaskState(task.Status)
 	}
-	if service.options.Sessions.IsRunning(sessionID) {
+	running := service.options.Sessions.IsRunning(sessionID)
+	if running && (inThread || task.Status == store.TaskWorking) {
 		return api.TaskWorking
 	}
-	return api.TaskNeedsYou
-}
-
-func (service *Service) SessionOfTask(ctx context.Context, task store.BotTask) string {
-	return service.sessionOfTask(ctx, task)
-}
-
-func (service *Service) sessionOfTask(ctx context.Context, task store.BotTask) string {
-	if thread, err := service.options.Store.ThreadOfTask(ctx, task.ID); err == nil {
-		return thread.SessionID
+	if task.Status == store.TaskWorking {
+		return api.TaskNeedsYou
 	}
-	bot, err := service.options.Store.Bot(ctx, task.BotID)
-	if err != nil {
-		return ""
-	}
-	return bot.SessionID
+	return api.TaskState(task.Status)
 }
 
 func (service *Service) taskOfBot(ctx context.Context, botID string, taskID string) (store.BotTask, error) {

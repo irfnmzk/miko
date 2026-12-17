@@ -36,7 +36,7 @@ func (service *Service) steer(ctx context.Context, record store.Session, text st
 	if err := service.addItem(ctx, steered); err != nil {
 		return api.Item{}, err
 	}
-	service.skipProposals(ctx, record.ID)
+	service.skipPendingQuestions(ctx, record.ID)
 	service.publishSession(ctx, record.ID)
 	return toAPIItem(steered), nil
 }

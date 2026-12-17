@@ -42,12 +42,13 @@ var requestTakeoverSchema = json.RawMessage(`{
   "required": ["reason"]
 }`)
 
-const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person should do: signing in, a password, a captcha, 2FA, a passkey or a payment. Shows a card in the chat. Never ask the user to type passwords or codes in the chat. Write your short message first and call this last; after calling it, stop and end your turn; you get a new message when the user is done or skips. Only one request is open at a time: asking again replaces the open one. A request expires unanswered after 30 minutes."
+const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person should do: signing in, a password, a captcha, 2FA, a passkey or a payment. Shows a card in the chat. Never ask the user to type passwords or codes in the chat. You get a new message when the user is done or skips. Only one request is open at a time: asking again replaces the open one. A request expires unanswered after 30 minutes."
 
 type toolbox struct {
-	service  *Service
-	botID    string
-	threadID string
+	service      *Service
+	botID        string
+	threadID     string
+	runSessionID string
 }
 
 func (service *Service) ResolveTools(token string) (mcp.Toolbox, bool) {
@@ -55,7 +56,7 @@ func (service *Service) ResolveTools(token string) (mcp.Toolbox, bool) {
 	if !found {
 		return nil, false
 	}
-	return toolbox{service: service, botID: owner.botID, threadID: owner.threadID}, true
+	return toolbox{service: service, botID: owner.botID, threadID: owner.threadID, runSessionID: owner.runSessionID}, true
 }
 
 func (box toolbox) Tools() []mcp.Tool {
@@ -63,7 +64,11 @@ func (box toolbox) Tools() []mcp.Tool {
 	if box.inAnyGroup(context.Background()) {
 		tools = append(tools, groupTools()...)
 	}
-	return append(tools, box.threadTools()...)
+	tools = append(tools, box.threadTools()...)
+	if box.threadID != "" || box.runSessionID != "" {
+		tools = append(tools, messageMainChatTool())
+	}
+	return tools
 }
 
 func (box toolbox) ownTools() []mcp.Tool {
@@ -84,7 +89,7 @@ func (box toolbox) ownTools() []mcp.Tool {
 		Description: "Withdraw your open request for the user to take over your screen, when you no longer need them: you found another way, or the user said never mind. The card closes as cancelled.",
 		InputSchema: json.RawMessage(`{"type": "object", "properties": {}}`),
 	}}
-	tools = append(tools, memoryTool(), messageBotTool())
+	tools = append(tools, memoryTool(), messageBotTool(), readMikoSkillTool())
 	tools = append(tools, screenTools()...)
 	tools = append(tools, routineTools()...)
 	tools = append(tools, watcherTools()...)
@@ -107,6 +112,14 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.setName(ctx, arguments))
 	case "memory":
 		return textOrError(box.callMemory(ctx, arguments))
+	case "read_miko_skill":
+		var input struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(arguments, &input); err != nil {
+			return mcp.Result{}, errors.New("arguments must be an object with a name string")
+		}
+		return textOrError(readMikoSkill(input.Name))
 	case "message_bot":
 		return textOrError(box.callMessageBot(ctx, arguments))
 	case "request_takeover":
@@ -135,7 +148,9 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return box.callConnectionTool(ctx, name, arguments)
 	case "list_secrets", "request_login", "request_secret", "use_secret", "sign_in":
 		return textOrError(box.callVaultTool(ctx, name, arguments))
-	case "propose_thread", "message_thread", "stop_thread", "clean_up_thread", "message_main_chat":
+	case "message_main_chat":
+		return textOrError(box.messageMainChat(ctx, arguments))
+	case "start_thread", "message_thread", "read_thread", "stop_thread", "clean_up_thread":
 		return textOrError(box.callThreadTool(ctx, name, arguments))
 	}
 	return mcp.Result{}, mcp.ErrUnknownTool

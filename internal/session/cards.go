@@ -31,7 +31,6 @@ type CardRequest struct {
 	Choices       []string
 	ToolCall      *HeldToolCall
 	SignIn        *api.SignInLink
-	Proposal      bool
 }
 
 type HeldToolCall struct {
@@ -79,7 +78,6 @@ func (service *Service) addCard(ctx context.Context, kind store.ItemKind, reques
 		BotSessionID: request.BotSessionID,
 		ToolCall:     request.ToolCall,
 		SignIn:       request.SignIn,
-		Proposal:     request.Proposal,
 	})
 	if err := service.addItem(ctx, card); err != nil {
 		return store.Item{}, err
@@ -134,19 +132,18 @@ func (service *Service) runHeldToolCall(card store.Item, payload cardPayload) {
 	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, note))
 }
 
-func (service *Service) RequestProposal(ctx context.Context, request CardRequest) (store.Item, error) {
-	request.Proposal = true
-	return service.addCard(ctx, store.ItemApproval, request)
-}
-
-func (service *Service) skipProposals(ctx context.Context, chatSessionID string) {
+func (service *Service) skipPendingQuestions(ctx context.Context, chatSessionID string) {
+	record, err := service.options.Store.Session(ctx, chatSessionID)
+	if err != nil || record.Location != LocationBot {
+		return
+	}
 	items, err := service.options.Store.Items(ctx, chatSessionID)
 	if err != nil {
 		return
 	}
 	for _, item := range items {
 		payload := decodeCard(item.Payload)
-		if item.Kind != store.ItemApproval || !payload.Proposal || payload.State != api.CardPending {
+		if item.Kind != store.ItemQuestion || payload.State != api.CardPending {
 			continue
 		}
 		payload.State = api.CardSkipped

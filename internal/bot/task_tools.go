@@ -32,11 +32,20 @@ var updateTaskSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
     "id": {"type": "string", "description": "The task id from your task list."},
-    "status": {"type": "string", "enum": ["todo", "working", "blocked", "done", "dropped"], "description": "working when you start on it here, blocked when something other than the user holds it up, done or dropped when it ends."},
+    "status": {"type": "string", "enum": ["todo", "working", "review", "blocked", "done", "dropped"], "description": "working while you work on it, review when the work is done and waits for the user to look, blocked when something other than the user holds it up, done or dropped when it ends."},
     "notes": {"type": "string", "description": "Replaces the notes: progress, or what it is blocked on."},
     "until": {"type": "string", "description": "Only for blocked: when to check again, like 2026-12-20T10:00 in the user's local time. You are woken then."}
   },
   "required": ["id"]
+}`)
+
+var threadTaskSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "status": {"type": "string", "enum": ["working", "review", "blocked"], "description": "working while you work on it, review when the work is done and waits for the user to look, blocked when something other than the user holds it up."},
+    "notes": {"type": "string", "description": "Replaces the notes: progress, or what it is blocked on."},
+    "until": {"type": "string", "description": "Only for blocked: when to check again, like 2026-12-20T10:00 in the user's local time. You are woken then."}
+  }
 }`)
 
 var listTasksSchema = json.RawMessage(`{"type": "object", "properties": {}}`)
@@ -63,7 +72,7 @@ func (box toolbox) taskTools() []mcp.Tool {
 	if box.threadID == "" {
 		return tools
 	}
-	kept := []mcp.Tool{}
+	kept := []mcp.Tool{{Name: "update_task", Description: "Change this thread's task: working while you work on it, review when the work is done and waits for the user, blocked when something other than the user holds it up. Only your main chat or the user closes it.", InputSchema: threadTaskSchema}}
 	for _, tool := range tools {
 		if tool.Name != "add_task" && tool.Name != "update_task" {
 			kept = append(kept, tool)
@@ -74,11 +83,11 @@ func (box toolbox) taskTools() []mcp.Tool {
 
 func allTaskTools() []mcp.Tool {
 	return []mcp.Tool{
-		{Name: "add_task", Description: "Add a task to your task list: work you have taken on that will not be done in this turn. The user sees the list next to your chat; it is shown to you at the start of every turn.", InputSchema: addTaskSchema},
+		{Name: "add_task", Description: "Add a task to your task list: work you have taken on that will not be done in this turn. The user sees the list next to your chat.", InputSchema: addTaskSchema},
 		{Name: "update_task", Description: "Change one of your tasks: set it working when you start on it here, mark it done or dropped when it ends (that also finishes its thread), update its notes, or set it blocked on something other than the user, optionally with a time to check again.", InputSchema: updateTaskSchema},
 		{Name: "list_tasks", Description: "List your recent tasks, including finished ones.", InputSchema: listTasksSchema},
-		{Name: "request_approval", Description: "Ask the user to allow one action before you do it. Shows Allow and Deny on a card. Use it for payments, sending anything outside (emails, posts, messages to people, pushing to a shared repository), deleting things, and anything the user asked to check first. Write your short message first; call this last and end your turn.", InputSchema: requestApprovalSchema},
-		{Name: "ask_user", Description: "Ask the user something you need from them: a decision, a missing detail, a confirmation. Shows a question card with optional choices; the user can always write their own answer. Write your short message first; call this last and end your turn.", InputSchema: askUserSchema},
+		{Name: "request_approval", Description: "Ask the user to allow one action before you do it. Shows Allow and Deny on a card. Use it for payments, sending anything outside (emails, posts, messages to people, pushing to a shared repository), deleting things, and anything the user asked to check first.", InputSchema: requestApprovalSchema},
+		{Name: "ask_user", Description: "Ask the user something you need from them: a decision, a missing detail, a confirmation. Shows a question card with optional choices; the user can always write their own answer.", InputSchema: askUserSchema},
 	}
 }
 
@@ -96,8 +105,11 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 	if err := json.Unmarshal(arguments, &input); err != nil {
 		return "", errors.New("arguments must be an object")
 	}
-	if box.threadID != "" && (name == "add_task" || name == "update_task") {
+	if box.threadID != "" && name == "add_task" {
 		return "", errTaskListMainChat
+	}
+	if box.threadID != "" && name == "update_task" {
+		return box.updateThreadTask(ctx, taskChange{Status: input.Status, Notes: input.Notes, Until: input.Until})
 	}
 	switch name {
 	case "add_task":

@@ -8,6 +8,7 @@ const tasks = [
   taskFixture({ id: "todo", title: "Renew domain", notes: "billing at Namecheap", state: "todo" }),
   taskFixture({ id: "needs", title: "Fix login redirect", state: "needs_you" }),
   taskFixture({ id: "dropped", title: "Try Jira", state: "dropped" }),
+  taskFixture({ id: "ready", title: "Windah research", state: "review" }),
 ];
 
 function ids(filter: TaskFilter): string[] {
@@ -15,17 +16,24 @@ function ids(filter: TaskFilter): string[] {
 }
 
 describe("sortedTasks", () => {
-  it("puts open tasks first, needing you on top, then finished ones", () => {
-    expect(sortedTasks(tasks).map((task) => task.id)).toEqual(["needs", "todo", "done", "dropped"]);
+  it("puts open tasks first, needing you on top, then ready ones, then closed ones", () => {
+    expect(sortedTasks(tasks).map((task) => task.id)).toEqual([
+      "needs",
+      "ready",
+      "todo",
+      "done",
+      "dropped",
+    ]);
   });
 });
 
 describe("matchingTasks", () => {
-  it("filters by open, needs you, done or all", () => {
-    expect(ids("open")).toEqual(["needs", "todo"]);
+  it("filters by open, needs you, ready, closed or all", () => {
+    expect(ids("open")).toEqual(["needs", "ready", "todo"]);
     expect(ids("needs_you")).toEqual(["needs"]);
-    expect(ids("done")).toEqual(["done", "dropped"]);
-    expect(ids("all")).toHaveLength(4);
+    expect(ids("review")).toEqual(["ready"]);
+    expect(ids("closed")).toEqual(["done", "dropped"]);
+    expect(ids("all")).toHaveLength(5);
   });
 
   it("searches every word in the title and notes within the filter", () => {

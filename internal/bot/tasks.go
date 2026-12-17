@@ -26,6 +26,7 @@ const (
 var validTaskStatus = map[store.TaskStatus]bool{
 	store.TaskTodo:    true,
 	store.TaskWorking: true,
+	store.TaskReview:  true,
 	store.TaskBlocked: true,
 	store.TaskDone:    true,
 	store.TaskDropped: true,
@@ -62,7 +63,7 @@ func (service *Service) AddTask(ctx context.Context, botID string, title string,
 	return task, nil
 }
 
-func (service *Service) taskToPropose(ctx context.Context, botID string, taskID string, title string) (store.BotTask, error) {
+func (service *Service) taskToStart(ctx context.Context, botID string, taskID string, title string) (store.BotTask, error) {
 	if taskID == "" {
 		return service.AddTask(ctx, botID, title, "")
 	}
@@ -102,7 +103,6 @@ func (service *Service) afterTaskChange(ctx context.Context, task store.BotTask,
 	if closing {
 		threads.TaskClosed(ctx, task, api.ThreadEventFinished)
 	}
-	threads.MarkReported(ctx, task.ID)
 	threads.Publish(ctx, task.BotID)
 }
 
@@ -116,7 +116,7 @@ func applyTaskChange(task *store.BotTask, change taskChange, now time.Time) erro
 	if change.Status != "" {
 		status := store.TaskStatus(change.Status)
 		if !validTaskStatus[status] {
-			return errors.New("status must be todo, working, blocked, done or dropped")
+			return errors.New("status must be todo, working, review, blocked, done or dropped")
 		}
 		task.Status = status
 	}
@@ -222,4 +222,22 @@ func (service *Service) wakeForTask(ctx context.Context, task store.BotTask) {
 	}
 	text := fmt.Sprintf("Your blocked task is due for a check:\n%sSee whether it can go on now. Update it with update_task (working, done, or blocked with a new until). Tell the user only if they need to know.", service.taskLine(ctx, task))
 	service.options.Sessions.ContinueLater(ctx, bot.SessionID, TriggerTaskDue, text)
+}
+
+var threadTaskStatus = map[string]bool{"": true, "working": true, "review": true, "blocked": true}
+
+func (box toolbox) updateThreadTask(ctx context.Context, change taskChange) (string, error) {
+	if !threadTaskStatus[change.Status] {
+		return "", errThreadClosesNoTask
+	}
+	record, err := box.service.options.Store.Thread(ctx, box.threadID)
+	if err != nil {
+		return "", err
+	}
+	change.ID = record.TaskID
+	task, err := box.service.UpdateTask(ctx, box.botID, change)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Your task is %s.", task.Status), nil
 }

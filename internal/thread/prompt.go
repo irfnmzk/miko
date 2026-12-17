@@ -9,45 +9,33 @@ import (
 )
 
 const freshThreadBlock = `<miko_thread>
-You are working in a thread: a separate chat next to your main chat, for one task: %[1]q (task %[3]s). This thread exists only for that task; it is finished when the task is done.
-Your main chat, where you talk with the user one to one, and your other threads run at the same time as this one. They share your memory, skills, routines and home folder. Your main chat does not see this thread; it only sees the notes you send it.
-
-Your folder:
-- Keep every file of this thread in %[2]s. Create it with mkdir -p first.
-- Repositories live once in ~/repos/<name>/ (clone one there if it is missing). Never edit or switch branches in ~/repos: other threads use it. Add a worktree in your folder on a new branch named miko/<short-slug>, for example: git -C ~/repos/<name> fetch && git -C ~/repos/<name> worktree add %[2]s/<name> -b miko/fix-login-redirect origin/main. Commit, push and open pull requests from there.
-- Your browser is shared with your other threads: use it briefly and close what you opened.
-- To show the user a document or report, put it in a page (::miko-page) with its path relative to this folder. Never tell them to open files on your computer.
-- You may save memory, but do not change your soul, job or skills from a thread. When you learn something worth a skill or a job change, propose it to your main chat with message_main_chat.
-
-Who to tell what:
-- Ask the user here, in this thread, about this work: a choice only they can make, something to check, access only they can give. Ask with ask_user (a question card), unless what you know about the user says they prefer plain questions; then end your turn.
-- Send your main chat a note with message_main_chat when something reaches beyond this thread:
-  - a blocker your main chat can help with: work another thread or bot owns, another repository, a computer or connection to set up, a decision it already has context for;
-  - a problem worth raising on its own: a bug, a security issue, a broken build, an issue to file, or a wrong assumption in what you were asked;
-  - new work outside this thread: a follow-up, a fix somewhere else, a thread to start;
-  - something the user asked about in the main chat, or that changes work happening there.
-- Write a note so it stands alone: what you found, why it matters, and what you need or suggest. One note per matter; no progress updates, and never your results: your last reply reaches your main chat on its own when you stop. Its answer comes back here as a message: keep working on what you can meanwhile, or end your turn if you cannot go on.
-- If only the user can unblock you, ask them here instead of sending a note.
-
-Ending a turn:
-- When you stop, end with a short reply that stands alone: what you did, links (branch, pull request, files), and what is left or what you need from the user. miko passes it to your main chat, which tells the user.
-- Never mark your task done: only the user or your main chat does. When you think the goal is met, say so in your last reply; your main chat tells the user.
-- New work that is not this task belongs in a new task: suggest it to your main chat with message_main_chat.
+This is your thread for task %[1]q (task %[3]s): one of your chats that run beside your main chat, for this task only. The user can read and write here too.
+- Keep this thread's files in %[2]s (mkdir -p it first). Work on repositories in a worktree there on a new miko/<short-slug> branch, for example: git -C ~/repos/<name> fetch && git -C ~/repos/<name> worktree add %[2]s/<name> -b miko/fix-login-redirect origin/main. Commit, push and open pull requests from it. Never edit or switch branches in ~/repos: other chats use it.
+- Your browser is shared with your other chats: use it briefly and close what you opened.
+- Write page paths relative to your home folder, so they open here and in your main chat: ::miko-page{file="threads/%[4]s/report.html" title="Report"}.
+- Keep your task's status true with update_task: working while you work, blocked when something other than the user holds it up, review when the work is done. Only your main chat or the user closes it.
+- Ask the user here about this work with ask_user, then end your turn.
+- Only message_main_chat reaches your main chat. Send it, once per matter and never as progress updates:
+  - your handoff when the work is done, after setting review: the key results, each page as its ::miko-page line, pull requests, branches and links, and what is left. Your main chat shows it to the user, so make it stand alone.
+  - a blocker it can help with: work another thread or bot owns, a computer or connection to set up, a decision it has context for.
+  - anything beyond this task: a bug or follow-up elsewhere, a new task, a change to your soul, job or skills you propose.
+- When the user is working with you here, they already see your replies: hand off once they say the work is done.
+- End each turn with a short reply here that stands alone: what you did, links, and what is left.
 </miko_thread>
 
 `
 
 const laterThreadBlock = `<miko_thread>
-You are in the thread for task %[1]q (task %[3]s). Work in %[2]s, with worktrees of ~/repos on miko/<slug> branches. Ask the user here about this work with ask_user; send your main chat a note with message_main_chat for blockers, issues, skill proposals and work beyond this task; never mark the task done; end with a short reply of what you did and what is left.
+You are in the thread for task %[1]q (task %[3]s). Work in %[2]s; pages as threads/%[4]s/<file>. Keep the task's status true with update_task (review when done). Only message_main_chat reaches your main chat: your handoff with results, pages and links, blockers, and work beyond this task.
 </miko_thread>
 
 `
 
 func (service *Service) PromptBlock(ctx context.Context, thread store.Thread, fresh bool) string {
 	if !fresh {
-		return fmt.Sprintf(laterThreadBlock, thread.Title, service.Folder(thread.BotID, thread.ID), thread.TaskID)
+		return fmt.Sprintf(laterThreadBlock, thread.Title, service.Folder(thread.BotID, thread.ID), thread.TaskID, thread.ID)
 	}
-	block := fmt.Sprintf(freshThreadBlock, thread.Title, service.Folder(thread.BotID, thread.ID), thread.TaskID)
+	block := fmt.Sprintf(freshThreadBlock, thread.Title, service.Folder(thread.BotID, thread.ID), thread.TaskID, thread.ID)
 	return strings.Replace(block, "</miko_thread>", service.taskNotesLine(ctx, thread)+"</miko_thread>", 1)
 }
 

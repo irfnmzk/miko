@@ -6,6 +6,7 @@ const (
 	TaskTodo     TaskState = "todo"
 	TaskWorking  TaskState = "working"
 	TaskNeedsYou TaskState = "needs_you"
+	TaskReview   TaskState = "review"
 	TaskBlocked  TaskState = "blocked"
 	TaskDone     TaskState = "done"
 	TaskDropped  TaskState = "dropped"

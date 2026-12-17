@@ -49,9 +49,10 @@ export function approvalCardStatus(item: Item): SettledStatus | null {
   return null;
 }
 
-export function settledAnswer(item: Item): string | null {
+export function questionCardStatus(item: Item): SettledStatus | null {
   if (isPendingCard(item)) return null;
-  return item.card?.answer ?? "";
+  if (item.card?.state === CardSkipped) return { kind: "negative", text: "Skipped" };
+  return { kind: "answered", text: item.card?.answer || "Answered" };
 }
 
 const connectionStatuses: Record<string, SettledStatus> = {

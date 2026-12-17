@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/api"
-	"github.com/irfnmzk/miko/internal/store"
 )
 
 const (
@@ -16,7 +15,7 @@ const (
 	maxMessageCharacters  = 4000
 	mainChatNoticePrefix  = "From the main chat: "
 	mainChatMessagePrefix = "Message from your main chat, where you talk with the user one to one:\n"
-	threadNoteFormat      = "Note from your thread for task %q (task %s):\n%s\n\nAnswer the thread with message_thread if it needs an answer, tell the user in one short line if they need to know, or end your turn without writing anything."
+	threadNoteFormat      = "Message from your thread for task %q (task %s):\n%s"
 )
 
 var (
@@ -45,8 +44,8 @@ func (service *Service) MessageFromMainChat(ctx context.Context, botID string, t
 	if err != nil {
 		return err
 	}
-	if err := service.checkExchange(task, thread); err != nil {
-		return err
+	if task.Status.Closed() {
+		return errThreadFinished
 	}
 	service.options.Sessions.AddNotice(ctx, thread.SessionID, mainChatNoticePrefix+text)
 	service.options.Sessions.ContinueLater(ctx, thread.SessionID, TriggerMainChat, mainChatMessagePrefix+text)
@@ -66,8 +65,8 @@ func (service *Service) MessageFromThread(ctx context.Context, sessionID string,
 	if err != nil {
 		return err
 	}
-	if err := service.checkExchange(task, thread); err != nil {
-		return err
+	if task.Status.Closed() {
+		return errThreadFinished
 	}
 	bot, err := service.options.Store.Bot(ctx, thread.BotID)
 	if err != nil {
@@ -76,11 +75,4 @@ func (service *Service) MessageFromThread(ctx context.Context, sessionID string,
 	service.postToMainChat(ctx, thread, api.ThreadEventNote)
 	service.options.Sessions.ContinueLater(ctx, bot.SessionID, TriggerThreadNote, fmt.Sprintf(threadNoteFormat, task.Title, task.ID, text))
 	return nil
-}
-
-func (service *Service) checkExchange(task store.BotTask, thread store.Thread) error {
-	if task.Status.Closed() {
-		return errThreadFinished
-	}
-	return service.countExchange(thread.ID)
 }

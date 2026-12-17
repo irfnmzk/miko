@@ -18,10 +18,11 @@ func addTask(t *testing.T, test fixture, botID string, title string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(reply.Text, "Added task "), ".")
 }
 
-func TestABotsOpenTasksAreShownToItEveryTurn(t *testing.T) {
+func TestANewSessionShowsTheBotItsOpenTasks(t *testing.T) {
 	test := newFixture(t)
 	created := createBot(t, test)
 	addTask(t, test, created.ID, "Compare Linear and Jira pricing")
+	startNewSession(test, created.ID)
 
 	sendMessage(t, test, created.SessionID, "any news?")
 

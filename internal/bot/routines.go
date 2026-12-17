@@ -28,10 +28,3 @@ func (service *Service) routinesText(ctx context.Context, botID string) string {
 	}
 	return builder.String()
 }
-
-func (service *Service) routineUpdates(ctx context.Context, botID string) string {
-	if service.options.Routines == nil {
-		return ""
-	}
-	return service.options.Routines.TakeChatUpdates(ctx, botID)
-}

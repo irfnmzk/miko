@@ -18,6 +18,9 @@ func (service *Service) ToolServers(ctx context.Context, record store.Session) [
 	if thread, found := service.threadOfSession(ctx, record.ID); found {
 		return []harness.ToolServer{service.toolServerFor(toolOwner{botID: record.BotID, threadID: thread.ID})}
 	}
+	if bot, err := service.options.Store.Bot(ctx, record.BotID); err == nil && bot.SessionID != record.ID {
+		return []harness.ToolServer{service.toolServerFor(toolOwner{botID: record.BotID, runSessionID: record.ID})}
+	}
 	return []harness.ToolServer{service.toolServer(record.BotID)}
 }
 
@@ -64,38 +67,20 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 	if turn.Fresh || !service.knowsJob(botID) {
 		service.addSelfKnowledge(ctx, botID, &input)
 	}
-	if turn.Fresh {
-		input.GroupRecap = service.groupRecap(ctx, botID)
-	}
-	if turn.Fresh && turn.Session.ID == record.SessionID {
-		service.forgetGroupContext(ctx, botID)
-	}
 	if turn.Origin.IsGroup() {
 		prompt.Text = service.groupContext(ctx, botID) + prompt.Text
-	}
-	if isUserInput(turn.Trigger) && service.options.Threads != nil {
-		service.options.Threads.UserSpoke(ctx, turn.Session.ID)
 	}
 	if thread, found := service.threadOfSession(ctx, turn.Session.ID); found {
 		prompt.Text = service.options.Threads.PromptBlock(ctx, thread, turn.Fresh) + prompt.Text
 	}
-	if turn.Session.ID == record.SessionID {
-		input.Updates = service.routineUpdates(ctx, botID) + service.watcherUpdates(ctx, botID) + service.threadUpdates(ctx, botID)
-	}
 	service.mutex.Lock()
 	lastInjected, known := service.injected[botID]
 	service.injected[botID] = job.Version
-	lastRoutines, routinesKnown := service.injectedRoutines[turn.Session.ID]
-	service.injectedRoutines[turn.Session.ID] = input.Routines + input.Watchers
-	lastConnections, connectionsKnown := service.injectedConnections[turn.Session.ID]
-	service.injectedConnections[turn.Session.ID] = input.Connections
 	service.mutex.Unlock()
 	if turn.Fresh || !known {
 		prompt.Text = sessionBlock(input) + prompt.Text
 		return prompt
 	}
-	input.RoutinesChanged = routinesKnown && lastRoutines != input.Routines+input.Watchers
-	input.ConnectionsChanged = connectionsKnown && lastConnections != input.Connections
 	prompt.Text = turnBlock(input, job.Version != lastInjected) + prompt.Text
 	return prompt
 }
@@ -118,24 +103,11 @@ func (service *Service) groupsLine(ctx context.Context, botID string) string {
 	return service.options.Groups.GroupsLine(ctx, botID)
 }
 
-func (service *Service) forgetGroupContext(ctx context.Context, botID string) {
-	if service.options.Groups != nil {
-		service.options.Groups.ForgetDelivered(ctx, botID)
-	}
-}
-
 func (service *Service) groupContext(ctx context.Context, botID string) string {
 	if service.options.Groups == nil {
 		return ""
 	}
 	return service.options.Groups.Context(ctx, botID)
-}
-
-func (service *Service) groupRecap(ctx context.Context, botID string) string {
-	if service.options.Groups == nil {
-		return ""
-	}
-	return service.options.Groups.Recap(ctx, botID)
 }
 
 func (service *Service) knowsJob(botID string) bool {
@@ -172,10 +144,10 @@ func (service *Service) computerProblem(ctx context.Context, botID string) (stri
 
 func (service *Service) skillsSection(ctx context.Context, botID string, offline bool, noComputer bool) string {
 	if noComputer {
-		return "\nYour skills: none yet; they live on your computer, and you have none.\n"
+		return builtinSkillsIndex() + "\nYour skills: none yet; they live on your computer, and you have none.\n"
 	}
 	if offline {
-		return "\nYour skills: unavailable this turn, because your computer is offline.\n"
+		return builtinSkillsIndex() + "\nYour skills: unavailable this turn, because your computer is offline.\n"
 	}
-	return skillsIndex(service.skills(ctx, botID))
+	return builtinSkillsIndex() + skillsIndex(service.skills(ctx, botID))
 }

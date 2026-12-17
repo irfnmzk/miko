@@ -2,7 +2,6 @@ package group
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 
@@ -49,19 +48,21 @@ func TestAMessageWithNoMentionStartsNoTurn(t *testing.T) {
 	}
 }
 
-func TestABotTaggedAfterUntaggedMessagesSeesThemInItsCatchUp(t *testing.T) {
+func TestAWokenBotGetsTheMessageThatWokeItAndReadsTheRestItself(t *testing.T) {
 	test := newFixture(t)
 	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
 	group := test.addGroup(t, writer, researcher)
 	test.send(t, group, "prices went up in March")
-	test.send(t, group, "yearly plans too")
 
 	test.send(t, group, "@writer sum it up")
 	test.waitIdle(t, writer, researcher)
 
 	prompts := test.promptsOf(t, writer)
-	if len(prompts) != 1 || !strings.Contains(prompts[0], "prices went up in March") || !strings.Contains(prompts[0], "yearly plans too") {
-		t.Fatalf("expected the untagged messages in the catch-up, got %v", prompts)
+	if len(prompts) != 1 || !strings.Contains(prompts[0], "@writer sum it up") || !strings.Contains(prompts[0], "read_chat") {
+		t.Fatalf("expected the waking message and a pointer to read_chat, got %v", prompts)
+	}
+	if strings.Contains(prompts[0], "prices went up in March") {
+		t.Fatalf("expected no copied conversation:\n%s", prompts[0])
 	}
 }
 
@@ -79,7 +80,7 @@ func TestABotReplyWithNoMentionWakesNobody(t *testing.T) {
 	}
 }
 
-func TestTheFinalReplyIsPostedWhenTheBotDidNotPost(t *testing.T) {
+func TestTheBotsOwnReplyStaysInItsChatAndIsNotPostedToTheGroup(t *testing.T) {
 	test := newFixture(t)
 	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
 	group := test.addGroup(t, writer, researcher)
@@ -88,38 +89,20 @@ func TestTheFinalReplyIsPostedWhenTheBotDidNotPost(t *testing.T) {
 	test.send(t, group, "@writer summarize")
 	test.waitIdle(t, writer)
 
-	posts := botPosts(test.groupMessages(t, group))
-	if len(posts) != 1 || posts[0].Text != "Done: summary.md" || decodeMessage(posts[0]).BotID != writer.ID {
-		t.Fatalf("expected the writer's final reply posted, got %v", posts)
+	if posts := botPosts(test.groupMessages(t, group)); len(posts) != 0 {
+		t.Fatalf("expected nothing posted for the bot, got %v", posts)
 	}
 	writerItems, _ := test.store.Items(context.Background(), writer.SessionID)
 	if writerItems[0].Kind != store.ItemOrigin || !strings.Contains(writerItems[0].Text, "summarize") {
 		t.Fatalf("expected an origin line in the writer's chat, got %s %q", writerItems[0].Kind, writerItems[0].Text)
 	}
-}
-
-func TestAReplyPostedToTheGroupIsNotRepeatedInTheBotsOwnChat(t *testing.T) {
-	test := newFixture(t)
-	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
-	group := test.addGroup(t, writer, researcher)
-	test.harness.reply = func(string) string { return "Hello!" }
-
-	test.send(t, group, "@writer hello")
-	test.waitIdle(t, writer)
-
-	writerItems, _ := test.store.Items(context.Background(), writer.SessionID)
-	for _, item := range writerItems {
-		if item.Kind == store.ItemMessage && item.Text == "Hello!" {
-			t.Fatal("the reply should live in the group only")
-		}
-	}
 	last := writerItems[len(writerItems)-1]
-	if last.Kind != store.ItemNotice || last.Text != "Replied in launch." {
-		t.Fatalf("expected a pointer to the group, got %s %q", last.Kind, last.Text)
+	if last.Kind != store.ItemMessage || last.Text != "Done: summary.md" {
+		t.Fatalf("expected the reply left as written, got %s %q", last.Kind, last.Text)
 	}
 }
 
-func TestABotThatPostsItselfIsNotPostedTwice(t *testing.T) {
+func TestWhatTheBotPostsWithSendToChatIsPostedOnce(t *testing.T) {
 	test := newFixture(t)
 	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
 	group := test.addGroup(t, writer, researcher)
@@ -134,11 +117,6 @@ func TestABotThatPostsItselfIsNotPostedTwice(t *testing.T) {
 	posts := botPosts(test.groupMessages(t, group))
 	if len(posts) != 1 || posts[0].Text != "On it." {
 		t.Fatalf("expected only the posted line, got %v", posts)
-	}
-	writerItems, _ := test.store.Items(context.Background(), writer.SessionID)
-	last := writerItems[len(writerItems)-1]
-	if last.Kind != store.ItemNotice || last.Text != "Replied in launch." {
-		t.Fatalf("expected the closing words replaced by a pointer, got %s %q", last.Kind, last.Text)
 	}
 }
 
@@ -163,56 +141,6 @@ func TestABusyBotGetsGroupMessagesAfterItsTurn(t *testing.T) {
 	}
 }
 
-func TestTheCatchUpHoldsOnlyMessagesAfterTheCursor(t *testing.T) {
-	test := newFixture(t)
-	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
-	group := test.addGroup(t, writer, researcher)
-	test.send(t, group, "@writer first request")
-	test.waitIdle(t, writer, researcher)
-
-	test.send(t, group, "@writer second request")
-	test.waitIdle(t, writer, researcher)
-
-	second := test.promptsOf(t, writer)[1]
-	if strings.Contains(second, "first request") || !strings.Contains(second, "second request") {
-		t.Fatalf("expected only new messages in the catch-up:\n%s", second)
-	}
-}
-
-func TestTheCatchUpIsCappedAtTwentyMessages(t *testing.T) {
-	test := newFixture(t)
-	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
-	group := test.addGroup(t, writer, researcher)
-	for index := 0; index < 25; index++ {
-		test.sessions.AddUserMessage(context.Background(), group.SessionID, api.SendMessageRequest{Text: fmt.Sprintf("note %02d", index)})
-	}
-
-	test.send(t, group, "@writer go")
-	test.waitIdle(t, writer)
-
-	prompt := test.promptsOf(t, writer)[0]
-	if !strings.Contains(prompt, "(+6 earlier") || strings.Contains(prompt, "note 05") || !strings.Contains(prompt, "note 24") {
-		t.Fatalf("expected the last 20 messages and a count of older ones:\n%s", prompt)
-	}
-}
-
-func TestAfterAFreshSessionTheCatchUpRepeatsRecentMessages(t *testing.T) {
-	test := newFixture(t)
-	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
-	group := test.addGroup(t, writer, researcher)
-	test.send(t, group, "@writer first request")
-	test.waitIdle(t, writer)
-
-	test.groups.ForgetDelivered(context.Background(), writer.ID)
-	test.send(t, group, "@writer second request")
-	test.waitIdle(t, writer)
-
-	second := test.promptsOf(t, writer)[1]
-	if !strings.Contains(second, "first request") {
-		t.Fatalf("expected the earlier messages again after a fresh session:\n%s", second)
-	}
-}
-
 func TestABotMentioningAnotherBotWakesIt(t *testing.T) {
 	test := newFixture(t)
 	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
@@ -227,7 +155,7 @@ func TestABotMentioningAnotherBotWakesIt(t *testing.T) {
 	test.waitIdle(t, writer, researcher)
 
 	prompts := test.promptsOf(t, writer)
-	if len(prompts) != 1 || !strings.Contains(prompts[0], "Researcher mentioned you in the group: @Writer please write the summary") {
+	if len(prompts) != 1 || !strings.Contains(prompts[0], "Researcher mentioned you: @Writer please write the summary") {
 		t.Fatalf("expected the writer woken by the mention, got %v", prompts)
 	}
 }
@@ -250,21 +178,21 @@ func TestABotCanWakeSeveralBotsButNotEveryone(t *testing.T) {
 	}
 }
 
-func TestBotWakesStopAtTheLimitUntilTheUserWritesAgain(t *testing.T) {
+func TestBotsCanKeepWakingEachOtherWithoutALimit(t *testing.T) {
 	test := newFixture(t)
 	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
 	group := test.addGroup(t, writer, researcher)
 	test.send(t, group, "@writer go")
 	test.waitIdle(t, writer)
-	for index := 0; index < maxBotWakes; index++ {
+	for index := 0; index < 20; index++ {
 		test.sessions.PostBotMessage(context.Background(), group.SessionID, writer.ID, "@Researcher next", nil)
 	}
 	test.groups.setActive(writer.ID, &activeDelivery{delivery: delivery{groupID: group.ID, reason: reasonMention}})
 
 	reply, err := test.groups.SendToChat(context.Background(), writer.ID, group.ID, "@Researcher one more", nil)
 
-	if err != nil || !strings.Contains(reply, "limit") || strings.Contains(reply, "Woke") {
-		t.Fatalf("expected the wake limit, got %q, %v", reply, err)
+	if err != nil || !strings.Contains(reply, "Woke Researcher") {
+		t.Fatalf("expected the researcher woken, got %q, %v", reply, err)
 	}
 }
 
@@ -301,26 +229,13 @@ func botPosts(items []store.Item) []store.Item {
 	return posts
 }
 
-func TestTheRecapHoldsTheBotsRecentGroupExchanges(t *testing.T) {
-	test := newFixture(t)
-	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
-	group := test.addGroup(t, writer, researcher)
-	test.harness.reply = func(string) string { return "Linear is cheaper" }
-	test.send(t, group, "@writer compare pricing")
-	test.waitIdle(t, writer)
-
-	recap := test.groups.Recap(context.Background(), writer.ID)
-
-	if !strings.Contains(recap, "In launch") || !strings.Contains(recap, "Ada: @writer compare pricing") || !strings.Contains(recap, "Writer: Linear is cheaper") {
-		t.Fatalf("expected the exchange in the recap:\n%s", recap)
-	}
-}
-
 func TestAGroupReportsItsLastMessageForTheChatList(t *testing.T) {
 	test := newFixture(t)
 	writer, researcher := test.addBot(t, "Writer"), test.addBot(t, "Researcher")
 	group := test.addGroup(t, writer, researcher)
-	test.harness.reply = func(string) string { return "Here you go" }
+	test.harness.onPrompt = func(harnessSessionID string, prompt string) {
+		test.groups.SendToChat(context.Background(), test.botOfHarnessSession(t, harnessSessionID), "launch", "Here you go", nil)
+	}
 	test.send(t, group, "@writer summary please")
 	test.waitIdle(t, writer)
 

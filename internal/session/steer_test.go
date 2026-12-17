@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/irfnmzk/miko/internal/api"
-	"github.com/irfnmzk/miko/internal/store"
 )
 
 func TestAMessageDuringATurnSteersItWhenTheHarnessCan(t *testing.T) {
@@ -78,20 +77,22 @@ func TestAMessageDuringATurnIsRefusedWhenTheHarnessCannotSteer(t *testing.T) {
 	}
 }
 
-func TestWritingClosesAPendingProposalCard(t *testing.T) {
+func TestWritingClosesAPendingQuestionButNotAnApproval(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
 	ctx := context.Background()
 	created := newChat(t, test, api.SelectionRequest{})
-	card, err := test.service.RequestProposal(ctx, CardRequest{ChatSessionID: created.ID, BotSessionID: created.ID, Text: "Do task Fix login in a new thread?"})
-	if err != nil {
-		t.Fatalf("proposal: %v", err)
-	}
+	question, _ := test.service.AskUser(ctx, CardRequest{ChatSessionID: created.ID, BotSessionID: created.ID, Text: "Anything else, or close it?", Choices: []string{"Close it", "Continue"}})
+	approval, _ := test.service.RequestApproval(ctx, CardRequest{ChatSessionID: created.ID, BotSessionID: created.ID, Text: "Send the invoice"})
 
-	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "just do it here"})
+	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "add the 2025 controversies too"})
 	turnFinishes(t, test, created.ID)
 
-	settled, _ := test.store.Item(ctx, card.ID)
-	if decodeCard(settled.Payload).State != api.CardSkipped || settled.Kind != store.ItemApproval {
-		t.Fatalf("expected the proposal skipped, got %+v", decodeCard(settled.Payload))
+	asked, _ := test.store.Item(ctx, question.ID)
+	allowed, _ := test.store.Item(ctx, approval.ID)
+	if decodeCard(asked.Payload).State != api.CardSkipped {
+		t.Fatalf("expected the question skipped, got %+v", decodeCard(asked.Payload))
+	}
+	if decodeCard(allowed.Payload).State != api.CardPending {
+		t.Fatalf("expected the approval still pending, got %+v", decodeCard(allowed.Payload))
 	}
 }

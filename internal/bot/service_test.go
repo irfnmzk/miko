@@ -364,7 +364,7 @@ func TestRequestTakeoverNeedsAReason(t *testing.T) {
 	}
 }
 
-func TestTheBotCreatesARoutineAndSeesItInItsNextPrompt(t *testing.T) {
+func TestTheBotCreatesARoutineAndSeesItInItsNextSession(t *testing.T) {
 	test := newFixture(t)
 	test.bots.options.Routines = routine.NewService(routine.Options{Store: test.store, Sessions: test.sessions, Publisher: nopPublisher{}})
 	created := createBot(t, test)
@@ -374,6 +374,7 @@ func TestTheBotCreatesARoutineAndSeesItInItsNextPrompt(t *testing.T) {
 		"instructions": "Tell me which pull requests need my review.",
 		"schedule":     map[string]any{"weekdays": []string{"mon", "tue", "wed", "thu", "fri"}, "at": "08:00"},
 	})
+	startNewSession(test, created.ID)
 	test.sessions.SendMessage(context.Background(), created.SessionID, api.SendMessageRequest{Text: "hi"})
 	waitIdle(t, test, created.SessionID)
 
@@ -456,4 +457,10 @@ func TestALongReplyIsCutForTheList(t *testing.T) {
 	if got := firstRunes(long, lastReplyLength); len([]rune(got)) != lastReplyLength {
 		t.Fatalf("expected %d characters, got %d", lastReplyLength, len([]rune(got)))
 	}
+}
+
+func startNewSession(test fixture, botID string) {
+	test.bots.mutex.Lock()
+	delete(test.bots.injected, botID)
+	test.bots.mutex.Unlock()
 }

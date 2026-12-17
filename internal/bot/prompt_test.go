@@ -6,38 +6,79 @@ import (
 	"time"
 )
 
-func TestSessionBlockTellsTheBotHowToShowAPage(t *testing.T) {
-	block := sessionBlock(promptInput{Name: "Miko", Now: time.Now(), Trigger: "user"})
+func readSkill(t *testing.T, name string) string {
+	t.Helper()
+	content, err := readMikoSkill(name)
+	if err != nil {
+		t.Fatalf("read %s: %v", name, err)
+	}
+	return content
+}
+
+func TestThePagesSkillTellsTheBotHowToShowAPage(t *testing.T) {
+	skill := readSkill(t, "miko-pages")
 	for _, rule := range []string{`::miko-page{file="`, "under 512 KB", "var(--background, #fff)", "100vh", "update the same file"} {
-		if !strings.Contains(block, rule) {
-			t.Fatalf("expected the page rules to mention %q", rule)
+		if !strings.Contains(skill, rule) {
+			t.Fatalf("expected the pages skill to mention %q", rule)
 		}
 	}
 }
 
-func TestSessionBlockTellsTheBotHowToUseItsBrowserAndLogins(t *testing.T) {
-	block := sessionBlock(promptInput{Name: "Miko", Now: time.Now(), Trigger: "user"})
-	for _, rule := range []string{"browser open <url>", "browser snapshot -i", "@e1", "new snapshot after every navigation", "take control", "request_login", "request_secret", "use_secret", "sign_in", "Never ask for passwords"} {
-		if !strings.Contains(block, rule) {
-			t.Fatalf("expected the bot rules to mention %q", rule)
+func TestTheBrowserSkillTellsTheBotHowToUseItsBrowserAndLogins(t *testing.T) {
+	skill := readSkill(t, "miko-browser")
+	for _, rule := range []string{"browser open <url>", "browser snapshot -i", "@e1", "new snapshot after every navigation", "take control", "request_login", "sign_in", "Never ask for passwords"} {
+		if !strings.Contains(skill, rule) {
+			t.Fatalf("expected the browser skill to mention %q", rule)
 		}
 	}
 }
 
-func TestTheBotIsToldToBringBackAReleasedComputerBeforeCreatingOne(t *testing.T) {
-	block := sessionBlock(promptInput{Name: "Miko", Now: time.Now(), Trigger: "user"})
-
-	if !strings.Contains(block, "If one of your computers is released, join it before creating a new one") {
-		t.Fatal("expected the computer rules to prefer a released computer")
+func TestTheComputerSkillPrefersAReleasedComputerBeforeCreatingOne(t *testing.T) {
+	if !strings.Contains(readSkill(t, "miko-computer"), "If one of your computers is released, join it before creating a new one") {
+		t.Fatal("expected the computer skill to prefer a released computer")
 	}
 }
 
-func TestAFreshSessionHearsWhatTheBotSaidInItsGroups(t *testing.T) {
-	recap := "In Broo (id g1):\n[i1] User: compare pricing\n[i2] Writer: Linear is cheaper\n"
-	block := sessionBlock(promptInput{Name: "Writer", Now: time.Now(), Trigger: "user", GroupRecap: recap})
+func TestEveryBuiltInSkillIsListedWithItsDescription(t *testing.T) {
+	index := builtinSkillsIndex()
+	for _, name := range []string{"miko-browser", "miko-computer", "miko-connections", "miko-pages", "miko-routines-and-watchers", "miko-skills"} {
+		if !strings.Contains(index, "- "+name+": Use when") {
+			t.Fatalf("expected %s in the index:\n%s", name, index)
+		}
+	}
+	for _, entry := range builtinSkills() {
+		if entry.problem != "" {
+			t.Fatalf("built-in skill %s is broken: %s", entry.folder, entry.problem)
+		}
+	}
+}
 
-	if !strings.Contains(block, "Recent messages in your group chats") || !strings.Contains(block, "Writer: Linear is cheaper") {
-		t.Fatalf("expected the group recap in the session block:\n%s", block)
+func TestAnUnknownBuiltInSkillIsRefused(t *testing.T) {
+	if _, err := readMikoSkill("miko-nothing"); err == nil {
+		t.Fatal("expected an error for an unknown skill")
+	}
+}
+
+func TestTheSessionBlockCoversMikosGoals(t *testing.T) {
+	block := sessionBlock(promptInput{Name: "Miko", Now: time.Now(), Trigger: "user"})
+	for _, section := range []string{"How you talk:", "Your job and your tasks:", "Being proactive:", "Working in parallel:", "Working with other bots:", "Acting safely:"} {
+		if !strings.Contains(block, section) {
+			t.Fatalf("expected the section %q", section)
+		}
+	}
+}
+
+func TestTheTurnBlockCarriesOnlyTheHeaderAndAJobChange(t *testing.T) {
+	input := promptInput{Name: "Miko", Now: time.Now(), Trigger: "user", Tasks: "- [a1] Ship it (working)\n", Routines: "- Daily digest\n", JobVersion: 2, Job: "Write the digest."}
+
+	quiet := turnBlock(input, false)
+	changed := turnBlock(input, true)
+
+	if strings.Contains(quiet, "Ship it") || strings.Contains(quiet, "Daily digest") || strings.Contains(quiet, "Write the digest") {
+		t.Fatalf("expected no task, routine or job text in a plain turn:\n%s", quiet)
+	}
+	if !strings.Contains(changed, "Your job was changed:\nYour job (version 2):\nWrite the digest.") {
+		t.Fatalf("expected the new job:\n%s", changed)
 	}
 }
 

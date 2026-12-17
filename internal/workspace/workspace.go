@@ -326,7 +326,6 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	}
 	go routines.Run(watchContext)
 	go watchers.Run(watchContext)
-	go threads.Watch(watchContext)
 	go accounts.WatchUsage(watchContext)
 	go endpoints.Run(watchContext)
 	go botAgent.WatchIdle(watchContext)

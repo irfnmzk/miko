@@ -48,7 +48,7 @@ func (service *Service) Start(ctx context.Context, request StartRequest) (store.
 	if err := service.checkRoom(ctx, request.BotID); err != nil {
 		return store.Thread{}, err
 	}
-	thread, err := service.create(ctx, task, request.StartedBy, store.TaskWorking)
+	thread, err := service.create(ctx, task, request.StartedBy)
 	if err != nil {
 		return store.Thread{}, err
 	}
@@ -77,7 +77,7 @@ func (service *Service) StartFromUser(ctx context.Context, botID string, started
 	if err := service.options.Store.CreateBotTask(ctx, task); err != nil {
 		return api.Task{}, err
 	}
-	thread, err := service.create(ctx, task, startedBy, "")
+	thread, err := service.create(ctx, task, startedBy)
 	if err != nil {
 		return api.Task{}, err
 	}
@@ -101,7 +101,7 @@ func (service *Service) OpenForTask(ctx context.Context, taskID string, startedB
 	if err := service.checkRoom(ctx, task.BotID); err != nil {
 		return api.Task{}, err
 	}
-	thread, err := service.create(ctx, task, startedBy, task.Status)
+	thread, err := service.create(ctx, task, startedBy)
 	if err != nil {
 		return api.Task{}, err
 	}
@@ -183,7 +183,7 @@ func (service *Service) isOpen(ctx context.Context, thread store.Thread) bool {
 	return err == nil && !task.Status.Closed()
 }
 
-func (service *Service) create(ctx context.Context, task store.BotTask, startedBy string, reported store.TaskStatus) (store.Thread, error) {
+func (service *Service) create(ctx context.Context, task store.BotTask, startedBy string) (store.Thread, error) {
 	bot, err := service.options.Store.Bot(ctx, task.BotID)
 	if err != nil {
 		return store.Thread{}, err
@@ -198,15 +198,14 @@ func (service *Service) create(ctx context.Context, task store.BotTask, startedB
 	}
 	now := service.options.Now()
 	thread := store.Thread{
-		ID:             newID(),
-		BotID:          task.BotID,
-		SessionID:      record.ID,
-		TaskID:         task.ID,
-		Title:          task.Title,
-		StartedBy:      startedBy,
-		ReportedStatus: reported,
-		CreatedAt:      now,
-		UpdatedAt:      now,
+		ID:        newID(),
+		BotID:     task.BotID,
+		SessionID: record.ID,
+		TaskID:    task.ID,
+		Title:     task.Title,
+		StartedBy: startedBy,
+		CreatedAt: now,
+		UpdatedAt: now,
 	}
 	if err := service.options.Store.CreateThread(ctx, thread); err != nil {
 		return store.Thread{}, err

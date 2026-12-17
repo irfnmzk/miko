@@ -17,7 +17,3 @@ type ThreadMention struct {
 	Title string      `json:"title"`
 	Event ThreadEvent `json:"event"`
 }
-
-type ThreadSettings struct {
-	CloseWaitingDays int `json:"closeWaitingDays"`
-}

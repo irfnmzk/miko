@@ -61,28 +61,25 @@ type Options struct {
 }
 
 type Service struct {
-	options             Options
-	mutex               sync.Mutex
-	tokens              map[toolOwner]string
-	screenTokens        map[string]string
-	screenHolds         map[string]time.Time
-	waking              map[string]bool
-	injectedRoutines    map[string]string
-	injectedConnections map[string]string
-	injected            map[string]int
-	memoryMutex         sync.Mutex
-	importMutex         sync.Mutex
-	firstMutex          sync.Mutex
-	reviewing           map[string]bool
-	letters             map[string][]letter
-	answering           map[string]*letter
+	options      Options
+	mutex        sync.Mutex
+	tokens       map[toolOwner]string
+	screenTokens map[string]string
+	screenHolds  map[string]time.Time
+	waking       map[string]bool
+	injected     map[string]int
+	memoryMutex  sync.Mutex
+	importMutex  sync.Mutex
+	firstMutex   sync.Mutex
+	reviewing    map[string]bool
+	letters      map[string][]letter
 }
 
 func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, tokens: map[toolOwner]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injectedRoutines: map[string]string{}, injectedConnections: map[string]string{}, injected: map[string]int{}, reviewing: map[string]bool{}, letters: map[string][]letter{}, answering: map[string]*letter{}}
+	return &Service{options: options, tokens: map[toolOwner]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, injected: map[string]int{}, reviewing: map[string]bool{}, letters: map[string][]letter{}}
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {
@@ -210,11 +207,6 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 			return api.Bot{}, err
 		}
 		record.SectionID = *request.SectionID
-	}
-	if request.Threads != nil {
-		if err := service.saveThreadSettings(ctx, record.ID, *request.Threads); err != nil {
-			return api.Bot{}, err
-		}
 	}
 	record.UpdatedAt = service.options.Now()
 	if err := service.options.Store.UpdateBot(ctx, record); err != nil {
@@ -351,7 +343,6 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		WorkingIn:   service.workingIn(record.ID),
 		NeedsYou:    len(waiting) > 0,
 		Waiting:     waiting,
-		Threads:     service.threadSettings(ctx, record.ID),
 		CreatedAt:   record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:   record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
@@ -425,8 +416,9 @@ func (service *Service) homeOf(id string) string {
 }
 
 type toolOwner struct {
-	botID    string
-	threadID string
+	botID        string
+	threadID     string
+	runSessionID string
 }
 
 func (service *Service) toolServer(botID string) harness.ToolServer {

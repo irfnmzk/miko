@@ -3,7 +3,6 @@ package thread
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/problem"
@@ -88,22 +87,8 @@ func (service *Service) TurnStarted(ctx context.Context, sessionID string) {
 		service.publishBotOfSession(ctx, sessionID)
 		return
 	}
-	service.mutex.Lock()
-	service.turnStarts[sessionID] = service.options.Now()
-	service.mutex.Unlock()
 	service.nameFromFirstMessage(ctx, &thread)
-	service.reopen(ctx, thread)
 	service.Publish(ctx, thread.BotID)
-}
-
-func (service *Service) reopen(ctx context.Context, thread store.Thread) {
-	task, err := service.options.Store.BotTask(ctx, thread.TaskID)
-	if err != nil || task.Status == store.TaskWorking {
-		return
-	}
-	service.setStatus(ctx, &task, store.TaskWorking)
-	thread.NudgedAt = time.Time{}
-	service.save(ctx, thread)
 }
 
 func (service *Service) TurnEnded(ctx context.Context, sessionID string) {
@@ -112,9 +97,6 @@ func (service *Service) TurnEnded(ctx context.Context, sessionID string) {
 		service.publishBotOfSession(ctx, sessionID)
 		return
 	}
-	service.mutex.Lock()
-	delete(service.turnStarts, sessionID)
-	service.mutex.Unlock()
 	service.Publish(ctx, thread.BotID)
 }
 

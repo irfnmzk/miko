@@ -8,6 +8,7 @@ import {
   taskStateLabel,
   opensThreadOnClick,
   sidebarThreadTasks,
+  waitingLabel,
 } from "~/features/tasks/task-state";
 
 describe("taskStateLabel", () => {
@@ -16,6 +17,7 @@ describe("taskStateLabel", () => {
     expect(taskStateLabel(taskFixture({ state: "working" }))).toBe("Working");
     expect(taskStateLabel(taskFixture({ state: "todo" }))).toBe("To do");
     expect(taskStateLabel(taskFixture({ state: "blocked" }))).toBe("Blocked");
+    expect(taskStateLabel(taskFixture({ state: "review" }))).toBe("Ready");
   });
 });
 
@@ -87,6 +89,13 @@ describe("isWaitingOnYou", () => {
     expect(isWaitingOnYou(taskFixture({ state: "needs_you" }), false)).toBe(true);
     expect(isWaitingOnYou(taskFixture({ state: "needs_you" }), true)).toBe(false);
     expect(isWaitingOnYou(taskFixture({ state: "todo" }), false)).toBe(false);
+  });
+
+  it("waits on the user to review a ready task, labelled for review", () => {
+    const ready = taskFixture({ state: "review" });
+    expect(isWaitingOnYou(ready, false)).toBe(true);
+    expect(waitingLabel(ready)).toBe("Ready to review");
+    expect(waitingLabel(taskFixture({ state: "needs_you" }))).toBe("Waiting on you");
   });
 });
 

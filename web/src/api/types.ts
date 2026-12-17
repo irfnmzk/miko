@@ -49,6 +49,7 @@ export type TaskState = string;
 export const TaskTodo: TaskState = "todo";
 export const TaskWorking: TaskState = "working";
 export const TaskNeedsYou: TaskState = "needs_you";
+export const TaskReview: TaskState = "review";
 export const TaskBlocked: TaskState = "blocked";
 export const TaskDone: TaskState = "done";
 export const TaskDropped: TaskState = "dropped";
@@ -86,9 +87,6 @@ export interface ThreadMention {
   botId: string;
   title: string;
   event: ThreadEvent;
-}
-export interface ThreadSettings {
-  closeWaitingDays: number /* int */;
 }
 
 //////////
@@ -287,7 +285,6 @@ export interface Bot {
   workingIn: string;
   needsYou: boolean;
   waiting: WaitingItem[];
-  threads: ThreadSettings;
   createdAt: string;
   updatedAt: string;
 }
@@ -311,7 +308,6 @@ export interface UpdateBotRequest {
   pinned?: boolean;
   hidden?: boolean;
   sectionId?: string;
-  threads?: ThreadSettings;
 }
 export interface BotMemory {
   text: string;

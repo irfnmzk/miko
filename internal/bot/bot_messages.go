@@ -11,11 +11,7 @@ import (
 )
 
 const (
-	maxBotHops          = 15
 	maxBotMessageLength = 8000
-	intentRequest       = "request"
-	intentUpdate        = "update"
-	intentReply         = "reply"
 	teammateJobLength   = 100
 )
 
@@ -23,25 +19,16 @@ type letter struct {
 	fromBotID string
 	toBotID   string
 	text      string
-	intent    string
-	reply     bool
-	automatic bool
-	replied   bool
-	hops      int
 	startedBy string
 }
 
-func (service *Service) SendBotMessage(ctx context.Context, fromBotID string, name string, text string, intent string) (string, error) {
+func (service *Service) SendBotMessage(ctx context.Context, fromBotID string, name string, text string) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return "", errors.New("the message is empty")
 	}
 	if len([]rune(text)) > maxBotMessageLength {
 		return "", fmt.Errorf("the message is longer than %d characters; send a shorter one and name files by path", maxBotMessageLength)
-	}
-	intent, err := checkIntent(intent)
-	if err != nil {
-		return "", err
 	}
 	sender, err := service.options.Store.Bot(ctx, fromBotID)
 	if err != nil {
@@ -54,81 +41,14 @@ func (service *Service) SendBotMessage(ctx context.Context, fromBotID string, na
 	if err != nil {
 		return "", err
 	}
-	if intent == intentReply {
-		return service.replyToBot(ctx, sender.SessionID, fromBotID, target, text)
-	}
-	hops, err := service.nextHop(fromBotID, intent)
-	if err != nil {
-		return "", err
-	}
 	row := api.BotMessage{FromBotID: fromBotID, ToBotID: target.ID, Direction: api.BotMessageSent}
 	if err := service.options.Sessions.AddBotMessageRow(ctx, sender.SessionID, row, text); err != nil {
 		return "", err
 	}
 	startedBy := service.options.Sessions.StartedBy(sender.SessionID)
-	service.post(letter{fromBotID: fromBotID, toBotID: target.ID, text: text, intent: intent, hops: hops, startedBy: startedBy})
+	service.post(letter{fromBotID: fromBotID, toBotID: target.ID, text: text, startedBy: startedBy})
 	service.deliverLetters(ctx, target.ID)
-	if intent == intentUpdate {
-		return "Sent to " + target.Name + ". No answer comes back.", nil
-	}
-	return "Sent to " + target.Name + ". Their answer comes back to you as a new message when they reply; carry on or end your turn.", nil
-}
-
-func checkIntent(intent string) (string, error) {
-	switch strings.TrimSpace(intent) {
-	case "", intentRequest:
-		return intentRequest, nil
-	case intentUpdate:
-		return intentUpdate, nil
-	case intentReply:
-		return intentReply, nil
-	}
-	return "", errors.New(`intent must be "request", "update" or "reply"`)
-}
-
-func (service *Service) replyToBot(ctx context.Context, senderSessionID string, fromBotID string, target store.Bot, text string) (string, error) {
-	hops, err := service.claimReply(fromBotID, target.ID)
-	if err != nil {
-		return "", err
-	}
-	row := api.BotMessage{FromBotID: fromBotID, ToBotID: target.ID, Direction: api.BotMessageAnswered}
-	if err := service.options.Sessions.AddBotMessageRow(ctx, senderSessionID, row, text); err != nil {
-		return "", err
-	}
-	startedBy := service.options.Sessions.StartedBy(senderSessionID)
-	service.post(letter{fromBotID: fromBotID, toBotID: target.ID, text: text, reply: true, hops: hops, startedBy: startedBy})
-	service.deliverLetters(ctx, target.ID)
-	return "Replied to " + target.Name + ". End your turn now; nothing else you write here is shown to the user.", nil
-}
-
-func (service *Service) claimReply(fromBotID string, targetID string) (int, error) {
-	service.mutex.Lock()
-	defer service.mutex.Unlock()
-	current := service.answering[fromBotID]
-	if current == nil || current.reply || current.intent != intentRequest || current.fromBotID != targetID {
-		return 0, errors.New("you can only reply to a bot whose request you are answering right now; use intent request or update to start a new message")
-	}
-	if current.replied {
-		return 0, errors.New("you already replied to this request; end your turn")
-	}
-	current.replied = true
-	return current.hops, nil
-}
-
-func (service *Service) nextHop(fromBotID string, intent string) (int, error) {
-	service.mutex.Lock()
-	current := service.answering[fromBotID]
-	service.mutex.Unlock()
-	if current == nil {
-		return 1, nil
-	}
-	if !current.reply && current.intent == intentUpdate && intent == intentUpdate {
-		return 0, errors.New("do not answer an update with an update; nothing needs to go back")
-	}
-	if current.hops >= maxBotHops {
-		return 0, errors.New("the bot-to-bot limit for this request is reached; finish here and tell the user what you have")
-	}
-	return current.hops + 1, nil
+	return "Sent to " + target.Name + ". If they answer with message_bot, it comes to you as a new message.", nil
 }
 
 func (service *Service) teammate(ctx context.Context, fromBotID string, name string) (store.Bot, error) {

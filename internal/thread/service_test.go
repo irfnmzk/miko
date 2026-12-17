@@ -3,6 +3,7 @@ package thread
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -196,17 +197,6 @@ func (test fixture) waitIdle(t *testing.T, sessionID string) {
 	}
 }
 
-func (test fixture) waitForWakes(t *testing.T, count int) {
-	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for len(test.harness.promptsContaining("<miko_thread_done>")) < count {
-		if time.Now().After(deadline) {
-			t.Fatalf("the main chat was not woken %d times", count)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
-
 func (test fixture) thread(t *testing.T, id string) store.Thread {
 	t.Helper()
 	found, err := test.store.Thread(context.Background(), id)
@@ -238,11 +228,6 @@ func TestAThreadWorksInItsOwnSessionAndLeavesTheMainChatFree(t *testing.T) {
 
 	if started.SessionID == test.bot.SessionID || started.TaskID == "" {
 		t.Fatalf("expected a thread for a task in its own session, got %+v", started)
-	}
-	for _, prompt := range test.harness.promptsContaining("Review PR #42 in miko.") {
-		if strings.Contains(prompt, "<miko_thread_done>") {
-			t.Fatal("expected the request only in the thread's own session")
-		}
 	}
 	if len(test.harness.promptsContaining("Review PR #42 in miko.")) == 0 {
 		t.Fatal("expected the thread to get the request")
@@ -281,37 +266,18 @@ func TestAThreadCanStartOnlyForAnOpenTaskWithoutAThread(t *testing.T) {
 	}
 }
 
-func TestTheMainChatIsWokenWithTheThreadsLastReply(t *testing.T) {
+func TestAThreadTurnEndingLeavesTheMainChatAsleep(t *testing.T) {
 	test := newFixture(t)
 
-	started := test.start(t, "Review PR #42")
-	test.waitForWakes(t, 1)
+	test.start(t, "Review PR #42")
+	waitAllIdle(t, test.sessions, test.store, test.bot)
 
-	woken := test.harness.promptsContaining("<miko_thread_done>")
-	if len(woken) != 1 || !strings.Contains(woken[0], started.TaskID) || !strings.Contains(woken[0], "On it.") {
-		t.Fatalf("expected the main chat woken once with the reply, got %v", woken)
+	if prompts := test.harness.promptsContaining(""); len(prompts) != 1 {
+		t.Fatalf("expected only the thread's own turn, got %d prompts", len(prompts))
 	}
 }
 
-func TestATurnTheUserDroveInTheThreadWakesTheMainChatWithoutReportingIt(t *testing.T) {
-	test := newFixture(t)
-	started := test.start(t, "Review PR #42")
-	test.waitForWakes(t, 1)
-	test.waitFinished(t, test.bot.SessionID)
-
-	test.sessions.SendMessage(context.Background(), started.SessionID, api.SendMessageRequest{Text: "also fix the typo"})
-	test.waitFinished(t, started.SessionID)
-	test.waitForWakes(t, 2)
-
-	wakes := test.harness.promptsContaining("<miko_thread_done>")
-	if !strings.Contains(wakes[0], "Tell the user") || !strings.Contains(wakes[1], "do not report it to them") {
-		t.Fatalf("expected a report for the bot's turn and a quiet note for the user's, got %v", wakes)
-	}
-	if state := test.state(t, started.TaskID); state != api.TaskNeedsYou {
-		t.Fatalf("expected the task still open and waiting, got %s", state)
-	}
-}
-func TestANewTurnReopensADoneTask(t *testing.T) {
+func TestANewTurnLeavesTheTaskStatusToTheBot(t *testing.T) {
 	test := newFixture(t)
 	started := test.start(t, "Review PR #42")
 	ctx := context.Background()
@@ -319,8 +285,8 @@ func TestANewTurnReopensADoneTask(t *testing.T) {
 
 	test.service.TurnStarted(ctx, started.SessionID)
 
-	if state := test.state(t, started.TaskID); state != api.TaskNeedsYou && state != api.TaskWorking {
-		t.Fatalf("expected the task open again, got %s", state)
+	if state := test.state(t, started.TaskID); state != api.TaskDone {
+		t.Fatalf("expected the task still done, got %s", state)
 	}
 }
 
@@ -392,62 +358,19 @@ func TestTheEleventhOpenThreadIsRefused(t *testing.T) {
 	}
 }
 
-func TestTasksWaitingOnTheUserCloseAfterTheBotsDays(t *testing.T) {
+func TestTheMainChatAndAThreadMessageEachOtherWithoutALimit(t *testing.T) {
 	test := newFixture(t)
 	started := test.start(t, "Review PR #42")
 	ctx := context.Background()
 
-	*test.now = test.now.Add(6 * day)
-	test.service.Check(ctx)
-	if state := test.state(t, started.TaskID); state != api.TaskNeedsYou {
-		t.Fatalf("expected the task still waiting after 6 days, got %s", state)
-	}
-	*test.now = test.now.Add(day)
-	test.service.Check(ctx)
-
-	if state := test.state(t, started.TaskID); state != api.TaskDone {
-		t.Fatalf("expected the task closed after 7 days, got %s", state)
-	}
-	events := test.mainChatThreadEvents(t)
-	if events[len(events)-1] != "closed" {
-		t.Fatalf("expected a closed post, got %v", events)
-	}
-}
-
-func TestTenExchangesWithoutTheUserAreAllowedAndTheEleventhIsRefused(t *testing.T) {
-	test := newFixture(t)
-	started := test.start(t, "Review PR #42")
-	ctx := context.Background()
-	test.waitForWakes(t, 1)
-	test.service.UserSpoke(ctx, test.bot.SessionID)
-
-	for round := 0; round < maxExchangesWithoutUser/2; round++ {
+	for round := 0; round < 12; round++ {
 		if err := test.service.MessageFromMainChat(ctx, test.bot.ID, started.TaskID, "Check the docs too."); err != nil {
-			t.Fatalf("message %d: %v", round, err)
+			t.Fatalf("message to the thread %d: %v", round, err)
 		}
-		test.waitForWakes(t, round+2)
+		if err := test.service.MessageFromThread(ctx, started.SessionID, "Checked."); err != nil {
+			t.Fatalf("message to the main chat %d: %v", round, err)
+		}
 	}
-
-	if err := test.service.MessageFromThread(ctx, started.SessionID, "Done, anything else?"); err != errTooManyExchanges {
-		t.Fatalf("expected the eleventh message refused, got %v", err)
-	}
-}
-
-func TestTheUserSpeakingResetsTheExchangeCount(t *testing.T) {
-	test := newFixture(t)
-	started := test.start(t, "Review PR #42")
-	ctx := context.Background()
-	for count := 0; count < maxExchangesWithoutUser; count++ {
-		test.service.MessageFromMainChat(ctx, test.bot.ID, started.TaskID, "Check the docs too.")
-		test.waitIdle(t, started.SessionID)
-	}
-
-	test.service.UserSpoke(ctx, test.bot.SessionID)
-
-	if err := test.service.MessageFromMainChat(ctx, test.bot.ID, started.TaskID, "One more."); err != nil {
-		t.Fatalf("expected the count reset after the user spoke, got %v", err)
-	}
-	test.waitIdle(t, started.SessionID)
 }
 
 func TestANoteFromAThreadWakesTheMainChatAndShowsALine(t *testing.T) {
@@ -480,36 +403,6 @@ func TestTheMainChatCannotMessageTheThreadOfADoneTask(t *testing.T) {
 	}
 }
 
-func TestUpdatesReportEachChangeOnce(t *testing.T) {
-	test := newFixture(t)
-	started := test.start(t, "Review PR #42")
-	ctx := context.Background()
-	test.service.Finish(ctx, started.TaskID)
-
-	first := test.service.TakeUpdates(ctx, test.bot.ID)
-	second := test.service.TakeUpdates(ctx, test.bot.ID)
-
-	if !strings.Contains(first, "Review PR #42 (task "+started.TaskID+") is done") || second != "" {
-		t.Fatalf("expected the done update once, got %q then %q", first, second)
-	}
-}
-
-func TestFinishedThreadsWithFoldersAreMentionedOnceAfterThirtyDays(t *testing.T) {
-	test := newFixture(t)
-	started := test.start(t, "Review PR #42")
-	ctx := context.Background()
-	test.service.Finish(ctx, started.TaskID)
-	test.service.TakeUpdates(ctx, test.bot.ID)
-
-	*test.now = test.now.Add(31 * day)
-	first := test.service.TakeUpdates(ctx, test.bot.ID)
-	second := test.service.TakeUpdates(ctx, test.bot.ID)
-
-	if !strings.Contains(first, "folder is still on your computer") || second != "" {
-		t.Fatalf("expected one leftover note, got %q then %q", first, second)
-	}
-}
-
 func TestANewTaskFromTheUserStartsWithTheirFirstMessageAndIsNamedAfterIt(t *testing.T) {
 	test := newFixture(t)
 	ctx := context.Background()
@@ -528,9 +421,6 @@ func TestANewTaskFromTheUserStartsWithTheirFirstMessageAndIsNamedAfterIt(t *test
 	if len(test.harness.promptsContaining("We use GitHub Actions now.")) != 1 {
 		t.Fatal("expected the first message sent to the thread")
 	}
-	if updates := test.service.TakeUpdates(ctx, test.bot.ID); !strings.Contains(updates, "Compare CI vendors for miko") {
-		t.Fatalf("expected the new task reported, got %q", updates)
-	}
 }
 
 func TestABotStartedThreadOpensWithTheRequestAsItsFirstLine(t *testing.T) {
@@ -545,23 +435,25 @@ func TestABotStartedThreadOpensWithTheRequestAsItsFirstLine(t *testing.T) {
 	}
 }
 
-func TestTheThreadBlockTellsTheThreadItsTaskAndWhenToNoteItsMainChat(t *testing.T) {
+func TestTheThreadBlockTellsTheThreadToHandOffToItsMainChat(t *testing.T) {
 	test := newFixture(t)
 	thread := store.Thread{ID: "t7", BotID: test.bot.ID, TaskID: "a1b2c3d4", Title: "Review PR #42"}
 
 	fresh := test.service.PromptBlock(context.Background(), thread, true)
 	later := test.service.PromptBlock(context.Background(), thread, false)
 
-	for _, want := range []string{"task a1b2c3d4", "Never mark your task done", "ask_user", "message_main_chat", "a blocker your main chat can help with", "a problem worth raising on its own", "/home/miko/bots/dev/home/threads/t7", "~/repos/<name>", "-b miko/", "propose it to your main chat"} {
+	for _, want := range []string{"task a1b2c3d4", "Only your main chat or the user closes it", "ask_user", "Only message_main_chat reaches your main chat", "your handoff when the work is done, after setting review", "a blocker it can help with", "update_task", "/home/miko/bots/dev/home/threads/t7", `file="threads/t7/report.html"`, "~/repos/<name>", "-b miko/", "a change to your soul, job or skills you propose"} {
 		if !strings.Contains(fresh, want) {
 			t.Fatalf("expected the first thread block to mention %q, got %q", want, fresh)
 		}
 	}
-	if !strings.Contains(fresh, "miko passes it to your main chat") || strings.Contains(fresh, "%!") {
-		t.Fatalf("expected the first thread block to say how a turn ends, got %q", fresh)
+	if strings.Contains(fresh, "%!") {
+		t.Fatalf("unexpected first thread block %q", fresh)
 	}
-	if !strings.Contains(later, "never mark the task done") || !strings.Contains(later, "miko/<slug>") || strings.Contains(later, "%!") {
-		t.Fatalf("unexpected later thread block %q", later)
+	for _, want := range []string{"Only message_main_chat reaches your main chat", "handoff", "threads/t7/<file>", "update_task (review when done)"} {
+		if !strings.Contains(later, want) || strings.Contains(later, "%!") {
+			t.Fatalf("expected the later thread block to mention %q, got %q", want, later)
+		}
 	}
 }
 
@@ -598,7 +490,6 @@ func TestReopeningADoneTaskLeavesItWaitingOnTheUser(t *testing.T) {
 	started := test.start(t, "Review PR #42")
 	ctx := context.Background()
 	test.service.Finish(ctx, started.TaskID)
-	test.service.TakeUpdates(ctx, test.bot.ID)
 
 	if err := test.service.Reopen(ctx, started.TaskID); err != nil {
 		t.Fatalf("reopen: %v", err)
@@ -606,9 +497,6 @@ func TestReopeningADoneTaskLeavesItWaitingOnTheUser(t *testing.T) {
 
 	if state := test.state(t, started.TaskID); state != api.TaskNeedsYou {
 		t.Fatalf("expected the task waiting on the user, got %s", state)
-	}
-	if updates := test.service.TakeUpdates(ctx, test.bot.ID); !strings.Contains(updates, "is working") {
-		t.Fatalf("expected the main chat told it was reopened, got %q", updates)
 	}
 }
 
@@ -622,5 +510,88 @@ func TestReopeningADoneTaskWithoutAThreadMakesItTodo(t *testing.T) {
 
 	if state := test.state(t, task.ID); state != api.TaskTodo {
 		t.Fatalf("expected the task back to todo, got %s", state)
+	}
+}
+
+func TestReadingAThreadShowsItsRequestRepliesAndMessagesFromTheMainChat(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Review PR #42")
+	ctx := context.Background()
+	test.service.MessageFromMainChat(ctx, test.bot.ID, started.TaskID, "Check the docs too.")
+	test.waitIdle(t, started.SessionID)
+
+	read, err := test.service.Read(ctx, test.bot.ID, started.TaskID, "")
+	if err != nil {
+		t.Fatalf("read thread: %v", err)
+	}
+
+	for _, want := range []string{"task " + started.TaskID, "not working right now", "Request: Review PR #42 in miko.", "Thread: On it.", "From the main chat: Check the docs too.", "end of the thread"} {
+		if !strings.Contains(read, want) {
+			t.Fatalf("expected the thread read to mention %q, got %q", want, read)
+		}
+	}
+}
+
+func TestReadingAThreadRefusesACursorItDidNotGive(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Review PR #42")
+
+	if _, err := test.service.Read(context.Background(), test.bot.ID, started.TaskID, "999"); err != errBadCursor {
+		t.Fatalf("expected errBadCursor, got %v", err)
+	}
+}
+
+func TestTheLatestPagePointsBackToTheStartAndTheCursorsWalkEveryLineOnce(t *testing.T) {
+	lines := make([]string, 7)
+	for index := range lines {
+		lines[index] = strings.Repeat(string(rune('a'+index)), 5000)
+	}
+
+	latest, _ := pageOf(lines, "")
+	if latest.start != 4 || latest.end != 7 || !strings.Contains(pageFooter(latest, len(lines), true), `cursor "0"`) {
+		t.Fatalf("expected the last three lines and a cursor to the start, got %+v", latest)
+	}
+	seen := 0
+	cursor := "0"
+	for {
+		selected, err := pageOf(lines, cursor)
+		if err != nil {
+			t.Fatalf("page at %s: %v", cursor, err)
+		}
+		if selected.start != seen {
+			t.Fatalf("expected the page to start at %d, got %+v", seen, selected)
+		}
+		seen = selected.end
+		if seen == len(lines) {
+			break
+		}
+		cursor = strconv.Itoa(seen)
+	}
+}
+
+func TestAnIdleThreadInReviewShowsReady(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Review PR #42")
+	ctx := context.Background()
+	test.waitIdle(t, started.SessionID)
+	task, _ := test.store.BotTask(ctx, started.TaskID)
+	test.service.setStatus(ctx, &task, store.TaskReview)
+
+	if state := test.state(t, started.TaskID); state != api.TaskReview {
+		t.Fatalf("expected the task ready for review, got %s", state)
+	}
+}
+
+func TestANoteFromAThreadLeavesTheTaskAsItWas(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Review PR #42")
+	ctx := context.Background()
+
+	test.service.MessageFromThread(ctx, started.SessionID, "Report is in threads/x/report.html.")
+	test.waitIdle(t, test.bot.SessionID)
+	test.waitIdle(t, started.SessionID)
+
+	if state := test.state(t, started.TaskID); state != api.TaskNeedsYou {
+		t.Fatalf("expected the task still waiting, got %s", state)
 	}
 }

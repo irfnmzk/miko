@@ -7,8 +7,8 @@ import {
   computerCardStatus,
   connectionCardStatus,
   isPendingCard,
+  questionCardStatus,
   secretCardStatus,
-  settledAnswer,
   signInCardStatus,
 } from "~/features/cards/card-labels";
 
@@ -55,10 +55,18 @@ describe("card labels", () => {
 
   it("keeps the answer of a settled question", () => {
     const choices = ["Team", "Solo"];
-    expect(settledAnswer(card("question", { choices }))).toBeNull();
-    expect(settledAnswer(card("question", { choices, state: "answered", answer: "Team" }))).toBe(
-      "Team",
-    );
+    expect(questionCardStatus(card("question", { choices }))).toBeNull();
+    expect(
+      questionCardStatus(card("question", { choices, state: "answered", answer: "Team" })),
+    ).toEqual({
+      kind: "answered",
+      text: "Team",
+    });
+  });
+
+  it("shows a question as skipped when the user wrote a message instead", () => {
+    const status = questionCardStatus(card("question", { state: "skipped" }));
+    expect(status).toEqual({ kind: "negative", text: "Skipped" });
   });
 });
 

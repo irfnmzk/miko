@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"path"
-	"sync"
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
@@ -27,17 +26,14 @@ type Options struct {
 }
 
 type Service struct {
-	options    Options
-	mutex      sync.Mutex
-	turnStarts map[string]time.Time
-	exchanges  map[string]int
+	options Options
 }
 
 func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, turnStarts: map[string]time.Time{}, exchanges: map[string]int{}}
+	return &Service{options: options}
 }
 
 func (service *Service) OfSession(ctx context.Context, sessionID string) (store.Thread, bool) {

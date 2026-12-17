@@ -4,12 +4,14 @@ import {
   TaskDone,
   TaskDropped,
   TaskNeedsYou,
+  TaskReview,
   TaskTodo,
   TaskWorking,
 } from "~/api/types";
 
 const labels: Record<string, string> = {
   [TaskNeedsYou]: "Needs you",
+  [TaskReview]: "Ready",
   [TaskWorking]: "Working",
   [TaskTodo]: "To do",
   [TaskBlocked]: "Blocked",
@@ -17,7 +19,7 @@ const labels: Record<string, string> = {
   [TaskDropped]: "Dropped",
 };
 
-const openOrder = [TaskNeedsYou, TaskWorking, TaskTodo, TaskBlocked];
+const openOrder = [TaskNeedsYou, TaskReview, TaskWorking, TaskTodo, TaskBlocked];
 
 export function taskStateLabel(task: Task): string {
   return labels[task.state] ?? "To do";
@@ -49,7 +51,11 @@ export function sidebarThreadTasks(tasks: readonly Task[], activeThreadId: strin
 }
 
 export function isWaitingOnYou(task: Task, running: boolean): boolean {
-  return task.state === TaskNeedsYou && !running;
+  return (task.state === TaskNeedsYou || task.state === TaskReview) && !running;
+}
+
+export function waitingLabel(task: Task): string {
+  return task.state === TaskReview ? "Ready to review" : "Waiting on you";
 }
 
 export function opensThreadOnClick(task: Task): boolean {
