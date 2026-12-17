@@ -12,11 +12,13 @@ export function UserMessageRow({
   memberId,
   text,
   attachments,
+  steered = false,
 }: {
   sessionId: string;
   memberId: string | undefined;
   text: string;
   attachments: Attachment[];
+  steered?: boolean;
 }) {
   const mentionTargets = useMentionTargets(sessionId);
   const sender = useSenderLabel(memberId);
@@ -55,6 +57,7 @@ export function UserMessageRow({
           </div>
         </div>
       ) : null}
+      {steered ? <p className="text-xs text-muted-foreground">Steered</p> : null}
     </div>
   );
 }

@@ -82,7 +82,7 @@ export function SettingsModal() {
     >
       <Dialog.Portal>
         <Dialog.Backdrop forceRender className={dialogBackdropClassName} />
-        <Dialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center [-webkit-app-region:no-drag] sm:p-6 lg:p-10">
+        <Dialog.Viewport className="fixed inset-0 max-md:bottom-auto max-md:h-[var(--visual-viewport-height,100dvh)] z-[55] flex items-center justify-center [-webkit-app-region:no-drag] sm:p-6 lg:p-10">
           <Dialog.Popup
             aria-label="Settings"
             className="relative flex size-full min-h-0 min-w-0 overflow-hidden bg-background text-foreground outline-none transition-[opacity,scale] duration-150 ease-out data-ending-style:scale-[0.985] data-ending-style:opacity-0 data-starting-style:scale-[0.985] data-starting-style:opacity-0 sm:max-h-[60rem] sm:max-w-[80rem] sm:rounded-2xl sm:border sm:shadow-2xl/40"

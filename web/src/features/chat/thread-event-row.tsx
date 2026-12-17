@@ -1,9 +1,9 @@
-import { Link } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "lucide-react";
 
 import type { Item, ThreadMention } from "~/api/types";
 import { ThreadEventRequest } from "~/api/types";
 import { threadEventVerb } from "~/features/chat/thread-event-text";
+import { ThreadLink } from "~/features/threads/thread-link";
 
 function ThreadRequestLine({ text }: { text: string }) {
   return (
@@ -19,17 +19,17 @@ function ThreadRequestLine({ text }: { text: string }) {
 function ThreadChangeLine({ thread }: { thread: ThreadMention }) {
   return (
     <p className="flex w-full justify-center text-xs text-muted-foreground">
-      <Link
-        to="/bots/$botId/threads/$threadId"
-        params={{ botId: thread.botId, threadId: thread.id }}
-        search={{ from: "main" }}
+      <ThreadLink
+        botId={thread.botId}
+        threadId={thread.id}
+        fromMain
         className="inline-flex min-w-0 items-center gap-1.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <MessagesSquareIcon aria-hidden className="size-3.5 shrink-0" />
         <span className="min-w-0 truncate">
           <span className="font-medium">{thread.title}</span> {threadEventVerb(thread)}
         </span>
-      </Link>
+      </ThreadLink>
     </p>
   );
 }

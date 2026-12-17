@@ -19,6 +19,7 @@ export function ChatCanvas({
   composerOverlay,
   showActivity = true,
   composer,
+  leading,
 }: {
   sessionId: string;
   session: Session | null;
@@ -28,10 +29,11 @@ export function ChatCanvas({
   composerOverlay: ComposerOverlay;
   showActivity?: boolean;
   composer?: ReactNode;
+  leading?: ReactNode;
 }) {
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1" data-chat-canvas>
-      <div className="relative flex min-h-0 flex-1 flex-col bg-background">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background">
         {itemsLoaded ? (
           <MessagesTimeline
             key={sessionId}
@@ -41,6 +43,7 @@ export function ChatCanvas({
             error={error}
             bottomInset={composerOverlay.height}
             showActivity={showActivity}
+            leading={leading}
           />
         ) : (
           <LoadingState label="Loading messages" />

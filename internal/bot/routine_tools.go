@@ -47,10 +47,10 @@ var listRoutinesSchema = json.RawMessage(`{"type": "object", "properties": {}}`)
 
 func routineTools() []mcp.Tool {
 	return []mcp.Tool{
-		{Name: "create_routine", Description: "Create a routine: a task you run on your own on a schedule, outside the chat. Its result is posted in your chat; reply NO_UPDATE in a run when there is nothing new. Use it when the user wants something done regularly or at a later time.", InputSchema: createRoutineSchema},
+		{Name: "create_routine", Description: "Create a routine: work you run on your own on a schedule, beside your main chat. Each run reaches your main chat only with message_main_chat.", InputSchema: createRoutineSchema},
 		{Name: "update_routine", Description: "Change a routine's name, instructions or schedule, or pause and resume it. Only the fields you pass change.", InputSchema: updateRoutineSchema},
 		{Name: "delete_routine", Description: "Delete a routine for good.", InputSchema: deleteRoutineSchema},
-		{Name: "list_routines", Description: "List your routines with their schedules, instructions and last 5 runs (posted, nothing new or failed).", InputSchema: listRoutinesSchema},
+		{Name: "list_routines", Description: "List your routines with their schedules, instructions and last 5 results.", InputSchema: listRoutinesSchema},
 	}
 }
 

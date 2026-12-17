@@ -77,6 +77,9 @@ func (agent *Agent) machineFor(ctx context.Context, sessionID string) (harness.M
 func (current *turn) loop(ctx context.Context) (harness.StopReason, error) {
 	recovered := false
 	for step := 0; ; step++ {
+		if err := current.takeInSteers(ctx); err != nil {
+			return "", err
+		}
 		if err := current.compactIfFull(ctx); err != nil && ctx.Err() == nil {
 			return "", err
 		}

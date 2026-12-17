@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
-	"strings"
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/member"
@@ -27,8 +26,6 @@ type delivery struct {
 
 type activeDelivery struct {
 	delivery
-	posted bool
-	shown  []string
 }
 
 type messageFields struct {
@@ -100,8 +97,7 @@ func (service *Service) OnTurnFinished(ctx context.Context, finished session.Fin
 		return
 	}
 	if finished.Origin.IsGroup() {
-		service.dropAnswered(ctx, botID, finished)
-		service.completeDelivery(ctx, botID, finished)
+		service.setActive(botID, nil)
 		service.botChanged(ctx, finished.Session.ID)
 	}
 	service.pump(ctx, botID)
@@ -181,15 +177,6 @@ func (service *Service) activeOf(botID string) (activeDelivery, bool) {
 	return *current, true
 }
 
-func (service *Service) markActive(botID string, groupID string, update func(*activeDelivery)) {
-	service.mutex.Lock()
-	defer service.mutex.Unlock()
-	current := service.active[botID]
-	if current != nil && current.groupID == groupID {
-		update(current)
-	}
-}
-
 func (service *Service) removeDelivery(botID string, id string) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
@@ -214,33 +201,6 @@ func (service *Service) dropDeliveriesOf(groupID string) {
 		}
 		service.queues[botID] = kept
 	}
-}
-
-func (service *Service) completeDelivery(ctx context.Context, botID string, finished session.FinishedTurn) {
-	defer service.setActive(botID, nil)
-	current, found := service.activeOf(botID)
-	if !found {
-		return
-	}
-	record, err := service.options.Store.Group(ctx, current.groupID)
-	if err != nil {
-		return
-	}
-	reply := finished.LastReply
-	if reply == nil || strings.TrimSpace(reply.Text) == "" || finished.Stopped {
-		return
-	}
-	if current.posted {
-		service.options.Sessions.ReplaceWithNotice(ctx, *reply, "Replied in "+record.Name+".")
-		return
-	}
-	message, err := service.options.Sessions.PostBotMessage(ctx, record.SessionID, botID, reply.Text, nil)
-	if err != nil {
-		return
-	}
-	service.wakeMentioned(ctx, record, botID, message, finished.StartedBy)
-	service.publish(ctx, record.ID)
-	service.options.Sessions.ReplaceWithNotice(ctx, *reply, "Replied in "+record.Name+".")
 }
 
 func (service *Service) WorkingIn(botID string) string {

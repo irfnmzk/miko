@@ -3,14 +3,14 @@ import { ArrowUpIcon } from "lucide-react";
 import type { Item } from "~/api/types";
 import { CardActions } from "~/features/cards/card-actions";
 import { CardButton } from "~/features/cards/card-button";
-import { isPendingCard, settledAnswer } from "~/features/cards/card-labels";
+import { isPendingCard, questionCardStatus } from "~/features/cards/card-labels";
 import { CardShell } from "~/features/cards/card-shell";
 import { CardStatus } from "~/features/cards/card-status";
 import { useQuestionAnswer } from "~/features/cards/use-question-answer";
 
 export function QuestionCard({ card }: { card: Item }) {
   const question = useQuestionAnswer(card);
-  const answer = settledAnswer(card);
+  const status = questionCardStatus(card);
   const settled = !isPendingCard(card);
   const choices = settled ? [] : (card.card?.choices ?? []);
 
@@ -23,7 +23,7 @@ export function QuestionCard({ card }: { card: Item }) {
       sessionId={card.sessionId}
       settled={settled}
     >
-      {settled ? <CardStatus kind="answered" text={answer || "Answered"} /> : null}
+      {status ? <CardStatus kind={status.kind} text={status.text} /> : null}
       {choices.length > 0 ? (
         <CardActions>
           {choices.map((choice) => (

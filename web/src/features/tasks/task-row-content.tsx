@@ -1,0 +1,26 @@
+import { MessagesSquareIcon } from "lucide-react";
+
+import type { Task } from "~/api/types";
+import { TaskStateDot } from "~/features/tasks/task-state-dot";
+import { taskStateLabel } from "~/features/tasks/task-state";
+
+export function TaskRowContent({ task }: { task: Task }) {
+  return (
+    <>
+      <span className="min-w-0 flex-1 truncate text-sm text-foreground" dir="auto">
+        {task.title}
+      </span>
+      {task.thread === undefined ? null : (
+        <MessagesSquareIcon
+          role="img"
+          aria-label="Thread"
+          className="size-3.5 shrink-0 text-muted-foreground"
+        />
+      )}
+      <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <TaskStateDot task={task} labelled={false} />
+        {taskStateLabel(task)}
+      </span>
+    </>
+  );
+}

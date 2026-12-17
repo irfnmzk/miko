@@ -20,6 +20,7 @@ type agentFixture struct {
 	endpoint *scriptedEndpoint
 	mutex    sync.Mutex
 	events   []harness.Event
+	onEvent  func(harness.Event)
 }
 
 func newAgentFixture(t *testing.T, replies ...[]string) *agentFixture {
@@ -49,8 +50,12 @@ func newAgentFixture(t *testing.T, replies ...[]string) *agentFixture {
 
 func (fixture *agentFixture) record(event harness.Event) {
 	fixture.mutex.Lock()
-	defer fixture.mutex.Unlock()
 	fixture.events = append(fixture.events, event)
+	onEvent := fixture.onEvent
+	fixture.mutex.Unlock()
+	if onEvent != nil {
+		onEvent(event)
+	}
 }
 
 func (fixture *agentFixture) eventsOf(kind harness.EventKind) []harness.Event {

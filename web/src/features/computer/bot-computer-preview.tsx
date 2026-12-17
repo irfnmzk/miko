@@ -3,13 +3,13 @@ import { Maximize2Icon } from "lucide-react";
 import type { Bot } from "~/api/types";
 import { ComputerAwake } from "~/api/types";
 import { BotScreenView } from "~/features/computer/bot-screen-view";
-import { ComputerSleeping } from "~/features/computer/computer-sleeping";
+import { ComputerSleepingRow } from "~/features/computer/computer-sleeping-row";
 import { openBotComputer, useBotComputerStore } from "~/state/bot-computer-store";
 
 export function BotComputerPreview({ bot }: { bot: Bot }) {
   const openFullWindow = useBotComputerStore((state) => state.openBotId === bot.id);
   if (bot.computer !== ComputerAwake) {
-    return <ComputerSleeping bot={bot} className="aspect-[16/10] w-full" />;
+    return <ComputerSleepingRow bot={bot} />;
   }
 
   return (

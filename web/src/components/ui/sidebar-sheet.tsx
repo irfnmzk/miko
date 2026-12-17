@@ -15,7 +15,7 @@ export function SidebarSheet({
           data-slot="sheet-backdrop"
         />
         <SheetPrimitive.Viewport
-          className="fixed inset-0 z-(--z-sheet) flex justify-start"
+          className="fixed inset-0 max-md:bottom-auto max-md:h-[var(--visual-viewport-height,100dvh)] z-(--z-sheet) flex justify-start"
           data-slot="sheet-viewport"
         >
           <SheetPrimitive.Popup

@@ -18,13 +18,15 @@ const (
 type armedBot struct {
 	variables map[string]string
 	files     map[string][]byte
+	sessions  map[string]bool
 	until     time.Time
 }
 
-func (service *Service) arm(ctx context.Context, botID string, secret opened) ([]string, error) {
+func (service *Service) arm(ctx context.Context, botID string, sessionID string, secret opened) ([]string, error) {
 	service.mutex.Lock()
 	armed := service.armedFor(botID)
 	armed.until = service.options.Now().Add(armLimit)
+	armed.sessions[sessionID] = true
 	names := []string{}
 	for _, field := range secret.fields {
 		if isReserved(field.Name) {
@@ -50,7 +52,7 @@ func (service *Service) arm(ctx context.Context, botID string, secret opened) ([
 func (service *Service) armedFor(botID string) *armedBot {
 	armed := service.armed[botID]
 	if armed == nil || service.options.Now().After(armed.until) {
-		armed = &armedBot{variables: map[string]string{}, files: map[string][]byte{}}
+		armed = &armedBot{variables: map[string]string{}, files: map[string][]byte{}, sessions: map[string]bool{}}
 		service.armed[botID] = armed
 	}
 	return armed
@@ -98,11 +100,20 @@ func (service *Service) OnTurnFinished(ctx context.Context, finished session.Fin
 	if finished.Session.BotID == "" {
 		return
 	}
-	bot, err := service.options.Store.Bot(ctx, finished.Session.BotID)
-	if err != nil || bot.SessionID != finished.Session.ID {
-		return
+	if service.lastArmingTurnEnded(finished.Session.BotID, finished.Session.ID) {
+		service.disarm(ctx, finished.Session.BotID)
 	}
-	service.disarm(ctx, bot.ID)
+}
+
+func (service *Service) lastArmingTurnEnded(botID string, sessionID string) bool {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	armed := service.armed[botID]
+	if armed == nil || !armed.sessions[sessionID] {
+		return false
+	}
+	delete(armed.sessions, sessionID)
+	return len(armed.sessions) == 0
 }
 
 func armedText(secretName string, names []string, files []string) string {

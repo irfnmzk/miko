@@ -10,6 +10,7 @@ import (
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/thread"
 )
 
 const (
@@ -32,11 +33,20 @@ var updateTaskSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
     "id": {"type": "string", "description": "The task id from your task list."},
-    "status": {"type": "string", "enum": ["open", "blocked", "done", "dropped"]},
+    "status": {"type": "string", "enum": ["todo", "working", "review", "blocked", "done", "dropped"], "description": "working while you work on it, review when the work is done and waits for the user to look, blocked when something other than the user holds it up, done or dropped when it ends."},
     "notes": {"type": "string", "description": "Replaces the notes: progress, or what it is blocked on."},
     "until": {"type": "string", "description": "Only for blocked: when to check again, like 2026-12-20T10:00 in the user's local time. You are woken then."}
   },
   "required": ["id"]
+}`)
+
+var threadTaskSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "status": {"type": "string", "enum": ["working", "review", "blocked"], "description": "working while you work on it, review when the work is done and waits for the user to look, blocked when something other than the user holds it up."},
+    "notes": {"type": "string", "description": "Replaces the notes: progress, or what it is blocked on."},
+    "until": {"type": "string", "description": "Only for blocked: when to check again, like 2026-12-20T10:00 in the user's local time. You are woken then."}
+  }
 }`)
 
 var listTasksSchema = json.RawMessage(`{"type": "object", "properties": {}}`)
@@ -58,13 +68,27 @@ var askUserSchema = json.RawMessage(`{
   "required": ["question"]
 }`)
 
-func taskTools() []mcp.Tool {
+func (box toolbox) taskTools() []mcp.Tool {
+	tools := allTaskTools()
+	if box.threadID == "" {
+		return tools
+	}
+	kept := []mcp.Tool{{Name: "update_task", Description: "Change this thread's task: working while you work on it, review when the work is done and waits for the user, blocked when something other than the user holds it up. Only your main chat or the user closes it.", InputSchema: threadTaskSchema}}
+	for _, tool := range tools {
+		if tool.Name != "add_task" && tool.Name != "update_task" {
+			kept = append(kept, tool)
+		}
+	}
+	return kept
+}
+
+func allTaskTools() []mcp.Tool {
 	return []mcp.Tool{
-		{Name: "add_task", Description: "Add a task to your private task list: work you have taken on and not finished. Only you see the list; it is shown to you at the start of every turn.", InputSchema: addTaskSchema},
-		{Name: "update_task", Description: "Change one of your tasks: mark it done or dropped, update its notes, or set it blocked on something other than the user, optionally with a time to check again.", InputSchema: updateTaskSchema},
+		{Name: "add_task", Description: "Add a task to your task list: work you have taken on that will not be done in this turn. The user sees the list next to your chat.", InputSchema: addTaskSchema},
+		{Name: "update_task", Description: "Change one of your tasks: set it working when you start on it here, mark it done or dropped when it ends (that also finishes its thread), update its notes, or set it blocked on something other than the user, optionally with a time to check again.", InputSchema: updateTaskSchema},
 		{Name: "list_tasks", Description: "List your recent tasks, including finished ones.", InputSchema: listTasksSchema},
-		{Name: "request_approval", Description: "Ask the user to allow one action before you do it. Shows Allow and Deny on a card. Use it for payments, sending anything outside (emails, posts, messages to people, pushing to a shared repository), deleting things, and anything the user asked to check first. Write your short message first; call this last and end your turn.", InputSchema: requestApprovalSchema},
-		{Name: "ask_user", Description: "Ask the user a question you cannot answer yourself, with optional choices. Shows a card; use it when you need a decision, not for small talk. Write your short message first; call this last and end your turn.", InputSchema: askUserSchema},
+		{Name: "request_approval", Description: "Ask the user to allow one action before you do it. Shows Allow and Deny on a card. Use it for payments, sending anything outside (emails, posts, messages to people, pushing to a shared repository), deleting things, and anything the user asked to check first.", InputSchema: requestApprovalSchema},
+		{Name: "ask_user", Description: "Ask the user something you need from them: a decision, a missing detail, a confirmation. Shows a question card with optional choices; the user can always write their own answer.", InputSchema: askUserSchema},
 	}
 }
 
@@ -82,13 +106,25 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 	if err := json.Unmarshal(arguments, &input); err != nil {
 		return "", errors.New("arguments must be an object")
 	}
+	if box.threadID != "" && name == "add_task" {
+		return "", errTaskListMainChat
+	}
+	if box.threadID != "" && name == "ask_user" && box.service.threadTaskIsReady(ctx) {
+		return "", errAskAfterHandoff
+	}
+	if box.threadID != "" && name == "update_task" {
+		return box.updateThreadTask(ctx, taskChange{Status: input.Status, Notes: input.Notes, Until: input.Until})
+	}
 	switch name {
 	case "add_task":
 		task, err := box.service.AddTask(ctx, box.botID, input.Title, valueOf(input.Notes))
-		return "Added task " + task.ID + ".", err
+		return "Added task " + task.ID + ": " + thread.TaskLink(task) + ".", err
 	case "update_task":
 		task, err := box.service.UpdateTask(ctx, box.botID, taskChange{ID: input.ID, Status: input.Status, Notes: input.Notes, Until: input.Until})
-		return fmt.Sprintf("Task %s is %s.", task.ID, task.Status), err
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("%s is %s.", thread.TaskLink(task), task.Status), err
 	case "list_tasks":
 		return box.listTasks(ctx)
 	case "request_approval":
@@ -114,7 +150,7 @@ func (box toolbox) listTasks(ctx context.Context) (string, error) {
 	}
 	var builder strings.Builder
 	for _, task := range tasks {
-		builder.WriteString(taskLine(task))
+		builder.WriteString(box.service.taskLine(ctx, task))
 	}
 	return builder.String(), nil
 }
@@ -138,6 +174,7 @@ func (service *Service) postCard(ctx context.Context, botID string, kind store.I
 	if err != nil {
 		return err
 	}
+	service.tellMainChatAboutCard(ctx, botID, text)
 	service.publish(ctx, bot)
 	service.publishGroupOfChat(ctx, chatSessionID)
 	return nil

@@ -29,7 +29,7 @@ var requestComputerSchema = json.RawMessage(`{
 func computerTools() []mcp.Tool {
 	return []mcp.Tool{
 		{Name: "list_computers", Description: "List the machines that can run computers with their free CPUs and memory, every computer with the bots on it, and which one is yours.", InputSchema: listComputersSchema},
-		{Name: "request_computer", Description: "Ask the user to create, join, resize, move or release your computer. The card only shows the action and the computer's name, so first write one short message with why, which machine and what size. Call this last and end your turn; you get a new message when it is done.", InputSchema: requestComputerSchema},
+		{Name: "request_computer", Description: "Ask the user to create, join, resize, move or release your computer. The card only shows the action and the computer's name, so first write one short message with why, which machine and what size. You get a new message when it is done.", InputSchema: requestComputerSchema},
 	}
 }
 
@@ -58,10 +58,14 @@ func (box toolbox) requestComputer(ctx context.Context, arguments json.RawMessag
 	if err != nil {
 		return "", err
 	}
-	return box.service.options.Computers.Request(ctx, fleet.ComputerRequestInput{
+	reply, err := box.service.options.Computers.Request(ctx, fleet.ComputerRequestInput{
 		BotID: box.botID, BotSessionID: box.service.botSession(ctx, bot), ChatSessionID: box.service.cardChat(ctx, bot),
 		Action: input.Action, Name: input.Name, Machine: input.Machine, CPUs: input.CPUs, MemoryGB: input.MemoryGB,
 	})
+	if err == nil {
+		box.service.tellMainChatAboutCard(ctx, box.botID, "approve a computer request ("+input.Action+")")
+	}
+	return reply, err
 }
 
 func (service *Service) computersOverview(ctx context.Context, botID string) (string, error) {

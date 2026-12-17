@@ -9,6 +9,7 @@ type Session struct {
 	Model        string            `json:"model"`
 	ModelOptions map[string]string `json:"modelOptions"`
 	Running      bool              `json:"running"`
+	CanSteer     bool              `json:"canSteer"`
 	CreatedAt    string            `json:"createdAt"`
 	UpdatedAt    string            `json:"updatedAt"`
 }
@@ -56,6 +57,7 @@ type Item struct {
 	Connection  *ConnectionCard `json:"connection,omitempty"`
 	Computer    *ComputerCard   `json:"computer,omitempty"`
 	Secret      *SecretCard     `json:"secret,omitempty"`
+	Steered     bool            `json:"steered,omitempty"`
 	CreatedAt   string          `json:"createdAt"`
 	UpdatedAt   string          `json:"updatedAt"`
 }
@@ -75,6 +77,9 @@ type WaitingItem struct {
 	SessionID string   `json:"sessionId"`
 	GroupID   string   `json:"groupId"`
 	GroupName string   `json:"groupName"`
+	ThreadID  string   `json:"threadId"`
+	TaskID    string   `json:"taskId"`
+	TaskTitle string   `json:"taskTitle"`
 	Kind      ItemKind `json:"kind"`
 	Text      string   `json:"text"`
 }
@@ -115,6 +120,7 @@ type Card struct {
 	Arguments string      `json:"arguments,omitempty"`
 	SignIn    *SignInLink `json:"signIn,omitempty"`
 	Icon      string      `json:"icon,omitempty"`
+	Proposal  bool        `json:"proposal,omitempty"`
 }
 
 type SignInLink struct {
@@ -208,29 +214,28 @@ const (
 )
 
 type Bot struct {
-	ID          string         `json:"id"`
-	OwnerID     string         `json:"ownerId"`
-	Name        string         `json:"name"`
-	Picture     BotPicture     `json:"picture"`
-	Label       string         `json:"label"`
-	SessionID   string         `json:"sessionId"`
-	Pinned      bool           `json:"pinned"`
-	Hidden      bool           `json:"hidden"`
-	SectionID   string         `json:"sectionId"`
-	Job         Job            `json:"job"`
-	Running     bool           `json:"running"`
-	Computer    ComputerState  `json:"computer"`
-	ComputerID  string         `json:"computerId"`
-	Move        *BotMove       `json:"move,omitempty"`
-	Save        BotSave        `json:"save"`
-	LastReply   string         `json:"lastReply"`
-	LastReplyAt string         `json:"lastReplyAt"`
-	WorkingIn   string         `json:"workingIn"`
-	NeedsYou    bool           `json:"needsYou"`
-	Waiting     []WaitingItem  `json:"waiting"`
-	Threads     ThreadSettings `json:"threads"`
-	CreatedAt   string         `json:"createdAt"`
-	UpdatedAt   string         `json:"updatedAt"`
+	ID          string        `json:"id"`
+	OwnerID     string        `json:"ownerId"`
+	Name        string        `json:"name"`
+	Picture     BotPicture    `json:"picture"`
+	Label       string        `json:"label"`
+	SessionID   string        `json:"sessionId"`
+	Pinned      bool          `json:"pinned"`
+	Hidden      bool          `json:"hidden"`
+	SectionID   string        `json:"sectionId"`
+	Job         Job           `json:"job"`
+	Running     bool          `json:"running"`
+	Computer    ComputerState `json:"computer"`
+	ComputerID  string        `json:"computerId"`
+	Move        *BotMove      `json:"move,omitempty"`
+	Save        BotSave       `json:"save"`
+	LastReply   string        `json:"lastReply"`
+	LastReplyAt string        `json:"lastReplyAt"`
+	WorkingIn   string        `json:"workingIn"`
+	NeedsYou    bool          `json:"needsYou"`
+	Waiting     []WaitingItem `json:"waiting"`
+	CreatedAt   string        `json:"createdAt"`
+	UpdatedAt   string        `json:"updatedAt"`
 }
 
 type BotSave struct {
@@ -249,13 +254,12 @@ type CreateBotRequest struct {
 }
 
 type UpdateBotRequest struct {
-	Name      *string         `json:"name,omitempty"`
-	Picture   *BotPicture     `json:"picture,omitempty"`
-	Label     *string         `json:"label,omitempty"`
-	Pinned    *bool           `json:"pinned,omitempty"`
-	Hidden    *bool           `json:"hidden,omitempty"`
-	SectionID *string         `json:"sectionId,omitempty"`
-	Threads   *ThreadSettings `json:"threads,omitempty"`
+	Name      *string     `json:"name,omitempty"`
+	Picture   *BotPicture `json:"picture,omitempty"`
+	Label     *string     `json:"label,omitempty"`
+	Pinned    *bool       `json:"pinned,omitempty"`
+	Hidden    *bool       `json:"hidden,omitempty"`
+	SectionID *string     `json:"sectionId,omitempty"`
 }
 
 type BotMemory struct {
@@ -428,7 +432,7 @@ type Event struct {
 	BotID     string    `json:"botId,omitempty"`
 	Routines  []Routine `json:"routines,omitempty"`
 	Watchers  []Watcher `json:"watchers,omitempty"`
-	Threads   []Thread  `json:"threads,omitempty"`
+	Tasks     []Task    `json:"tasks,omitempty"`
 	Sections  []Section `json:"sections,omitempty"`
 	Group     *Group    `json:"group,omitempty"`
 	GroupID   string    `json:"groupId,omitempty"`

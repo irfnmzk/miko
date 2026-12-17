@@ -1,4 +1,4 @@
-import { PauseIcon, PlayIcon } from "lucide-react";
+import { EyeIcon, PauseIcon, PlayIcon } from "lucide-react";
 
 import type { Watcher } from "~/api/types";
 import { Button } from "~/components/ui/button";
@@ -15,11 +15,12 @@ export function WatcherRow({ watcher }: { watcher: Watcher }) {
     <li className="flex flex-col">
       <div className="flex min-w-0 items-center gap-1 rounded-md py-1 pr-1 pl-2 hover:bg-accent">
         <div
-          className={cn("flex min-w-0 flex-1 items-baseline gap-2", watcher.paused && "opacity-50")}
+          className={cn("flex min-w-0 flex-1 items-center gap-2", watcher.paused && "opacity-50")}
           title={watcher.instruction}
         >
-          <span className="min-w-0 truncate text-sm text-foreground">{watcher.name}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">{watcher.schedule}</span>
+          <EyeIcon aria-label="Watcher" className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate text-sm text-foreground">{watcher.name}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">Watching</span>
         </div>
         <Button
           size="icon-xs"

@@ -10,6 +10,7 @@ function sessionFromBot(bot: Bot): Session {
     model: "",
     modelOptions: {},
     running: bot.running,
+    canSteer: false,
     createdAt: bot.createdAt,
     updatedAt: bot.updatedAt,
   };

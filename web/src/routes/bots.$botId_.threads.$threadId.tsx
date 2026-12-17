@@ -10,5 +10,8 @@ export const Route = createFileRoute("/bots/$botId_/threads/$threadId")({
 
 function ThreadRoute() {
   const { botId, threadId } = Route.useParams();
-  return <ThreadChatView key={threadId} botId={botId} threadId={threadId} />;
+  const { full } = Route.useSearch();
+  return (
+    <ThreadChatView key={threadId} botId={botId} threadId={threadId} fullPage={full === true} />
+  );
 }

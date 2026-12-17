@@ -20,9 +20,6 @@ func (service *Service) wake(ctx context.Context, watcher store.Watcher, events 
 	}
 	finished := service.perform(ctx, watcher, events, &run)
 	service.options.Store.FinishWatcherRun(ctx, run.ID, finished.Status, finished.Result, service.options.Now())
-	if finished.Status == store.RunPosted {
-		service.postToChat(ctx, watcher, finished.Result)
-	}
 }
 
 func (service *Service) perform(ctx context.Context, watcher store.Watcher, events Events, run *store.WatcherRun) routine.Outcome {
@@ -42,14 +39,6 @@ func (service *Service) perform(ctx context.Context, watcher store.Watcher, even
 	if err := service.options.Store.CreateWatcherRun(ctx, *run); err != nil {
 		return routine.Failed(err)
 	}
-	prompt := service.wakePrompt(ctx, watcher, events, chat.ID)
+	prompt := service.wakePrompt(ctx, watcher, events)
 	return routine.RunHiddenTurn(ctx, service.options.Sessions, runSession.ID, "watcher "+watcher.Name, prompt)
-}
-
-func (service *Service) postToChat(ctx context.Context, watcher store.Watcher, text string) {
-	bot, err := service.options.Store.Bot(ctx, watcher.BotID)
-	if err != nil {
-		return
-	}
-	service.options.Sessions.PostWatcherResult(ctx, bot.SessionID, watcher.Name, text)
 }

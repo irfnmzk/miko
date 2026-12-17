@@ -43,27 +43,38 @@ export interface PushNotice {
 }
 
 //////////
-// source: thread.go
+// source: task.go
 
-export type ThreadState = string;
-export const ThreadOpen: ThreadState = "open";
-export const ThreadReady: ThreadState = "ready";
-export const ThreadFinished: ThreadState = "finished";
-export const ThreadCleaned: ThreadState = "cleaned";
-export const EventThreadsChanged: EventType = "threads.changed";
-export interface Thread {
+export type TaskState = string;
+export const TaskTodo: TaskState = "todo";
+export const TaskWorking: TaskState = "working";
+export const TaskNeedsYou: TaskState = "needs_you";
+export const TaskReview: TaskState = "review";
+export const TaskBlocked: TaskState = "blocked";
+export const TaskDone: TaskState = "done";
+export const TaskDropped: TaskState = "dropped";
+export const EventTasksChanged: EventType = "tasks.changed";
+export interface Task {
   id: string;
   botId: string;
-  sessionId: string;
   title: string;
-  state: ThreadState;
-  running: boolean;
+  notes: string;
+  state: TaskState;
+  thread?: TaskThread;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface TaskThread {
+  id: string;
+  sessionId: string;
   summary: string;
   startedBy: string;
-  createdAt: string;
-  readyAt: string;
-  finishedAt: string;
+  cleaned: boolean;
 }
+
+//////////
+// source: thread.go
+
 export type ThreadEvent = string;
 export const ThreadEventRequest: ThreadEvent = "request";
 export const ThreadEventStarted: ThreadEvent = "started";
@@ -76,11 +87,6 @@ export interface ThreadMention {
   botId: string;
   title: string;
   event: ThreadEvent;
-}
-export interface ThreadSettings {
-  askFirst: boolean;
-  maxOpen: number /* int */;
-  closeReadyDays: number /* int */;
 }
 
 //////////
@@ -95,6 +101,7 @@ export interface Session {
   model: string;
   modelOptions: { [key: string]: string};
   running: boolean;
+  canSteer: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -137,6 +144,7 @@ export interface Item {
   connection?: ConnectionCard;
   computer?: ComputerCard;
   secret?: SecretCard;
+  steered?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -153,6 +161,9 @@ export interface WaitingItem {
   sessionId: string;
   groupId: string;
   groupName: string;
+  threadId: string;
+  taskId: string;
+  taskTitle: string;
   kind: ItemKind;
   text: string;
 }
@@ -183,6 +194,7 @@ export interface Card {
   arguments?: string;
   signIn?: SignInLink;
   icon?: string;
+  proposal?: boolean;
 }
 export interface SignInLink {
   service: string;
@@ -276,7 +288,6 @@ export interface Bot {
   workingIn: string;
   needsYou: boolean;
   waiting: WaitingItem[];
-  threads: ThreadSettings;
   createdAt: string;
   updatedAt: string;
 }
@@ -300,7 +311,6 @@ export interface UpdateBotRequest {
   pinned?: boolean;
   hidden?: boolean;
   sectionId?: string;
-  threads?: ThreadSettings;
 }
 export interface BotMemory {
   text: string;
@@ -448,7 +458,7 @@ export interface Event {
   botId?: string;
   routines?: Routine[];
   watchers?: Watcher[];
-  threads?: Thread[];
+  tasks?: Task[];
   sections?: Section[];
   group?: Group;
   groupId?: string;

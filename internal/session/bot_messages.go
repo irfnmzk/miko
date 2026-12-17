@@ -8,10 +8,7 @@ import (
 	"github.com/irfnmzk/miko/internal/store"
 )
 
-const (
-	TriggerBotMessage = "a message from another bot"
-	TriggerBotReply   = "another bot answered your message"
-)
+const TriggerBotMessage = "a message from another bot"
 
 func (service *Service) AddBotMessageRow(ctx context.Context, sessionID string, row api.BotMessage, text string) error {
 	marker := service.botMessageRow(sessionID, row, text)
@@ -46,29 +43,4 @@ func (service *Service) botMessageRow(sessionID string, row api.BotMessage, text
 	marker.Text = strings.TrimSpace(text)
 	marker.Payload = encode(row)
 	return marker
-}
-
-func (service *Service) ShowAsBotMessage(ctx context.Context, record store.Item, row api.BotMessage) error {
-	record.Kind = store.ItemBotMessage
-	record.Role = ""
-	record.Payload = encode(row)
-	record.UpdatedAt = service.options.Now()
-	if err := service.updateItem(ctx, record); err != nil {
-		return err
-	}
-	service.publishSession(ctx, record.SessionID)
-	return nil
-}
-
-func (service *Service) HideAsActivity(ctx context.Context, sessionID string, records []store.Item) error {
-	for _, record := range records {
-		record.Kind = store.ItemThought
-		record.Role = ""
-		record.UpdatedAt = service.options.Now()
-		if err := service.updateItem(ctx, record); err != nil {
-			return err
-		}
-	}
-	service.publishSession(ctx, sessionID)
-	return nil
 }

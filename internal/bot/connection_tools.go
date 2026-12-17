@@ -53,8 +53,8 @@ func connectionTools() []mcp.Tool {
 	return []mcp.Tool{
 		{Name: "find_tools", Description: "Search the tools of the outside services connected for you (like GitHub, Linear, Notion, Gmail). Returns matching tools with their input schemas. Search before saying you cannot do something with an outside service.", InputSchema: findToolsSchema},
 		{Name: "use_tool", Description: "Call one outside tool found with find_tools. Some tools first show the user an approval card, so write your short message before calling it; if it asks, end your turn and wait.", InputSchema: useToolSchema},
-		{Name: "request_sign_in", Description: "When an outside tool gives you a sign-in link for an app (for example from Composio), show it to the user as a card with a Sign in button instead of pasting the link in the chat. Write your short message first; call this last and end your turn. You get a new message when they are done or skip.", InputSchema: requestSignInSchema},
-		{Name: "propose_connection", Description: "Ask the user to connect an outside service through its MCP server, or to give you access to one already connected. Shows a card with Connect; the user signs in there. Never ask for keys or passwords in the chat. Write your short message first; call this last and end your turn.", InputSchema: proposeConnectionSchema},
+		{Name: "request_sign_in", Description: "When an outside tool gives you a sign-in link for an app (for example from Composio), show it to the user as a card with a Sign in button instead of pasting the link in the chat. You get a new message when they are done or skip.", InputSchema: requestSignInSchema},
+		{Name: "propose_connection", Description: "Ask the user to connect an outside service through its MCP server, or to give you access to one already connected. Shows a card with Connect; the user signs in there. Never ask for keys or passwords in the chat.", InputSchema: proposeConnectionSchema},
 	}
 }
 
@@ -122,7 +122,7 @@ func (box toolbox) proposeConnection(ctx context.Context, arguments json.RawMess
 	if err != nil {
 		return "", err
 	}
-	return box.service.options.Connections.Propose(ctx, connection.ProposalRequest{
+	reply, err := box.service.options.Connections.Propose(ctx, connection.ProposalRequest{
 		BotID:         box.botID,
 		BotSessionID:  box.service.botSession(ctx, bot),
 		ChatSessionID: box.service.cardChat(ctx, bot),
@@ -131,6 +131,10 @@ func (box toolbox) proposeConnection(ctx context.Context, arguments json.RawMess
 		Reason:        input.Reason,
 		FoundAt:       input.FoundAt,
 	})
+	if err == nil {
+		box.service.tellMainChatAboutCard(ctx, box.botID, "connect "+input.Service)
+	}
+	return reply, err
 }
 
 func (box toolbox) requestSignIn(ctx context.Context, arguments json.RawMessage) (string, error) {
@@ -155,6 +159,7 @@ func (box toolbox) requestSignIn(ctx context.Context, arguments json.RawMessage)
 	if _, err := box.service.options.Sessions.RequestSignIn(ctx, request); err != nil {
 		return "", err
 	}
+	box.service.tellMainChatAboutCard(ctx, box.botID, "sign in to "+link.Service)
 	box.service.publish(ctx, bot)
 	box.service.publishGroupOfChat(ctx, chatSessionID)
 	return cardEndTurn, nil
@@ -170,15 +175,13 @@ func (service *Service) postToolApproval(ctx context.Context, botID string, text
 	if _, err := service.options.Sessions.RequestApproval(ctx, request); err != nil {
 		return err
 	}
+	service.tellMainChatAboutCard(ctx, botID, text)
 	service.publish(ctx, bot)
 	service.publishGroupOfChat(ctx, chatSessionID)
 	return nil
 }
 
 func (service *Service) RunApprovedToolCall(ctx context.Context, botID string, call session.HeldToolCall) string {
-	if call.Tool == "start_thread" && service.options.Threads != nil {
-		return service.runApprovedStartThread(ctx, botID, call)
-	}
 	if service.options.Connections == nil {
 		return "It did not run: connections are not available."
 	}

@@ -1,5 +1,6 @@
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { Link } from "@tanstack/react-router";
+import { memo } from "react";
 
 import type { Bot } from "~/api/types";
 import { ContextMenuPopup } from "~/components/ui/context-menu-popup";
@@ -22,15 +23,7 @@ function previewClassName(unread: boolean): string {
   return "text-sidebar-muted-foreground";
 }
 
-export function BotRow({
-  bot,
-  isActive,
-  unread,
-}: {
-  bot: Bot;
-  isActive: boolean;
-  unread: boolean;
-}) {
+function BotRowBody({ bot, isActive, unread }: { bot: Bot; isActive: boolean; unread: boolean }) {
   const preview = replyPreview(bot.lastReply);
   const time = chatTime(bot.lastReplyAt);
   return (
@@ -93,3 +86,5 @@ export function BotRow({
     </ContextMenu.Root>
   );
 }
+
+export const BotRow = memo(BotRowBody);

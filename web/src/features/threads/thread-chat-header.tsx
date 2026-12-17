@@ -1,9 +1,9 @@
-import type { Bot, Thread } from "~/api/types";
+import type { Bot, Task } from "~/api/types";
 import { ThreadMenu } from "~/features/threads/thread-menu";
 import { cn } from "~/lib/utils";
 import { collapsedSidebarTitlebarInsetClassName } from "~/lib/workspace-titlebar";
 
-export function ThreadChatHeader({ bot, thread }: { bot: Bot; thread: Thread }) {
+export function ThreadChatHeader({ bot, task }: { bot: Bot; task: Task }) {
   return (
     <header
       data-chat-header
@@ -13,7 +13,7 @@ export function ThreadChatHeader({ bot, thread }: { bot: Bot; thread: Thread }) 
       )}
     >
       <div className="pointer-events-none absolute inset-x-0 inset-y-0 flex items-center justify-center pt-3 px-[calc(7rem+var(--window-controls-width))]">
-        <ThreadMenu bot={bot} thread={thread} />
+        <ThreadMenu bot={bot} task={task} />
       </div>
     </header>
   );

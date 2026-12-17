@@ -19,6 +19,7 @@ type sessionState struct {
 	stop      context.CancelFunc
 	usage     contextUsage
 	reasoning string
+	steers    []string
 }
 
 type contextUsage struct {

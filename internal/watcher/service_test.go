@@ -38,6 +38,9 @@ func (fake *fakeHarness) NewSession(context.Context, harness.Setup) (string, err
 func (fake *fakeHarness) ResumeSession(context.Context, string, harness.Setup) error { return nil }
 func (fake *fakeHarness) Configure(context.Context, string, harness.Selection) error { return nil }
 func (fake *fakeHarness) RunCommand(context.Context, string, string) error           { return nil }
+func (fake *fakeHarness) CanSteer() bool                                             { return false }
+func (fake *fakeHarness) Steer(context.Context, string, string) error                { return nil }
+func (fake *fakeHarness) TakeBackSteers(context.Context, string) []string            { return nil }
 func (fake *fakeHarness) Cancel(string) error                                        { return nil }
 func (fake *fakeHarness) Close(context.Context) error                                { return nil }
 func (fake *fakeHarness) Prompt(ctx context.Context, id string, prompt harness.Prompt) (harness.StopReason, error) {
@@ -249,7 +252,7 @@ func TestABotKeepsAtMostTenWatchers(t *testing.T) {
 	}
 }
 
-func TestANewItemWakesTheBotAndItsReplyIsPostedInTheChat(t *testing.T) {
+func TestANewItemStartsARunAndLeavesTheChatAlone(t *testing.T) {
 	test := newFixture(t, "Ana asked you to review #13.")
 	created := test.create(t, reviewSpec())
 	test.tool.answer(`{"items": [{"id": 1, "state": "open"}, {"id": 2, "title": "Review #13", "state": "open"}]}`, nil)
@@ -257,21 +260,22 @@ func TestANewItemWakesTheBotAndItsReplyIsPostedInTheChat(t *testing.T) {
 	test.checkNow(t, created)
 
 	prompt := test.harness.lastPrompt()
-	if !strings.Contains(prompt, "<miko_watcher>") || !strings.Contains(prompt, "Review #13") || !strings.Contains(prompt, "1 new, 0 changed") {
-		t.Fatalf("unexpected wake prompt %q", prompt)
+	for _, fragment := range []string{"<miko_watcher>", "Review #13", "1 new, 0 changed", "message_main_chat"} {
+		if !strings.Contains(prompt, fragment) {
+			t.Fatalf("expected %q in the wake prompt %q", fragment, prompt)
+		}
 	}
-	items := test.chatItems(t)
-	if len(items) != 1 || items[0].Watcher != "Reviews" || items[0].Text != "Ana asked you to review #13." {
-		t.Fatalf("expected the reply in the chat with its watcher label, got %+v", items)
+	if items := test.chatItems(t); len(items) != 0 {
+		t.Fatalf("expected nothing posted in the chat, got %+v", items)
 	}
 	runs := test.runs(t, created)
-	if len(runs) != 1 || runs[0].Status != store.RunPosted || runs[0].Events != 1 {
-		t.Fatalf("expected one posted run, got %+v", runs)
+	if len(runs) != 1 || runs[0].Status != store.RunFinished || runs[0].Events != 1 || runs[0].Result != "Ana asked you to review #13." {
+		t.Fatalf("expected one finished run, got %+v", runs)
 	}
 }
 
 func TestAChangedWatchedFieldWakesTheBotWithBeforeAndAfter(t *testing.T) {
-	test := newFixture(t, "NO_UPDATE")
+	test := newFixture(t, "Nothing new.")
 	created := test.create(t, reviewSpec())
 	test.tool.answer(`{"items": [{"id": 1, "state": "merged"}]}`, nil)
 
@@ -296,21 +300,6 @@ func TestNothingNewWakesNobodyAndSpendsNothing(t *testing.T) {
 	}
 }
 
-func TestAQuietReplyPostsNothing(t *testing.T) {
-	test := newFixture(t, "NO_UPDATE")
-	created := test.create(t, reviewSpec())
-	test.tool.answer(`{"items": [{"id": 1, "state": "open"}, {"id": 2, "state": "open"}]}`, nil)
-
-	test.checkNow(t, created)
-
-	if len(test.chatItems(t)) != 0 {
-		t.Fatal("a quiet run must post nothing")
-	}
-	if runs := test.runs(t, created); runs[0].Status != store.RunQuiet {
-		t.Fatalf("expected a quiet run, got %+v", runs[0])
-	}
-}
-
 func TestTenFailedChecksInARowPauseTheWatcherAndTellTheUser(t *testing.T) {
 	test := newFixture(t, "")
 	created := test.create(t, reviewSpec())
@@ -325,7 +314,7 @@ func TestTenFailedChecksInARowPauseTheWatcherAndTellTheUser(t *testing.T) {
 		t.Fatalf("expected a paused watcher with the reason, got %+v", paused)
 	}
 	items := test.chatItems(t)
-	if len(items) != 1 || items[0].Watcher != "Reviews" || !strings.Contains(items[0].Text, "Paused") {
+	if len(items) != 1 || items[0].Kind != api.ItemNotice || !strings.Contains(items[0].Text, "Watcher Reviews paused") {
 		t.Fatalf("expected one notice in the chat, got %+v", items)
 	}
 }
@@ -345,7 +334,7 @@ func TestASuccessfulCheckClearsEarlierFailures(t *testing.T) {
 }
 
 func TestAWatcherThatWakesTheBotTooOftenIsPaused(t *testing.T) {
-	test := newFixture(t, "NO_UPDATE")
+	test := newFixture(t, "Nothing new.")
 	created := test.create(t, Spec{Name: "Clock", Tool: "time__now", Every: "5m", Instruction: "Say the time."})
 	for index := 0; index <= wakesPerDay; index++ {
 		test.tool.answer("tick "+string(rune('a'+index)), nil)
@@ -407,19 +396,5 @@ func TestResumingClearsTheReasonItWasPaused(t *testing.T) {
 
 	if resumed := test.reload(t, created); resumed.Paused || resumed.PausedReason != "" {
 		t.Fatalf("expected an active watcher, got %+v", resumed)
-	}
-}
-
-func TestRunResultsReachTheChatSessionOnce(t *testing.T) {
-	test := newFixture(t, "Ana asked you to review #13.")
-	created := test.create(t, reviewSpec())
-	test.tool.answer(`{"items": [{"id": 1, "state": "open"}, {"id": 2, "state": "open"}]}`, nil)
-	test.checkNow(t, created)
-
-	first := test.service.TakeChatUpdates(context.Background(), test.bot.ID)
-	second := test.service.TakeChatUpdates(context.Background(), test.bot.ID)
-
-	if !strings.Contains(first, "Reviews") || second != "" {
-		t.Fatalf("expected the result once, got %q then %q", first, second)
 	}
 }

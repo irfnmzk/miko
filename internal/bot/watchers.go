@@ -35,10 +35,3 @@ func watcherState(watchers *watcher.Service, each store.Watcher) string {
 	}
 	return state
 }
-
-func (service *Service) watcherUpdates(ctx context.Context, botID string) string {
-	if service.options.Watchers == nil {
-		return ""
-	}
-	return service.options.Watchers.TakeChatUpdates(ctx, botID)
-}

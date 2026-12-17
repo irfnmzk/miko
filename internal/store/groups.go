@@ -225,9 +225,6 @@ func (store *Store) SetGroupMembers(ctx context.Context, groupID string, botIDs 
 			return fmt.Errorf("add group member: %w", err)
 		}
 	}
-	if _, err := transaction.ExecContext(ctx, `DELETE FROM group_cursors WHERE group_id = ? AND bot_id NOT IN (SELECT bot_id FROM group_members WHERE group_id = ?)`, groupID, groupID); err != nil {
-		return fmt.Errorf("drop cursors of removed members: %w", err)
-	}
 	return transaction.Commit()
 }
 
@@ -241,37 +238,6 @@ func (store *Store) DeleteGroup(ctx context.Context, id string) error {
 	}
 	if _, err := store.database.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, group.SessionID); err != nil {
 		return fmt.Errorf("delete group chat %s: %w", id, err)
-	}
-	return nil
-}
-
-func (store *Store) GroupCursor(ctx context.Context, groupID string, botID string) (string, error) {
-	var itemID string
-	err := store.database.QueryRowContext(ctx, `SELECT last_item_id FROM group_cursors WHERE group_id = ? AND bot_id = ?`, groupID, botID).Scan(&itemID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("read group cursor: %w", err)
-	}
-	return itemID, nil
-}
-
-func (store *Store) SetGroupCursor(ctx context.Context, groupID string, botID string, itemID string) error {
-	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO group_cursors (group_id, bot_id, last_item_id) VALUES (?, ?, ?)
-		 ON CONFLICT (group_id, bot_id) DO UPDATE SET last_item_id = excluded.last_item_id`,
-		groupID, botID, itemID,
-	)
-	if err != nil {
-		return fmt.Errorf("save group cursor: %w", err)
-	}
-	return nil
-}
-
-func (store *Store) ResetGroupCursors(ctx context.Context, botID string) error {
-	if _, err := store.database.ExecContext(ctx, `DELETE FROM group_cursors WHERE bot_id = ?`, botID); err != nil {
-		return fmt.Errorf("reset group cursors: %w", err)
 	}
 	return nil
 }

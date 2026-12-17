@@ -39,6 +39,9 @@ func (fake *fakeHarness) NewSession(context.Context, harness.Setup) (string, err
 func (fake *fakeHarness) ResumeSession(context.Context, string, harness.Setup) error { return nil }
 func (fake *fakeHarness) Configure(context.Context, string, harness.Selection) error { return nil }
 func (fake *fakeHarness) RunCommand(context.Context, string, string) error           { return nil }
+func (fake *fakeHarness) CanSteer() bool                                             { return false }
+func (fake *fakeHarness) Steer(context.Context, string, string) error                { return nil }
+func (fake *fakeHarness) TakeBackSteers(context.Context, string) []string            { return nil }
 func (fake *fakeHarness) Cancel(string) error                                        { return nil }
 func (fake *fakeHarness) Close(context.Context) error                                { return nil }
 func (fake *fakeHarness) Prompt(ctx context.Context, id string, prompt harness.Prompt) (harness.StopReason, error) {
@@ -175,7 +178,7 @@ func TestResumingAPausedRoutineSchedulesItFromNow(t *testing.T) {
 	}
 }
 
-func TestADueRoutineRunsInItsOwnSessionAndPostsItsResultInTheChat(t *testing.T) {
+func TestADueRoutineRunsInItsOwnSessionAndLeavesTheChatAlone(t *testing.T) {
 	test := newFixture(t, "2 PRs need your review.")
 	created := test.create(t, "GitHub check", `{"every": "1h"}`)
 	test.makeDue(t, created, 0)
@@ -183,16 +186,17 @@ func TestADueRoutineRunsInItsOwnSessionAndPostsItsResultInTheChat(t *testing.T) 
 	test.service.tick(context.Background())
 
 	runs := test.waitForRuns(t, created.ID, 1)
-	if runs[0].Status != store.RunPosted || runs[0].SessionID == test.bot.SessionID {
-		t.Fatalf("expected a posted run in its own session, got %+v", runs[0])
+	if runs[0].Status != store.RunFinished || runs[0].Result != "2 PRs need your review." || runs[0].SessionID == test.bot.SessionID {
+		t.Fatalf("expected a finished run in its own session, got %+v", runs[0])
 	}
-	items := test.chatItems(t)
-	if len(items) != 1 || items[0].Routine != "GitHub check" || items[0].Text != "2 PRs need your review." {
-		t.Fatalf("expected the result in the chat with its routine label, got %+v", items)
+	if items := test.chatItems(t); len(items) != 0 {
+		t.Fatalf("expected nothing posted in the chat, got %+v", items)
 	}
 	prompt := test.harness.lastPrompt()
-	if !strings.Contains(prompt, "<miko_routine>") || !strings.Contains(prompt, "Check the GitHub notifications.") {
-		t.Fatalf("unexpected run prompt %q", prompt)
+	for _, fragment := range []string{"<miko_routine>", "Check the GitHub notifications.", "message_main_chat"} {
+		if !strings.Contains(prompt, fragment) {
+			t.Fatalf("expected %q in the run prompt %q", fragment, prompt)
+		}
 	}
 	rescheduled, _ := test.store.Routine(context.Background(), created.ID)
 	if !rescheduled.NextRunAt.Equal(test.now.Add(time.Hour)) {
@@ -200,16 +204,19 @@ func TestADueRoutineRunsInItsOwnSessionAndPostsItsResultInTheChat(t *testing.T) 
 	}
 }
 
-func TestAQuietRunPostsNothing(t *testing.T) {
-	test := newFixture(t, "NO_UPDATE")
+func TestTheNextRunSeesTheLastResults(t *testing.T) {
+	test := newFixture(t, "2 PRs need your review.")
 	created := test.create(t, "GitHub check", `{"every": "1h"}`)
 	test.makeDue(t, created, 0)
-
 	test.service.tick(context.Background())
+	test.waitForRuns(t, created.ID, 1)
 
-	runs := test.waitForRuns(t, created.ID, 1)
-	if runs[0].Status != store.RunQuiet || len(test.chatItems(t)) != 0 {
-		t.Fatalf("expected a quiet run and an untouched chat, got %+v", runs[0])
+	test.makeDue(t, created, 0)
+	test.service.tick(context.Background())
+	test.waitForRuns(t, created.ID, 2)
+
+	if !strings.Contains(test.harness.lastPrompt(), "Your last results of this routine, oldest first:\n- ") {
+		t.Fatalf("expected the last results in %q", test.harness.lastPrompt())
 	}
 }
 
@@ -228,21 +235,6 @@ func TestAMissedRunCatchesUpOnceAndIsToldHowLateItIs(t *testing.T) {
 	}
 }
 
-func TestRoutineResultsAreHandedToTheChatOnlyOnce(t *testing.T) {
-	test := newFixture(t, "2 PRs need your review.")
-	created := test.create(t, "GitHub check", `{"every": "1h"}`)
-	test.makeDue(t, created, 0)
-	test.service.tick(context.Background())
-	test.waitForRuns(t, created.ID, 1)
-
-	first := test.service.TakeChatUpdates(context.Background(), test.bot.ID)
-	second := test.service.TakeChatUpdates(context.Background(), test.bot.ID)
-
-	if !strings.Contains(first, "GitHub check") || !strings.Contains(first, "2 PRs need your review.") || second != "" {
-		t.Fatalf("got %q then %q", first, second)
-	}
-}
-
 func TestAOneTimeRoutineIsGoneAfterItRuns(t *testing.T) {
 	test := newFixture(t, "Reminder: call the bank.")
 	created := test.create(t, "Bank reminder", `{"once": "2026-12-14T09:00"}`)
@@ -253,9 +245,6 @@ func TestAOneTimeRoutineIsGoneAfterItRuns(t *testing.T) {
 
 	if _, err := test.store.Routine(context.Background(), created.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("expected the routine deleted, got %v", err)
-	}
-	if update := test.service.TakeChatUpdates(context.Background(), test.bot.ID); !strings.Contains(update, "call the bank") {
-		t.Fatalf("its result must still reach the chat, got %q", update)
 	}
 }
 
