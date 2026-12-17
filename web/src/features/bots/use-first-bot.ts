@@ -3,14 +3,14 @@ import { useEffect, useRef } from "react";
 
 import { createFirstBot } from "~/api/client";
 import { randomMascot } from "~/features/bots/mascot-parts";
+import { useModelReady } from "~/features/harnesses/use-model-ready";
 import { useOwnBots } from "~/features/members/use-own-bots";
 import { upsertBot, useBotsStore } from "~/state/bots-store";
-import { isAgentReady, useSetupStore } from "~/state/setup-store";
 import { showSidebarView } from "~/state/sidebar-view-store";
 
 export function useFirstBot() {
   const navigate = useNavigate();
-  const agentReady = useSetupStore((state) => state.setup !== null && isAgentReady(state.setup));
+  const agentReady = useModelReady().ready;
   const botsLoaded = useBotsStore((state) => state.botsLoaded);
   const ownBotCount = useOwnBots().length;
   const empty = botsLoaded && ownBotCount === 0;

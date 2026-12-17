@@ -14,8 +14,8 @@ import (
 
 func TestATurnIsRefusedOnceItsPayerIsOverTheirCredits(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
-	refused := problem.New("this month's credit limit is used up.")
-	test.service.options.CheckCredits = func(_ context.Context, memberID string) error {
+	refused := problem.New("this month's spending limit is used up.")
+	test.service.options.CheckSpend = func(_ context.Context, memberID string, _ string) error {
 		if memberID == "rina" {
 			return refused
 		}
@@ -34,7 +34,7 @@ func TestATurnIsRefusedOnceItsPayerIsOverTheirCredits(t *testing.T) {
 }
 
 func TestAGroupTurnIsChargedToWhoeverStartedIt(t *testing.T) {
-	fake := &fakeHarness{reply: []string{"done"}, events: []harness.Event{{Kind: harness.EventTurnCost, Credits: 0.5}}}
+	fake := &fakeHarness{reply: []string{"done"}, events: []harness.Event{{Kind: harness.EventTurnCost, Cost: 0.5}}}
 	test := newFixture(t, fake)
 	chat := botChatOf(t, test, "irfan")
 	since := time.Now().Add(-time.Minute)
@@ -43,9 +43,9 @@ func TestAGroupTurnIsChargedToWhoeverStartedIt(t *testing.T) {
 	turnFinishes(t, test, chat.ID)
 	sendAndWait(t, test, chat.ID, "and mine")
 
-	rina, _ := test.store.CreditsByBot(context.Background(), "rina", since)
-	irfan, _ := test.store.CreditsByBot(context.Background(), "irfan", since)
-	if len(rina) != 1 || rina[0].Credits != 0.5 || len(irfan) != 1 || irfan[0].Credits != 0.5 {
+	rina, _ := test.store.SpendByBot(context.Background(), store.UnitCredits, "rina", since)
+	irfan, _ := test.store.SpendByBot(context.Background(), store.UnitCredits, "irfan", since)
+	if len(rina) != 1 || rina[0].Amount != 0.5 || len(irfan) != 1 || irfan[0].Amount != 0.5 {
 		t.Fatalf("expected one turn each, got rina %+v and irfan %+v", rina, irfan)
 	}
 }
@@ -81,7 +81,7 @@ func botChatOf(t *testing.T, test fixture, ownerID string) store.Session {
 }
 
 func TestThePayerHearsWhenATurnCostThemCredits(t *testing.T) {
-	fake := &fakeHarness{reply: []string{"done"}, events: []harness.Event{{Kind: harness.EventTurnCost, Credits: 0.5}}}
+	fake := &fakeHarness{reply: []string{"done"}, events: []harness.Event{{Kind: harness.EventTurnCost, Cost: 0.5}}}
 	test := newFixture(t, fake)
 	charged := make(chan string, 1)
 	test.service.options.Charged = func(memberID string) { charged <- memberID }

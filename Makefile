@@ -38,6 +38,9 @@ gen:
 	go tool tygo generate
 	go run ./tools/imagetag
 
+catalog:
+	go run ./tools/modelcatalog
+
 computer-image:
 	docker build --file internal/computer/image/Dockerfile --build-arg MIKO_IMAGE_TAG=dev --tag miko-computer:dev .
 

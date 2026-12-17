@@ -4,6 +4,7 @@ import { limitsFormOf, limitsRequest } from "~/features/members/limits-form";
 
 const form = {
   credits: "50",
+  dollars: "12.5",
   bots: "3",
   cpus: "2.5",
   memoryGb: "4",
@@ -15,6 +16,7 @@ describe("limits form", () => {
   it("turns the form into a limits request with memory and storage in megabytes", () => {
     expect(limitsRequest(form)).toEqual({
       credits: 50,
+      dollars: 12.5,
       bots: 3,
       cpus: 2.5,
       memoryMb: 4096,
@@ -38,6 +40,7 @@ describe("limits form", () => {
   it("fills the form from the current limits", () => {
     const limits = {
       credits: 0,
+      dollars: 0,
       bots: 2,
       cpus: 1,
       memoryMb: 1536,
@@ -48,6 +51,7 @@ describe("limits form", () => {
     };
     expect(limitsFormOf(limits)).toEqual({
       credits: "0",
+      dollars: "0",
       bots: "2",
       cpus: "1",
       memoryGb: "1.5",

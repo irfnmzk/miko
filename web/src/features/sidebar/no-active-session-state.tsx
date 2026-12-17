@@ -1,17 +1,14 @@
-import { PlusIcon } from "lucide-react";
-
-import { Button } from "~/components/ui/button";
 import { Empty } from "~/components/ui/empty";
-import { EmptyContent } from "~/components/ui/empty-content";
-import { EmptyDescription } from "~/components/ui/empty-description";
-import { EmptyHeader } from "~/components/ui/empty-header";
-import { EmptyTitle } from "~/components/ui/empty-title";
 import { SidebarInset } from "~/components/ui/sidebar-inset";
+import { useModelReady } from "~/features/harnesses/use-model-ready";
+import { ConnectModelPrompt } from "~/features/sidebar/connect-model-prompt";
+import { PickBotPrompt } from "~/features/sidebar/pick-bot-prompt";
 import { cn } from "~/lib/utils";
 import { collapsedSidebarTitlebarInsetClassName } from "~/lib/workspace-titlebar";
-import { startNewBot } from "~/state/new-chat-store";
 
 export function NoActiveSessionState() {
+  const model = useModelReady();
+  const needsModel = model.known && !model.ready;
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
@@ -29,16 +26,7 @@ export function NoActiveSessionState() {
         </header>
         <Empty className="flex-1">
           <div className="w-full max-w-lg px-8 py-12">
-            <EmptyHeader className="max-w-none">
-              <EmptyTitle>Pick a bot to continue</EmptyTitle>
-              <EmptyDescription>Open a bot from the sidebar, or make a new one.</EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent className="mx-auto mt-6 flex-row justify-center">
-              <Button onClick={startNewBot}>
-                <PlusIcon />
-                New bot
-              </Button>
-            </EmptyContent>
+            {needsModel ? <ConnectModelPrompt /> : <PickBotPrompt />}
           </div>
         </Empty>
       </div>

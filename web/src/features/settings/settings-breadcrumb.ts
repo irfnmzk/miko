@@ -11,7 +11,7 @@ export const sectionLabels: Record<SettingsSection, string> = {
   connections: "Connections",
   vault: "Vault",
   computers: "Computers",
-  providers: "Providers",
+  harnesses: "Harnesses",
   devices: "Devices",
   appearance: "Appearance",
   about: "About",
@@ -19,14 +19,14 @@ export const sectionLabels: Record<SettingsSection, string> = {
 
 export function settingsCrumbs(
   section: SettingsSection,
-  connection: { title: string } | undefined,
+  detail: { title: string } | undefined,
 ): Crumb[] {
   const crumbs: Crumb[] = [{ label: "Settings", target: null }];
   crumbs.push({
     label: sectionLabels[section],
-    target: connection === undefined ? null : "section",
+    target: detail === undefined ? null : "section",
   });
-  if (connection !== undefined) crumbs.push({ label: connection.title, target: null });
+  if (detail !== undefined) crumbs.push({ label: detail.title, target: null });
   return crumbs;
 }
 
@@ -38,10 +38,10 @@ export interface PhoneHeading {
 
 export function phoneHeading(
   section: SettingsSection,
-  connection: { title: string } | undefined,
+  detail: { title: string } | undefined,
 ): PhoneHeading {
-  if (connection !== undefined) {
-    return { title: connection.title, backLabel: sectionLabels[section], backTo: "section" };
+  if (detail !== undefined) {
+    return { title: detail.title, backLabel: sectionLabels[section], backTo: "section" };
   }
   return { title: sectionLabels[section], backLabel: "Settings", backTo: "list" };
 }

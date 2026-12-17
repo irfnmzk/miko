@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { MemberLimits, MemberUsage } from "~/api/types";
-import { formatCredits } from "~/features/providers/usage-text";
+import { formatCredits } from "~/features/harnesses/kiro/usage-text";
 import {
   countText,
   creditsText,
@@ -15,6 +15,7 @@ import {
 function limitsFixture(patch: Partial<MemberLimits> = {}): MemberLimits {
   return {
     credits: 100,
+    dollars: 0,
     bots: 3,
     cpus: 4,
     memoryMb: 8192,
@@ -28,6 +29,7 @@ function limitsFixture(patch: Partial<MemberLimits> = {}): MemberLimits {
 
 const usage: MemberUsage = {
   credits: 12.5,
+  dollars: 0,
   bots: 1,
   cpus: 2,
   memoryMb: 4096,

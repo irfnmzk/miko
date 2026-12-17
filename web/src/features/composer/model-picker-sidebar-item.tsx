@@ -16,7 +16,7 @@ function harnessTooltip(catalog: HarnessCatalog, locked: boolean): string {
       : `${catalog.name}: Unavailable.`;
   }
   if (locked) {
-    return `${catalog.name} is unavailable in this session. Start a new session to switch harnesses.`;
+    return `Wait for the answer to finish to switch to ${catalog.name}.`;
   }
   return catalog.name;
 }
@@ -49,7 +49,7 @@ export function ModelPickerSidebarItem({
       type="button"
       aria-label={tooltip}
     >
-      <ProviderIcon className="z-30 size-6" iconClassName="size-5" />
+      <ProviderIcon harnessId={catalog.id} className="z-30 size-6" iconClassName="size-5" />
     </Toolbar.Button>
   );
 

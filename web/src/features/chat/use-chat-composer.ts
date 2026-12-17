@@ -24,7 +24,7 @@ export function useChatComposer(
 ) {
   const running = session?.running ?? false;
   const started = hasUserMessage(items);
-  const picker = useSessionModelPicker(session, started);
+  const picker = useSessionModelPicker(session);
   const catalog = picker.selection ? findHarness(picker.catalogs, picker.selection.harness) : null;
 
   function reportError(message: string | null) {

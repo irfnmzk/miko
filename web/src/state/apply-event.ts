@@ -6,6 +6,7 @@ import {
   EventConnectionsChanged,
   EventGroupChanged,
   EventGroupRemoved,
+  EventHarnessesChanged,
   EventItemAdded,
   EventItemDelta,
   EventItemUpdated,
@@ -19,7 +20,9 @@ import {
   EventVaultChanged,
 } from "~/api/types";
 import { removeBotFromStore, upsertBot, useBotsStore } from "~/state/bots-store";
+import { refreshEndpointModelsIfLoaded } from "~/state/endpoint-models-store";
 import { removeGroupFromStore, upsertGroup } from "~/state/groups-store";
+import { loadHarnesses } from "~/state/harnesses-store";
 import { replaceRoutines } from "~/state/routines-store";
 import { replaceThreads } from "~/state/threads-store";
 import { replaceWatchers } from "~/state/watchers-store";
@@ -100,6 +103,10 @@ function applyConnectionsEvent(event: Event) {
   }
   if (event.type === EventUsageChanged) void refreshMe();
   if (event.type === EventVaultChanged) void refreshVault();
+  if (event.type === EventHarnessesChanged) {
+    void loadHarnesses();
+    refreshEndpointModelsIfLoaded();
+  }
 }
 
 export function applyEvent(event: Event) {

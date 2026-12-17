@@ -1,7 +1,7 @@
 import {
   CircleUserIcon,
   InfoIcon,
-  KeyRoundIcon,
+  BrainIcon,
   LaptopIcon,
   type LucideIcon,
   PaletteIcon,
@@ -26,7 +26,7 @@ export const settingsSections: SettingsSectionEntry[] = [
   { section: "connections", label: "Connections", icon: PlugIcon, ownerOnly: false },
   { section: "vault", label: "Vault", icon: VaultIcon, ownerOnly: false },
   { section: "computers", label: "Computers", icon: ServerIcon, ownerOnly: false },
-  { section: "providers", label: "Providers", icon: KeyRoundIcon, ownerOnly: true },
+  { section: "harnesses", label: "Harnesses", icon: BrainIcon, ownerOnly: true },
   { section: "devices", label: "Devices", icon: LaptopIcon, ownerOnly: false },
   { section: "appearance", label: "Appearance", icon: PaletteIcon, ownerOnly: false },
   { section: "about", label: "About", icon: InfoIcon, ownerOnly: false },

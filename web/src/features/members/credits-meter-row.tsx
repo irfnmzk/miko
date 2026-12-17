@@ -1,4 +1,4 @@
-import { CreditsBar } from "~/features/providers/credits-bar";
+import { CreditsBar } from "~/features/harnesses/kiro/credits-bar";
 
 export function CreditsMeterRow({
   value,

@@ -15,6 +15,7 @@ const (
 	EventCompacted    EventKind = "compacted"
 	EventContextUsage EventKind = "context_usage"
 	EventTurnCost     EventKind = "turn_cost"
+	EventNotice       EventKind = "notice"
 )
 
 type StopReason string
@@ -54,7 +55,7 @@ type Event struct {
 	ToolCall         *ToolCall
 	Plan             []PlanEntry
 	ContextPercent   float64
-	Credits          float64
+	Cost             float64
 }
 
 type Listener func(Event)
@@ -78,6 +79,8 @@ type Model struct {
 	Alias            string
 	IsDefault        bool
 	CreditMultiplier float64
+	Logo             string
+	Images           bool
 	Options          []Option
 }
 
@@ -89,6 +92,7 @@ type SlashCommand struct {
 type Catalog struct {
 	ID            string
 	Name          string
+	CostUnit      string
 	Models        []Model
 	SlashCommands []SlashCommand
 	Available     bool
@@ -134,6 +138,7 @@ type Credential struct {
 
 type Harness interface {
 	ID() string
+	CostUnit() string
 	Catalog(ctx context.Context) Catalog
 	NewSession(ctx context.Context, setup Setup) (string, error)
 	ResumeSession(ctx context.Context, harnessSessionID string, setup Setup) error
@@ -143,5 +148,10 @@ type Harness interface {
 	Cancel(harnessSessionID string) error
 	Close(ctx context.Context) error
 }
+
+const (
+	UnitCredits = "credits"
+	UnitDollars = "usd"
+)
 
 var ErrOutOfCredits = errors.New("this account is out of credits")

@@ -1,0 +1,1 @@
+ALTER TABLE sessions ADD COLUMN handoff_pending INTEGER NOT NULL DEFAULT 0;

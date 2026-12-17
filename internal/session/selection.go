@@ -28,10 +28,7 @@ func (service *Service) SetSelection(ctx context.Context, sessionID string, requ
 	if err != nil {
 		return api.Session{}, err
 	}
-	if record.HarnessSessionID != "" && harnessID != record.Harness {
-		return api.Session{}, problem.New("The agent can't change after the first message. Start a new session to use another agent.")
-	}
-	if err := service.options.Store.SetSelection(ctx, sessionID, harnessID, request.Model, encodeOptions(request.ModelOptions)); err != nil {
+	if err := service.applySelection(ctx, record, harnessID, request); err != nil {
 		return api.Session{}, err
 	}
 	service.publishSession(ctx, sessionID)
@@ -40,6 +37,13 @@ func (service *Service) SetSelection(ctx context.Context, sessionID string, requ
 		return api.Session{}, err
 	}
 	return service.toAPISession(updated), nil
+}
+
+func (service *Service) applySelection(ctx context.Context, record store.Session, harnessID string, request api.SelectionRequest) error {
+	if record.HarnessSessionID != "" && harnessID != record.Harness {
+		return service.switchHarness(ctx, record, harnessID, request)
+	}
+	return service.options.Store.SetSelection(ctx, record.ID, harnessID, request.Model, encodeOptions(request.ModelOptions))
 }
 
 func (service *Service) validHarness(id string) (string, error) {
@@ -56,6 +60,11 @@ func (service *Service) validHarness(id string) (string, error) {
 }
 
 func (service *Service) defaultHarness() harness.Harness {
+	for _, candidate := range service.options.Harnesses {
+		if candidate.Catalog(context.Background()).Available {
+			return candidate
+		}
+	}
 	return service.options.Harnesses[0]
 }
 
@@ -69,9 +78,6 @@ func (service *Service) harnessFor(id string) harness.Harness {
 }
 
 func (service *Service) sessionHarness(record store.Session) harness.Harness {
-	if record.Location == LocationBot && service.options.BotHarness != nil {
-		return service.options.BotHarness
-	}
 	if found := service.harnessFor(record.Harness); found != nil {
 		return found
 	}
@@ -109,7 +115,7 @@ func toAPICatalog(catalog harness.Catalog) api.HarnessCatalog {
 			}
 			options = append(options, api.HarnessOption{ID: option.ID, Label: option.Label, Choices: choices})
 		}
-		converted.Models = append(converted.Models, api.HarnessModel{ID: model.ID, Name: model.Name, IsDefault: model.IsDefault, CreditMultiplier: model.CreditMultiplier, Options: options})
+		converted.Models = append(converted.Models, api.HarnessModel{ID: model.ID, Name: model.Name, IsDefault: model.IsDefault, CreditMultiplier: model.CreditMultiplier, Logo: model.Logo, Images: model.Images, Options: options})
 	}
 	for _, command := range catalog.SlashCommands {
 		converted.SlashCommands = append(converted.SlashCommands, api.SlashCommand{Name: command.Name, Description: command.Description})

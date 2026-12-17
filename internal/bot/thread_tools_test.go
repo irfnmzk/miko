@@ -65,7 +65,7 @@ func startedThread(t *testing.T, test fixture, botID string) store.Thread {
 	return threads[0]
 }
 
-func TestTheMainChatManagesThreadsAndAThreadOnlySaysItIsReady(t *testing.T) {
+func TestTheMainChatManagesThreadsAndAThreadOnlyNotesItsMainChat(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
@@ -76,7 +76,7 @@ func TestTheMainChatManagesThreadsAndAThreadOnlySaysItIsReady(t *testing.T) {
 	if !main["start_thread"] || !main["clean_up_thread"] || main["ready_for_review"] || main["message_main_chat"] {
 		t.Fatalf("unexpected main chat tools %v", main)
 	}
-	if !inThread["ready_for_review"] || !inThread["message_main_chat"] || inThread["start_thread"] || inThread["message_thread"] {
+	if inThread["ready_for_review"] || !inThread["message_main_chat"] || inThread["start_thread"] || inThread["message_thread"] {
 		t.Fatalf("unexpected thread tools %v", inThread)
 	}
 }
@@ -130,19 +130,19 @@ func TestACardFromAThreadStaysInTheThread(t *testing.T) {
 	}
 }
 
-func TestAThreadSaysItIsReadyThroughItsTool(t *testing.T) {
+func TestAThreadCannotChangeTheBotsJobOrSoul(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
 	tools := toolsOf(t, test, toolOwner{botID: created.ID, threadID: started.ID})
+	ctx := context.Background()
 
-	arguments, _ := json.Marshal(map[string]string{"summary": "Tests pass."})
-	if _, err := tools.Call(context.Background(), "ready_for_review", arguments); err != nil {
-		t.Fatalf("ready for review: %v", err)
-	}
+	_, jobErr := tools.Call(ctx, "set_job", json.RawMessage(`{"job": "Review every PR"}`))
+	soulArguments := json.RawMessage(`{"target": "soul", "operations": [{"action": "replace", "content": "Grumpy."}]}`)
+	_, soulErr := tools.Call(ctx, "memory", soulArguments)
 
-	if record, _ := test.store.Thread(context.Background(), started.ID); record.State != store.ThreadReady {
-		t.Fatalf("expected the thread ready, got %s", record.State)
+	if jobErr == nil || soulErr == nil || !strings.Contains(jobErr.Error(), "propose the change") {
+		t.Fatalf("expected both refused, got %v and %v", jobErr, soulErr)
 	}
 }
 

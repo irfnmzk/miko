@@ -53,6 +53,7 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | `make check` | `gofmt`, `go vet`, `staticcheck`, comment check, type scale check, `tygo` drift, `vp check` (format, lint, types). Run after every change |
 | `make test` | Go tests and web tests. No test spends model credits |
 | `make gen` | Regenerates `web/src/api/` from `internal/api` and the computer image tag |
+| `make catalog` | Downloads the provider and model catalog and logos from models.dev into `internal/catalog/catalog.json` and `web/public/logos/`; run it when providers change, then commit the result |
 | `make computer-image` | Builds the computer image locally as `miko-computer:dev`; run `MIKO_COMPUTER_IMAGE=miko-computer:dev make dev` to use it. miko itself never builds the image |
 | `make computer-image-publish` | Builds the computer image for amd64 and pushes it to ghcr.io when its tag isn't published yet; run it in a pull request that changes `internal/computer/image_tag.go`, after `docker login ghcr.io` |
 | `make build` | Builds the web UI, embeds it, builds `bin/miko` |

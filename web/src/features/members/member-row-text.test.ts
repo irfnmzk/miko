@@ -2,10 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { memberFixture } from "~/features/members/member-fixture";
 import { memberUsageText, memberTitle } from "~/features/members/member-row-text";
-import { formatCredits } from "~/features/providers/usage-text";
+import { formatCredits } from "~/features/harnesses/kiro/usage-text";
 
 const limits = {
   credits: 50,
+  dollars: 0,
   bots: 2,
   cpus: 2,
   memoryMb: 4096,
@@ -16,6 +17,7 @@ const limits = {
 };
 const usage = {
   credits: 10,
+  dollars: 0,
   bots: 1,
   cpus: 1,
   memoryMb: 2048,

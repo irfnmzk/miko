@@ -8,6 +8,7 @@ import { refreshMembers } from "~/state/sync";
 
 const noLimits: MemberLimits = {
   credits: 0,
+  dollars: 0,
   bots: 0,
   cpus: 0,
   memoryMb: 0,

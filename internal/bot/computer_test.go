@@ -104,28 +104,16 @@ func newComputerFixture(t *testing.T) computerFixture {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { database.Close() })
-	sessionHarness := &fakeHarness{}
 	botHarness := &fakeHarness{}
 	machine := &memoryMachine{files: map[string]string{}}
 	sessions := session.NewService(session.Options{
-		Store: database, Harnesses: []harness.Harness{sessionHarness}, BotHarness: botHarness, BotMachine: func(string) harness.Machine { return machine },
+		Store: database, Harnesses: []harness.Harness{botHarness}, BotMachine: func(string) harness.Machine { return machine },
 		Publisher: nopPublisher{},
 	})
-	sessionHarness.listener = sessions.HandleHarnessEvent
 	botHarness.listener = sessions.HandleHarnessEvent
 	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp", Machine: machine, Reach: machine.reach})
 	sessions.SetHooks(bots)
-	return computerFixture{fixture: fixture{bots: bots, sessions: sessions, harness: sessionHarness, store: database}, botHarness: botHarness, machine: machine}
-}
-
-func TestABotOnAComputerTalksToTheBotHarnessOnly(t *testing.T) {
-	test := newComputerFixture(t)
-
-	createBot(t, test.fixture)
-
-	if len(test.botHarness.prompts) != 1 || len(test.harness.prompts) != 0 {
-		t.Fatalf("expected the greeting on the bot harness only, got bot %d and session %d prompts", len(test.botHarness.prompts), len(test.harness.prompts))
-	}
+	return computerFixture{fixture: fixture{bots: bots, sessions: sessions, harness: botHarness, store: database}, botHarness: botHarness, machine: machine}
 }
 
 func TestABotFromBeforeTheUpdateHasItsSoulUserAndMemoryImportedOnce(t *testing.T) {
@@ -241,5 +229,34 @@ func TestABotKeepsOneScreenTokenAndUnknownBotsGetNone(t *testing.T) {
 	}
 	if unknownErr == nil {
 		t.Fatal("expected an unknown bot to get no screen")
+	}
+}
+
+func TestAThreadsPagesAreReadFromItsOwnFolderFirst(t *testing.T) {
+	test := newComputerFixture(t)
+	created := createBot(t, test.fixture)
+	chat, _ := test.store.Session(context.Background(), created.SessionID)
+	run, err := test.sessions.CreateRunSession(context.Background(), chat, "Report")
+	if err != nil {
+		t.Fatalf("create run session: %v", err)
+	}
+	threadFolder := filepath.Join(test.bots.homeOf(created.ID), "threads", "t1")
+	test.sessions.SetWorkFolder(func(_ context.Context, record store.Session) string {
+		if record.ID == run.ID {
+			return threadFolder
+		}
+		return ""
+	})
+	test.machine.WriteFile(context.Background(), filepath.Join(threadFolder, "report.md"), strings.NewReader("# Report"))
+	test.machine.WriteFile(context.Background(), filepath.Join(test.bots.homeOf(created.ID), "notes.md"), strings.NewReader("# Notes"))
+
+	page, _, err := test.sessions.ReadBotFile(context.Background(), run.ID, "report.md")
+	home, _, homeErr := test.sessions.ReadBotFile(context.Background(), run.ID, "notes.md")
+
+	if err != nil || string(page.Content) != "# Report" {
+		t.Fatalf("expected the thread's page, got %q, %v", page.Content, err)
+	}
+	if homeErr != nil || string(home.Content) != "# Notes" {
+		t.Fatalf("expected the home file as a fallback, got %q, %v", home.Content, homeErr)
 	}
 }

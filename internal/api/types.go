@@ -311,6 +311,8 @@ type HarnessModel struct {
 	Name             string          `json:"name"`
 	IsDefault        bool            `json:"isDefault"`
 	CreditMultiplier float64         `json:"creditMultiplier"`
+	Logo             string          `json:"logo"`
+	Images           bool            `json:"images"`
 	Options          []HarnessOption `json:"options"`
 }
 
@@ -414,6 +416,7 @@ const (
 	EventComputersChanged   EventType = "computers.changed"
 	EventMembersChanged     EventType = "members.changed"
 	EventUsageChanged       EventType = "usage.changed"
+	EventHarnessesChanged   EventType = "harnesses.changed"
 )
 
 type Event struct {
@@ -811,6 +814,67 @@ type Spend struct {
 	Credits float64 `json:"credits"`
 }
 
+type ModelEndpoint struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	BaseURL     string `json:"baseUrl"`
+	Provider    string `json:"provider"`
+	Logo        string `json:"logo"`
+	HasKey      bool   `json:"hasKey"`
+	ModelCount  int    `json:"modelCount"`
+	PinnedCount int    `json:"pinnedCount"`
+	CheckedAt   string `json:"checkedAt"`
+	Problem     string `json:"problem"`
+}
+
+type EndpointModel struct {
+	EndpointID       string  `json:"endpointId"`
+	EndpointName     string  `json:"endpointName"`
+	ModelID          string  `json:"modelId"`
+	SelectionID      string  `json:"selectionId"`
+	Name             string  `json:"name"`
+	Vendor           string  `json:"vendor"`
+	ContextLength    int     `json:"contextLength"`
+	InputPerMillion  float64 `json:"inputPerMillion"`
+	OutputPerMillion float64 `json:"outputPerMillion"`
+	Tools            bool    `json:"tools"`
+	Images           bool    `json:"images"`
+	Pinned           bool    `json:"pinned"`
+	Logo             string  `json:"logo"`
+}
+
+type ModelProvider struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	BaseURL string `json:"baseUrl"`
+	Logo    string `json:"logo"`
+}
+
+type CreateModelEndpointRequest struct {
+	Provider string `json:"provider"`
+	Name     string `json:"name"`
+	BaseURL  string `json:"baseUrl"`
+	APIKey   string `json:"apiKey"`
+}
+
+type SetModelVisionRequest struct {
+	ModelID string `json:"modelId"`
+	Images  bool   `json:"images"`
+}
+
+type PinEndpointModelRequest struct {
+	ModelID string `json:"modelId"`
+	Pinned  bool   `json:"pinned"`
+}
+
+type DollarSpending struct {
+	Since  string  `json:"since"`
+	Total  float64 `json:"total"`
+	Bots   []Spend `json:"bots"`
+	Groups []Spend `json:"groups"`
+	People []Spend `json:"people"`
+}
+
 type AuthStatus struct {
 	SignedIn     bool `json:"signedIn"`
 	DesktopSetup bool `json:"desktopSetup"`
@@ -852,6 +916,7 @@ type Me struct {
 
 type MemberLimits struct {
 	Credits       float64 `json:"credits"`
+	Dollars       float64 `json:"dollars"`
 	Bots          int     `json:"bots"`
 	CPUs          float64 `json:"cpus"`
 	MemoryMB      int     `json:"memoryMb"`
@@ -863,6 +928,7 @@ type MemberLimits struct {
 
 type MemberUsage struct {
 	Credits      float64 `json:"credits"`
+	Dollars      float64 `json:"dollars"`
 	Bots         int     `json:"bots"`
 	CPUs         float64 `json:"cpus"`
 	MemoryMB     int     `json:"memoryMb"`
@@ -890,6 +956,7 @@ type UpdateWorkspaceRequest struct {
 
 type UpdateMemberLimitsRequest struct {
 	Credits   float64 `json:"credits"`
+	Dollars   float64 `json:"dollars"`
 	Bots      int     `json:"bots"`
 	CPUs      float64 `json:"cpus"`
 	MemoryMB  int     `json:"memoryMb"`

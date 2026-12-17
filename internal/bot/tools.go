@@ -99,6 +99,9 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 	ctx = box.inThread(ctx)
 	switch name {
 	case "set_job":
+		if box.threadID != "" {
+			return textOrError("", errMainChatOnly)
+		}
 		return textOrError(box.setJob(ctx, arguments))
 	case "set_name":
 		return textOrError(box.setName(ctx, arguments))
@@ -132,7 +135,7 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return box.callConnectionTool(ctx, name, arguments)
 	case "list_secrets", "request_login", "request_secret", "use_secret", "sign_in":
 		return textOrError(box.callVaultTool(ctx, name, arguments))
-	case "start_thread", "list_threads", "message_thread", "stop_thread", "clean_up_thread", "ready_for_review", "message_main_chat":
+	case "start_thread", "list_threads", "message_thread", "stop_thread", "clean_up_thread", "message_main_chat":
 		return textOrError(box.callThreadTool(ctx, name, arguments))
 	}
 	return mcp.Result{}, mcp.ErrUnknownTool

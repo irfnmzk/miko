@@ -1,0 +1,1 @@
+ALTER TABLE endpoint_models ADD COLUMN vision TEXT NOT NULL DEFAULT '';

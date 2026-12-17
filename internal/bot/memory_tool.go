@@ -48,6 +48,9 @@ func (box toolbox) callMemory(ctx context.Context, arguments json.RawMessage) (s
 	if err := json.Unmarshal(arguments, &input); err != nil {
 		return "", errors.New("arguments must be an object with target and operations")
 	}
+	if box.threadID != "" && strings.TrimSpace(input.Target) == identitySoul {
+		return "", errMainChatOnly
+	}
 	return box.service.ChangeMemory(ctx, box.botID, input.Target, input.Operations)
 }
 

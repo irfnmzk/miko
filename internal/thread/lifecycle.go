@@ -3,7 +3,6 @@ package thread
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
@@ -14,35 +13,11 @@ import (
 const maxSummaryCharacters = 4000
 
 var (
-	ErrNotAThread       = errors.New("ready_for_review only works inside a thread")
+	ErrNotAThread       = errors.New("this tool only works inside a thread")
 	ErrAlreadyFinished  = problem.New("This thread is already finished.")
-	errNeedsSummary     = errors.New("give a short summary: what you did and what is left")
-	errSummaryTooLong   = errors.New("keep the summary under 4000 characters")
 	errCleanUnfinished  = errors.New("only finished threads can be cleaned up; the user finishes threads")
 	errAlreadyCleanedUp = errors.New("that thread is already cleaned up")
 )
-
-func (service *Service) MarkReady(ctx context.Context, sessionID string, summary string) (store.Thread, error) {
-	thread, found := service.OfSession(ctx, sessionID)
-	if !found {
-		return store.Thread{}, ErrNotAThread
-	}
-	summary = strings.TrimSpace(summary)
-	if summary == "" {
-		return store.Thread{}, errNeedsSummary
-	}
-	if len([]rune(summary)) > maxSummaryCharacters {
-		return store.Thread{}, errSummaryTooLong
-	}
-	thread.State = store.ThreadReady
-	thread.Summary = summary
-	thread.ReadyAt = service.options.Now()
-	if err := service.save(ctx, thread); err != nil {
-		return store.Thread{}, err
-	}
-	service.postToMainChat(ctx, thread, api.ThreadEventReady)
-	return thread, nil
-}
 
 func (service *Service) Finish(ctx context.Context, threadID string) error {
 	thread, err := service.options.Store.Thread(ctx, threadID)
@@ -124,7 +99,7 @@ func (service *Service) CleanUp(ctx context.Context, botID string, threadID stri
 	if thread.State != store.ThreadFinished {
 		return errCleanUnfinished
 	}
-	if _, err := service.options.RunInHome(ctx, botID, "rm -rf -- '"+service.Folder(botID, thread.ID)+"'"); err != nil {
+	if _, err := service.options.RunInHome(ctx, botID, cleanUpLine(service.Folder(botID, thread.ID))); err != nil {
 		return err
 	}
 	thread.State = store.ThreadCleaned
