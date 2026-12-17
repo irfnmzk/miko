@@ -7,10 +7,16 @@ export interface ModelPickerItem {
   harnessName: string;
   modelId: string;
   name: string;
+  creditMultiplier: string;
 }
 
 export function modelPickerKey(harnessId: string, modelId: string): string {
   return `${harnessId}\u0000${modelId}`;
+}
+
+export function formatCreditMultiplier(multiplier: number): string {
+  if (multiplier <= 0) return "";
+  return `${Number(multiplier.toFixed(2))}x`;
 }
 
 export function buildModelPickerItems(catalogs: readonly HarnessCatalog[]): ModelPickerItem[] {
@@ -23,6 +29,7 @@ export function buildModelPickerItems(catalogs: readonly HarnessCatalog[]): Mode
         harnessName: catalog.name,
         modelId: model.id,
         name: model.name,
+        creditMultiplier: formatCreditMultiplier(model.creditMultiplier),
       })),
     );
 }

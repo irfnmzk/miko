@@ -35,8 +35,14 @@ const catalogs: HarnessCatalog[] = [
     problem: "",
     slashCommands: [],
     models: [
-      { id: "default", name: "Auto", isDefault: true, options: [agent] },
-      { id: "claude-opus", name: "Claude Opus", isDefault: false, options: [reasoning, agent] },
+      { id: "default", name: "Auto", isDefault: true, creditMultiplier: 1, options: [agent] },
+      {
+        id: "claude-opus",
+        name: "Claude Opus",
+        isDefault: false,
+        creditMultiplier: 2.2,
+        options: [reasoning, agent],
+      },
     ],
   },
 ];

@@ -73,11 +73,12 @@ type Option struct {
 }
 
 type Model struct {
-	ID        string
-	Name      string
-	Alias     string
-	IsDefault bool
-	Options   []Option
+	ID               string
+	Name             string
+	Alias            string
+	IsDefault        bool
+	CreditMultiplier float64
+	Options          []Option
 }
 
 type SlashCommand struct {

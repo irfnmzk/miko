@@ -4,6 +4,7 @@ import type { HarnessCatalog } from "~/api/types";
 import {
   buildModelPickerItems,
   filterModelPickerItems,
+  formatCreditMultiplier,
 } from "~/features/composer/model-picker-items";
 import { scoreModelPickerSearch } from "~/features/composer/model-picker-search";
 
@@ -18,6 +19,7 @@ function catalog(id: string, name: string, models: string[], available = true): 
       id: model.toLowerCase().replaceAll(" ", "-"),
       name: model,
       isDefault: index === 0,
+      creditMultiplier: 0,
       options: [],
     })),
   };
@@ -70,5 +72,18 @@ describe("scoreModelPickerSearch", () => {
   it("matches accents whether they are precomposed or decomposed", () => {
     const model = { name: "Café Pro", slug: "cafe", harnessName: "Kiro" };
     expect(scoreModelPickerSearch(model, "Café Pro")).not.toBeNull();
+  });
+});
+
+describe("formatCreditMultiplier", () => {
+  it("shows the multiplier with at most two decimals", () => {
+    expect(formatCreditMultiplier(0.6)).toBe("0.6x");
+    expect(formatCreditMultiplier(0.05)).toBe("0.05x");
+    expect(formatCreditMultiplier(4.4)).toBe("4.4x");
+    expect(formatCreditMultiplier(1)).toBe("1x");
+  });
+
+  it("shows nothing when the harness gives no multiplier", () => {
+    expect(formatCreditMultiplier(0)).toBe("");
   });
 });
