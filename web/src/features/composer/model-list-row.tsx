@@ -21,7 +21,12 @@ export const ModelListRow = memo(function ModelListRow({
       value={item.key}
       className="group relative w-full !min-w-0 max-w-full cursor-pointer"
     >
-      <ProviderIcon className="size-4" iconClassName="size-4" />
+      <ProviderIcon
+        harnessId={item.harnessId}
+        logo={item.logo}
+        className="size-4"
+        iconClassName="size-4"
+      />
       <div className="flex min-w-0 flex-1 items-center gap-2 text-left">
         <div
           className="min-w-0 truncate text-sm font-normal leading-snug"
@@ -35,6 +40,7 @@ export const ModelListRow = memo(function ModelListRow({
         </div>
         {isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
       </div>
+      {item.starred ? null : <span className="shrink-0 text-xs text-muted-foreground">Add</span>}
       {item.creditMultiplier ? (
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {item.creditMultiplier}

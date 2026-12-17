@@ -16,13 +16,13 @@ const (
 )
 
 var (
-	ErrOwnerOnly       = problem.New("Only the workspace owner can do this.")
-	errNameMissing     = problem.New("Enter a name.")
-	errNameTaken       = problem.New("Someone in this workspace already uses that name.")
-	errRemoveOwner     = problem.New("The workspace owner cannot be removed.")
-	errNegativeLimit   = problem.New("Limits cannot be below zero.")
-	errOverBotLimit    = problem.New("You have reached your bot limit. Ask the workspace owner for more.")
-	errOverCreditLimit = problem.New("this month's credit limit is used up. The workspace owner can raise it.")
+	ErrOwnerOnly      = problem.New("Only the workspace owner can do this.")
+	errNameMissing    = problem.New("Enter a name.")
+	errNameTaken      = problem.New("Someone in this workspace already uses that name.")
+	errRemoveOwner    = problem.New("The workspace owner cannot be removed.")
+	errNegativeLimit  = problem.New("Limits cannot be below zero.")
+	errOverBotLimit   = problem.New("You have reached your bot limit. Ask the workspace owner for more.")
+	errOverSpendLimit = problem.New("this month's spending limit is used up. The workspace owner can raise it.")
 )
 
 type Remover func(ctx context.Context, memberID string) error
@@ -163,11 +163,12 @@ func (service *Service) SetLimits(ctx context.Context, memberID string, request 
 	if err := RequireOwner(ctx); err != nil {
 		return err
 	}
-	if request.Credits < 0 || request.Bots < 0 || request.CPUs < 0 || request.MemoryMB < 0 || request.Computers < 0 || request.StorageMB < 0 {
+	if request.Credits < 0 || request.Dollars < 0 || request.Bots < 0 || request.CPUs < 0 || request.MemoryMB < 0 || request.Computers < 0 || request.StorageMB < 0 {
 		return errNegativeLimit
 	}
 	limits := store.MemberLimits{
 		CreditLimit:    request.Credits,
+		DollarLimit:    request.Dollars,
 		BotLimit:       request.Bots,
 		CPULimit:       request.CPUs,
 		MemoryLimitMB:  request.MemoryMB,
@@ -230,19 +231,37 @@ func (service *Service) CheckNewBot(ctx context.Context, memberID string) error 
 	return nil
 }
 
-func (service *Service) CheckCredits(ctx context.Context, memberID string) error {
+func (service *Service) CheckSpend(ctx context.Context, memberID string, unit string) error {
 	record, err := service.Find(ctx, memberID)
-	if err != nil || record.IsOwner() || record.CreditLimit <= 0 {
+	if err != nil || record.IsOwner() {
 		return err
 	}
-	used, err := service.creditsThisMonth(ctx, memberID)
+	limit := spendLimit(record, unit)
+	if limit <= 0 {
+		return nil
+	}
+	usage, err := service.options.Store.MemberUsage(ctx, memberID, service.monthStart())
 	if err != nil {
 		return err
 	}
-	if used >= record.CreditLimit {
-		return errOverCreditLimit
+	if spent(usage, unit) >= limit {
+		return errOverSpendLimit
 	}
 	return nil
+}
+
+func spendLimit(record store.Member, unit string) float64 {
+	if unit == store.UnitDollars {
+		return record.DollarLimit
+	}
+	return record.CreditLimit
+}
+
+func spent(usage store.MemberUsage, unit string) float64 {
+	if unit == store.UnitDollars {
+		return usage.Dollars
+	}
+	return usage.Credits
 }
 
 func (service *Service) current(ctx context.Context) (store.Member, error) {
@@ -260,6 +279,7 @@ func (service *Service) usageOf(ctx context.Context, memberID string) (api.Membe
 	}
 	return api.MemberUsage{
 		Credits:      usage.Credits,
+		Dollars:      usage.Dollars,
 		Bots:         usage.Bots,
 		CPUs:         usage.CPUs,
 		MemoryMB:     usage.MemoryMB,
@@ -268,14 +288,10 @@ func (service *Service) usageOf(ctx context.Context, memberID string) (api.Membe
 	}, nil
 }
 
-func (service *Service) creditsThisMonth(ctx context.Context, memberID string) (float64, error) {
-	usage, err := service.options.Store.MemberUsage(ctx, memberID, service.monthStart())
-	return usage.Credits, err
-}
-
 func (service *Service) limitsOf(record store.Member) api.MemberLimits {
 	return api.MemberLimits{
 		Credits:       record.CreditLimit,
+		Dollars:       record.DollarLimit,
 		Bots:          record.BotLimit,
 		CPUs:          record.CPULimit,
 		MemoryMB:      record.MemoryLimitMB,

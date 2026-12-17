@@ -56,6 +56,11 @@ func (service *Service) validHarness(id string) (string, error) {
 }
 
 func (service *Service) defaultHarness() harness.Harness {
+	for _, candidate := range service.options.Harnesses {
+		if candidate.Catalog(context.Background()).Available {
+			return candidate
+		}
+	}
 	return service.options.Harnesses[0]
 }
 
@@ -69,9 +74,6 @@ func (service *Service) harnessFor(id string) harness.Harness {
 }
 
 func (service *Service) sessionHarness(record store.Session) harness.Harness {
-	if record.Location == LocationBot && service.options.BotHarness != nil {
-		return service.options.BotHarness
-	}
 	if found := service.harnessFor(record.Harness); found != nil {
 		return found
 	}
@@ -109,7 +111,7 @@ func toAPICatalog(catalog harness.Catalog) api.HarnessCatalog {
 			}
 			options = append(options, api.HarnessOption{ID: option.ID, Label: option.Label, Choices: choices})
 		}
-		converted.Models = append(converted.Models, api.HarnessModel{ID: model.ID, Name: model.Name, IsDefault: model.IsDefault, CreditMultiplier: model.CreditMultiplier, Options: options})
+		converted.Models = append(converted.Models, api.HarnessModel{ID: model.ID, Name: model.Name, IsDefault: model.IsDefault, CreditMultiplier: model.CreditMultiplier, Logo: model.Logo, Options: options})
 	}
 	for _, command := range catalog.SlashCommands {
 		converted.SlashCommands = append(converted.SlashCommands, api.SlashCommand{Name: command.Name, Description: command.Description})

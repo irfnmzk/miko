@@ -1,4 +1,4 @@
-import type { HarnessCatalog } from "~/api/types";
+import type { EndpointModel, HarnessCatalog } from "~/api/types";
 import { rankModelPickerSearch } from "~/features/composer/model-picker-search";
 
 export interface ModelPickerItem {
@@ -8,6 +8,8 @@ export interface ModelPickerItem {
   modelId: string;
   name: string;
   creditMultiplier: string;
+  starred: boolean;
+  logo: string;
 }
 
 export function modelPickerKey(harnessId: string, modelId: string): string {
@@ -30,8 +32,33 @@ export function buildModelPickerItems(catalogs: readonly HarnessCatalog[]): Mode
         modelId: model.id,
         name: model.name,
         creditMultiplier: formatCreditMultiplier(model.creditMultiplier),
+        starred: true,
+        logo: model.logo,
       })),
     );
+}
+
+export const mikoHarnessId = "miko";
+
+export function unstarredModelItems(
+  models: readonly EndpointModel[],
+  catalogs: readonly HarnessCatalog[],
+): ModelPickerItem[] {
+  const listed = new Set(
+    catalogs.find((catalog) => catalog.id === mikoHarnessId)?.models.map((model) => model.id),
+  );
+  return models
+    .filter((model) => model.tools && !listed.has(model.selectionId))
+    .map((model) => ({
+      key: modelPickerKey(mikoHarnessId, model.selectionId),
+      harnessId: mikoHarnessId,
+      harnessName: mikoHarnessId,
+      modelId: model.selectionId,
+      name: model.name,
+      creditMultiplier: "",
+      starred: false,
+      logo: model.logo,
+    }));
 }
 
 export function filterModelPickerItems(input: {
@@ -50,5 +77,5 @@ export function filterModelPickerItems(input: {
       harnessName: item.harnessName,
     }));
   }
-  return allowed.filter((item) => item.harnessId === input.selectedHarnessId);
+  return allowed.filter((item) => item.starred && item.harnessId === input.selectedHarnessId);
 }

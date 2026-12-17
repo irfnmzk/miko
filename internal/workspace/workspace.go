@@ -18,10 +18,12 @@ import (
 	"github.com/irfnmzk/miko/internal/auth"
 	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/connection"
+	"github.com/irfnmzk/miko/internal/endpoint"
 	"github.com/irfnmzk/miko/internal/fleet"
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
+	"github.com/irfnmzk/miko/internal/harness/miko"
 	"github.com/irfnmzk/miko/internal/instance"
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/member"
@@ -206,19 +208,22 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	workspace.fleet = computers
 	sealer := secret.ForHome(home)
 	var secrets *vault.Service
-	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: func(ctx context.Context, agentSessionID string) (harness.Machine, error) {
+	machines := func(ctx context.Context, agentSessionID string) (harness.Machine, error) {
 		return secrets.Machines(computers.ForAgentSession)(ctx, agentSessionID)
-	}}
+	}
+	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: machines}
 	botAgent, accounts := startAgents(home, database, sealer, agentOptions)
 	workspace.agents = []*kiro.Pool{botAgent}
+	endpoints := endpoint.NewService(endpoint.Options{Store: database, Sealer: sealer, Publisher: hub})
+	mikoAgent := miko.New(miko.Options{Store: database, Endpoint: endpoints.Access, Machines: machines, Listener: listener})
+	workspace.onRelease(func() { mikoAgent.Close(context.Background()) })
 	sessions = session.NewService(session.Options{
 		Store:           database,
-		Harnesses:       []harness.Harness{botAgent},
-		BotHarness:      botAgent,
+		Harnesses:       []harness.Harness{mikoAgent, botAgent},
 		BotMachine:      computers.ForBot,
 		AttachmentsRoot: filepath.Join(home, "attachments"),
 		Publisher:       hub,
-		CheckCredits:    members.CheckCredits,
+		CheckSpend:      members.CheckSpend,
 		Charged: func(memberID string) {
 			hub.PublishTo(memberID, api.Event{Type: api.EventUsageChanged})
 		},
@@ -321,6 +326,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	go watchers.Run(watchContext)
 	go threads.Watch(watchContext)
 	go accounts.WatchUsage(watchContext)
+	go endpoints.Run(watchContext)
 	go botAgent.WatchIdle(watchContext)
 	go sessions.WatchTakeovers(watchContext)
 	go sessions.WatchIdleBotChats(watchContext)
@@ -350,6 +356,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		}),
 		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Read: botAgent.Usage, Accounts: accountsForUsage(accounts), Store: database}),
 		Accounts:      accounts,
+		Endpoints:     endpoints,
 		Auth:          workspace.auth,
 		Members:       members,
 		Store:         database,

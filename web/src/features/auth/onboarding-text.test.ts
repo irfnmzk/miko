@@ -11,6 +11,7 @@ function meFixture(patch: Partial<Me> = {}): Me {
     workspaceName: "",
     limits: {
       credits: 0,
+      dollars: 0,
       bots: 0,
       cpus: 0,
       memoryMb: 0,
@@ -19,7 +20,7 @@ function meFixture(patch: Partial<Me> = {}): Me {
       unlimited: true,
       creditsResets: "",
     },
-    usage: { credits: 0, bots: 0, cpus: 0, memoryMb: 0, computers: 0, storageBytes: 0 },
+    usage: { credits: 0, dollars: 0, bots: 0, cpus: 0, memoryMb: 0, computers: 0, storageBytes: 0 },
     ...patch,
   };
 }

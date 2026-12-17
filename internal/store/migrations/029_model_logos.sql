@@ -1,0 +1,2 @@
+ALTER TABLE model_endpoints ADD COLUMN provider TEXT NOT NULL DEFAULT '';
+ALTER TABLE endpoint_models ADD COLUMN logo TEXT NOT NULL DEFAULT '';

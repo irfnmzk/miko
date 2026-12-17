@@ -348,6 +348,7 @@ export interface HarnessModel {
   name: string;
   isDefault: boolean;
   creditMultiplier: number /* float64 */;
+  logo: string;
   options: HarnessOption[];
 }
 export interface SlashCommand {
@@ -436,6 +437,7 @@ export const EventConnectionsChanged: EventType = "connections.changed";
 export const EventComputersChanged: EventType = "computers.changed";
 export const EventMembersChanged: EventType = "members.changed";
 export const EventUsageChanged: EventType = "usage.changed";
+export const EventHarnessesChanged: EventType = "harnesses.changed";
 export interface Event {
   type: EventType;
   sessionId?: string;
@@ -747,6 +749,56 @@ export interface Spend {
   name: string;
   credits: number /* float64 */;
 }
+export interface ModelEndpoint {
+  id: string;
+  name: string;
+  baseUrl: string;
+  provider: string;
+  logo: string;
+  hasKey: boolean;
+  modelCount: number /* int */;
+  pinnedCount: number /* int */;
+  checkedAt: string;
+  problem: string;
+}
+export interface EndpointModel {
+  endpointId: string;
+  endpointName: string;
+  modelId: string;
+  selectionId: string;
+  name: string;
+  vendor: string;
+  contextLength: number /* int */;
+  inputPerMillion: number /* float64 */;
+  outputPerMillion: number /* float64 */;
+  tools: boolean;
+  images: boolean;
+  pinned: boolean;
+  logo: string;
+}
+export interface ModelProvider {
+  id: string;
+  name: string;
+  baseUrl: string;
+  logo: string;
+}
+export interface CreateModelEndpointRequest {
+  provider: string;
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+}
+export interface PinEndpointModelRequest {
+  modelId: string;
+  pinned: boolean;
+}
+export interface DollarSpending {
+  since: string;
+  total: number /* float64 */;
+  bots: Spend[];
+  groups: Spend[];
+  people: Spend[];
+}
 export interface AuthStatus {
   signedIn: boolean;
   desktopSetup: boolean;
@@ -779,6 +831,7 @@ export interface Me {
 }
 export interface MemberLimits {
   credits: number /* float64 */;
+  dollars: number /* float64 */;
   bots: number /* int */;
   cpus: number /* float64 */;
   memoryMb: number /* int */;
@@ -789,6 +842,7 @@ export interface MemberLimits {
 }
 export interface MemberUsage {
   credits: number /* float64 */;
+  dollars: number /* float64 */;
   bots: number /* int */;
   cpus: number /* float64 */;
   memoryMb: number /* int */;
@@ -812,6 +866,7 @@ export interface UpdateWorkspaceRequest {
 }
 export interface UpdateMemberLimitsRequest {
   credits: number /* float64 */;
+  dollars: number /* float64 */;
   bots: number /* int */;
   cpus: number /* float64 */;
   memoryMb: number /* int */;

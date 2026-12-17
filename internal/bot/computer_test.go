@@ -104,28 +104,16 @@ func newComputerFixture(t *testing.T) computerFixture {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { database.Close() })
-	sessionHarness := &fakeHarness{}
 	botHarness := &fakeHarness{}
 	machine := &memoryMachine{files: map[string]string{}}
 	sessions := session.NewService(session.Options{
-		Store: database, Harnesses: []harness.Harness{sessionHarness}, BotHarness: botHarness, BotMachine: func(string) harness.Machine { return machine },
+		Store: database, Harnesses: []harness.Harness{botHarness}, BotMachine: func(string) harness.Machine { return machine },
 		Publisher: nopPublisher{},
 	})
-	sessionHarness.listener = sessions.HandleHarnessEvent
 	botHarness.listener = sessions.HandleHarnessEvent
 	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp", Machine: machine, Reach: machine.reach})
 	sessions.SetHooks(bots)
-	return computerFixture{fixture: fixture{bots: bots, sessions: sessions, harness: sessionHarness, store: database}, botHarness: botHarness, machine: machine}
-}
-
-func TestABotOnAComputerTalksToTheBotHarnessOnly(t *testing.T) {
-	test := newComputerFixture(t)
-
-	createBot(t, test.fixture)
-
-	if len(test.botHarness.prompts) != 1 || len(test.harness.prompts) != 0 {
-		t.Fatalf("expected the greeting on the bot harness only, got bot %d and session %d prompts", len(test.botHarness.prompts), len(test.harness.prompts))
-	}
+	return computerFixture{fixture: fixture{bots: bots, sessions: sessions, harness: botHarness, store: database}, botHarness: botHarness, machine: machine}
 }
 
 func TestABotFromBeforeTheUpdateHasItsSoulUserAndMemoryImportedOnce(t *testing.T) {

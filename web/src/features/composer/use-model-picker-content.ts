@@ -1,12 +1,16 @@
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
+import { pinEndpointModel } from "~/api/client";
 import type { HarnessCatalog } from "~/api/types";
 import {
   buildModelPickerItems,
   filterModelPickerItems,
   modelPickerKey,
   type ModelPickerItem,
+  unstarredModelItems,
 } from "~/features/composer/model-picker-items";
+import { loadEndpointModels, useEndpointModelsStore } from "~/state/endpoint-models-store";
+import { useIsOwner } from "~/state/me-store";
 
 interface PickerInput {
   catalogs: readonly HarnessCatalog[];
@@ -17,13 +21,25 @@ interface PickerInput {
   onModelChange: (harnessId: string, modelId: string) => void;
 }
 
+async function starModel(selectionId: string) {
+  const slash = selectionId.indexOf("/");
+  if (slash < 0) return;
+  await pinEndpointModel(selectionId.slice(0, slash), selectionId.slice(slash + 1), true);
+}
+
 export function useModelPickerContent(input: PickerInput) {
   const [query, setQuery] = useState("");
   const [selectedHarnessId, setSelectedHarnessId] = useState(
     input.lockedHarnessId ?? input.activeHarnessId,
   );
   const highlightedKeyRef = useRef<string | null>(null);
-  const allItems = buildModelPickerItems(input.catalogs);
+  const isOwner = useIsOwner();
+  const endpointModels = useEndpointModelsStore((state) => state.models);
+  useEffect(() => {
+    if (isOwner) void loadEndpointModels();
+  }, [isOwner]);
+  const searchable = isOwner ? unstarredModelItems(endpointModels, input.catalogs) : [];
+  const allItems = [...buildModelPickerItems(input.catalogs), ...searchable];
   const items = filterModelPickerItems({
     items: allItems,
     query,
@@ -39,6 +55,7 @@ export function useModelPickerContent(input: PickerInput) {
   const selectKey = (key: string): boolean => {
     const item = itemByKey.get(key);
     if (!item) return false;
+    if (!item.starred) void starModel(item.modelId);
     input.onModelChange(item.harnessId, item.modelId);
     return true;
   };

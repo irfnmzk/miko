@@ -49,7 +49,7 @@ export function ModelPickerSidebarItem({
       type="button"
       aria-label={tooltip}
     >
-      <ProviderIcon className="z-30 size-6" iconClassName="size-5" />
+      <ProviderIcon harnessId={catalog.id} className="z-30 size-6" iconClassName="size-5" />
     </Toolbar.Button>
   );
 

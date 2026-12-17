@@ -5,6 +5,7 @@ import {
   buildModelPickerItems,
   filterModelPickerItems,
   formatCreditMultiplier,
+  unstarredModelItems,
 } from "~/features/composer/model-picker-items";
 import { scoreModelPickerSearch } from "~/features/composer/model-picker-search";
 
@@ -20,6 +21,7 @@ function catalog(id: string, name: string, models: string[], available = true): 
       name: model,
       isDefault: index === 0,
       creditMultiplier: 0,
+      logo: "",
       options: [],
     })),
   };
@@ -85,5 +87,41 @@ describe("formatCreditMultiplier", () => {
 
   it("shows nothing when the harness gives no multiplier", () => {
     expect(formatCreditMultiplier(0)).toBe("");
+  });
+});
+
+describe("unstarredModelItems", () => {
+  const endpointModel = {
+    endpointId: "open",
+    endpointName: "OpenRouter",
+    modelId: "qwen/coder",
+    selectionId: "open/qwen/coder",
+    name: "Qwen Coder",
+    vendor: "qwen",
+    contextLength: 0,
+    inputPerMillion: 0,
+    outputPerMillion: 0,
+    tools: true,
+    images: false,
+    pinned: false,
+    logo: "",
+  };
+  const miko = catalog("miko", "miko", ["Starred Model"]);
+
+  it("offers unstarred models only while searching", () => {
+    const all = [...buildModelPickerItems([miko]), ...unstarredModelItems([endpointModel], [miko])];
+    const search = (query: string) =>
+      filterModelPickerItems({
+        items: all,
+        query,
+        selectedHarnessId: "miko",
+        lockedHarnessId: null,
+      });
+    expect(search("").map((item) => item.name)).toEqual(["Starred Model"]);
+    expect(search("qwen").map((item) => item.name)).toEqual(["Qwen Coder"]);
+  });
+
+  it("leaves out models without tool calling", () => {
+    expect(unstarredModelItems([{ ...endpointModel, tools: false }], [miko])).toEqual([]);
   });
 });

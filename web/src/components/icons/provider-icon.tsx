@@ -1,10 +1,16 @@
 import { KiroIcon } from "~/components/icons/kiro-icon";
+import { MikoLogo } from "~/components/icons/miko-logo";
+import { ModelLogo } from "~/components/icons/model-logo";
 import { cn } from "~/lib/utils";
 
 export function ProviderIcon({
+  harnessId,
+  logo = "",
   className,
   iconClassName,
 }: {
+  harnessId: string;
+  logo?: string;
   className?: string;
   iconClassName?: string;
 }) {
@@ -15,7 +21,15 @@ export function ProviderIcon({
         className,
       )}
     >
-      <KiroIcon className={cn("size-5 shrink-0", iconClassName)} aria-hidden />
+      {harnessId === "kiro" ? (
+        <KiroIcon className={cn("size-5 shrink-0", iconClassName)} aria-hidden />
+      ) : null}
+      {harnessId !== "kiro" && logo !== "" ? (
+        <ModelLogo logo={logo} name="" className={cn("size-5", iconClassName)} />
+      ) : null}
+      {harnessId !== "kiro" && logo === "" ? (
+        <MikoLogo className={cn("size-5", iconClassName)} />
+      ) : null}
     </span>
   );
 }

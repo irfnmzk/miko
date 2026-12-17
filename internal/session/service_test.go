@@ -56,7 +56,8 @@ func (fake *fakeHarness) ResumeSession(ctx context.Context, harnessSessionID str
 	return nil
 }
 
-func (fake *fakeHarness) ID() string { return "kiro" }
+func (fake *fakeHarness) ID() string       { return "kiro" }
+func (fake *fakeHarness) CostUnit() string { return harness.UnitCredits }
 
 func (fake *fakeHarness) Catalog(ctx context.Context) harness.Catalog {
 	return harness.Catalog{

@@ -18,6 +18,7 @@ type Member struct {
 	Name           string
 	Role           string
 	CreditLimit    float64
+	DollarLimit    float64
 	BotLimit       int
 	CPULimit       float64
 	MemoryLimitMB  int
@@ -38,6 +39,7 @@ func (member Member) Removed() bool {
 
 type MemberLimits struct {
 	CreditLimit    float64
+	DollarLimit    float64
 	BotLimit       int
 	CPULimit       float64
 	MemoryLimitMB  int
@@ -47,7 +49,7 @@ type MemberLimits struct {
 
 var DefaultMemberLimits = MemberLimits{BotLimit: 5, CPULimit: 2, MemoryLimitMB: 4096, ComputerLimit: 1, StorageLimitMB: 5120}
 
-const memberColumns = `id, name, role, credit_limit, bot_limit, cpu_limit, memory_limit_mb, computer_limit, storage_limit_mb, removed_at, created_at, updated_at`
+const memberColumns = `id, name, role, credit_limit, dollar_limit, bot_limit, cpu_limit, memory_limit_mb, computer_limit, storage_limit_mb, removed_at, created_at, updated_at`
 
 func (store *Store) CreateMember(ctx context.Context, member Member) error {
 	transaction, err := store.database.BeginTx(ctx, nil)
@@ -56,8 +58,8 @@ func (store *Store) CreateMember(ctx context.Context, member Member) error {
 	}
 	defer transaction.Rollback()
 	_, err = transaction.ExecContext(ctx,
-		`INSERT INTO members (`+memberColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		member.ID, member.Name, member.Role, member.CreditLimit, member.BotLimit, member.CPULimit, member.MemoryLimitMB, member.ComputerLimit, member.StorageLimitMB,
+		`INSERT INTO members (`+memberColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		member.ID, member.Name, member.Role, member.CreditLimit, member.DollarLimit, member.BotLimit, member.CPULimit, member.MemoryLimitMB, member.ComputerLimit, member.StorageLimitMB,
 		optionalTime(member.RemovedAt), formatTime(member.CreatedAt), formatTime(member.UpdatedAt),
 	)
 	if err != nil {
@@ -131,8 +133,8 @@ func (store *Store) RenameMember(ctx context.Context, id string, name string, up
 
 func (store *Store) SetMemberLimits(ctx context.Context, id string, limits MemberLimits, updatedAt time.Time) error {
 	result, err := store.database.ExecContext(ctx,
-		`UPDATE members SET credit_limit = ?, bot_limit = ?, cpu_limit = ?, memory_limit_mb = ?, computer_limit = ?, storage_limit_mb = ?, updated_at = ? WHERE id = ?`,
-		limits.CreditLimit, limits.BotLimit, limits.CPULimit, limits.MemoryLimitMB, limits.ComputerLimit, limits.StorageLimitMB, formatTime(updatedAt), id,
+		`UPDATE members SET credit_limit = ?, dollar_limit = ?, bot_limit = ?, cpu_limit = ?, memory_limit_mb = ?, computer_limit = ?, storage_limit_mb = ?, updated_at = ? WHERE id = ?`,
+		limits.CreditLimit, limits.DollarLimit, limits.BotLimit, limits.CPULimit, limits.MemoryLimitMB, limits.ComputerLimit, limits.StorageLimitMB, formatTime(updatedAt), id,
 	)
 	if err != nil {
 		return fmt.Errorf("set member limits %s: %w", id, err)
@@ -187,7 +189,7 @@ func (store *Store) SetWorkspaceSetting(ctx context.Context, key string, value s
 func scanMember(row rowScanner) (Member, error) {
 	var member Member
 	var removedAt, createdAt, updatedAt string
-	err := row.Scan(&member.ID, &member.Name, &member.Role, &member.CreditLimit, &member.BotLimit, &member.CPULimit,
+	err := row.Scan(&member.ID, &member.Name, &member.Role, &member.CreditLimit, &member.DollarLimit, &member.BotLimit, &member.CPULimit,
 		&member.MemoryLimitMB, &member.ComputerLimit, &member.StorageLimitMB, &removedAt, &createdAt, &updatedAt)
 	if err != nil {
 		return Member{}, err
@@ -200,6 +202,7 @@ func scanMember(row rowScanner) (Member, error) {
 
 type MemberUsage struct {
 	Credits      float64
+	Dollars      float64
 	Bots         int
 	CPUs         float64
 	MemoryMB     int
@@ -210,10 +213,11 @@ type MemberUsage struct {
 func (store *Store) MemberUsage(ctx context.Context, memberID string, since time.Time) (MemberUsage, error) {
 	var usage MemberUsage
 	err := store.database.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(credits), 0) FROM turn_costs WHERE member_id = ? AND created_at >= ?`, memberID, formatTime(since),
-	).Scan(&usage.Credits)
+		`SELECT COALESCE(SUM(CASE WHEN unit = ? THEN amount END), 0), COALESCE(SUM(CASE WHEN unit = ? THEN amount END), 0)
+		 FROM turn_costs WHERE member_id = ? AND created_at >= ?`, UnitCredits, UnitDollars, memberID, formatTime(since),
+	).Scan(&usage.Credits, &usage.Dollars)
 	if err != nil {
-		return MemberUsage{}, fmt.Errorf("sum member credits: %w", err)
+		return MemberUsage{}, fmt.Errorf("sum member spend: %w", err)
 	}
 	err = store.database.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM bots WHERE owner_id = ? AND archived_at = ''`, memberID,

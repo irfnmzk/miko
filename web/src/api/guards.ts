@@ -18,6 +18,10 @@ import type {
   Usage,
   Connection,
   ConnectionDetails,
+  DollarSpending,
+  EndpointModel,
+  ModelEndpoint,
+  ModelProvider,
   ConnectResponse,
   ServerCheck,
   SignInState,
@@ -471,4 +475,57 @@ export function isVault(value: unknown): value is Vault {
     Array.isArray(value.activity) &&
     value.activity.every(isSecretUse)
   );
+}
+
+export function isModelEndpoint(value: unknown): value is ModelEndpoint {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["id", "name", "baseUrl", "provider", "logo", "checkedAt", "problem"]) &&
+    hasNumbers(value, ["modelCount", "pinnedCount"]) &&
+    hasBooleans(value, ["hasKey"])
+  );
+}
+
+export function isModelEndpointList(value: unknown): value is ModelEndpoint[] {
+  return Array.isArray(value) && value.every(isModelEndpoint);
+}
+
+function isEndpointModel(value: unknown): value is EndpointModel {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, [
+      "endpointId",
+      "endpointName",
+      "modelId",
+      "selectionId",
+      "name",
+      "vendor",
+      "logo",
+    ]) &&
+    hasNumbers(value, ["contextLength", "inputPerMillion", "outputPerMillion"]) &&
+    hasBooleans(value, ["tools", "images", "pinned"])
+  );
+}
+
+export function isEndpointModelList(value: unknown): value is EndpointModel[] {
+  return Array.isArray(value) && value.every(isEndpointModel);
+}
+
+export function isDollarSpending(value: unknown): value is DollarSpending {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["since"]) &&
+    hasNumbers(value, ["total"]) &&
+    Array.isArray(value.bots) &&
+    Array.isArray(value.groups) &&
+    Array.isArray(value.people)
+  );
+}
+
+function isModelProvider(value: unknown): value is ModelProvider {
+  return isRecord(value) && hasStrings(value, ["id", "name", "baseUrl", "logo"]);
+}
+
+export function isModelProviderList(value: unknown): value is ModelProvider[] {
+  return Array.isArray(value) && value.every(isModelProvider);
 }

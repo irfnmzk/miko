@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 
+	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/store"
@@ -13,12 +14,20 @@ func (service *Service) payerOf(ctx context.Context, sessionID string, startedBy
 	if payer == "" {
 		payer = service.botOwnerOfSession(ctx, sessionID)
 	}
-	if payer != "" && service.options.CheckCredits != nil {
-		if err := service.options.CheckCredits(ctx, payer); err != nil {
+	if payer != "" && service.options.CheckSpend != nil {
+		if err := service.options.CheckSpend(ctx, payer, service.costUnitOfSession(ctx, sessionID)); err != nil {
 			return "", err
 		}
 	}
 	return payer, nil
+}
+
+func (service *Service) costUnitOfSession(ctx context.Context, sessionID string) string {
+	record, err := service.options.Store.Session(ctx, sessionID)
+	if err != nil {
+		return harness.UnitCredits
+	}
+	return service.sessionHarness(record).CostUnit()
 }
 
 func (service *Service) botOwnerOfSession(ctx context.Context, sessionID string) string {

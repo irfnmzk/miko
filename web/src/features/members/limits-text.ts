@@ -1,6 +1,6 @@
 import type { MemberLimits, MemberUsage } from "~/api/types";
 import { MemberRoleOwner } from "~/api/types";
-import { formatCredits } from "~/features/providers/usage-text";
+import { formatCredits } from "~/features/harnesses/kiro/usage-text";
 import { formatBytes, formatMegabytes } from "~/lib/byte-size";
 
 export const unlimitedText = "Unlimited";

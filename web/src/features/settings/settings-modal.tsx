@@ -9,7 +9,7 @@ import { AccountPage } from "~/features/members/account-page";
 import { MembersPage } from "~/features/members/members-page";
 import { shownSection } from "~/features/settings/settings-sections";
 import { DevicesPage } from "~/features/devices/devices-page";
-import { ProvidersPage } from "~/features/providers/providers-page";
+import { HarnessesPage } from "~/features/harnesses/harnesses-page";
 import { SettingsHeader } from "~/features/settings/settings-header";
 import { SettingsList } from "~/features/settings/settings-list";
 import { SettingsPhoneHeader } from "~/features/settings/settings-phone-header";
@@ -26,7 +26,7 @@ function SettingsPage({ section }: { section: SettingsSection }) {
   if (shown === "connections") return <ConnectionsPage />;
   if (shown === "vault") return <VaultPage />;
   if (shown === "computers") return <ComputersPage />;
-  if (shown === "providers") return <ProvidersPage />;
+  if (shown === "harnesses") return <HarnessesPage />;
   if (shown === "devices") return <DevicesPage />;
   if (shown === "appearance") return <AppearancePage />;
   return <AboutPage />;
