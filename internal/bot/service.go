@@ -16,6 +16,7 @@ import (
 	"github.com/irfnmzk/miko/internal/fleet"
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/inbox"
 	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/routine"
@@ -56,6 +57,7 @@ type Options struct {
 	Connections *connection.Service
 	Vault       *vault.Service
 	Threads     *thread.Service
+	Inbox       *inbox.Service
 	CheckNewBot func(ctx context.Context, memberID string) error
 	Now         func() time.Time
 }

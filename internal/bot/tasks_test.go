@@ -15,7 +15,8 @@ func addTask(t *testing.T, test fixture, botID string, title string) string {
 	if err != nil {
 		t.Fatalf("add task: %v", err)
 	}
-	return strings.TrimSuffix(strings.TrimPrefix(reply.Text, "Added task "), ".")
+	id, _, _ := strings.Cut(strings.TrimPrefix(reply.Text, "Added task "), ":")
+	return id
 }
 
 func TestANewSessionShowsTheBotItsOpenTasks(t *testing.T) {
@@ -26,7 +27,7 @@ func TestANewSessionShowsTheBotItsOpenTasks(t *testing.T) {
 
 	sendMessage(t, test, created.SessionID, "any news?")
 
-	if !strings.Contains(test.harness.lastPrompt(), "Your open tasks:\n- [") || !strings.Contains(test.harness.lastPrompt(), "Compare Linear and Jira pricing (todo)") {
+	if !strings.Contains(test.harness.lastPrompt(), "Your open tasks:\n- [Compare Linear and Jira pricing](task:") || !strings.Contains(test.harness.lastPrompt(), ") (todo)") {
 		t.Fatalf("expected the open task in the prompt:\n%s", test.harness.lastPrompt())
 	}
 }

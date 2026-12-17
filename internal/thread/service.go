@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/inbox"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -22,6 +23,7 @@ type Options struct {
 	Publisher Publisher
 	Home      func(botID string) string
 	RunInHome func(ctx context.Context, botID string, line string) (string, error)
+	Inbox     *inbox.Service
 	Now       func() time.Time
 }
 

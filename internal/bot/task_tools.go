@@ -10,6 +10,7 @@ import (
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/thread"
 )
 
 const (
@@ -108,19 +109,22 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 	if box.threadID != "" && name == "add_task" {
 		return "", errTaskListMainChat
 	}
+	if box.threadID != "" && name == "ask_user" && box.service.threadTaskIsReady(ctx) {
+		return "", errAskAfterHandoff
+	}
 	if box.threadID != "" && name == "update_task" {
 		return box.updateThreadTask(ctx, taskChange{Status: input.Status, Notes: input.Notes, Until: input.Until})
 	}
 	switch name {
 	case "add_task":
 		task, err := box.service.AddTask(ctx, box.botID, input.Title, valueOf(input.Notes))
-		return "Added task " + task.ID + ".", err
+		return "Added task " + task.ID + ": " + thread.TaskLink(task) + ".", err
 	case "update_task":
 		task, err := box.service.UpdateTask(ctx, box.botID, taskChange{ID: input.ID, Status: input.Status, Notes: input.Notes, Until: input.Until})
 		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("Task %s is %s.", task.ID, task.Status), err
+		return fmt.Sprintf("%s is %s.", thread.TaskLink(task), task.Status), err
 	case "list_tasks":
 		return box.listTasks(ctx)
 	case "request_approval":
@@ -170,6 +174,7 @@ func (service *Service) postCard(ctx context.Context, botID string, kind store.I
 	if err != nil {
 		return err
 	}
+	service.tellMainChatAboutCard(ctx, botID, text)
 	service.publish(ctx, bot)
 	service.publishGroupOfChat(ctx, chatSessionID)
 	return nil

@@ -13,6 +13,10 @@ const sanitizeSchema: SanitizeSchema = {
     "*": (defaultSchema.attributes?.["*"] ?? []).filter((attribute) => attribute !== "title"),
     code: [["className", /^language-./, "math-inline", "math-display"]],
   },
+  protocols: {
+    ...defaultSchema.protocols,
+    href: [...(defaultSchema.protocols?.["href"] ?? []), "task"],
+  },
 };
 
 const processor = unified()

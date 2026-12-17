@@ -61,7 +61,7 @@ func (service *Service) startLetterTurn(ctx context.Context, next letter) error 
 	}
 	senderName := service.botName(ctx, next.fromBotID)
 	row := api.BotMessage{FromBotID: next.fromBotID, ToBotID: next.toBotID, Direction: api.BotMessageReceived}
-	return service.options.Sessions.StartBotMessageTurn(ctx, receiver.SessionID, row, next.text, session.TriggerBotMessage, letterPrompt(senderName, next.text), next.startedBy)
+	return service.options.Sessions.StartBotMessageTurn(ctx, receiver.SessionID, row, next.text, session.TriggerBotMessage, letterPrompt(senderName, next), next.startedBy)
 }
 
 func (service *Service) botName(ctx context.Context, botID string) string {

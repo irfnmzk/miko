@@ -8,7 +8,6 @@ import (
 )
 
 const (
-	TriggerRunNote       = "a message from one of your routines or watchers"
 	runNoteFormat        = "Message from your %s %q, which ran on its own:\n%s"
 	runNoticeFormat      = "Your %s %s sent a message."
 	maxRunNoteCharacters = 4000
@@ -45,7 +44,7 @@ func (service *Service) messageMainChatFromRun(ctx context.Context, botID string
 	}
 	run.markReported(ctx)
 	service.options.Sessions.AddNotice(ctx, bot.SessionID, fmt.Sprintf(runNoticeFormat, run.kind, run.name))
-	service.options.Sessions.ContinueLater(ctx, bot.SessionID, TriggerRunNote, fmt.Sprintf(runNoteFormat, run.kind, run.name, text))
+	service.options.Inbox.Wake(botID, fmt.Sprintf(runNoteFormat, run.kind, run.name, text))
 	return runNoteSent, nil
 }
 

@@ -392,12 +392,33 @@ describe("buildTimelineRows with thread lines", () => {
       running: false,
       error: null,
       expandedIds: new Set(),
-      showActivity: false,
+      showActivity: true,
     });
 
     const threadRow = rows.find((row) => row.kind === "thread");
 
-    expect(rows.map((row) => row.kind)).toEqual(["user", "assistant", "thread"]);
+    expect(rows.map((row) => row.kind)).toContain("thread");
     expect(threadRow && timelineRowSpacing(threadRow)).toBe("pt-2 pb-4");
+  });
+
+  it("hides thread updates unless bot activity is shown, but keeps a thread's request", () => {
+    const update = { id: "t1", botId: "dev", title: "Hello report", event: "started" };
+    const request = { id: "t1", botId: "dev", title: "Hello report", event: "request" };
+    const items = [
+      item("message", { role: "assistant", text: "Write the report.", thread: request }),
+      item("message", { role: "user", text: "start a thread" }),
+      item("message", { role: "assistant", text: "Starting it." }),
+      item("message", { role: "assistant", text: "", thread: update }),
+    ];
+    const rows = buildTimelineRows({
+      items,
+      running: false,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: false,
+    });
+
+    expect(rows.filter((row) => row.kind === "thread")).toHaveLength(1);
+    expect(rows.map((row) => row.kind)).toEqual(["thread", "user", "assistant"]);
   });
 });

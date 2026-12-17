@@ -26,6 +26,11 @@ export function NeedsYouRow({
         {showGroup && item.groupName !== "" ? (
           <span className="shrink-0 text-xs text-muted-foreground">{item.groupName}</span>
         ) : null}
+        {item.taskTitle !== "" ? (
+          <span className="max-w-[40%] shrink-0 truncate text-xs text-muted-foreground">
+            {item.taskTitle}
+          </span>
+        ) : null}
       </button>
       <Button
         size="icon-xs"

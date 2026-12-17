@@ -81,6 +81,7 @@ func (service *Service) StartFromUser(ctx context.Context, botID string, started
 	if err != nil {
 		return api.Task{}, err
 	}
+	service.noteUserAction(task, "started the new task {task} in a thread")
 	return service.sendFirst(ctx, task, thread, first)
 }
 
@@ -105,6 +106,7 @@ func (service *Service) OpenForTask(ctx context.Context, taskID string, startedB
 	if err != nil {
 		return api.Task{}, err
 	}
+	service.noteUserAction(task, "started a thread for {task}")
 	return service.sendFirst(ctx, task, thread, first)
 }
 

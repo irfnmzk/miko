@@ -14,6 +14,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/inbox"
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/session"
@@ -129,7 +130,7 @@ func newFixture(t *testing.T) fixture {
 	fake := &fakeHarness{}
 	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}})
 	fake.listener = sessions.HandleHarnessEvent
-	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp"})
+	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp", Inbox: inbox.ForBotChats(database, sessions, time.Millisecond)})
 	sessions.SetHooks(bots)
 	sessions.SetTurnListener(bots.OnTurnFinished)
 	return fixture{bots: bots, sessions: sessions, harness: fake, store: database}

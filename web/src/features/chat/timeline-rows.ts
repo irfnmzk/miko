@@ -16,6 +16,7 @@ import {
   ItemTakeover,
   ItemThought,
   ItemToolCall,
+  ThreadEventRequest,
 } from "~/api/types";
 import { currentStepLabel } from "~/features/chat/plan-progress";
 import { toolCallFailed, toolCallIsRunning } from "~/features/chat/tool-call-status";
@@ -251,7 +252,12 @@ function turnRows(turn: Turn, context: TurnContext): TimelineRow[] {
   return [userRow, workingRow, ...itemRows(turn.items, context)];
 }
 
+function isThreadChangeLine(item: Item): boolean {
+  return item.thread !== undefined && item.thread.event !== ThreadEventRequest;
+}
+
 function isShownWithoutActivity(item: Item): boolean {
+  if (isThreadChangeLine(item)) return false;
   return (
     isAssistantMessage(item) ||
     item.kind === ItemError ||

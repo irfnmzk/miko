@@ -161,6 +161,9 @@ export interface WaitingItem {
   sessionId: string;
   groupId: string;
   groupName: string;
+  threadId: string;
+  taskId: string;
+  taskTitle: string;
   kind: ItemKind;
   text: string;
 }

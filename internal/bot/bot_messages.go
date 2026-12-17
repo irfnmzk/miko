@@ -13,16 +13,26 @@ import (
 const (
 	maxBotMessageLength = 8000
 	teammateJobLength   = 100
+	maxBotExchange      = 30
 )
 
 type letter struct {
-	fromBotID string
-	toBotID   string
-	text      string
-	startedBy string
+	fromBotID   string
+	toBotID     string
+	text        string
+	needsAnswer bool
+	startedBy   string
 }
 
-func (service *Service) SendBotMessage(ctx context.Context, fromBotID string, name string, text string) (string, error) {
+type outgoing struct {
+	fromBotID   string
+	name        string
+	text        string
+	needsAnswer bool
+}
+
+func (service *Service) SendBotMessage(ctx context.Context, message outgoing) (string, error) {
+	fromBotID, name, text := message.fromBotID, message.name, message.text
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return "", errors.New("the message is empty")
@@ -41,14 +51,38 @@ func (service *Service) SendBotMessage(ctx context.Context, fromBotID string, na
 	if err != nil {
 		return "", err
 	}
+	if service.exchangeSinceUser(ctx, sender.SessionID, target.ID) >= maxBotExchange {
+		return "", fmt.Errorf("you and %s have sent each other %d messages since the user last wrote here; stop now and tell the user in one short line where things stand", target.Name, maxBotExchange)
+	}
 	row := api.BotMessage{FromBotID: fromBotID, ToBotID: target.ID, Direction: api.BotMessageSent}
 	if err := service.options.Sessions.AddBotMessageRow(ctx, sender.SessionID, row, text); err != nil {
 		return "", err
 	}
 	startedBy := service.options.Sessions.StartedBy(sender.SessionID)
-	service.post(letter{fromBotID: fromBotID, toBotID: target.ID, text: text, startedBy: startedBy})
+	service.post(letter{fromBotID: fromBotID, toBotID: target.ID, text: text, needsAnswer: message.needsAnswer, startedBy: startedBy})
 	service.deliverLetters(ctx, target.ID)
-	return "Sent to " + target.Name + ". If they answer with message_bot, it comes to you as a new message.", nil
+	if !message.needsAnswer {
+		return "Sent to " + target.Name + ". It needs no answer, so none comes back.", nil
+	}
+	return "Sent to " + target.Name + ". Its answer comes to you as a new message.", nil
+}
+
+func (service *Service) exchangeSinceUser(ctx context.Context, sessionID string, otherBotID string) int {
+	items, err := service.options.Sessions.Items(ctx, sessionID)
+	if err != nil {
+		return 0
+	}
+	count := 0
+	for index := len(items) - 1; index >= 0; index-- {
+		item := items[index]
+		if item.Kind == api.ItemMessage && item.Role == "user" {
+			break
+		}
+		if item.Kind == api.ItemBotMessage && item.BotMessage != nil && (item.BotMessage.FromBotID == otherBotID || item.BotMessage.ToBotID == otherBotID) {
+			count++
+		}
+	}
+	return count
 }
 
 func (service *Service) teammate(ctx context.Context, fromBotID string, name string) (store.Bot, error) {

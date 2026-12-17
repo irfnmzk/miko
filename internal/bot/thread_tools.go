@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	threadStartedReply = "Started a thread for task %s (%s). The chat already shows the user a line for it; tell them in one short sentence what it will do and that you will report back."
+	threadStartedReply = "Started a thread for %s. The chat already shows the user a line for it; tell them in one short sentence what it will do and that you will report back."
 	threadMessageSent  = "Sent. The thread reads it after its current turn."
 	threadStopped      = "Stopped the thread's current turn. Its task stays open; the user can reply in it or finish it."
 	threadCleanedUp    = "Removed the thread's folder, its worktrees and its merged branches."
@@ -154,9 +154,8 @@ func (service *Service) startThread(ctx context.Context, botID string, taskID st
 	if err != nil {
 		return "", err
 	}
-	started, err := service.options.Threads.Start(ctx, thread.StartRequest{BotID: botID, TaskID: task.ID, Text: request, StartedBy: startedByBot})
-	if err != nil {
+	if _, err := service.options.Threads.Start(ctx, thread.StartRequest{BotID: botID, TaskID: task.ID, Text: request, StartedBy: startedByBot}); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf(threadStartedReply, started.TaskID, started.Title), nil
+	return fmt.Sprintf(threadStartedReply, thread.TaskLink(task)), nil
 }

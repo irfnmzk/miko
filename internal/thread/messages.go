@@ -11,11 +11,10 @@ import (
 
 const (
 	TriggerMainChat       = "a message from your main chat"
-	TriggerThreadNote     = "a note from one of your threads"
 	maxMessageCharacters  = 4000
 	mainChatNoticePrefix  = "From the main chat: "
 	mainChatMessagePrefix = "Message from your main chat, where you talk with the user one to one:\n"
-	threadNoteFormat      = "Message from your thread for task %q (task %s):\n%s"
+	threadNoteFormat      = "Message from your thread for %s:\n%s"
 )
 
 var (
@@ -68,11 +67,7 @@ func (service *Service) MessageFromThread(ctx context.Context, sessionID string,
 	if task.Status.Closed() {
 		return errThreadFinished
 	}
-	bot, err := service.options.Store.Bot(ctx, thread.BotID)
-	if err != nil {
-		return err
-	}
 	service.postToMainChat(ctx, thread, api.ThreadEventNote)
-	service.options.Sessions.ContinueLater(ctx, bot.SessionID, TriggerThreadNote, fmt.Sprintf(threadNoteFormat, task.Title, task.ID, text))
+	service.options.Inbox.Wake(thread.BotID, fmt.Sprintf(threadNoteFormat, TaskLink(task), text))
 	return nil
 }

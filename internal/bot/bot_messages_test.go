@@ -85,12 +85,12 @@ func TestAMessageWakesTheOtherBotAndItsAnswerComesBackOnlyThroughTheTool(t *test
 	test.harness.mutex.Lock()
 	test.harness.onTurn = func(cwd string, text string) {
 		if botOfCwd(cwd) == helper.ID && strings.Contains(text, `<bot_message from="Planner">`) {
-			test.bots.SendBotMessage(context.Background(), helper.ID, "Planner", "42% used")
+			test.bots.SendBotMessage(context.Background(), outgoing{fromBotID: helper.ID, name: "Planner", text: "42% used", needsAnswer: true})
 		}
 	}
 	test.harness.mutex.Unlock()
 
-	text, err := messageBot(t, test, asker.ID, map[string]any{"bot": "box tester", "message": "Is the disk on the box above 80%?"})
+	text, err := messageBot(t, test, asker.ID, map[string]any{"bot": "box tester", "message": "Is the disk on the box above 80%?", "needs_answer": true})
 	if err != nil {
 		t.Fatalf("message_bot: %v", err)
 	}
@@ -112,6 +112,9 @@ func TestAMessageWakesTheOtherBotAndItsAnswerComesBackOnlyThroughTheTool(t *test
 	}
 	if len(promptsContaining(test, `<bot_message from="Box tester">`+"\n42% used")) != 1 {
 		t.Fatal("expected the answer in the asker's prompt")
+	}
+	if len(promptsContaining(test, "Planner is another bot working for the same user and needs an answer. Send it with message_bot; Planner does not see this chat.")) != 1 {
+		t.Fatal("expected the helper told how to answer")
 	}
 }
 
@@ -159,7 +162,7 @@ func TestTwoBotsCanKeepMessagingEachOtherWithoutAHopLimit(t *testing.T) {
 		if botOfCwd(cwd) == first.ID {
 			to = "Box tester"
 		}
-		if _, err := test.bots.SendBotMessage(context.Background(), botOfCwd(cwd), to, "ping"); err != nil {
+		if _, err := test.bots.SendBotMessage(context.Background(), outgoing{fromBotID: botOfCwd(cwd), name: to, text: "ping", needsAnswer: true}); err != nil {
 			t.Errorf("send: %v", err)
 		}
 	}
@@ -240,7 +243,7 @@ func TestABotInAGroupTurnIsToldToMentionInstead(t *testing.T) {
 	test.harness.mutex.Lock()
 	test.harness.onTurn = func(cwd string, text string) {
 		if botOfCwd(cwd) == sender.ID {
-			_, err := test.bots.SendBotMessage(context.Background(), sender.ID, "Box tester", "hello")
+			_, err := test.bots.SendBotMessage(context.Background(), outgoing{fromBotID: sender.ID, name: "Box tester", text: "hello", needsAnswer: true})
 			refused <- err
 		}
 	}
@@ -287,4 +290,44 @@ func TestANewChatListsTheOtherBotsWithTheirJobs(t *testing.T) {
 	if !strings.Contains(prompt, "Your teammates (other bots working for this user; message one directly with message_bot):\n- Box tester: Test the homelab boxes every morning.\n") {
 		t.Fatalf("expected the teammates list, got %q", prompt)
 	}
+}
+
+func TestANoAnswerMessageTellsTheReceiverNotToReply(t *testing.T) {
+	test := newFixture(t)
+	sender := createNamedBot(t, test, "Planner")
+	receiver := createNamedBot(t, test, "Box tester")
+
+	text, err := messageBot(t, test, sender.ID, map[string]any{"bot": "Box tester", "message": "Thanks, all set."})
+	if err != nil || !strings.Contains(text, "needs no answer") {
+		t.Fatalf("unexpected result %q, %v", text, err)
+	}
+
+	waitForRow(t, test, receiver.SessionID, api.BotMessageReceived)
+	waitAllIdle(t, test, sender, receiver)
+	if len(promptsContaining(test, "Planner is another bot working for the same user and needs no answer: do not message Planner back about this.")) != 1 {
+		t.Fatal("expected the receiver told no answer is needed")
+	}
+}
+
+func TestBotsAreStoppedAfterThirtyMessagesWithoutTheUser(t *testing.T) {
+	test := newFixture(t)
+	sender := createNamedBot(t, test, "Planner")
+	receiver := createNamedBot(t, test, "Box tester")
+	ctx := context.Background()
+	for range maxBotExchange {
+		row := api.BotMessage{FromBotID: sender.ID, ToBotID: receiver.ID, Direction: api.BotMessageSent}
+		test.sessions.AddBotMessageRow(ctx, sender.SessionID, row, "ping")
+	}
+
+	_, stopped := messageBot(t, test, sender.ID, map[string]any{"bot": "Box tester", "message": "ping"})
+	sendMessage(t, test, sender.SessionID, "carry on")
+	_, allowed := messageBot(t, test, sender.ID, map[string]any{"bot": "Box tester", "message": "ping"})
+
+	if stopped == nil || !strings.Contains(stopped.Error(), "since the user last wrote") {
+		t.Fatalf("expected the cap, got %v", stopped)
+	}
+	if allowed != nil {
+		t.Fatalf("expected a user message to reset the count, got %v", allowed)
+	}
+	waitAllIdle(t, test, sender, receiver)
 }

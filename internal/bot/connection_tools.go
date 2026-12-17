@@ -122,7 +122,7 @@ func (box toolbox) proposeConnection(ctx context.Context, arguments json.RawMess
 	if err != nil {
 		return "", err
 	}
-	return box.service.options.Connections.Propose(ctx, connection.ProposalRequest{
+	reply, err := box.service.options.Connections.Propose(ctx, connection.ProposalRequest{
 		BotID:         box.botID,
 		BotSessionID:  box.service.botSession(ctx, bot),
 		ChatSessionID: box.service.cardChat(ctx, bot),
@@ -131,6 +131,10 @@ func (box toolbox) proposeConnection(ctx context.Context, arguments json.RawMess
 		Reason:        input.Reason,
 		FoundAt:       input.FoundAt,
 	})
+	if err == nil {
+		box.service.tellMainChatAboutCard(ctx, box.botID, "connect "+input.Service)
+	}
+	return reply, err
 }
 
 func (box toolbox) requestSignIn(ctx context.Context, arguments json.RawMessage) (string, error) {
@@ -155,6 +159,7 @@ func (box toolbox) requestSignIn(ctx context.Context, arguments json.RawMessage)
 	if _, err := box.service.options.Sessions.RequestSignIn(ctx, request); err != nil {
 		return "", err
 	}
+	box.service.tellMainChatAboutCard(ctx, box.botID, "sign in to "+link.Service)
 	box.service.publish(ctx, bot)
 	box.service.publishGroupOfChat(ctx, chatSessionID)
 	return cardEndTurn, nil
@@ -170,6 +175,7 @@ func (service *Service) postToolApproval(ctx context.Context, botID string, text
 	if _, err := service.options.Sessions.RequestApproval(ctx, request); err != nil {
 		return err
 	}
+	service.tellMainChatAboutCard(ctx, botID, text)
 	service.publish(ctx, bot)
 	service.publishGroupOfChat(ctx, chatSessionID)
 	return nil

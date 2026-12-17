@@ -11,6 +11,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/inbox"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -108,7 +109,8 @@ func newFixture(t *testing.T) fixture {
 			commands = append(commands, line)
 			return "", nil
 		},
-		Now: func() time.Time { return now },
+		Inbox: inbox.ForBotChats(database, sessions, time.Millisecond),
+		Now:   func() time.Time { return now },
 	})
 	t.Cleanup(func() { waitAllIdle(t, sessions, database, bot) })
 	finished := make(chan string, 100)
@@ -381,11 +383,10 @@ func TestANoteFromAThreadWakesTheMainChatAndShowsALine(t *testing.T) {
 	if err := test.service.MessageFromThread(ctx, started.SessionID, "Two fixes needed; start a deploy task after."); err != nil {
 		t.Fatalf("message main chat: %v", err)
 	}
+	waitUntil(t, func() bool {
+		return len(test.harness.promptsContaining("Message from your thread for [Review PR #42](task:"+started.TaskID+"):\nTwo fixes needed; start a deploy task after.")) == 1
+	})
 	test.waitIdle(t, test.bot.SessionID)
-
-	if len(test.harness.promptsContaining("Two fixes needed; start a deploy task after.")) == 0 {
-		t.Fatal("expected the main chat woken with the note")
-	}
 	events := test.mainChatThreadEvents(t)
 	if events[len(events)-1] != "note" {
 		t.Fatalf("expected a note line in the main chat, got %v", events)
@@ -442,7 +443,7 @@ func TestTheThreadBlockTellsTheThreadToHandOffToItsMainChat(t *testing.T) {
 	fresh := test.service.PromptBlock(context.Background(), thread, true)
 	later := test.service.PromptBlock(context.Background(), thread, false)
 
-	for _, want := range []string{"task a1b2c3d4", "Only your main chat or the user closes it", "ask_user", "Only message_main_chat reaches your main chat", "your handoff when the work is done, after setting review", "a blocker it can help with", "update_task", "/home/miko/bots/dev/home/threads/t7", `file="threads/t7/report.html"`, "~/repos/<name>", "-b miko/", "a change to your soul, job or skills you propose"} {
+	for _, want := range []string{"task a1b2c3d4", "Only your main chat or the user closes it", "ask_user", "Your main chat hears when you change your task's status or ask the user for something", "your handoff when the work is done, after setting review", "a blocker it can help with", "update_task", "/home/miko/bots/dev/home/threads/t7", `file="threads/t7/report.html"`, "~/repos/<name>", "-b miko/", "a change to your soul, job or skills you propose", "Show pages as ::miko-page lines, never file paths.", "Do not ask the user here whether it needs changes or whether to close it"} {
 		if !strings.Contains(fresh, want) {
 			t.Fatalf("expected the first thread block to mention %q, got %q", want, fresh)
 		}
@@ -450,7 +451,7 @@ func TestTheThreadBlockTellsTheThreadToHandOffToItsMainChat(t *testing.T) {
 	if strings.Contains(fresh, "%!") {
 		t.Fatalf("unexpected first thread block %q", fresh)
 	}
-	for _, want := range []string{"Only message_main_chat reaches your main chat", "handoff", "threads/t7/<file>", "update_task (review when done)"} {
+	for _, want := range []string{"Your main chat hears your status changes and cards", "handoff", "threads/t7/<file>", "update_task (review when done)", "never ask follow-up questions here", "Show pages as ::miko-page lines, never file paths."} {
 		if !strings.Contains(later, want) || strings.Contains(later, "%!") {
 			t.Fatalf("expected the later thread block to mention %q, got %q", want, later)
 		}
@@ -593,5 +594,36 @@ func TestANoteFromAThreadLeavesTheTaskAsItWas(t *testing.T) {
 
 	if state := test.state(t, started.TaskID); state != api.TaskNeedsYou {
 		t.Fatalf("expected the task still waiting, got %s", state)
+	}
+}
+
+func waitUntil(t *testing.T, done func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for !done() {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestWhatTheUserDoesToATaskReachesTheMainChatQuietly(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Review PR #42")
+	ctx := context.Background()
+	prompts := len(test.harness.promptsContaining(""))
+
+	if err := test.service.Finish(ctx, started.TaskID); err != nil {
+		t.Fatalf("finish: %v", err)
+	}
+
+	notes := test.service.options.Inbox.TakeNotes(test.bot.ID)
+	if len(notes) != 1 || notes[0] != "The user marked [Review PR #42](task:"+started.TaskID+") done." {
+		t.Fatalf("expected a quiet note, got %v", notes)
+	}
+	time.Sleep(20 * time.Millisecond)
+	if len(test.harness.promptsContaining("")) != prompts {
+		t.Fatal("a user action must not wake the main chat")
 	}
 }

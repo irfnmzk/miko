@@ -9,6 +9,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/thread"
 )
 
 const (
@@ -156,7 +157,7 @@ func (service *Service) tasksText(ctx context.Context, botID string) string {
 }
 
 func (service *Service) taskLine(ctx context.Context, task store.BotTask) string {
-	line := fmt.Sprintf("- [%s] %s (%s", task.ID, task.Title, service.taskState(ctx, task))
+	line := fmt.Sprintf("- %s (%s", thread.TaskLink(task), service.taskState(ctx, task))
 	if service.taskHasThread(ctx, task) {
 		line += ", in a thread"
 	}
@@ -235,9 +236,16 @@ func (box toolbox) updateThreadTask(ctx context.Context, change taskChange) (str
 		return "", err
 	}
 	change.ID = record.TaskID
+	before, err := box.service.options.Store.BotTask(ctx, record.TaskID)
+	if err != nil {
+		return "", err
+	}
 	task, err := box.service.UpdateTask(ctx, box.botID, change)
 	if err != nil {
 		return "", err
+	}
+	if task.Status != before.Status || (task.Status == store.TaskBlocked && task.Notes != before.Notes) {
+		box.service.tellMainChatAboutStatus(task)
 	}
 	return fmt.Sprintf("Your task is %s.", task.Status), nil
 }

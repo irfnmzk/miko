@@ -4,6 +4,8 @@ import { lazy, Suspense } from "react";
 import { MentionLabel } from "~/features/bots/mention-label";
 import { classNames, hastText } from "~/features/markdown/hast-text";
 import { MarkdownCodeBlock } from "~/features/markdown/markdown-code-block";
+import { TaskChip } from "~/features/tasks/task-chip";
+import { taskIdOfHref } from "~/features/tasks/task-link";
 
 const MarkdownMath = lazy(() => import("~/features/markdown/markdown-math"));
 
@@ -38,6 +40,8 @@ export const markdownComponents: Partial<Components> = {
     return <span {...props} />;
   },
   a: ({ node: _node, href, children, ...props }) => {
+    const taskId = taskIdOfHref(href);
+    if (taskId !== null) return <TaskChip taskId={taskId}>{children}</TaskChip>;
     const local = typeof href === "string" && href.startsWith("#");
     return (
       <a

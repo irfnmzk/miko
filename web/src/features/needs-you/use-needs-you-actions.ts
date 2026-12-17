@@ -10,16 +10,22 @@ import {
   rejectSecretCard,
 } from "~/api/client";
 import { dismissAnswer } from "~/features/needs-you/dismiss-answer";
+import { useOpenThread } from "~/features/threads/use-open-thread";
 import { focusItem } from "~/state/focus-item-store";
 
 export function useNeedsYouActions(botId: string | null) {
   const navigate = useNavigate();
+  const openThread = useOpenThread();
   const [error, setError] = useState<string | null>(null);
 
   function open(item: WaitingItem) {
     focusItem(item.itemId);
     if (item.groupId !== "") {
       void navigate({ to: "/groups/$groupId", params: { groupId: item.groupId } });
+      return;
+    }
+    if (item.threadId !== "" && botId !== null) {
+      openThread(botId, item.threadId);
       return;
     }
     if (botId !== null) void navigate({ to: "/bots/$botId", params: { botId } });

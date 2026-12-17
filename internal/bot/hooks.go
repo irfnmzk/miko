@@ -60,6 +60,9 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Connections: service.connectionsText(ctx, botID),
 		Computer:    service.computerText(ctx, botID),
 	}
+	if turn.Session.ID == record.SessionID {
+		input.Notes = append(input.Notes, service.options.Inbox.TakeNotes(botID)...)
+	}
 	input.Offline, input.NoComputer = service.computerProblem(ctx, botID)
 	if !input.NoComputer {
 		input.Storage, input.StorageWarning = service.storageText(ctx, record)

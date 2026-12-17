@@ -37,7 +37,7 @@ func (service *Service) UseSecret(ctx context.Context, botID string, name string
 	if err != nil || !allowed {
 		return waitForCard, err
 	}
-	names, err := service.arm(ctx, botID, secret)
+	names, err := service.arm(ctx, botID, chatOf(ctx, bot).BotSessionID, secret)
 	if err != nil {
 		return "", err
 	}
@@ -153,7 +153,7 @@ func (service *Service) approvalFor(ctx context.Context, bot store.Bot, secret o
 	if service.hasGrant(grant{botID: bot.ID, secretID: secret.record.ID, kind: kind}) {
 		return api.SecretApproved, true, nil
 	}
-	if service.options.Cards.IsGuestTurn(ctx, bot.SessionID) {
+	if service.options.Cards.IsGuestTurn(ctx, chatOf(ctx, bot).BotSessionID) {
 		return "", false, nil
 	}
 	always, err := service.options.Store.AlwaysAllowSecrets(ctx, bot.ID)
@@ -190,14 +190,18 @@ func (service *Service) askToUse(ctx context.Context, bot store.Bot, secret open
 }
 
 func (service *Service) postCard(ctx context.Context, bot store.Bot, text string, card api.SecretCard) error {
+	chat := chatOf(ctx, bot)
 	_, err := service.options.Cards.Add(ctx, session.SecretCardRequest{
-		ChatSessionID: bot.SessionID,
-		BotSessionID:  bot.SessionID,
+		ChatSessionID: chat.ChatSessionID,
+		BotSessionID:  chat.BotSessionID,
 		Text:          text,
 		Card:          card,
 	})
 	if err != nil {
 		return err
+	}
+	if chat.CardPosted != nil {
+		chat.CardPosted(text)
 	}
 	service.botChanged(ctx, bot.ID)
 	return nil

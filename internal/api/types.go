@@ -77,6 +77,9 @@ type WaitingItem struct {
 	SessionID string   `json:"sessionId"`
 	GroupID   string   `json:"groupId"`
 	GroupName string   `json:"groupName"`
+	ThreadID  string   `json:"threadId"`
+	TaskID    string   `json:"taskId"`
+	TaskTitle string   `json:"taskTitle"`
 	Kind      ItemKind `json:"kind"`
 	Text      string   `json:"text"`
 }

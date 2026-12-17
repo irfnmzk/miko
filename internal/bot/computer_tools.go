@@ -58,10 +58,14 @@ func (box toolbox) requestComputer(ctx context.Context, arguments json.RawMessag
 	if err != nil {
 		return "", err
 	}
-	return box.service.options.Computers.Request(ctx, fleet.ComputerRequestInput{
+	reply, err := box.service.options.Computers.Request(ctx, fleet.ComputerRequestInput{
 		BotID: box.botID, BotSessionID: box.service.botSession(ctx, bot), ChatSessionID: box.service.cardChat(ctx, bot),
 		Action: input.Action, Name: input.Name, Machine: input.Machine, CPUs: input.CPUs, MemoryGB: input.MemoryGB,
 	})
+	if err == nil {
+		box.service.tellMainChatAboutCard(ctx, box.botID, "approve a computer request ("+input.Action+")")
+	}
+	return reply, err
 }
 
 func (service *Service) computersOverview(ctx context.Context, botID string) (string, error) {

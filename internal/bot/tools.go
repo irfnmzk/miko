@@ -277,6 +277,7 @@ func (service *Service) RequestTakeover(ctx context.Context, botID string, reaso
 	if err != nil {
 		return err
 	}
+	service.tellMainChatAboutCard(ctx, botID, "take over the screen: "+reason)
 	service.publish(ctx, record)
 	service.publishGroupOfChat(ctx, chatSessionID)
 	return nil

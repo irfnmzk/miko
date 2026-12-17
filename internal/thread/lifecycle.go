@@ -23,7 +23,11 @@ func (service *Service) Finish(ctx context.Context, taskID string) error {
 	if err != nil {
 		return err
 	}
-	return service.close(ctx, task, store.TaskDone, api.ThreadEventFinished)
+	if err := service.close(ctx, task, store.TaskDone, api.ThreadEventFinished); err != nil {
+		return err
+	}
+	service.noteUserAction(task, "marked {task} done")
+	return nil
 }
 
 func (service *Service) Reopen(ctx context.Context, taskID string) error {
@@ -41,6 +45,7 @@ func (service *Service) Reopen(ctx context.Context, taskID string) error {
 	if err := service.setStatus(ctx, &task, reopened); err != nil {
 		return err
 	}
+	service.noteUserAction(task, "reopened {task}")
 	service.Publish(ctx, task.BotID)
 	return nil
 }
@@ -69,6 +74,9 @@ func (service *Service) Stop(ctx context.Context, taskID string) error {
 	thread, err := service.options.Store.ThreadOfTask(ctx, taskID)
 	if err != nil {
 		return err
+	}
+	if task, err := service.options.Store.BotTask(ctx, taskID); err == nil {
+		service.noteUserAction(task, "stopped the thread of {task}")
 	}
 	return service.options.Sessions.Cancel(ctx, thread.SessionID)
 }
