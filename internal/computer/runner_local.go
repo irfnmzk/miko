@@ -6,6 +6,8 @@ import (
 	"io"
 	"net"
 	"os/exec"
+
+	"github.com/irfnmzk/miko/internal/console"
 )
 
 type localRunner struct {
@@ -14,6 +16,7 @@ type localRunner struct {
 
 func (local localRunner) run(ctx context.Context, input io.Reader, output io.Writer, arguments []string) (string, error) {
 	command := exec.CommandContext(ctx, local.command, arguments...)
+	console.HideWindow(command)
 	if input != nil {
 		command.Stdin = input
 	}
@@ -26,6 +29,7 @@ func (local localRunner) run(ctx context.Context, input io.Reader, output io.Wri
 
 func (local localRunner) start(ctx context.Context, input io.Reader, arguments []string, output io.Writer, onCancel func()) (func() error, error) {
 	command := exec.CommandContext(ctx, local.command, arguments...)
+	console.HideWindow(command)
 	command.Stdin = input
 	command.Stdout = output
 	command.Stderr = output
