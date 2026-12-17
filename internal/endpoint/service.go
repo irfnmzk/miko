@@ -21,6 +21,7 @@ const (
 	refreshEvery = 24 * time.Hour
 	checkEvery   = time.Hour
 	perMillion   = 1_000_000
+	openRouterID = "openrouter"
 )
 
 type Publisher interface {
@@ -159,6 +160,14 @@ func (service *Service) SetPinned(ctx context.Context, endpointID string, reques
 	return nil
 }
 
+func (service *Service) SetVision(ctx context.Context, endpointID string, request api.SetModelVisionRequest) error {
+	if err := service.options.Store.SetEndpointModelVision(ctx, endpointID, request.ModelID, request.Images); err != nil {
+		return err
+	}
+	service.publish()
+	return nil
+}
+
 func (service *Service) Access(ctx context.Context, endpointID string) (miko.Access, error) {
 	endpoint, err := service.options.Store.ModelEndpoint(ctx, endpointID)
 	if err != nil {
@@ -168,7 +177,8 @@ func (service *Service) Access(ctx context.Context, endpointID string) (miko.Acc
 	if err != nil {
 		return miko.Access{}, err
 	}
-	return miko.Access{Name: endpoint.Name, BaseURL: endpoint.BaseURL, APIKey: key}, nil
+	provider := service.providerFor(endpoint.Provider, endpoint.BaseURL)
+	return miko.Access{Name: endpoint.Name, BaseURL: endpoint.BaseURL, APIKey: key, Thinking: provider.Thinking}, nil
 }
 
 func (service *Service) Run(ctx context.Context) {
@@ -241,7 +251,7 @@ func (service *Service) enrich(endpoint store.ModelEndpoint, models []store.Endp
 	enriched := make([]store.EndpointModel, 0, len(models))
 	for _, model := range models {
 		if known, found := service.catalog.Model(provider.ID, model.ModelID); found {
-			model = withCatalogFacts(model, known)
+			model = withCatalogFacts(model, known, provider.ID != openRouterID)
 		}
 		model.Logo = service.catalog.MakerLogo(model.Vendor)
 		if model.Logo == "" {
@@ -252,7 +262,7 @@ func (service *Service) enrich(endpoint store.ModelEndpoint, models []store.Endp
 	return enriched
 }
 
-func withCatalogFacts(model store.EndpointModel, known catalog.Model) store.EndpointModel {
+func withCatalogFacts(model store.EndpointModel, known catalog.Model, trustToolSupport bool) store.EndpointModel {
 	if model.Name == "" || model.Name == model.ModelID {
 		model.Name = known.Name
 	}
@@ -265,8 +275,14 @@ func withCatalogFacts(model store.EndpointModel, known catalog.Model) store.Endp
 	if model.CacheReadPrice == 0 {
 		model.CacheReadPrice = known.CacheReadPrice
 	}
-	model.Tools = known.Tools
+	if trustToolSupport {
+		model.Tools = known.Tools
+	}
 	model.Images = model.Images || known.Images
+	if known.Reasoning {
+		model.ReasoningLevels, model.ReasoningToggle = known.Levels, known.Toggle
+		model.Interleaved = known.Interleaved
+	}
 	return model
 }
 

@@ -1,4 +1,4 @@
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, EyeIcon } from "lucide-react";
 import { memo } from "react";
 
 import { ProviderIcon } from "~/components/icons/provider-icon";
@@ -38,6 +38,12 @@ export const ModelListRow = memo(function ModelListRow({
           {item.name}
           <span className="sr-only">, {item.harnessName}</span>
         </div>
+        {item.images ? (
+          <EyeIcon
+            className="size-3.5 shrink-0 text-muted-foreground"
+            aria-label="Can see images"
+          />
+        ) : null}
         {isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
       </div>
       {item.starred ? null : <span className="shrink-0 text-xs text-muted-foreground">Add</span>}

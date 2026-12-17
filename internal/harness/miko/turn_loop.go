@@ -36,6 +36,10 @@ func (agent *Agent) runTurn(ctx context.Context, state *sessionState, prompt har
 		return "", err
 	}
 	defer current.reportCost()
+	prompt = fitPromptImages(prompt)
+	if len(prompt.Images) > 0 && !model.model.Images {
+		agent.emit(state.id, harness.Event{Kind: harness.EventNotice, Text: blindModelNotice(model.model.Name, len(prompt.Images))})
+	}
 	if err := agent.appendMessages(ctx, state.id, userMessage(prompt)); err != nil {
 		return "", err
 	}
@@ -97,6 +101,7 @@ func (current *turn) loop(ctx context.Context) (harness.StopReason, error) {
 		current.account(result, len(history))
 		calls := result.message.ToolCalls
 		results := current.runTools(ctx, step, result.finishReason, calls)
+		result.message.Model = current.model.model.ModelID
 		if err := current.agent.appendMessages(ctx, current.state.id, append(keptAssistant(result.message), results...)...); err != nil {
 			return "", err
 		}
@@ -112,11 +117,13 @@ func (current *turn) loop(ctx context.Context) (harness.StopReason, error) {
 func (current *turn) ask(ctx context.Context, history []chatMessage) (streamResult, error) {
 	setup := current.state.currentSetup()
 	system := systemPrompt(current.model.model.Name, current.model.model.ModelID, current.model.access.Name, setup.Cwd)
+	model := current.model.model
 	request := chatRequest{
-		Model:    current.model.model.ModelID,
-		Messages: requestMessages(system, history, current.model.model.Images),
+		Model:    model.ModelID,
+		Messages: requestMessages(system, history, outgoingOptions{acceptsImages: model.Images, replayFrom: replayModel(model)}),
 		Tools:    current.runner.declarations(),
 	}
+	applyReasoning(&request, current.model.access.Thinking, chosenLevel(model, current.state.chosenReasoning()))
 	handlers := streamHandlers{
 		onText: func(text string) {
 			current.agent.emit(current.state.id, harness.Event{Kind: harness.EventTextDelta, Text: text})

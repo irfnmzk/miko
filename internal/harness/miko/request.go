@@ -4,21 +4,41 @@ import (
 	"encoding/json"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/irfnmzk/miko/internal/store"
 )
 
 const (
 	imageOmitted     = "(image omitted: model does not support images)"
 	emptyToolOutput  = "(no tool output)"
 	toolImagesHeader = "Attached image(s) from tool result:"
+	earlierImage     = "(earlier image omitted)"
+	imageTurnsKept   = 3
 	noResultProvided = "No result provided"
 	nullContent      = "null"
 )
 
-func requestMessages(system string, history []chatMessage, acceptsImages bool) []chatMessage {
+type outgoingOptions struct {
+	acceptsImages bool
+	replayFrom    string
+}
+
+func replayModel(model store.EndpointModel) string {
+	if model.Interleaved == "" {
+		return ""
+	}
+	return model.ModelID
+}
+
+func requestMessages(system string, history []chatMessage, options outgoingOptions) []chatMessage {
 	messages := []chatMessage{systemMessage(system)}
 	answered := answeredCalls(history)
-	for _, message := range history {
-		outgoing := outgoingMessage(message, acceptsImages)
+	keepImagesFrom := recentTurnStart(history, imageTurnsKept)
+	for index, message := range history {
+		outgoing := outgoingMessage(message, options)
+		if index < keepImagesFrom {
+			outgoing.Content = withoutImages(outgoing.Content)
+		}
 		messages = append(messages, outgoing)
 		if message.Role == roleAssistant {
 			messages = append(messages, missingResults(message, answered)...)
@@ -27,11 +47,12 @@ func requestMessages(system string, history []chatMessage, acceptsImages bool) [
 	return messages
 }
 
-func outgoingMessage(message chatMessage, acceptsImages bool) chatMessage {
+func outgoingMessage(message chatMessage, options outgoingOptions) chatMessage {
 	outgoing := chatMessage{Role: message.Role, ToolCalls: message.ToolCalls, ToolCallID: message.ToolCallID}
 	switch message.Role {
 	case roleAssistant:
 		outgoing.Content = assistantContent(message.text())
+		outgoing.Reasoning = replayedReasoning(message, options.replayFrom)
 	case roleTool:
 		text := message.text()
 		if strings.TrimSpace(text) == "" {
@@ -39,9 +60,20 @@ func outgoingMessage(message chatMessage, acceptsImages bool) chatMessage {
 		}
 		outgoing.Content = textContent(validUTF8(text))
 	default:
-		outgoing.Content = userContent(message.Content, acceptsImages)
+		outgoing.Content = userContent(message.Content, options.acceptsImages)
 	}
 	return outgoing
+}
+
+func replayedReasoning(message chatMessage, replayFrom string) *string {
+	if replayFrom == "" {
+		return nil
+	}
+	reasoning := ""
+	if message.Model == replayFrom {
+		reasoning = validUTF8(message.reasoning())
+	}
+	return &reasoning
 }
 
 func assistantContent(text string) json.RawMessage {
@@ -71,6 +103,37 @@ func userContent(content json.RawMessage, acceptsImages bool) json.RawMessage {
 		}
 	}
 	return partsContent(kept)
+}
+
+func recentTurnStart(history []chatMessage, turns int) int {
+	seen := 0
+	for index := len(history) - 1; index >= 0; index-- {
+		if !isTurnStart(history[index]) {
+			continue
+		}
+		seen++
+		if seen == turns {
+			return index
+		}
+	}
+	return 0
+}
+
+func isTurnStart(message chatMessage) bool {
+	return message.Role == roleUser && !strings.HasPrefix(message.text(), toolImagesHeader)
+}
+
+func withoutImages(content json.RawMessage) json.RawMessage {
+	var parts []contentPart
+	if json.Unmarshal(content, &parts) != nil {
+		return content
+	}
+	for index, part := range parts {
+		if part.Type == "image_url" {
+			parts[index] = contentPart{Type: "text", Text: earlierImage}
+		}
+	}
+	return partsContent(parts)
 }
 
 func answeredCalls(history []chatMessage) map[string]bool {

@@ -15,6 +15,8 @@ import (
 
 const listTimeout = 30 * time.Second
 
+var defaultReasoningLevels = []string{"low", "medium", "high"}
+
 type listedModel struct {
 	ID                  string   `json:"id"`
 	Name                string   `json:"name"`
@@ -69,6 +71,10 @@ func toEndpointModel(listed listedModel) store.EndpointModel {
 	}
 	if listed.Architecture != nil {
 		model.Images = slices.Contains(listed.Architecture.InputModalities, "image")
+	}
+	if slices.Contains(listed.SupportedParameters, "reasoning") {
+		model.ReasoningLevels = defaultReasoningLevels
+		model.ReasoningToggle = true
 	}
 	return model
 }

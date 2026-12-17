@@ -21,9 +21,10 @@ const (
 var errNoModel = errors.New("no model is connected. Connect one in Settings → Harnesses → miko")
 
 type Access struct {
-	Name    string
-	BaseURL string
-	APIKey  string
+	Name     string
+	BaseURL  string
+	APIKey   string
+	Thinking string
 }
 
 type Options struct {
@@ -74,7 +75,9 @@ func (agent *Agent) Catalog(ctx context.Context) harness.Catalog {
 			ID:        SelectionID(model.EndpointID, model.ModelID),
 			Name:      model.Name,
 			Logo:      model.Logo,
+			Images:    model.Images,
 			IsDefault: index == 0,
+			Options:   reasoningOptions(model),
 		})
 	}
 	catalog.Available = len(catalog.Models) > 0
@@ -102,6 +105,9 @@ func (agent *Agent) ResumeSession(ctx context.Context, harnessSessionID string, 
 }
 
 func (agent *Agent) Configure(ctx context.Context, harnessSessionID string, selection harness.Selection) error {
+	if state, err := agent.state(harnessSessionID); err == nil {
+		state.setReasoning(selection.Options[reasoningOptionID])
+	}
 	if selection.Model == "" {
 		return nil
 	}

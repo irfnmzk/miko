@@ -144,6 +144,9 @@ func (service *Service) HandleHarnessEvent(event harness.Event) {
 		}
 	case harness.EventPlan:
 		service.recordPlan(ctx, current, event.Plan)
+	case harness.EventNotice:
+		service.closeStreaming(ctx, current)
+		service.addNotice(ctx, current.sessionID, store.ItemNotice, event.Text)
 	}
 }
 

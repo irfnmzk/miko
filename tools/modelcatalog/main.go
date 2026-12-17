@@ -23,20 +23,21 @@ const (
 )
 
 type preset struct {
-	id      string
-	name    string
-	baseURL string
-	logo    string
+	id       string
+	name     string
+	baseURL  string
+	logo     string
+	thinking string
 }
 
 var presets = []preset{
-	{id: "openrouter"},
+	{id: "openrouter", thinking: "openrouter"},
 	{id: "openai", baseURL: "https://api.openai.com/v1"},
 	{id: "google", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai"},
-	{id: "deepseek"},
-	{id: "moonshotai"},
-	{id: "zai"},
-	{id: "alibaba"},
+	{id: "deepseek", thinking: "deepseek"},
+	{id: "moonshotai", thinking: "deepseek"},
+	{id: "zai", thinking: "zai"},
+	{id: "alibaba", thinking: "qwen"},
 	{id: "mistral", baseURL: "https://api.mistral.ai/v1"},
 	{id: "xai", name: "xAI", baseURL: "https://api.x.ai/v1"},
 	{id: "groq", baseURL: "https://api.groq.com/openai/v1"},
@@ -64,9 +65,12 @@ type sourceProvider struct {
 }
 
 type sourceModel struct {
-	Name     string `json:"name"`
-	ToolCall bool   `json:"tool_call"`
-	Limit    struct {
+	Name             string            `json:"name"`
+	ToolCall         bool              `json:"tool_call"`
+	Reasoning        bool              `json:"reasoning"`
+	ReasoningOptions []reasoningOption `json:"reasoning_options"`
+	Interleaved      json.RawMessage   `json:"interleaved"`
+	Limit            struct {
 		Context int `json:"context"`
 	} `json:"limit"`
 	Cost struct {
@@ -79,6 +83,11 @@ type sourceModel struct {
 	} `json:"modalities"`
 }
 
+type reasoningOption struct {
+	Type   string   `json:"type"`
+	Values []string `json:"values"`
+}
+
 type Catalog struct {
 	Presets   []string                    `json:"presets"`
 	Logos     []string                    `json:"logos"`
@@ -87,20 +96,25 @@ type Catalog struct {
 }
 
 type Provider struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	BaseURL string `json:"baseUrl"`
-	Logo    string `json:"logo"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	BaseURL  string `json:"baseUrl"`
+	Logo     string `json:"logo"`
+	Thinking string `json:"thinking,omitempty"`
 }
 
 type Model struct {
-	Name           string  `json:"name"`
-	ContextLength  int     `json:"contextLength"`
-	Tools          bool    `json:"tools"`
-	Images         bool    `json:"images"`
-	InputPrice     float64 `json:"inputPrice"`
-	OutputPrice    float64 `json:"outputPrice"`
-	CacheReadPrice float64 `json:"cacheReadPrice"`
+	Name           string   `json:"name"`
+	ContextLength  int      `json:"contextLength"`
+	Tools          bool     `json:"tools"`
+	Images         bool     `json:"images"`
+	InputPrice     float64  `json:"inputPrice"`
+	OutputPrice    float64  `json:"outputPrice"`
+	CacheReadPrice float64  `json:"cacheReadPrice"`
+	Reasoning      bool     `json:"reasoning,omitempty"`
+	Levels         []string `json:"levels,omitempty"`
+	Toggle         bool     `json:"toggle,omitempty"`
+	Interleaved    string   `json:"interleaved,omitempty"`
 }
 
 func main() {
@@ -146,9 +160,7 @@ func buildCatalog(source map[string]sourceProvider, logos *logoSaver) Catalog {
 		catalog.Presets = append(catalog.Presets, provider.ID)
 		catalog.Providers = append(catalog.Providers, provider)
 		presetIDs[chosen.id] = true
-		if chosen.id != "openrouter" {
-			catalog.Models[chosen.id] = convertModels(source[chosen.id].Models)
-		}
+		catalog.Models[chosen.id] = convertModels(source[chosen.id].Models)
 	}
 	for _, id := range sortedKeys(source) {
 		if presetIDs[id] || source[id].API == "" {
@@ -161,9 +173,10 @@ func buildCatalog(source map[string]sourceProvider, logos *logoSaver) Catalog {
 
 func presetProvider(chosen preset, source sourceProvider) Provider {
 	return Provider{
-		ID:      chosen.id,
-		Name:    firstNonEmpty(chosen.name, source.Name),
-		BaseURL: firstNonEmpty(chosen.baseURL, source.API),
+		ID:       chosen.id,
+		Name:     firstNonEmpty(chosen.name, source.Name),
+		BaseURL:  firstNonEmpty(chosen.baseURL, source.API),
+		Thinking: chosen.thinking,
 	}
 }
 
@@ -178,9 +191,36 @@ func convertModels(source map[string]sourceModel) map[string]Model {
 			InputPrice:     model.Cost.Input / 1_000_000,
 			OutputPrice:    model.Cost.Output / 1_000_000,
 			CacheReadPrice: model.Cost.CacheRead / 1_000_000,
+			Reasoning:      model.Reasoning,
+			Levels:         effortLevels(model.ReasoningOptions),
+			Toggle:         hasToggle(model.ReasoningOptions),
+			Interleaved:    interleavedField(model.Interleaved),
 		}
 	}
 	return models
+}
+
+func effortLevels(options []reasoningOption) []string {
+	for _, option := range options {
+		if option.Type == "effort" {
+			return option.Values
+		}
+	}
+	return nil
+}
+
+func hasToggle(options []reasoningOption) bool {
+	return slices.ContainsFunc(options, func(option reasoningOption) bool { return option.Type == "toggle" })
+}
+
+func interleavedField(raw json.RawMessage) string {
+	var interleaved struct {
+		Field string `json:"field"`
+	}
+	if json.Unmarshal(raw, &interleaved) != nil {
+		return ""
+	}
+	return interleaved.Field
 }
 
 type logoSaver struct {

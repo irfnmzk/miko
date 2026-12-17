@@ -116,6 +116,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("DELETE /api/model-endpoints/{id}", ownerOnly(server.removeModelEndpoint))
 	routes.HandleFunc("POST /api/model-endpoints/{id}/refresh", ownerOnly(server.refreshModelEndpoint))
 	routes.HandleFunc("PUT /api/model-endpoints/{id}/pins", ownerOnly(server.pinEndpointModel))
+	routes.HandleFunc("PUT /api/model-endpoints/{id}/vision", ownerOnly(server.setModelVision))
 	routes.HandleFunc("GET /api/endpoint-models", server.listEndpointModels)
 	routes.HandleFunc("POST /api/agent-accounts", ownerOnly(server.addAgentAccount))
 	routes.HandleFunc("PATCH /api/agent-accounts/{id}", ownerOnly(server.updateAgentAccount))

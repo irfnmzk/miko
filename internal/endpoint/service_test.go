@@ -144,3 +144,44 @@ func TestDirectProviderModelsGetTheirCacheReadPrice(t *testing.T) {
 		t.Fatalf("expected the catalog cache price %v, got %+v", known.CacheReadPrice, model)
 	}
 }
+
+func TestDirectProviderModelsGetReasoningLevelsAndReplayFromTheCatalog(t *testing.T) {
+	test := newFixture(t)
+	modelID := ""
+	for id, model := range test.service.catalog.Models["deepseek"] {
+		if model.Reasoning && len(model.Levels) > 0 {
+			modelID = id
+		}
+	}
+	if modelID == "" {
+		t.Fatalf("the catalog has no reasoning deepseek model")
+	}
+	test.models = []store.EndpointModel{{ModelID: modelID, Name: modelID, Tools: true}}
+
+	added, _ := test.service.Add(context.Background(), api.CreateModelEndpointRequest{Provider: "deepseek", BaseURL: "https://api.deepseek.com", APIKey: "sk"})
+
+	model, _, _ := test.store.EndpointModel(context.Background(), added.ID, modelID)
+	access, _ := test.service.Access(context.Background(), added.ID)
+	if len(model.ReasoningLevels) == 0 || model.Interleaved != "reasoning_content" || access.Thinking != "deepseek" {
+		t.Fatalf("unexpected model %+v and thinking %q", model, access.Thinking)
+	}
+}
+
+func TestMarkingAModelAsSeeingImagesSurvivesARefresh(t *testing.T) {
+	test := newFixture(t)
+	test.models = []store.EndpointModel{{ModelID: "llava", Name: "llava", Tools: true}}
+	added, _ := test.service.Add(context.Background(), api.CreateModelEndpointRequest{Name: "Ollama", BaseURL: "http://localhost:11434/v1"})
+
+	test.service.SetVision(context.Background(), added.ID, api.SetModelVisionRequest{ModelID: "llava", Images: true})
+	test.service.Refresh(context.Background(), added.ID)
+
+	models, _ := test.service.Models(context.Background())
+	if !models[0].Images {
+		t.Fatalf("the vision mark was lost")
+	}
+	test.service.SetVision(context.Background(), added.ID, api.SetModelVisionRequest{ModelID: "llava", Images: false})
+	models, _ = test.service.Models(context.Background())
+	if models[0].Images {
+		t.Fatalf("the model is still marked as seeing images")
+	}
+}

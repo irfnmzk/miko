@@ -17,7 +17,8 @@ const (
 type chatMessage struct {
 	Role       string          `json:"role"`
 	Content    json.RawMessage `json:"content"`
-	Reasoning  string          `json:"reasoning_content,omitempty"`
+	Reasoning  *string         `json:"reasoning_content,omitempty"`
+	Model      string          `json:"model,omitempty"`
 	ToolCalls  []toolCall      `json:"tool_calls,omitempty"`
 	ToolCallID string          `json:"tool_call_id,omitempty"`
 }
@@ -75,6 +76,13 @@ func imagePart(mimeType string, data []byte) contentPart {
 
 func toolResultMessage(toolCallID string, text string) chatMessage {
 	return chatMessage{Role: roleTool, ToolCallID: toolCallID, Content: textContent(text)}
+}
+
+func (message chatMessage) reasoning() string {
+	if message.Reasoning == nil {
+		return ""
+	}
+	return *message.Reasoning
 }
 
 func (message chatMessage) text() string {

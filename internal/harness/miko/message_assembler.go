@@ -48,12 +48,15 @@ func (assembler *messageAssembler) addToolCall(fragment toolCallDelta) {
 }
 
 func (assembler *messageAssembler) message() chatMessage {
-	return chatMessage{
+	message := chatMessage{
 		Role:      roleAssistant,
 		Content:   textContent(assembler.text.String()),
-		Reasoning: assembler.reasoning.String(),
 		ToolCalls: assembler.toolCalls(),
 	}
+	if reasoning := assembler.reasoning.String(); reasoning != "" {
+		message.Reasoning = &reasoning
+	}
+	return message
 }
 
 func (assembler *messageAssembler) toolCalls() []toolCall {

@@ -79,6 +79,7 @@ import type {
   ModelEndpoint,
   ModelProvider,
   PinEndpointModelRequest,
+  SetModelVisionRequest,
   Connection,
   ConnectionDetails,
   ConnectRequest,
@@ -698,6 +699,15 @@ export async function pinEndpointModel(
 ): Promise<void> {
   const body: PinEndpointModelRequest = { modelId, pinned };
   await send(`${modelEndpointPath(endpointId)}/pins`, { ...jsonBody(body), method: "PUT" });
+}
+
+export async function setModelVision(
+  endpointId: string,
+  modelId: string,
+  images: boolean,
+): Promise<void> {
+  const body: SetModelVisionRequest = { modelId, images };
+  await send(`${modelEndpointPath(endpointId)}/vision`, { ...jsonBody(body), method: "PUT" });
 }
 
 export function listEndpointModels(): Promise<EndpointModel[]> {

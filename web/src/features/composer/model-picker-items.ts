@@ -10,6 +10,7 @@ export interface ModelPickerItem {
   creditMultiplier: string;
   starred: boolean;
   logo: string;
+  images: boolean;
 }
 
 export function modelPickerKey(harnessId: string, modelId: string): string {
@@ -34,6 +35,7 @@ export function buildModelPickerItems(catalogs: readonly HarnessCatalog[]): Mode
         creditMultiplier: formatCreditMultiplier(model.creditMultiplier),
         starred: true,
         logo: model.logo,
+        images: model.images,
       })),
     );
 }
@@ -58,6 +60,7 @@ export function unstarredModelItems(
       creditMultiplier: "",
       starred: false,
       logo: model.logo,
+      images: model.images,
     }));
 }
 

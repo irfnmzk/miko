@@ -24,11 +24,15 @@ type functionDeclaration struct {
 }
 
 type chatRequest struct {
-	Model         string            `json:"model"`
-	Messages      []chatMessage     `json:"messages"`
-	Tools         []toolDeclaration `json:"tools,omitempty"`
-	Stream        bool              `json:"stream"`
-	StreamOptions *streamOptions    `json:"stream_options,omitempty"`
+	Model           string               `json:"model"`
+	Messages        []chatMessage        `json:"messages"`
+	Tools           []toolDeclaration    `json:"tools,omitempty"`
+	Stream          bool                 `json:"stream"`
+	StreamOptions   *streamOptions       `json:"stream_options,omitempty"`
+	ReasoningEffort string               `json:"reasoning_effort,omitempty"`
+	Reasoning       *openRouterReasoning `json:"reasoning,omitempty"`
+	Thinking        *thinkingSwitch      `json:"thinking,omitempty"`
+	EnableThinking  *bool                `json:"enable_thinking,omitempty"`
 }
 
 type streamOptions struct {

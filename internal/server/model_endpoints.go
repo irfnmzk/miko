@@ -61,6 +61,18 @@ func (server *Server) pinEndpointModel(writer http.ResponseWriter, request *http
 	writer.WriteHeader(http.StatusNoContent)
 }
 
+func (server *Server) setModelVision(writer http.ResponseWriter, request *http.Request) {
+	var body api.SetModelVisionRequest
+	if !readJSON(writer, request, &body) {
+		return
+	}
+	if err := server.endpoints.SetVision(request.Context(), request.PathValue("id"), body); err != nil {
+		writeError(writer, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}
+
 func (server *Server) listEndpointModels(writer http.ResponseWriter, request *http.Request) {
 	models, err := server.endpoints.Models(request.Context())
 	if err != nil {

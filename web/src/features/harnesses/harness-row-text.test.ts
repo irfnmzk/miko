@@ -23,6 +23,7 @@ describe("harnessRowLine", () => {
       isDefault: true,
       creditMultiplier: 0,
       logo: "",
+      images: false,
       options: [],
     };
     expect(harnessRowLine(catalog({ models: [model] }))).toBe("1 model");

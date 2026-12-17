@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { describeError, pinEndpointModel } from "~/api/client";
+import { describeError, pinEndpointModel, setModelVision } from "~/api/client";
 import type { EndpointModel } from "~/api/types";
 import { addedModels, pageOf, searchModels } from "~/features/harnesses/miko/model-filter";
 import { loadEndpointModels, useEndpointModelsStore } from "~/state/endpoint-models-store";
@@ -17,11 +17,11 @@ export function useModelBrowser() {
     void loadEndpointModels();
   }, []);
 
-  async function setAdded(model: EndpointModel, added: boolean) {
+  async function change(model: EndpointModel, action: () => Promise<void>) {
     setBusyId(model.selectionId);
     setError(null);
     try {
-      await pinEndpointModel(model.endpointId, model.modelId, added);
+      await action();
       await loadEndpointModels();
     } catch (caught) {
       setError(describeError(caught, "Could not change your models."));
@@ -43,8 +43,12 @@ export function useModelBrowser() {
     previous: () => setRequestedPage(page.page - 1),
     next: () => setRequestedPage(page.page + 1),
     busyId,
-    add: (model: EndpointModel) => void setAdded(model, true),
-    remove: (model: EndpointModel) => void setAdded(model, false),
+    add: (model: EndpointModel) =>
+      void change(model, () => pinEndpointModel(model.endpointId, model.modelId, true)),
+    remove: (model: EndpointModel) =>
+      void change(model, () => pinEndpointModel(model.endpointId, model.modelId, false)),
+    toggleVision: (model: EndpointModel) =>
+      void change(model, () => setModelVision(model.endpointId, model.modelId, !model.images)),
     error,
   };
 }

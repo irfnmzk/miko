@@ -254,7 +254,7 @@ func clip(text string, limit int) string {
 func estimateTokens(messages []chatMessage) int {
 	characters := 0
 	for _, message := range messages {
-		characters += len(message.text()) + len(message.Reasoning)
+		characters += len(message.text()) + len(message.reasoning())
 		characters += strings.Count(string(message.Content), `"image_url"`) * imageCharacters
 		for _, call := range message.ToolCalls {
 			characters += len(call.Function.Name) + len(call.Function.Arguments)

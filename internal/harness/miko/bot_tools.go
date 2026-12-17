@@ -97,7 +97,15 @@ func (tools *botTools) call(ctx context.Context, name string, arguments json.Raw
 		return failedOutcome(err.Error())
 	}
 	outcome := toolOutcome{text: resultText(result), failed: result.IsError}
-	outcome.images = resultImages(result)
+	for _, picture := range resultImages(result) {
+		fitted := fitImage(picture)
+		if fitted.fits {
+			outcome.images = append(outcome.images, fitted.image)
+		}
+		if fitted.note != "" {
+			outcome.text = strings.TrimSpace(outcome.text + "\n" + fitted.note)
+		}
+	}
 	return outcome
 }
 

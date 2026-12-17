@@ -312,6 +312,7 @@ type HarnessModel struct {
 	IsDefault        bool            `json:"isDefault"`
 	CreditMultiplier float64         `json:"creditMultiplier"`
 	Logo             string          `json:"logo"`
+	Images           bool            `json:"images"`
 	Options          []HarnessOption `json:"options"`
 }
 
@@ -854,6 +855,11 @@ type CreateModelEndpointRequest struct {
 	Name     string `json:"name"`
 	BaseURL  string `json:"baseUrl"`
 	APIKey   string `json:"apiKey"`
+}
+
+type SetModelVisionRequest struct {
+	ModelID string `json:"modelId"`
+	Images  bool   `json:"images"`
 }
 
 type PinEndpointModelRequest struct {

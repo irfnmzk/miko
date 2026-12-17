@@ -22,6 +22,7 @@ function catalog(id: string, name: string, models: string[], available = true): 
       isDefault: index === 0,
       creditMultiplier: 0,
       logo: "",
+      images: false,
       options: [],
     })),
   };

@@ -349,6 +349,7 @@ export interface HarnessModel {
   isDefault: boolean;
   creditMultiplier: number /* float64 */;
   logo: string;
+  images: boolean;
   options: HarnessOption[];
 }
 export interface SlashCommand {
@@ -787,6 +788,10 @@ export interface CreateModelEndpointRequest {
   name: string;
   baseUrl: string;
   apiKey: string;
+}
+export interface SetModelVisionRequest {
+  modelId: string;
+  images: boolean;
 }
 export interface PinEndpointModelRequest {
   modelId: string;

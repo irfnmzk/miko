@@ -10,8 +10,6 @@ import (
 	"github.com/irfnmzk/miko/internal/harness"
 )
 
-const maxImageBytes = 3 * 1024 * 1024
-
 const readDescription = "Read the contents of a file. Supports text files and images (jpg, png, gif, webp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete."
 
 const readParameters = `{
@@ -66,10 +64,14 @@ func imageType(content []byte) (string, bool) {
 
 func readImage(mimeType string, content []byte) toolOutcome {
 	header := fmt.Sprintf("Read image file [%s]", mimeType)
-	if len(content) > maxImageBytes {
-		return toolOutcome{text: header + "\n[Image omitted: could not be resized below the inline image size limit.]"}
+	fitted := fitImage(harness.Image{MimeType: mimeType, Data: content})
+	if fitted.note != "" {
+		header += "\n" + fitted.note
 	}
-	return toolOutcome{text: header, images: []harness.Image{{MimeType: mimeType, Data: content}}}
+	if !fitted.fits {
+		return toolOutcome{text: header}
+	}
+	return toolOutcome{text: header, images: []harness.Image{fitted.image}}
 }
 
 func readText(text string, displayPath string, offset int, limit int) toolOutcome {

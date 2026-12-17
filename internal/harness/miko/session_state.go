@@ -11,13 +11,14 @@ import (
 var errBusy = errors.New("this chat is still answering")
 
 type sessionState struct {
-	id      string
-	running sync.Mutex
-	mutex   sync.Mutex
-	setup   harness.Setup
-	tools   *botTools
-	stop    context.CancelFunc
-	usage   contextUsage
+	id        string
+	running   sync.Mutex
+	mutex     sync.Mutex
+	setup     harness.Setup
+	tools     *botTools
+	stop      context.CancelFunc
+	usage     contextUsage
+	reasoning string
 }
 
 type contextUsage struct {
@@ -112,4 +113,16 @@ func (state *sessionState) closeTools() {
 		state.tools.close()
 		state.tools = nil
 	}
+}
+
+func (state *sessionState) setReasoning(level string) {
+	state.mutex.Lock()
+	defer state.mutex.Unlock()
+	state.reasoning = level
+}
+
+func (state *sessionState) chosenReasoning() string {
+	state.mutex.Lock()
+	defer state.mutex.Unlock()
+	return state.reasoning
 }

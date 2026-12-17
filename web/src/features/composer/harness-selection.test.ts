@@ -41,6 +41,7 @@ const catalogs: HarnessCatalog[] = [
         isDefault: true,
         creditMultiplier: 1,
         logo: "",
+        images: false,
         options: [agent],
       },
       {
@@ -49,6 +50,7 @@ const catalogs: HarnessCatalog[] = [
         isDefault: false,
         creditMultiplier: 2.2,
         logo: "",
+        images: false,
         options: [reasoning, agent],
       },
     ],

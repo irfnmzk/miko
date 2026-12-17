@@ -20,6 +20,7 @@ export function ModelsSection() {
                 key={model.selectionId}
                 model={model}
                 busy={browser.busyId === model.selectionId}
+                onToggleVision={() => browser.toggleVision(model)}
                 onRemove={() => browser.remove(model)}
               />
             ))}

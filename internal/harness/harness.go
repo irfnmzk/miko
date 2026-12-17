@@ -15,6 +15,7 @@ const (
 	EventCompacted    EventKind = "compacted"
 	EventContextUsage EventKind = "context_usage"
 	EventTurnCost     EventKind = "turn_cost"
+	EventNotice       EventKind = "notice"
 )
 
 type StopReason string
@@ -79,6 +80,7 @@ type Model struct {
 	IsDefault        bool
 	CreditMultiplier float64
 	Logo             string
+	Images           bool
 	Options          []Option
 }
 

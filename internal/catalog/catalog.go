@@ -12,20 +12,25 @@ import (
 var catalogJSON []byte
 
 type Provider struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	BaseURL string `json:"baseUrl"`
-	Logo    string `json:"logo"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	BaseURL  string `json:"baseUrl"`
+	Logo     string `json:"logo"`
+	Thinking string `json:"thinking"`
 }
 
 type Model struct {
-	Name           string  `json:"name"`
-	ContextLength  int     `json:"contextLength"`
-	Tools          bool    `json:"tools"`
-	Images         bool    `json:"images"`
-	InputPrice     float64 `json:"inputPrice"`
-	OutputPrice    float64 `json:"outputPrice"`
-	CacheReadPrice float64 `json:"cacheReadPrice"`
+	Name           string   `json:"name"`
+	ContextLength  int      `json:"contextLength"`
+	Tools          bool     `json:"tools"`
+	Images         bool     `json:"images"`
+	InputPrice     float64  `json:"inputPrice"`
+	OutputPrice    float64  `json:"outputPrice"`
+	CacheReadPrice float64  `json:"cacheReadPrice"`
+	Reasoning      bool     `json:"reasoning"`
+	Levels         []string `json:"levels"`
+	Toggle         bool     `json:"toggle"`
+	Interleaved    string   `json:"interleaved"`
 }
 
 type Catalog struct {
