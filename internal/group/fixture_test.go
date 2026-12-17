@@ -41,6 +41,9 @@ func (fake *fakeHarness) NewSession(context.Context, harness.Setup) (string, err
 func (fake *fakeHarness) ResumeSession(context.Context, string, harness.Setup) error { return nil }
 func (fake *fakeHarness) Configure(context.Context, string, harness.Selection) error { return nil }
 func (fake *fakeHarness) RunCommand(context.Context, string, string) error           { return nil }
+func (fake *fakeHarness) CanSteer() bool                                             { return false }
+func (fake *fakeHarness) Steer(context.Context, string, string) error                { return nil }
+func (fake *fakeHarness) TakeBackSteers(context.Context, string) []string            { return nil }
 func (fake *fakeHarness) Cancel(string) error                                        { return nil }
 func (fake *fakeHarness) Close(context.Context) error                                { return nil }
 

@@ -183,12 +183,13 @@ func TestASignInLinkMustBeHTTPS(t *testing.T) {
 	}
 }
 
-func TestTheBotIsToldWhichConnectionsItHas(t *testing.T) {
+func TestANewSessionTellsTheBotWhichConnectionsItHas(t *testing.T) {
 	test := newConnectionFixture(t)
 	server := fakemcp.New(t, fakemcp.Open)
 	ada := createBot(t, test.fixture)
 	added, _ := test.connections.Add(context.Background(), api.ConnectRequest{URL: server.URL, Origin: "http://127.0.0.1:7420"})
 	test.connections.Grant(context.Background(), added.Connection.ID, ada.ID)
+	startNewSession(test.fixture, ada.ID)
 
 	test.sessions.SendMessage(context.Background(), ada.SessionID, api.SendMessageRequest{Text: "hi"})
 	waitIdle(t, test.fixture, ada.SessionID)

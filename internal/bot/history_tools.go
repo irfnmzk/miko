@@ -45,7 +45,7 @@ var readHistorySchema = json.RawMessage(`{
 
 func historyTools() []mcp.Tool {
 	return []mcp.Tool{
-		{Name: "search_history", Description: "Search your earlier messages with the user in this chat, including routine results, newest first. Use it when the user refers to something from before that you do not see in the conversation.", InputSchema: searchHistorySchema},
+		{Name: "search_history", Description: "Search your earlier messages with the user in this chat, newest first. Use it when the user refers to something from before that you do not see in the conversation.", InputSchema: searchHistorySchema},
 		{Name: "read_history", Description: "Read the messages around one search_history result, to see the whole exchange.", InputSchema: readHistorySchema},
 	}
 }

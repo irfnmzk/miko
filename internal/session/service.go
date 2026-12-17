@@ -118,6 +118,9 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 		return api.Item{}, err
 	}
 	current, err := service.beginTurn(ctx, sessionID, member.CurrentID(ctx))
+	if errors.Is(err, ErrTurnRunning) && len(attachments) == 0 {
+		return service.steer(ctx, record, text)
+	}
 	if err != nil {
 		return api.Item{}, err
 	}
@@ -129,6 +132,7 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 		service.endTurn(ctx, sessionID)
 		return api.Item{}, err
 	}
+	service.skipPendingQuestions(ctx, sessionID)
 	service.publishSession(ctx, sessionID)
 	go service.runTurn(record, current, turnMessage{Text: text, Attachments: attachments}, TriggerUser, userMessage.ID)
 	return toAPIItem(userMessage), nil
@@ -369,6 +373,7 @@ func (service *Service) toAPISession(record store.Session) api.Session {
 		Model:        record.Model,
 		ModelOptions: decodeOptions(record.ModelOptions),
 		Running:      service.isRunning(record.ID),
+		CanSteer:     service.CanSteer(record),
 		CreatedAt:    record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:    record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}

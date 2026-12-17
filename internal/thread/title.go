@@ -11,7 +11,7 @@ import (
 const titleFromMessageLength = 60
 
 func (service *Service) nameFromFirstMessage(ctx context.Context, thread *store.Thread) {
-	if thread.Title != UntitledThread {
+	if thread.Title != UntitledTask {
 		return
 	}
 	title := service.firstUserLine(ctx, thread.SessionID)
@@ -20,6 +20,14 @@ func (service *Service) nameFromFirstMessage(ctx context.Context, thread *store.
 	}
 	thread.Title = title
 	service.options.Store.SetSessionTitle(ctx, thread.SessionID, title)
+	service.save(ctx, *thread)
+	task, err := service.options.Store.BotTask(ctx, thread.TaskID)
+	if err != nil {
+		return
+	}
+	task.Title = title
+	task.UpdatedAt = service.options.Now()
+	service.options.Store.UpdateBotTask(ctx, task)
 }
 
 func (service *Service) firstUserLine(ctx context.Context, sessionID string) string {

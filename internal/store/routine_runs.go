@@ -3,17 +3,17 @@ package store
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 )
 
 type RunStatus string
 
 const (
-	RunRunning RunStatus = "running"
-	RunPosted  RunStatus = "posted"
-	RunQuiet   RunStatus = "quiet"
-	RunFailed  RunStatus = "failed"
+	RunRunning  RunStatus = "running"
+	RunPosted   RunStatus = "posted"
+	RunFinished RunStatus = "finished"
+	RunQuiet    RunStatus = "quiet"
+	RunFailed   RunStatus = "failed"
 )
 
 type RoutineRun struct {
@@ -25,7 +25,7 @@ type RoutineRun struct {
 	Status      RunStatus
 	Result      string
 	LateBy      time.Duration
-	Delivered   bool
+	Reported    bool
 	StartedAt   time.Time
 	FinishedAt  time.Time
 }
@@ -36,7 +36,7 @@ func (store *Store) CreateRun(ctx context.Context, run RoutineRun) error {
 	_, err := store.database.ExecContext(ctx,
 		`INSERT INTO routine_runs (`+runColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		run.ID, run.RoutineID, run.BotID, run.RoutineName, run.SessionID, string(run.Status), run.Result,
-		int64(run.LateBy.Seconds()), run.Delivered, formatTime(run.StartedAt), optionalTime(run.FinishedAt),
+		int64(run.LateBy.Seconds()), run.Reported, formatTime(run.StartedAt), optionalTime(run.FinishedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("create routine run: %w", err)
@@ -72,24 +72,20 @@ func (store *Store) RecentRuns(ctx context.Context, routineID string, limit int)
 		routineID, string(RunRunning), limit)
 }
 
-func (store *Store) UndeliveredRuns(ctx context.Context, botID string) ([]RoutineRun, error) {
-	return store.queryRuns(ctx,
-		`SELECT `+runColumns+` FROM routine_runs WHERE bot_id = ? AND delivered = 0 AND status != ? ORDER BY rowid`,
-		botID, string(RunRunning))
+func (store *Store) RunOfSession(ctx context.Context, sessionID string) (RoutineRun, error) {
+	runs, err := store.queryRuns(ctx, `SELECT `+runColumns+` FROM routine_runs WHERE session_id = ? LIMIT 1`, sessionID)
+	if err != nil {
+		return RoutineRun{}, err
+	}
+	if len(runs) == 0 {
+		return RoutineRun{}, ErrNotFound
+	}
+	return runs[0], nil
 }
 
-func (store *Store) MarkRunsDelivered(ctx context.Context, ids []string) error {
-	if len(ids) == 0 {
-		return nil
-	}
-	placeholders := strings.TrimSuffix(strings.Repeat("?, ", len(ids)), ", ")
-	arguments := make([]any, 0, len(ids))
-	for _, id := range ids {
-		arguments = append(arguments, id)
-	}
-	_, err := store.database.ExecContext(ctx, `UPDATE routine_runs SET delivered = 1 WHERE id IN (`+placeholders+`)`, arguments...)
-	if err != nil {
-		return fmt.Errorf("mark routine runs delivered: %w", err)
+func (store *Store) MarkRunReported(ctx context.Context, id string) error {
+	if _, err := store.database.ExecContext(ctx, `UPDATE routine_runs SET delivered = 1 WHERE id = ?`, id); err != nil {
+		return fmt.Errorf("mark run %s reported: %w", id, err)
 	}
 	return nil
 }
@@ -116,7 +112,7 @@ func scanRun(row rowScanner) (RoutineRun, error) {
 	var status, startedAt, finishedAt string
 	var lateSeconds int64
 	err := row.Scan(&run.ID, &run.RoutineID, &run.BotID, &run.RoutineName, &run.SessionID, &status, &run.Result,
-		&lateSeconds, &run.Delivered, &startedAt, &finishedAt)
+		&lateSeconds, &run.Reported, &startedAt, &finishedAt)
 	if err != nil {
 		return RoutineRun{}, err
 	}

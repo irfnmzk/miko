@@ -49,6 +49,7 @@ type cardPayload struct {
 	BotSessionID string          `json:"botSessionId,omitempty"`
 	ToolCall     *HeldToolCall   `json:"toolCall,omitempty"`
 	SignIn       *api.SignInLink `json:"signIn,omitempty"`
+	Proposal     bool            `json:"proposal,omitempty"`
 }
 
 func (service *Service) RequestApproval(ctx context.Context, request CardRequest) (store.Item, error) {
@@ -129,6 +130,27 @@ func (service *Service) runHeldToolCall(card store.Item, payload cardPayload) {
 	}
 	note := fmt.Sprintf("The user allowed: %s\nmiko ran it for you. The result:\n%s", card.Text, result)
 	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, note))
+}
+
+func (service *Service) skipPendingQuestions(ctx context.Context, chatSessionID string) {
+	record, err := service.options.Store.Session(ctx, chatSessionID)
+	if err != nil || record.Location != LocationBot {
+		return
+	}
+	items, err := service.options.Store.Items(ctx, chatSessionID)
+	if err != nil {
+		return
+	}
+	for _, item := range items {
+		payload := decodeCard(item.Payload)
+		if item.Kind != store.ItemQuestion || payload.State != api.CardPending {
+			continue
+		}
+		payload.State = api.CardSkipped
+		item.Payload = encode(payload)
+		item.UpdatedAt = service.options.Now()
+		service.updateItem(ctx, item)
+	}
 }
 
 func isAnswerableCard(kind store.ItemKind) bool {
@@ -234,7 +256,7 @@ func toAPICard(payload string) *api.Card {
 	if choices == nil {
 		choices = []string{}
 	}
-	card := &api.Card{State: decoded.State, Choices: choices, Answer: decoded.Answer, BotID: decoded.BotID, SignIn: decoded.SignIn}
+	card := &api.Card{State: decoded.State, Choices: choices, Answer: decoded.Answer, BotID: decoded.BotID, SignIn: decoded.SignIn, Proposal: decoded.Proposal}
 	if decoded.ToolCall != nil {
 		card.Tool = decoded.ToolCall.Tool
 		card.Arguments = indentedArguments(decoded.ToolCall.Arguments)

@@ -72,6 +72,7 @@ func (service *Service) runTurn(record store.Session, current *turn, message tur
 	service.endTurn(ctx, record.ID)
 	service.hooks().AfterTurn(ctx, record)
 	service.publishSession(ctx, record.ID)
+	service.answerUntakenSteers(ctx, record, current, finished.Stopped)
 	service.startQueuedContinuation(ctx, record.ID)
 	service.notifyTurnFinished(ctx, finished)
 }

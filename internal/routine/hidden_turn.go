@@ -13,13 +13,11 @@ import (
 )
 
 const (
-	runTimeout       = 30 * time.Minute
-	runPollInterval  = 250 * time.Millisecond
-	stopWait         = 10 * time.Second
-	QuietMarker      = "NO_UPDATE"
-	quietReplyLength = 200
-	noReplyResult    = "the run ended without a reply"
-	timeoutResult    = "stopped after 30 minutes"
+	runTimeout      = 30 * time.Minute
+	runPollInterval = 250 * time.Millisecond
+	stopWait        = 10 * time.Second
+	noReplyResult   = "the run ended without a reply"
+	timeoutResult   = "stopped after 30 minutes"
 )
 
 type Outcome struct {
@@ -88,18 +86,10 @@ func outcomeOf(items []api.Item) Outcome {
 		if item.Kind != api.ItemMessage || item.Role == "user" || strings.TrimSpace(item.Text) == "" {
 			continue
 		}
-		if isQuiet(item.Text) {
-			return Outcome{Status: store.RunQuiet}
-		}
-		return Outcome{Status: store.RunPosted, Result: strings.TrimSpace(item.Text)}
+		return Outcome{Status: store.RunFinished, Result: strings.TrimSpace(item.Text)}
 	}
 	if errorText != "" {
 		return Outcome{Status: store.RunFailed, Result: errorText}
 	}
 	return Failed(errors.New(noReplyResult))
-}
-
-func isQuiet(text string) bool {
-	trimmed := strings.TrimSpace(text)
-	return strings.Contains(trimmed, QuietMarker) && len(trimmed) <= quietReplyLength
 }

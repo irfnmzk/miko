@@ -34,6 +34,7 @@ export function TimelineRowContent({
           memberId={row.item.memberId}
           text={row.item.text}
           attachments={row.item.attachments ?? []}
+          steered={row.item.steered === true}
         />
       );
     case "turn-fold":
@@ -47,7 +48,7 @@ export function TimelineRowContent({
     case "working":
       return <WorkingRow startedAt={row.startedAt} />;
     case "replying":
-      return <ReplyingRow step={row.step} place={row.place} />;
+      return <ReplyingRow activity={row.activity} step={row.step} place={row.place} />;
     case "assistant":
       return <AssistantMessageRow item={row.item} streaming={row.streaming} pages={pages} />;
     case "work":

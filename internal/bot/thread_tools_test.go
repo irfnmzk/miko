@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/mcp"
-	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 	"github.com/irfnmzk/miko/internal/thread"
 )
@@ -53,7 +53,6 @@ func startThreadThroughTools(t *testing.T, test fixture, botID string) (mcp.Resu
 func startedThread(t *testing.T, test fixture, botID string) store.Thread {
 	t.Helper()
 	ctx := context.Background()
-	test.store.SaveThreadSettings(ctx, botID, store.ThreadSettings{AskFirst: false, MaxOpen: 3, CloseReadyDays: 7})
 	if _, err := startThreadThroughTools(t, test, botID); err != nil {
 		t.Fatalf("start thread: %v", err)
 	}
@@ -65,7 +64,7 @@ func startedThread(t *testing.T, test fixture, botID string) store.Thread {
 	return threads[0]
 }
 
-func TestTheMainChatManagesThreadsAndAThreadOnlyNotesItsMainChat(t *testing.T) {
+func TestTheMainChatManagesThreadsAndAThreadMessagesItsMainChatAndSetsItsOwnTask(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
@@ -73,39 +72,63 @@ func TestTheMainChatManagesThreadsAndAThreadOnlyNotesItsMainChat(t *testing.T) {
 	main := toolNames(toolsOf(t, test, toolOwner{botID: created.ID}))
 	inThread := toolNames(toolsOf(t, test, toolOwner{botID: created.ID, threadID: started.ID}))
 
-	if !main["start_thread"] || !main["clean_up_thread"] || main["ready_for_review"] || main["message_main_chat"] {
+	if !main["start_thread"] || !main["clean_up_thread"] || !main["add_task"] || main["message_main_chat"] {
 		t.Fatalf("unexpected main chat tools %v", main)
 	}
-	if inThread["ready_for_review"] || !inThread["message_main_chat"] || inThread["start_thread"] || inThread["message_thread"] {
+	if !inThread["message_main_chat"] || !inThread["update_task"] || inThread["start_thread"] || inThread["message_thread"] || inThread["add_task"] {
 		t.Fatalf("unexpected thread tools %v", inThread)
 	}
 }
 
-func TestWithAskFirstOnStartingAThreadShowsAOneLineCard(t *testing.T) {
+func TestStartingAThreadWithATitleAddsItsTaskAndStartsAtOnceWithoutACard(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	ctx := context.Background()
-	test.store.SaveThreadSettings(ctx, created.ID, store.ThreadSettings{AskFirst: true, MaxOpen: 3, CloseReadyDays: 7})
 
-	if _, err := startThreadThroughTools(t, test, created.ID); err != nil {
+	result, err := startThreadThroughTools(t, test, created.ID)
+	if err != nil {
 		t.Fatalf("start thread: %v", err)
 	}
 
 	threads, _ := test.store.ThreadsOfBot(ctx, created.ID)
-	if len(threads) != 0 {
-		t.Fatalf("expected no thread before the user allows it, got %d", len(threads))
+	tasks, _ := test.store.OpenBotTasks(ctx, created.ID)
+	if len(threads) != 1 || len(tasks) != 1 || threads[0].TaskID != tasks[0].ID || tasks[0].Title != "Review PR #42" {
+		t.Fatalf("expected one task running in one thread, got %d threads and %+v", len(threads), tasks)
 	}
-	listed := items(t, test, created.SessionID)
-	card := listed[len(listed)-1]
-	if card.Kind != api.ItemApproval || card.Text != "Start thread: Review PR #42" {
-		t.Fatalf("expected a one-line approval card, got %+v", card)
+	if !strings.HasPrefix(result.Text, "Started a thread for [Review PR #42](task:"+tasks[0].ID+").") {
+		t.Fatalf("expected the started reply, got %q", result.Text)
 	}
-	reply := test.bots.RunApprovedToolCall(ctx, created.ID, session.HeldToolCall{Tool: "start_thread", Arguments: json.RawMessage(`{"title": "Review PR #42", "request": "Review PR #42 in miko."}`)})
-	threads, _ = test.store.ThreadsOfBot(ctx, created.ID)
-	if len(threads) != 1 || !strings.HasPrefix(reply, "Started thread Review PR #42") {
-		t.Fatalf("expected the allowed thread to start, got %d threads and %q", len(threads), reply)
+	if items, _ := test.sessions.Items(ctx, created.SessionID); hasCard(items) {
+		t.Fatal("expected no card in the main chat")
 	}
 	waitIdle(t, test, threads[0].SessionID)
+}
+
+func hasCard(items []api.Item) bool {
+	for _, item := range items {
+		if item.Card != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func TestMarkingAThreadTaskDoneInTheMainChatFinishesItsThread(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+
+	if _, err := callTool(t, test, created.ID, "update_task", map[string]any{"id": started.TaskID, "status": "done"}); err != nil {
+		t.Fatalf("update task: %v", err)
+	}
+
+	var finished bool
+	for _, item := range items(t, test, created.SessionID) {
+		finished = finished || (item.Thread != nil && item.Thread.Event == api.ThreadEventFinished)
+	}
+	if !finished {
+		t.Fatal("expected a finished line in the main chat")
+	}
 }
 
 func TestACardFromAThreadStaysInTheThread(t *testing.T) {
@@ -130,7 +153,7 @@ func TestACardFromAThreadStaysInTheThread(t *testing.T) {
 	}
 }
 
-func TestAThreadCannotChangeTheBotsJobOrSoul(t *testing.T) {
+func TestAThreadCannotChangeTheBotsJobOrSoulOrTaskList(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
@@ -140,9 +163,10 @@ func TestAThreadCannotChangeTheBotsJobOrSoul(t *testing.T) {
 	_, jobErr := tools.Call(ctx, "set_job", json.RawMessage(`{"job": "Review every PR"}`))
 	soulArguments := json.RawMessage(`{"target": "soul", "operations": [{"action": "replace", "content": "Grumpy."}]}`)
 	_, soulErr := tools.Call(ctx, "memory", soulArguments)
+	_, taskErr := tools.Call(ctx, "add_task", json.RawMessage(`{"title": "Another thing"}`))
 
-	if jobErr == nil || soulErr == nil || !strings.Contains(jobErr.Error(), "propose the change") {
-		t.Fatalf("expected both refused, got %v and %v", jobErr, soulErr)
+	if jobErr == nil || soulErr == nil || taskErr == nil || !strings.Contains(jobErr.Error(), "propose the change") {
+		t.Fatalf("expected all refused, got %v, %v and %v", jobErr, soulErr, taskErr)
 	}
 }
 
@@ -152,28 +176,178 @@ func TestAThreadTurnGetsItsThreadBlock(t *testing.T) {
 
 	started := startedThread(t, test, created.ID)
 
-	prompt := test.harness.lastPrompt()
-	if !strings.Contains(prompt, "<miko_thread>") || !strings.Contains(prompt, "/threads/"+started.ID) || !strings.Contains(prompt, "Review PR #42 in miko.") {
-		t.Fatalf("expected the thread block and request, got %q", prompt)
+	prompts := test.harness.promptsContaining("<miko_thread>")
+	if len(prompts) == 0 || !strings.Contains(prompts[0], "/threads/"+started.ID) || !strings.Contains(prompts[0], "Review PR #42 in miko.") {
+		t.Fatalf("expected the thread block and request, got %v", prompts)
 	}
 }
 
-func TestABotStartsAThreadOnItsOwnByDefault(t *testing.T) {
+func callAs(t *testing.T, test fixture, owner toolOwner, name string, arguments map[string]any) (mcp.Result, error) {
+	t.Helper()
+	encoded, _ := json.Marshal(arguments)
+	return toolsOf(t, test, owner).Call(context.Background(), name, encoded)
+}
+
+func TestAThreadSetsItsOwnTaskButOnlyTheMainChatClosesIt(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+	owner := toolOwner{botID: created.ID, threadID: started.ID}
+	ctx := context.Background()
 
-	if _, err := startThreadThroughTools(t, test, created.ID); err != nil {
-		t.Fatalf("start thread: %v", err)
+	if _, err := callAs(t, test, owner, "update_task", map[string]any{"status": "review"}); err != nil {
+		t.Fatalf("set review: %v", err)
 	}
+	if task, _ := test.store.BotTask(ctx, started.TaskID); task.Status != store.TaskReview {
+		t.Fatalf("expected review, got %s", task.Status)
+	}
+	if _, err := callAs(t, test, owner, "update_task", map[string]any{"status": "done"}); err == nil {
+		t.Fatal("expected a thread to be refused closing its task")
+	}
+	callTool(t, test, created.ID, "update_task", map[string]any{"id": started.TaskID, "status": "done"})
+	if _, err := callAs(t, test, owner, "update_task", map[string]any{"status": "working"}); err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	if task, _ := test.store.BotTask(ctx, started.TaskID); task.Status != store.TaskWorking {
+		t.Fatalf("expected the thread to reopen its own task, got %s", task.Status)
+	}
+}
 
-	threads, _ := test.store.ThreadsOfBot(context.Background(), created.ID)
-	if len(threads) != 1 {
-		t.Fatalf("expected the thread started without a card, got %d threads", len(threads))
+func TestARoutineRunReachesTheMainChatOnlyThroughMessageMainChat(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	ctx := context.Background()
+	chat, _ := test.store.Session(ctx, created.SessionID)
+	run, err := test.sessions.CreateRunSession(ctx, chat, "Routine: Digest")
+	if err != nil {
+		t.Fatalf("run session: %v", err)
 	}
+	test.store.CreateRoutine(ctx, store.Routine{ID: "r1", BotID: created.ID, Name: "Digest", Instructions: "Sum up the day.", Schedule: `{"daily":"08:00"}`})
+	test.store.CreateRun(ctx, store.RoutineRun{ID: "run1", RoutineID: "r1", BotID: created.ID, RoutineName: "Digest", SessionID: run.ID, Status: store.RunRunning})
+	owner := toolOwner{botID: created.ID, runSessionID: run.ID}
+
+	if !toolNames(toolsOf(t, test, owner))["message_main_chat"] {
+		t.Fatal("expected message_main_chat in a routine run")
+	}
+	if _, err := callAs(t, test, owner, "message_main_chat", map[string]any{"text": "Three PRs wait for your review."}); err != nil {
+		t.Fatalf("message main chat: %v", err)
+	}
+	waitUntil(t, func() bool {
+		return len(test.harness.promptsContaining("Message from your routine \"Digest\", which ran on its own:\nThree PRs wait for your review.")) == 1
+	})
+	waitIdle(t, test, created.SessionID)
+	noticed := false
 	for _, item := range items(t, test, created.SessionID) {
-		if item.Kind == api.ItemApproval {
-			t.Fatal("expected no approval card")
-		}
+		noticed = noticed || (item.Kind == api.ItemNotice && item.Text == "Your routine Digest sent a message.")
 	}
-	waitIdle(t, test, threads[0].SessionID)
+	if !noticed {
+		t.Fatal("expected a line in the main chat")
+	}
+	if reported, _ := test.store.RunOfSession(ctx, run.ID); !reported.Reported {
+		t.Fatal("expected the run marked as reported")
+	}
+}
+
+func TestMessageMainChatIsRefusedOutsideThreadsAndRuns(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+
+	if _, err := callAs(t, test, toolOwner{botID: created.ID, runSessionID: "not-a-run"}, "message_main_chat", map[string]any{"text": "hi"}); err == nil {
+		t.Fatal("expected a refusal in a session that is not a run")
+	}
+}
+
+func TestTheBotCanReadABuiltInSkillThroughItsTools(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+
+	result, err := callTool(t, test, created.ID, "read_miko_skill", map[string]any{"name": "miko-pages"})
+
+	if err != nil || !strings.Contains(result.Text, "::miko-page") {
+		t.Fatalf("expected the pages skill, got %q, %v", result.Text, err)
+	}
+}
+
+func waitUntil(t *testing.T, done func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for !done() {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestAThreadMarkingItsTaskReadyTellsTheMainChat(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+	task, _ := test.store.BotTask(context.Background(), started.TaskID)
+
+	if _, err := callAs(t, test, toolOwner{botID: created.ID, threadID: started.ID}, "update_task", map[string]any{"status": "review"}); err != nil {
+		t.Fatalf("set review: %v", err)
+	}
+
+	want := "[" + task.Title + "](task:" + task.ID + ") is now Ready for the user to review."
+	waitUntil(t, func() bool { return len(test.harness.promptsContaining(want)) == 1 })
+	waitIdle(t, test, created.SessionID)
+}
+
+func TestAQuestionInAThreadStaysThereWakesTheMainChatAndShowsAsWaiting(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+	ctx := context.Background()
+	task, _ := test.store.BotTask(ctx, started.TaskID)
+
+	if _, err := callAs(t, test, toolOwner{botID: created.ID, threadID: started.ID}, "ask_user", map[string]any{"question": "Which repo holds the deploy config?"}); err != nil {
+		t.Fatalf("ask: %v", err)
+	}
+
+	if !hasCard(items(t, test, started.SessionID)) || hasCard(items(t, test, created.SessionID)) {
+		t.Fatal("expected the card in the thread only")
+	}
+	want := "[" + task.Title + "](task:" + task.ID + ") needs the user: Which repo holds the deploy config?"
+	waitUntil(t, func() bool { return len(test.harness.promptsContaining(want)) == 1 })
+	waitIdle(t, test, created.SessionID)
+	record, _ := test.store.Bot(ctx, created.ID)
+	waiting := test.bots.waitingFor(ctx, record)
+	if len(waiting) != 1 || waiting[0].ThreadID != started.ID || waiting[0].TaskTitle != task.Title {
+		t.Fatalf("expected the thread's question waiting, got %+v", waiting)
+	}
+}
+
+func TestAThreadCannotAskFollowUpQuestionsOnceItsTaskIsReady(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+	owner := toolOwner{botID: created.ID, threadID: started.ID}
+	callAs(t, test, owner, "update_task", map[string]any{"status": "review"})
+
+	_, refused := callAs(t, test, owner, "ask_user", map[string]any{"question": "Does it need any changes?"})
+	callAs(t, test, owner, "update_task", map[string]any{"status": "working"})
+	_, allowed := callAs(t, test, owner, "ask_user", map[string]any{"question": "Which repo holds the config?"})
+
+	if refused == nil || !strings.Contains(refused.Error(), "your main chat asks the user what is next") {
+		t.Fatalf("expected the question refused after the handoff, got %v", refused)
+	}
+	if allowed != nil {
+		t.Fatalf("expected a question allowed while working, got %v", allowed)
+	}
+	waitIdle(t, test, created.SessionID)
+}
+
+func TestTaskToolsNameTasksAsLinks(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+
+	added, _ := callTool(t, test, created.ID, "add_task", map[string]any{"title": "Book the venue"})
+	listed, _ := callTool(t, test, created.ID, "list_tasks", map[string]any{})
+
+	id, _, _ := strings.Cut(strings.TrimPrefix(added.Text, "Added task "), ":")
+	link := "[Book the venue](task:" + id + ")"
+	if !strings.Contains(added.Text, link) || !strings.Contains(listed.Text, "- "+link+" (todo)") {
+		t.Fatalf("expected links, got %q and %q", added.Text, listed.Text)
+	}
 }

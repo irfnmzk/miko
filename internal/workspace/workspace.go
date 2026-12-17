@@ -24,6 +24,7 @@ import (
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
 	"github.com/irfnmzk/miko/internal/harness/miko"
+	"github.com/irfnmzk/miko/internal/inbox"
 	"github.com/irfnmzk/miko/internal/instance"
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/member"
@@ -248,10 +249,12 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	computers.SetSessions(sessions)
 	routines := routine.NewService(routine.Options{Store: database, Sessions: sessions, Publisher: hub})
 	var bots *bot.Service
+	updates := inbox.ForBotChats(database, sessions, inbox.DefaultDelay)
 	threads := thread.NewService(thread.Options{
 		Store:     database,
 		Sessions:  sessions,
 		Publisher: hub,
+		Inbox:     updates,
 		Home:      func(botID string) string { return bots.WorkingHome(botID) },
 		RunInHome: func(ctx context.Context, botID string, line string) (string, error) {
 			return bots.RunInHome(ctx, botID, line)
@@ -299,6 +302,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Connections: connections,
 		Vault:       secrets,
 		Threads:     threads,
+		Inbox:       updates,
 		CheckNewBot: members.CheckNewBot,
 		Screen: bot.ScreenControl{
 			Look:  computers.LookAtScreen,
@@ -326,7 +330,6 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	}
 	go routines.Run(watchContext)
 	go watchers.Run(watchContext)
-	go threads.Watch(watchContext)
 	go accounts.WatchUsage(watchContext)
 	go endpoints.Run(watchContext)
 	go botAgent.WatchIdle(watchContext)

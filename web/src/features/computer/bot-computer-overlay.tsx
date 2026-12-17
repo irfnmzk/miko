@@ -27,7 +27,7 @@ export function BotComputerOverlay({ bot }: { bot: Bot }) {
       role="dialog"
       aria-modal="true"
       aria-label={`${bot.name}'s computer`}
-      className="fixed inset-0 z-60 flex flex-col bg-background"
+      className="fixed inset-0 max-md:bottom-auto max-md:h-[var(--visual-viewport-height,100dvh)] z-60 flex flex-col bg-background"
     >
       <header
         className="flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 border-b border-border px-3"

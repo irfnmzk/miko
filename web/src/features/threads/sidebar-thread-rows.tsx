@@ -3,19 +3,19 @@ import { useSidebarThreads } from "~/features/threads/use-sidebar-threads";
 
 export function SidebarThreadRows({ botId }: { botId: string }) {
   const sidebar = useSidebarThreads(botId);
-  if (sidebar.threads.length === 0) return null;
+  if (sidebar.tasks.length === 0) return null;
 
   return (
     <li className="list-none">
       <ul
-        aria-label="Threads"
+        aria-label="Tasks that need you"
         className="ms-5 flex flex-col gap-0.5 border-s border-sidebar-border ps-1.5"
       >
-        {sidebar.threads.map((thread) => (
+        {sidebar.tasks.map((task) => (
           <SidebarThreadRow
-            key={thread.id}
-            thread={thread}
-            isActive={thread.id === sidebar.activeThreadId}
+            key={task.id}
+            task={task}
+            isActive={task.thread?.id === sidebar.activeThreadId}
           />
         ))}
       </ul>

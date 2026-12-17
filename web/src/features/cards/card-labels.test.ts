@@ -2,12 +2,13 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { Card, Item } from "~/api/types";
 import {
+  approvalCardStatus,
   chosenApproval,
   computerCardStatus,
   connectionCardStatus,
   isPendingCard,
+  questionCardStatus,
   secretCardStatus,
-  settledAnswer,
   signInCardStatus,
 } from "~/features/cards/card-labels";
 
@@ -36,12 +37,36 @@ describe("card labels", () => {
     expect(chosenApproval(card("approval", { state: "denied" }))).toBe("deny");
   });
 
+  it("says how an approval was settled", () => {
+    expect(approvalCardStatus(card("approval", {}))).toBeNull();
+    expect(approvalCardStatus(card("approval", { state: "allowed" }))?.text).toBe("Allowed");
+    expect(approvalCardStatus(card("approval", { state: "denied" }))?.text).toBe("Denied");
+  });
+
+  it("says a thread proposal was started once the user says yes", () => {
+    const status = approvalCardStatus(card("approval", { state: "allowed", proposal: true }));
+    expect(status).toEqual({ kind: "positive", text: "Started" });
+  });
+
+  it("shows a thread proposal as skipped when the user wrote a message instead", () => {
+    const status = approvalCardStatus(card("approval", { state: "skipped", proposal: true }));
+    expect(status).toEqual({ kind: "negative", text: "Skipped" });
+  });
+
   it("keeps the answer of a settled question", () => {
     const choices = ["Team", "Solo"];
-    expect(settledAnswer(card("question", { choices }))).toBeNull();
-    expect(settledAnswer(card("question", { choices, state: "answered", answer: "Team" }))).toBe(
-      "Team",
-    );
+    expect(questionCardStatus(card("question", { choices }))).toBeNull();
+    expect(
+      questionCardStatus(card("question", { choices, state: "answered", answer: "Team" })),
+    ).toEqual({
+      kind: "answered",
+      text: "Team",
+    });
+  });
+
+  it("shows a question as skipped when the user wrote a message instead", () => {
+    const status = questionCardStatus(card("question", { state: "skipped" }));
+    expect(status).toEqual({ kind: "negative", text: "Skipped" });
   });
 });
 

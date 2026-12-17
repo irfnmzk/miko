@@ -1,10 +1,13 @@
-import { useParams } from "@tanstack/react-router";
+import { useParams, useSearch } from "@tanstack/react-router";
 
-import { activeThreads } from "~/features/threads/thread-status";
-import { useBotThreads } from "~/features/threads/use-bot-threads";
+import { useBotTasks } from "~/features/tasks/use-bot-tasks";
+import { sidebarThreadTasks } from "~/features/tasks/task-state";
+import { openThreadId } from "~/features/threads/thread-search";
 
 export function useSidebarThreads(botId: string) {
-  const threads = useBotThreads(botId);
+  const tasks = useBotTasks(botId) ?? [];
   const params = useParams({ strict: false });
-  return { threads: activeThreads(threads), activeThreadId: params.threadId ?? null };
+  const search = useSearch({ strict: false });
+  const activeThreadId = openThreadId(params, search);
+  return { tasks: sidebarThreadTasks(tasks, activeThreadId), activeThreadId };
 }

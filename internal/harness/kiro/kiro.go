@@ -32,6 +32,7 @@ type Kiro struct {
 	resumed      map[string]bool
 	replaying    map[string]bool
 	configs      map[string]*sessionConfig
+	steers       map[string]map[string]string
 	catalogMutex sync.Mutex
 	catalog      *harness.Catalog
 	catalogAt    time.Time
@@ -54,6 +55,7 @@ func New(options Options) *Kiro {
 		resumed:   map[string]bool{},
 		replaying: map[string]bool{},
 		configs:   map[string]*sessionConfig{},
+		steers:    map[string]map[string]string{},
 		terminals: newTerminals(),
 	}
 }

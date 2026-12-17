@@ -7,6 +7,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/mcp"
+	"github.com/irfnmzk/miko/internal/vault"
 )
 
 var requestSecretSchema = json.RawMessage(`{
@@ -50,20 +51,24 @@ var secretNameSchema = json.RawMessage(`{
 func vaultTools() []mcp.Tool {
 	return []mcp.Tool{
 		{Name: "list_secrets", Description: "List the secrets in your vault: each name, its site and its field names. Values are never shown.", InputSchema: json.RawMessage(`{"type": "object", "properties": {}}`)},
-		{Name: "request_login", Description: "Ask the user to save a website login in your vault through a secure form card: you give the site, they type only the username and password. sign_in uses it. Never ask for passwords or codes in the chat. Write why you need it in your short message first; call this last and end your turn.", InputSchema: requestLoginSchema},
-		{Name: "request_secret", Description: "Ask the user to save keys or tokens (an API key, a credential file) in your vault through a secure form card; you name the fields, they type only the values. use_secret arms them. Never ask for keys in the chat. Write why you need it in your short message first; call this last and end your turn.", InputSchema: requestSecretSchema},
+		{Name: "request_login", Description: "Ask the user to save a website login in your vault through a secure form card: you give the site, they type only the username and password. sign_in uses it. Never ask for passwords or codes in the chat.", InputSchema: requestLoginSchema},
+		{Name: "request_secret", Description: "Ask the user to save keys or tokens (an API key, a credential file) in your vault through a secure form card; you name the fields, they type only the values. use_secret arms them. Never ask for keys in the chat.", InputSchema: requestSecretSchema},
 		{Name: "use_secret", Description: "Arm a secret's env fields (like GH_TOKEN) for the rest of this turn: every command you run gets them as env vars, and file fields as a path to a file. git push to GitHub uses GH_TOKEN by itself. The user may first see an approval card; if so, end your turn and wait. Never print the values.", InputSchema: secretNameSchema},
 		{Name: "sign_in", Description: "Sign in to a website in your browser with a secret that has site, username and password (and totp for the code). Open the site's sign-in page first. miko types the login only when the page is on the secret's site. The user may first see an approval card; if so, end your turn and wait.", InputSchema: secretNameSchema},
 	}
 }
 
 func (box toolbox) callVaultTool(ctx context.Context, name string, arguments json.RawMessage) (string, error) {
-	vault := box.service.options.Vault
-	if vault == nil {
+	secrets := box.service.options.Vault
+	if secrets == nil {
 		return "", errors.New("the vault is not available")
 	}
 	if name == "list_secrets" {
-		return vault.ListForBot(ctx, box.botID)
+		return secrets.ListForBot(ctx, box.botID)
+	}
+	ctx, err := box.vaultChat(ctx)
+	if err != nil {
+		return "", err
 	}
 	if name == "request_login" {
 		var input struct {
@@ -74,7 +79,7 @@ func (box toolbox) callVaultTool(ctx context.Context, name string, arguments jso
 		if err := json.Unmarshal(arguments, &input); err != nil {
 			return "", errors.New("arguments must be an object with a name and a site")
 		}
-		return vault.RequestLogin(ctx, box.botID, input.Name, input.Site, input.TOTP)
+		return secrets.RequestLogin(ctx, box.botID, input.Name, input.Site, input.TOTP)
 	}
 	if name == "request_secret" {
 		var input struct {
@@ -84,7 +89,7 @@ func (box toolbox) callVaultTool(ctx context.Context, name string, arguments jso
 		if err := json.Unmarshal(arguments, &input); err != nil {
 			return "", errors.New("arguments must be an object with a name and a list of fields")
 		}
-		return vault.RequestSecret(ctx, box.botID, input.Name, input.Fields)
+		return secrets.RequestSecret(ctx, box.botID, input.Name, input.Fields)
 	}
 	var input struct {
 		Name string `json:"name"`
@@ -93,7 +98,20 @@ func (box toolbox) callVaultTool(ctx context.Context, name string, arguments jso
 		return "", errors.New("arguments must be an object with a name")
 	}
 	if name == "sign_in" {
-		return vault.SignIn(ctx, box.botID, input.Name)
+		return secrets.SignIn(ctx, box.botID, input.Name)
 	}
-	return vault.UseSecret(ctx, box.botID, input.Name)
+	return secrets.UseSecret(ctx, box.botID, input.Name)
+}
+
+func (box toolbox) vaultChat(ctx context.Context) (context.Context, error) {
+	bot, err := box.service.options.Store.Bot(ctx, box.botID)
+	if err != nil {
+		return ctx, err
+	}
+	chat := vault.Chat{
+		ChatSessionID: box.service.cardChat(ctx, bot),
+		BotSessionID:  box.service.botSession(ctx, bot),
+		CardPosted:    func(text string) { box.service.tellMainChatAboutCard(ctx, box.botID, text) },
+	}
+	return vault.WithChat(ctx, chat), nil
 }

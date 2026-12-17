@@ -64,3 +64,11 @@ describe("markdownTree", () => {
     }
   });
 });
+
+describe("task links", () => {
+  it("keeps a task: link and its text", () => {
+    const tree = markdownTree("See [Competitor pricing](task:a2bb98d0) now.");
+    expect(JSON.stringify(tree)).toContain('"href":"task:a2bb98d0"');
+    expect(JSON.stringify(tree)).toContain("Competitor pricing");
+  });
+});

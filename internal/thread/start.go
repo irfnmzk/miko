@@ -2,6 +2,7 @@ package thread
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -12,28 +13,46 @@ import (
 
 const (
 	TriggerStarted       = "your main chat started this thread"
-	UntitledThread       = "New thread"
-	maxTitleCharacters   = 80
+	UntitledTask         = "New task"
+	maxOpenThreads       = 10
 	maxRequestCharacters = 8000
+)
+
+var (
+	errNoThread          = errors.New("that task has no thread")
+	errTaskHasThread     = errors.New("that task already runs in a thread; send it more work with message_thread")
+	errTaskClosed        = errors.New("that task is done or dropped; add a new task for new work")
+	errTaskClosedForUser = problem.New("This task is already finished.")
+	errFirstMessageEmpty = problem.New("Write the first message.")
+	errRequestEmpty      = problem.New("A thread needs the full request: what to do and every detail it needs.")
+	errRequestTooLong    = problem.New("Keep the request under 8000 characters.")
+	errTooManyThreads    = problem.New(fmt.Sprintf("This bot already has %d open threads, the most it may have. Finish one first.", maxOpenThreads))
 )
 
 type StartRequest struct {
 	BotID     string
-	Title     string
+	TaskID    string
 	Text      string
 	StartedBy string
 }
 
 func (service *Service) Start(ctx context.Context, request StartRequest) (store.Thread, error) {
-	title, text, err := checkStart(request.Title, request.Text)
+	text, err := checkRequest(request.Text)
+	if err != nil {
+		return store.Thread{}, err
+	}
+	task, err := service.startableTask(ctx, request.BotID, request.TaskID)
 	if err != nil {
 		return store.Thread{}, err
 	}
 	if err := service.checkRoom(ctx, request.BotID); err != nil {
 		return store.Thread{}, err
 	}
-	thread, err := service.create(ctx, request.BotID, title, request.StartedBy, store.ThreadOpen)
+	thread, err := service.create(ctx, task, request.StartedBy)
 	if err != nil {
+		return store.Thread{}, err
+	}
+	if err := service.setStatus(ctx, &task, store.TaskWorking); err != nil {
 		return store.Thread{}, err
 	}
 	mention := api.ThreadMention{ID: thread.ID, BotID: thread.BotID, Title: thread.Title, Event: api.ThreadEventRequest}
@@ -46,44 +65,103 @@ func (service *Service) Start(ctx context.Context, request StartRequest) (store.
 	return thread, nil
 }
 
-func (service *Service) StartEmpty(ctx context.Context, botID string, startedBy string) (store.Thread, error) {
+func (service *Service) StartFromUser(ctx context.Context, botID string, startedBy string, first api.SendMessageRequest) (api.Task, error) {
+	if isEmptyMessage(first) {
+		return api.Task{}, errFirstMessageEmpty
+	}
 	if err := service.checkRoom(ctx, botID); err != nil {
-		return store.Thread{}, err
+		return api.Task{}, err
 	}
-	thread, err := service.create(ctx, botID, UntitledThread, startedBy, "")
+	now := service.options.Now()
+	task := store.BotTask{ID: newID()[:8], BotID: botID, Title: titleFromMessage(first.Text), Status: store.TaskTodo, CreatedAt: now, UpdatedAt: now}
+	if err := service.options.Store.CreateBotTask(ctx, task); err != nil {
+		return api.Task{}, err
+	}
+	thread, err := service.create(ctx, task, startedBy)
 	if err != nil {
-		return store.Thread{}, err
+		return api.Task{}, err
 	}
-	service.Publish(ctx, thread.BotID)
-	return thread, nil
+	service.noteUserAction(task, "started the new task {task} in a thread")
+	return service.sendFirst(ctx, task, thread, first)
 }
 
-func checkStart(title string, text string) (string, string, error) {
-	title = strings.TrimSpace(title)
-	text = strings.TrimSpace(text)
-	if title == "" || text == "" {
-		return "", "", problem.New("A thread needs a title and what to do.")
+func (service *Service) OpenForTask(ctx context.Context, taskID string, startedBy string, first api.SendMessageRequest) (api.Task, error) {
+	if isEmptyMessage(first) {
+		return api.Task{}, errFirstMessageEmpty
 	}
-	if len([]rune(title)) > maxTitleCharacters {
-		return "", "", problem.New("Keep the title under 80 characters.")
+	task, err := service.options.Store.BotTask(ctx, taskID)
+	if err != nil {
+		return api.Task{}, err
+	}
+	if thread, err := service.options.Store.ThreadOfTask(ctx, task.ID); err == nil {
+		return service.sendFirst(ctx, task, thread, first)
+	}
+	if task.Status.Closed() {
+		return api.Task{}, errTaskClosedForUser
+	}
+	if err := service.checkRoom(ctx, task.BotID); err != nil {
+		return api.Task{}, err
+	}
+	thread, err := service.create(ctx, task, startedBy)
+	if err != nil {
+		return api.Task{}, err
+	}
+	service.noteUserAction(task, "started a thread for {task}")
+	return service.sendFirst(ctx, task, thread, first)
+}
+
+func (service *Service) sendFirst(ctx context.Context, task store.BotTask, thread store.Thread, first api.SendMessageRequest) (api.Task, error) {
+	if _, err := service.options.Sessions.SendMessage(ctx, thread.SessionID, first); err != nil {
+		return api.Task{}, err
+	}
+	service.Publish(ctx, task.BotID)
+	return service.Task(ctx, task.ID)
+}
+
+func isEmptyMessage(message api.SendMessageRequest) bool {
+	return strings.TrimSpace(message.Text) == "" && len(message.AttachmentIDs) == 0
+}
+
+func titleFromMessage(text string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	if line == "" {
+		return UntitledTask
+	}
+	return shorten(line, titleFromMessageLength)
+}
+
+func checkRequest(text string) (string, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "", errRequestEmpty
 	}
 	if len([]rune(text)) > maxRequestCharacters {
-		return "", "", problem.New("Keep the request under 8000 characters.")
+		return "", errRequestTooLong
 	}
-	return title, text, nil
+	return text, nil
+}
+
+func (service *Service) startableTask(ctx context.Context, botID string, taskID string) (store.BotTask, error) {
+	task, err := service.taskOfBot(ctx, botID, taskID)
+	if err != nil {
+		return store.BotTask{}, err
+	}
+	if task.Status.Closed() {
+		return store.BotTask{}, errTaskClosed
+	}
+	if _, err := service.options.Store.ThreadOfTask(ctx, task.ID); err == nil {
+		return store.BotTask{}, errTaskHasThread
+	}
+	return task, nil
 }
 
 func (service *Service) checkRoom(ctx context.Context, botID string) error {
-	settings, err := service.options.Store.ThreadSettings(ctx, botID)
-	if err != nil {
-		return err
-	}
 	open, err := service.openCount(ctx, botID)
 	if err != nil {
 		return err
 	}
-	if open >= settings.MaxOpen {
-		return problem.New(fmt.Sprintf("This bot already has %d open threads, the most it may have. Finish one first.", open))
+	if open >= maxOpenThreads {
+		return errTooManyThreads
 	}
 	return nil
 }
@@ -95,19 +173,20 @@ func (service *Service) openCount(ctx context.Context, botID string) (int, error
 	}
 	open := 0
 	for _, thread := range threads {
-		if isActive(thread.State) {
+		if service.isOpen(ctx, thread) {
 			open++
 		}
 	}
 	return open, nil
 }
 
-func isActive(state store.ThreadState) bool {
-	return state == store.ThreadOpen || state == store.ThreadReady
+func (service *Service) isOpen(ctx context.Context, thread store.Thread) bool {
+	task, err := service.options.Store.BotTask(ctx, thread.TaskID)
+	return err == nil && !task.Status.Closed()
 }
 
-func (service *Service) create(ctx context.Context, botID string, title string, startedBy string, reported store.ThreadState) (store.Thread, error) {
-	bot, err := service.options.Store.Bot(ctx, botID)
+func (service *Service) create(ctx context.Context, task store.BotTask, startedBy string) (store.Thread, error) {
+	bot, err := service.options.Store.Bot(ctx, task.BotID)
 	if err != nil {
 		return store.Thread{}, err
 	}
@@ -115,21 +194,20 @@ func (service *Service) create(ctx context.Context, botID string, title string, 
 	if err != nil {
 		return store.Thread{}, fmt.Errorf("find bot chat: %w", err)
 	}
-	record, err := service.options.Sessions.CreateRunSession(ctx, chat, title)
+	record, err := service.options.Sessions.CreateRunSession(ctx, chat, task.Title)
 	if err != nil {
 		return store.Thread{}, fmt.Errorf("create thread session: %w", err)
 	}
 	now := service.options.Now()
 	thread := store.Thread{
-		ID:            newID(),
-		BotID:         botID,
-		SessionID:     record.ID,
-		Title:         title,
-		State:         store.ThreadOpen,
-		StartedBy:     startedBy,
-		ReportedState: reported,
-		CreatedAt:     now,
-		UpdatedAt:     now,
+		ID:        newID(),
+		BotID:     task.BotID,
+		SessionID: record.ID,
+		TaskID:    task.ID,
+		Title:     task.Title,
+		StartedBy: startedBy,
+		CreatedAt: now,
+		UpdatedAt: now,
 	}
 	if err := service.options.Store.CreateThread(ctx, thread); err != nil {
 		return store.Thread{}, err

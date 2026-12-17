@@ -110,6 +110,26 @@ func (pool *Pool) Prompt(ctx context.Context, harnessSessionID string, prompt ha
 	return stopReason, err
 }
 
+func (pool *Pool) CanSteer() bool {
+	return true
+}
+
+func (pool *Pool) Steer(ctx context.Context, harnessSessionID string, text string) error {
+	agent, agentSessionID, err := pool.route(ctx, harnessSessionID)
+	if err != nil {
+		return err
+	}
+	return agent.Steer(ctx, agentSessionID, text)
+}
+
+func (pool *Pool) TakeBackSteers(ctx context.Context, harnessSessionID string) []string {
+	agent, agentSessionID, err := pool.route(ctx, harnessSessionID)
+	if err != nil {
+		return nil
+	}
+	return agent.TakeBackSteers(ctx, agentSessionID)
+}
+
 func (pool *Pool) RunCommand(ctx context.Context, harnessSessionID string, command string) error {
 	agent, agentSessionID, err := pool.route(ctx, harnessSessionID)
 	if err != nil {

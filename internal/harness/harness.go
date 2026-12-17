@@ -144,6 +144,9 @@ type Harness interface {
 	ResumeSession(ctx context.Context, harnessSessionID string, setup Setup) error
 	Configure(ctx context.Context, harnessSessionID string, selection Selection) error
 	Prompt(ctx context.Context, harnessSessionID string, prompt Prompt) (StopReason, error)
+	CanSteer() bool
+	Steer(ctx context.Context, harnessSessionID string, text string) error
+	TakeBackSteers(ctx context.Context, harnessSessionID string) []string
 	RunCommand(ctx context.Context, harnessSessionID string, command string) error
 	Cancel(harnessSessionID string) error
 	Close(ctx context.Context) error

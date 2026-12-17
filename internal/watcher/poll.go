@@ -75,7 +75,7 @@ func (service *Service) pauseWithNotice(ctx context.Context, watcher store.Watch
 		StartedAt:   now,
 		FinishedAt:  now,
 	})
-	service.postToChat(ctx, watcher, "Paused this watcher: "+reason+".")
+	service.noticeInChat(ctx, watcher, "Watcher "+watcher.Name+" paused: "+reason+".")
 }
 
 func (service *Service) save(ctx context.Context, watcher store.Watcher) error {
@@ -84,4 +84,12 @@ func (service *Service) save(ctx context.Context, watcher store.Watcher) error {
 	}
 	service.publish(ctx, watcher.BotID)
 	return nil
+}
+
+func (service *Service) noticeInChat(ctx context.Context, watcher store.Watcher, text string) {
+	bot, err := service.options.Store.Bot(ctx, watcher.BotID)
+	if err != nil {
+		return
+	}
+	service.options.Sessions.AddNotice(ctx, bot.SessionID, text)
 }

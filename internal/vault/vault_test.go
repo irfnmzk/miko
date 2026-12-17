@@ -398,3 +398,43 @@ func TestSavedValuesAreSealedInTheDatabase(t *testing.T) {
 		t.Fatal("the value is stored in plain text")
 	}
 }
+
+func TestACardAskedForInAThreadLandsThereAndTellsTheCaller(t *testing.T) {
+	test := newFixture(t)
+	ada := addMember(t, test, "ada")
+	addBot(t, test, "writer", "ada")
+	saveSecret(t, test, ada, "github", field("GH_TOKEN", "ghp_secret_value"))
+	posted := []string{}
+	ctx := WithChat(context.Background(), Chat{ChatSessionID: "thread-1", BotSessionID: "thread-1", CardPosted: func(text string) { posted = append(posted, text) }})
+
+	test.service.UseSecret(ctx, "writer", "github")
+
+	card := test.cards.last(t)
+	if card.request.ChatSessionID != "thread-1" || card.request.BotSessionID != "thread-1" {
+		t.Fatalf("expected the card in the thread, got %+v", card.request)
+	}
+	if !slices.Equal(posted, []string{"Use github?"}) {
+		t.Fatalf("expected the caller told about the card, got %v", posted)
+	}
+}
+
+func TestASecretStaysArmedUntilEveryTurnThatArmedItEnds(t *testing.T) {
+	test := newFixture(t)
+	ada := addMember(t, test, "ada")
+	bot := addBot(t, test, "writer", "ada")
+	test.service.SetAlwaysAllow(ada, "writer", true)
+	saveSecret(t, test, ada, "github", field("GH_TOKEN", "ghp_secret_value"))
+	inThread := WithChat(context.Background(), Chat{ChatSessionID: "thread-1", BotSessionID: "thread-1"})
+
+	test.service.UseSecret(inThread, "writer", "github")
+	test.service.OnTurnFinished(context.Background(), session.FinishedTurn{Session: store.Session{ID: bot.SessionID, BotID: "writer"}})
+	stillArmed := test.service.environment("writer")
+	test.service.OnTurnFinished(context.Background(), session.FinishedTurn{Session: store.Session{ID: "thread-1", BotID: "writer"}})
+
+	if len(stillArmed) != 1 {
+		t.Fatalf("a main chat turn must not disarm the thread's secret, got %v", stillArmed)
+	}
+	if test.service.environment("writer") != nil {
+		t.Fatal("expected the secret disarmed when the thread's turn ended")
+	}
+}

@@ -4,12 +4,14 @@ import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
 import { Spinner } from "~/components/ui/spinner";
 import { useOnboardingForm } from "~/features/auth/use-onboarding-form";
+import { useVisualViewport } from "~/lib/use-visual-viewport";
 
 export function OnboardingScreen({ me }: { me: Me }) {
   const form = useOnboardingForm(me);
+  useVisualViewport();
 
   return (
-    <div className="fixed inset-0 z-40 overflow-y-auto bg-background text-foreground [-webkit-app-region:no-drag]">
+    <div className="fixed inset-0 max-md:bottom-auto max-md:h-[var(--visual-viewport-height,100dvh)] z-40 overflow-y-auto bg-background text-foreground [-webkit-app-region:no-drag]">
       <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-16 sm:px-6">
         <header className="flex flex-col gap-2">
           <MikoLogo className="mb-2 size-10" />

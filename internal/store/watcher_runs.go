@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 )
 
@@ -18,7 +17,7 @@ type WatcherRun struct {
 	Events      int
 	Status      RunStatus
 	Result      string
-	Delivered   bool
+	Reported    bool
 	StartedAt   time.Time
 	FinishedAt  time.Time
 }
@@ -29,7 +28,7 @@ func (store *Store) CreateWatcherRun(ctx context.Context, run WatcherRun) error 
 	_, err := store.database.ExecContext(ctx,
 		`INSERT INTO watcher_runs (`+watcherRunColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		run.ID, run.WatcherID, run.BotID, run.WatcherName, run.SessionID, run.Events, string(run.Status), run.Result,
-		run.Delivered, formatTime(run.StartedAt), optionalTime(run.FinishedAt),
+		run.Reported, formatTime(run.StartedAt), optionalTime(run.FinishedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("create watcher run: %w", err)
@@ -77,24 +76,20 @@ func (store *Store) CountWatcherWakesSince(ctx context.Context, watcherID string
 	return count, nil
 }
 
-func (store *Store) UndeliveredWatcherRuns(ctx context.Context, botID string) ([]WatcherRun, error) {
-	return store.queryWatcherRuns(ctx,
-		`SELECT `+watcherRunColumns+` FROM watcher_runs WHERE bot_id = ? AND delivered = 0 AND status != ? ORDER BY rowid`,
-		botID, string(RunRunning))
+func (store *Store) WatcherRunOfSession(ctx context.Context, sessionID string) (WatcherRun, error) {
+	runs, err := store.queryWatcherRuns(ctx, `SELECT `+watcherRunColumns+` FROM watcher_runs WHERE session_id = ? LIMIT 1`, sessionID)
+	if err != nil {
+		return WatcherRun{}, err
+	}
+	if len(runs) == 0 {
+		return WatcherRun{}, ErrNotFound
+	}
+	return runs[0], nil
 }
 
-func (store *Store) MarkWatcherRunsDelivered(ctx context.Context, ids []string) error {
-	if len(ids) == 0 {
-		return nil
-	}
-	placeholders := strings.TrimSuffix(strings.Repeat("?, ", len(ids)), ", ")
-	arguments := make([]any, 0, len(ids))
-	for _, id := range ids {
-		arguments = append(arguments, id)
-	}
-	_, err := store.database.ExecContext(ctx, `UPDATE watcher_runs SET delivered = 1 WHERE id IN (`+placeholders+`)`, arguments...)
-	if err != nil {
-		return fmt.Errorf("mark watcher runs delivered: %w", err)
+func (store *Store) MarkWatcherRunReported(ctx context.Context, id string) error {
+	if _, err := store.database.ExecContext(ctx, `UPDATE watcher_runs SET delivered = 1 WHERE id = ?`, id); err != nil {
+		return fmt.Errorf("mark run %s reported: %w", id, err)
 	}
 	return nil
 }
@@ -120,7 +115,7 @@ func scanWatcherRun(row rowScanner) (WatcherRun, error) {
 	var run WatcherRun
 	var status, startedAt, finishedAt string
 	err := row.Scan(&run.ID, &run.WatcherID, &run.BotID, &run.WatcherName, &run.SessionID, &run.Events, &status,
-		&run.Result, &run.Delivered, &startedAt, &finishedAt)
+		&run.Result, &run.Reported, &startedAt, &finishedAt)
 	if err != nil {
 		return WatcherRun{}, err
 	}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/inbox"
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/session"
@@ -55,6 +56,9 @@ func (fake *fakeHarness) ResumeSession(ctx context.Context, id string, setup har
 }
 func (fake *fakeHarness) Configure(context.Context, string, harness.Selection) error { return nil }
 func (fake *fakeHarness) RunCommand(context.Context, string, string) error           { return nil }
+func (fake *fakeHarness) CanSteer() bool                                             { return false }
+func (fake *fakeHarness) Steer(context.Context, string, string) error                { return nil }
+func (fake *fakeHarness) TakeBackSteers(context.Context, string) []string            { return nil }
 func (fake *fakeHarness) Cancel(string) error                                        { return nil }
 func (fake *fakeHarness) Close(context.Context) error                                { return nil }
 func (fake *fakeHarness) Prompt(ctx context.Context, id string, prompt harness.Prompt) (harness.StopReason, error) {
@@ -90,6 +94,18 @@ func (fake *fakeHarness) lastPrompt() string {
 	return fake.prompts[len(fake.prompts)-1]
 }
 
+func (fake *fakeHarness) promptsContaining(text string) []string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	matching := []string{}
+	for _, prompt := range fake.prompts {
+		if strings.Contains(prompt, text) {
+			matching = append(matching, prompt)
+		}
+	}
+	return matching
+}
+
 type nopPublisher struct{}
 
 func (nopPublisher) Publish(api.Event) {}
@@ -114,7 +130,7 @@ func newFixture(t *testing.T) fixture {
 	fake := &fakeHarness{}
 	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}})
 	fake.listener = sessions.HandleHarnessEvent
-	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp"})
+	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp", Inbox: inbox.ForBotChats(database, sessions, time.Millisecond)})
 	sessions.SetHooks(bots)
 	sessions.SetTurnListener(bots.OnTurnFinished)
 	return fixture{bots: bots, sessions: sessions, harness: fake, store: database}
@@ -349,7 +365,7 @@ func TestRequestTakeoverNeedsAReason(t *testing.T) {
 	}
 }
 
-func TestTheBotCreatesARoutineAndSeesItInItsNextPrompt(t *testing.T) {
+func TestTheBotCreatesARoutineAndSeesItInItsNextSession(t *testing.T) {
 	test := newFixture(t)
 	test.bots.options.Routines = routine.NewService(routine.Options{Store: test.store, Sessions: test.sessions, Publisher: nopPublisher{}})
 	created := createBot(t, test)
@@ -359,6 +375,7 @@ func TestTheBotCreatesARoutineAndSeesItInItsNextPrompt(t *testing.T) {
 		"instructions": "Tell me which pull requests need my review.",
 		"schedule":     map[string]any{"weekdays": []string{"mon", "tue", "wed", "thu", "fri"}, "at": "08:00"},
 	})
+	startNewSession(test, created.ID)
 	test.sessions.SendMessage(context.Background(), created.SessionID, api.SendMessageRequest{Text: "hi"})
 	waitIdle(t, test, created.SessionID)
 
@@ -441,4 +458,10 @@ func TestALongReplyIsCutForTheList(t *testing.T) {
 	if got := firstRunes(long, lastReplyLength); len([]rune(got)) != lastReplyLength {
 		t.Fatalf("expected %d characters, got %d", lastReplyLength, len([]rune(got)))
 	}
+}
+
+func startNewSession(test fixture, botID string) {
+	test.bots.mutex.Lock()
+	delete(test.bots.injected, botID)
+	test.bots.mutex.Unlock()
 }

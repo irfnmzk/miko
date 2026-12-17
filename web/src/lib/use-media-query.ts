@@ -1,15 +1,17 @@
-import { useSyncExternalStore } from "react";
-
-function subscribe(query: string, onChange: () => void) {
-  const list = window.matchMedia(query);
-  list.addEventListener("change", onChange);
-  return () => list.removeEventListener("change", onChange);
-}
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 export function useMediaQuery(query: string): boolean {
+  const list = useMemo(() => window.matchMedia(query), [query]);
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      list.addEventListener("change", onChange);
+      return () => list.removeEventListener("change", onChange);
+    },
+    [list],
+  );
   return useSyncExternalStore(
-    (onChange) => subscribe(query, onChange),
-    () => window.matchMedia(query).matches,
+    subscribe,
+    () => list.matches,
     () => false,
   );
 }

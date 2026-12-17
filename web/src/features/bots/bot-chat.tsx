@@ -11,6 +11,10 @@ import { useCloseComputerOnLeave } from "~/features/computer/use-close-computer-
 import { ChatCanvas } from "~/features/chat/chat-canvas";
 import { ChatComposer } from "~/features/chat/chat-composer";
 import { useElementHeight } from "~/features/chat/use-element-height";
+import { SidePanelSlot } from "~/features/panel/side-panel-slot";
+import { useSidePanelSlot } from "~/features/panel/use-side-panel-slot";
+import { TaskDraftPane } from "~/features/tasks/task-draft-pane";
+import { ThreadPane } from "~/features/threads/thread-pane";
 import { useBotActivityStore } from "~/state/bot-activity-store";
 import { useBotComputerStore } from "~/state/bot-computer-store";
 import { useBotDetailsStore } from "~/state/bot-details-store";
@@ -19,10 +23,33 @@ const chatColumnStyle: CSSProperties = {
   "--chat-header-height": "var(--workspace-topbar-height)",
 };
 
-export function BotChat({ bot }: { bot: Bot }) {
+function botSidePanel(bot: Bot, key: string) {
+  const [kind, id = ""] = key.split(":");
+  if (kind === "thread") return <ThreadPane key={id} bot={bot} threadId={id} />;
+  if (kind === "draft") return <TaskDraftPane key={id} bot={bot} draft={id} />;
+  return <BotDetailsPanel bot={bot} />;
+}
+
+function sidePanelKey(threadId: string | null, draft: string | null, detailsOpen: boolean) {
+  if (threadId !== null) return `thread:${threadId}`;
+  if (draft !== null) return `draft:${draft}`;
+  return detailsOpen ? "details" : null;
+}
+
+export function BotChat({
+  bot,
+  threadId,
+  draft,
+}: {
+  bot: Bot;
+  threadId: string | null;
+  draft: string | null;
+}) {
+  const sidePaneOpen = threadId !== null || draft !== null;
+  const detailsOpen = useBotDetailsStore((state) => state.open);
+  const panel = useSidePanelSlot(sidePanelKey(threadId, draft, detailsOpen));
   const chat = useBotChat(bot);
   const composerOverlay = useElementHeight();
-  const detailsOpen = useBotDetailsStore((state) => state.open);
   const showActivity = useBotActivityStore((state) => state.show);
   const computerOpen = useBotComputerStore((state) => state.openBotId === bot.id);
 
@@ -31,7 +58,7 @@ export function BotChat({ bot }: { bot: Bot }) {
   return (
     <SidebarInset className="h-[var(--visual-viewport-height,100svh)] min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
       <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background">
-        <BotTitlebarControls />
+        {sidePaneOpen ? null : <BotTitlebarControls />}
         <div
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip"
           data-chat-column
@@ -57,7 +84,9 @@ export function BotChat({ bot }: { bot: Bot }) {
             }
           />
         </div>
-        {detailsOpen ? <BotDetailsPanel bot={bot} /> : null}
+        <SidePanelSlot phase={panel.phase} settle={panel.settle}>
+          {panel.shownKey === null ? null : botSidePanel(bot, panel.shownKey)}
+        </SidePanelSlot>
         {computerOpen ? <BotComputerOverlay bot={bot} /> : null}
       </div>
     </SidebarInset>

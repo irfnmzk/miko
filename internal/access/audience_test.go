@@ -88,7 +88,7 @@ func TestAnUnknownSessionReachesNobody(t *testing.T) {
 func TestABotsThreadsReachOnlyItsOwnerEvenInAGroup(t *testing.T) {
 	test := newFixture(t)
 
-	everyone, memberIDs := test.audience.Of(api.Event{Type: api.EventThreadsChanged, BotID: "scout"})
+	everyone, memberIDs := test.audience.Of(api.Event{Type: api.EventTasksChanged, BotID: "scout"})
 
 	if everyone || sorted(memberIDs) != "irfan" {
 		t.Fatalf("expected only Irfan, got %v %v", everyone, memberIDs)

@@ -7,7 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/thread"
 )
 
 const (
@@ -21,6 +23,15 @@ const (
 	taskCheckInterval = time.Minute
 	TriggerTaskDue    = "a blocked task is due for a check"
 )
+
+var validTaskStatus = map[store.TaskStatus]bool{
+	store.TaskTodo:    true,
+	store.TaskWorking: true,
+	store.TaskReview:  true,
+	store.TaskBlocked: true,
+	store.TaskDone:    true,
+	store.TaskDropped: true,
+}
 
 type taskChange struct {
 	ID     string
@@ -45,8 +56,26 @@ func (service *Service) AddTask(ctx context.Context, botID string, title string,
 		return store.BotTask{}, errors.New("you have 50 open tasks; finish or drop some first")
 	}
 	now := service.options.Now()
-	task := store.BotTask{ID: newID()[:8], BotID: botID, Title: title, Notes: strings.TrimSpace(notes), Status: store.TaskOpen, CreatedAt: now, UpdatedAt: now}
-	return task, service.options.Store.CreateBotTask(ctx, task)
+	task := store.BotTask{ID: newID()[:8], BotID: botID, Title: title, Notes: strings.TrimSpace(notes), Status: store.TaskTodo, CreatedAt: now, UpdatedAt: now}
+	if err := service.options.Store.CreateBotTask(ctx, task); err != nil {
+		return store.BotTask{}, err
+	}
+	service.publishTasks(ctx, botID)
+	return task, nil
+}
+
+func (service *Service) taskToStart(ctx context.Context, botID string, taskID string, title string) (store.BotTask, error) {
+	if taskID == "" {
+		return service.AddTask(ctx, botID, title, "")
+	}
+	task, err := service.options.Store.BotTask(ctx, taskID)
+	if err != nil || task.BotID != botID {
+		return store.BotTask{}, fmt.Errorf("you have no task %s", taskID)
+	}
+	if task.Status.Closed() {
+		return store.BotTask{}, errors.New("that task is done or dropped; add a new task for new work")
+	}
+	return task, nil
 }
 
 func (service *Service) UpdateTask(ctx context.Context, botID string, change taskChange) (store.BotTask, error) {
@@ -54,11 +83,28 @@ func (service *Service) UpdateTask(ctx context.Context, botID string, change tas
 	if err != nil || task.BotID != botID {
 		return store.BotTask{}, fmt.Errorf("you have no task %s", change.ID)
 	}
+	wasClosed := task.Status.Closed()
 	if err := applyTaskChange(&task, change, service.options.Now()); err != nil {
 		return store.BotTask{}, err
 	}
+	closing := !wasClosed && task.Status.Closed()
 	task.UpdatedAt = service.options.Now()
-	return task, service.options.Store.UpdateBotTask(ctx, task)
+	if err := service.options.Store.UpdateBotTask(ctx, task); err != nil {
+		return store.BotTask{}, err
+	}
+	service.afterTaskChange(ctx, task, closing)
+	return task, nil
+}
+
+func (service *Service) afterTaskChange(ctx context.Context, task store.BotTask, closing bool) {
+	threads := service.options.Threads
+	if threads == nil {
+		return
+	}
+	if closing {
+		threads.TaskClosed(ctx, task, api.ThreadEventFinished)
+	}
+	threads.Publish(ctx, task.BotID)
 }
 
 func applyTaskChange(task *store.BotTask, change taskChange, now time.Time) error {
@@ -70,8 +116,8 @@ func applyTaskChange(task *store.BotTask, change taskChange, now time.Time) erro
 	}
 	if change.Status != "" {
 		status := store.TaskStatus(change.Status)
-		if status != store.TaskOpen && status != store.TaskBlocked && status != store.TaskDone && status != store.TaskDropped {
-			return errors.New("status must be open, blocked, done or dropped")
+		if !validTaskStatus[status] {
+			return errors.New("status must be todo, working, review, blocked, done or dropped")
 		}
 		task.Status = status
 	}
@@ -100,7 +146,7 @@ func (service *Service) tasksText(ctx context.Context, botID string) string {
 	}
 	var builder strings.Builder
 	for index, task := range open {
-		line := taskLine(task)
+		line := service.taskLine(ctx, task)
 		if index >= promptTaskLimit || builder.Len()+len(line) > promptTaskBytes {
 			fmt.Fprintf(&builder, "(+%d more; see list_tasks)\n", len(open)-index)
 			break
@@ -110,8 +156,11 @@ func (service *Service) tasksText(ctx context.Context, botID string) string {
 	return builder.String()
 }
 
-func taskLine(task store.BotTask) string {
-	line := fmt.Sprintf("- [%s] %s (%s", task.ID, task.Title, task.Status)
+func (service *Service) taskLine(ctx context.Context, task store.BotTask) string {
+	line := fmt.Sprintf("- %s (%s", thread.TaskLink(task), service.taskState(ctx, task))
+	if service.taskHasThread(ctx, task) {
+		line += ", in a thread"
+	}
 	if !task.WakeAt.IsZero() {
 		line += ", check again " + task.WakeAt.In(time.Local).Format(taskTimeLayout)
 	}
@@ -120,6 +169,18 @@ func taskLine(task store.BotTask) string {
 		line += ": " + strings.ReplaceAll(task.Notes, "\n", " ")
 	}
 	return line + "\n"
+}
+
+func (service *Service) taskState(ctx context.Context, task store.BotTask) string {
+	if service.options.Threads == nil {
+		return string(task.Status)
+	}
+	return strings.ReplaceAll(string(service.options.Threads.StateOf(ctx, task)), "_", " ")
+}
+
+func (service *Service) taskHasThread(ctx context.Context, task store.BotTask) bool {
+	_, err := service.options.Store.ThreadOfTask(ctx, task.ID)
+	return err == nil
 }
 
 func (service *Service) WatchTasks(ctx context.Context) {
@@ -155,6 +216,36 @@ func (service *Service) wakeForTask(ctx context.Context, task store.BotTask) {
 	if service.options.Store.UpdateBotTask(ctx, task) != nil {
 		return
 	}
-	text := fmt.Sprintf("Your blocked task is due for a check:\n%sSee whether it can go on now. Update it with update_task (open, done, or blocked with a new until). Tell the user only if they need to know.", taskLine(task))
+	if thread, err := service.options.Store.ThreadOfTask(ctx, task.ID); err == nil {
+		text := fmt.Sprintf("Your task is due for a check:\n%sSee whether it can go on now, and keep working on it here.", service.taskLine(ctx, task))
+		service.options.Sessions.ContinueLater(ctx, thread.SessionID, TriggerTaskDue, text)
+		return
+	}
+	text := fmt.Sprintf("Your blocked task is due for a check:\n%sSee whether it can go on now. Update it with update_task (working, done, or blocked with a new until). Tell the user only if they need to know.", service.taskLine(ctx, task))
 	service.options.Sessions.ContinueLater(ctx, bot.SessionID, TriggerTaskDue, text)
+}
+
+var threadTaskStatus = map[string]bool{"": true, "working": true, "review": true, "blocked": true}
+
+func (box toolbox) updateThreadTask(ctx context.Context, change taskChange) (string, error) {
+	if !threadTaskStatus[change.Status] {
+		return "", errThreadClosesNoTask
+	}
+	record, err := box.service.options.Store.Thread(ctx, box.threadID)
+	if err != nil {
+		return "", err
+	}
+	change.ID = record.TaskID
+	before, err := box.service.options.Store.BotTask(ctx, record.TaskID)
+	if err != nil {
+		return "", err
+	}
+	task, err := box.service.UpdateTask(ctx, box.botID, change)
+	if err != nil {
+		return "", err
+	}
+	if task.Status != before.Status || (task.Status == store.TaskBlocked && task.Notes != before.Notes) {
+		box.service.tellMainChatAboutStatus(task)
+	}
+	return fmt.Sprintf("Your task is %s.", task.Status), nil
 }

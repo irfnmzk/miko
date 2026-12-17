@@ -2,7 +2,6 @@ package watcher
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
@@ -53,21 +52,4 @@ func (service *Service) RecentResults(ctx context.Context, watcherID string, cou
 		results = append(results, service.RunSummary(run))
 	}
 	return results
-}
-
-func (service *Service) TakeChatUpdates(ctx context.Context, botID string) string {
-	runs, err := service.options.Store.UndeliveredWatcherRuns(ctx, botID)
-	if err != nil || len(runs) == 0 {
-		return ""
-	}
-	lines := make([]string, 0, len(runs))
-	ids := make([]string, 0, len(runs))
-	for _, run := range runs {
-		lines = append(lines, "- "+run.WatcherName+", "+service.RunSummary(run))
-		ids = append(ids, run.ID)
-	}
-	if err := service.options.Store.MarkWatcherRunsDelivered(ctx, ids); err != nil {
-		return ""
-	}
-	return "Watcher results since your last turn (the posted ones are also in the chat):\n" + strings.Join(lines, "\n") + "\n"
 }

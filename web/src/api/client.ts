@@ -38,8 +38,8 @@ import {
   isMe,
   isMemberList,
   isRoutineList,
-  isThread,
-  isThreadList,
+  isTask,
+  isTaskList,
   isWatcherList,
   isSection,
   isSectionList,
@@ -115,7 +115,7 @@ import type {
   UpdateWorkspaceRequest,
   Routine,
   Section,
-  Thread,
+  Task,
   UpdateRoutineRequest,
   UpdateWatcherRequest,
   Watcher,
@@ -347,24 +347,38 @@ export async function deleteRoutine(routineId: string): Promise<void> {
   await send(`/api/routines/${encodeURIComponent(routineId)}`, { method: "DELETE" });
 }
 
-export function listThreads(botId: string): Promise<Thread[]> {
-  return requestJson(`${botPath(botId)}/threads`, isThreadList);
+export function listTasks(botId: string): Promise<Task[]> {
+  return requestJson(`${botPath(botId)}/tasks`, isTaskList);
 }
 
-export function startThread(botId: string): Promise<Thread> {
-  return requestJson(`${botPath(botId)}/threads`, isThread, { method: "POST" });
+export function createTask(botId: string, text: string, attachmentIds: string[]): Promise<Task> {
+  const body: SendMessageRequest = { text, attachmentIds };
+  return requestJson(`${botPath(botId)}/tasks`, isTask, jsonBody(body));
 }
 
-function threadPath(threadId: string): string {
-  return `/api/threads/${encodeURIComponent(threadId)}`;
+function taskPath(taskId: string): string {
+  return `/api/tasks/${encodeURIComponent(taskId)}`;
 }
 
-export async function finishThread(threadId: string): Promise<void> {
-  await send(`${threadPath(threadId)}/finish`, { method: "POST" });
+export function openTaskThread(
+  taskId: string,
+  text: string,
+  attachmentIds: string[],
+): Promise<Task> {
+  const body: SendMessageRequest = { text, attachmentIds };
+  return requestJson(`${taskPath(taskId)}/thread`, isTask, jsonBody(body));
 }
 
-export async function stopThread(threadId: string): Promise<void> {
-  await send(`${threadPath(threadId)}/stop`, { method: "POST" });
+export async function finishTask(taskId: string): Promise<void> {
+  await send(`${taskPath(taskId)}/finish`, { method: "POST" });
+}
+
+export async function reopenTask(taskId: string): Promise<void> {
+  await send(`${taskPath(taskId)}/reopen`, { method: "POST" });
+}
+
+export async function stopTask(taskId: string): Promise<void> {
+  await send(`${taskPath(taskId)}/stop`, { method: "POST" });
 }
 
 export function listWatchers(botId: string): Promise<Watcher[]> {
