@@ -25,7 +25,7 @@ func TestABotsOpenTasksAreShownToItEveryTurn(t *testing.T) {
 
 	sendMessage(t, test, created.SessionID, "any news?")
 
-	if !strings.Contains(test.harness.lastPrompt(), "Your open tasks:\n- [") || !strings.Contains(test.harness.lastPrompt(), "Compare Linear and Jira pricing (open)") {
+	if !strings.Contains(test.harness.lastPrompt(), "Your open tasks:\n- [") || !strings.Contains(test.harness.lastPrompt(), "Compare Linear and Jira pricing (todo)") {
 		t.Fatalf("expected the open task in the prompt:\n%s", test.harness.lastPrompt())
 	}
 }

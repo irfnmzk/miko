@@ -33,6 +33,32 @@ type fakeHarness struct {
 	creditsOut  bool
 	accountOut  bool
 	id          string
+	steerable   bool
+	takesSteers bool
+	steers      []string
+	untaken     []string
+}
+
+func (fake *fakeHarness) CanSteer() bool {
+	return fake.steerable
+}
+
+func (fake *fakeHarness) Steer(ctx context.Context, harnessSessionID string, text string) error {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.steers = append(fake.steers, text)
+	if !fake.takesSteers {
+		fake.untaken = append(fake.untaken, text)
+	}
+	return nil
+}
+
+func (fake *fakeHarness) TakeBackSteers(ctx context.Context, harnessSessionID string) []string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	untaken := fake.untaken
+	fake.untaken = nil
+	return untaken
 }
 
 func (fake *fakeHarness) NewSession(ctx context.Context, setup harness.Setup) (string, error) {

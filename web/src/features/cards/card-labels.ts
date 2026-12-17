@@ -39,6 +39,16 @@ export function chosenApproval(item: Item): ApprovalAnswer | null {
   return null;
 }
 
+export function approvalCardStatus(item: Item): SettledStatus | null {
+  const state = item.card?.state;
+  if (state === CardAllowed) {
+    return { kind: "positive", text: item.card?.proposal ? "Started" : "Allowed" };
+  }
+  if (state === CardDenied) return { kind: "negative", text: "Denied" };
+  if (state === CardSkipped) return { kind: "negative", text: "Skipped" };
+  return null;
+}
+
 export function settledAnswer(item: Item): string | null {
   if (isPendingCard(item)) return null;
   return item.card?.answer ?? "";

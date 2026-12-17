@@ -12,6 +12,7 @@ import { GroupMemberRow } from "~/features/groups/group-member-row";
 import { GroupPersonRow } from "~/features/groups/group-person-row";
 import { memberStatus } from "~/features/groups/member-status";
 import { useGroupMembership } from "~/features/groups/use-group-membership";
+import { useSidePanelMotion } from "~/features/panel/side-panel-context";
 import { useRightPanelWidth } from "~/features/panel/use-right-panel-width";
 import { mobileFullScreenPanelClassName } from "~/lib/mobile-panel";
 import { resizableWidthProperty } from "~/lib/use-resizable-width";
@@ -23,6 +24,7 @@ const detailsPanelWidth = { storageKey: "miko.botDetailsWidth", defaultWidth: 38
 
 export function GroupDetailsPanel({ group, members }: { group: Group; members: Bot[] }) {
   const panelWidth = useRightPanelWidth(detailsPanelWidth);
+  const motion = useSidePanelMotion();
   const membership = useGroupMembership(group);
   const groups = useGroupsStore((state) => state.groups);
 
@@ -33,7 +35,9 @@ export function GroupDetailsPanel({ group, members }: { group: Group; members: B
       className={cn(
         "relative flex h-full min-h-0 min-w-0 max-w-full shrink-0 flex-col self-stretch border-l border-border bg-background",
         mobileFullScreenPanelClassName,
+        motion.className,
       )}
+      onAnimationEnd={motion.onAnimationEnd}
       style={{
         [resizableWidthProperty]: `${panelWidth.width}px`,
         width: `var(${resizableWidthProperty})`,

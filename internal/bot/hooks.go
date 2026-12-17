@@ -77,11 +77,10 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		service.options.Threads.UserSpoke(ctx, turn.Session.ID)
 	}
 	if thread, found := service.threadOfSession(ctx, turn.Session.ID); found {
-		prompt.Text = service.options.Threads.PromptBlock(thread, turn.Fresh) + prompt.Text
+		prompt.Text = service.options.Threads.PromptBlock(ctx, thread, turn.Fresh) + prompt.Text
 	}
 	if turn.Session.ID == record.SessionID {
 		input.Updates = service.routineUpdates(ctx, botID) + service.watcherUpdates(ctx, botID) + service.threadUpdates(ctx, botID)
-		input.Threads = service.threadsOverview(ctx, botID)
 	}
 	service.mutex.Lock()
 	lastInjected, known := service.injected[botID]

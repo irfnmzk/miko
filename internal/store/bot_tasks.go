@@ -11,11 +11,16 @@ import (
 type TaskStatus string
 
 const (
-	TaskOpen    TaskStatus = "open"
+	TaskTodo    TaskStatus = "todo"
+	TaskWorking TaskStatus = "working"
 	TaskBlocked TaskStatus = "blocked"
 	TaskDone    TaskStatus = "done"
 	TaskDropped TaskStatus = "dropped"
 )
+
+func (status TaskStatus) Closed() bool {
+	return status == TaskDone || status == TaskDropped
+}
 
 type BotTask struct {
 	ID        string
@@ -66,7 +71,7 @@ func (store *Store) UpdateBotTask(ctx context.Context, task BotTask) error {
 
 func (store *Store) OpenBotTasks(ctx context.Context, botID string) ([]BotTask, error) {
 	return store.queryBotTasks(ctx,
-		`SELECT `+botTaskColumns+` FROM bot_tasks WHERE bot_id = ? AND status IN ('open', 'blocked') ORDER BY created_at`,
+		`SELECT `+botTaskColumns+` FROM bot_tasks WHERE bot_id = ? AND status IN ('todo', 'working', 'blocked') ORDER BY created_at`,
 		botID)
 }
 
@@ -74,6 +79,11 @@ func (store *Store) BotTasks(ctx context.Context, botID string, limit int) ([]Bo
 	return store.queryBotTasks(ctx,
 		`SELECT `+botTaskColumns+` FROM bot_tasks WHERE bot_id = ? ORDER BY updated_at DESC LIMIT ?`,
 		botID, limit)
+}
+
+func (store *Store) WorkingBotTasks(ctx context.Context) ([]BotTask, error) {
+	return store.queryBotTasks(ctx,
+		`SELECT `+botTaskColumns+` FROM bot_tasks WHERE status = 'working' ORDER BY updated_at`)
 }
 
 func (store *Store) DueBotTasks(ctx context.Context, now time.Time) ([]BotTask, error) {

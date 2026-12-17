@@ -89,7 +89,7 @@ func (box toolbox) ownTools() []mcp.Tool {
 	tools = append(tools, routineTools()...)
 	tools = append(tools, watcherTools()...)
 	tools = append(tools, computerTools()...)
-	tools = append(tools, taskTools()...)
+	tools = append(tools, box.taskTools()...)
 	tools = append(tools, connectionTools()...)
 	tools = append(tools, vaultTools()...)
 	return append(tools, historyTools()...)
@@ -135,7 +135,7 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return box.callConnectionTool(ctx, name, arguments)
 	case "list_secrets", "request_login", "request_secret", "use_secret", "sign_in":
 		return textOrError(box.callVaultTool(ctx, name, arguments))
-	case "start_thread", "list_threads", "message_thread", "stop_thread", "clean_up_thread", "message_main_chat":
+	case "propose_thread", "message_thread", "stop_thread", "clean_up_thread", "message_main_chat":
 		return textOrError(box.callThreadTool(ctx, name, arguments))
 	}
 	return mcp.Result{}, mcp.ErrUnknownTool

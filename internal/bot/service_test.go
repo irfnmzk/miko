@@ -55,6 +55,9 @@ func (fake *fakeHarness) ResumeSession(ctx context.Context, id string, setup har
 }
 func (fake *fakeHarness) Configure(context.Context, string, harness.Selection) error { return nil }
 func (fake *fakeHarness) RunCommand(context.Context, string, string) error           { return nil }
+func (fake *fakeHarness) CanSteer() bool                                             { return false }
+func (fake *fakeHarness) Steer(context.Context, string, string) error                { return nil }
+func (fake *fakeHarness) TakeBackSteers(context.Context, string) []string            { return nil }
 func (fake *fakeHarness) Cancel(string) error                                        { return nil }
 func (fake *fakeHarness) Close(context.Context) error                                { return nil }
 func (fake *fakeHarness) Prompt(ctx context.Context, id string, prompt harness.Prompt) (harness.StopReason, error) {
@@ -88,6 +91,18 @@ func (fake *fakeHarness) lastPrompt() string {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	return fake.prompts[len(fake.prompts)-1]
+}
+
+func (fake *fakeHarness) promptsContaining(text string) []string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	matching := []string{}
+	for _, prompt := range fake.prompts {
+		if strings.Contains(prompt, text) {
+			matching = append(matching, prompt)
+		}
+	}
+	return matching
 }
 
 type nopPublisher struct{}

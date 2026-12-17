@@ -8,39 +8,33 @@ import (
 	"time"
 )
 
-type ThreadState string
-
-const (
-	ThreadOpen     ThreadState = "open"
-	ThreadReady    ThreadState = "ready"
-	ThreadFinished ThreadState = "finished"
-	ThreadCleaned  ThreadState = "cleaned"
-)
-
 type Thread struct {
-	ID            string
-	BotID         string
-	SessionID     string
-	Title         string
-	State         ThreadState
-	Summary       string
-	StartedBy     string
-	ReportedState ThreadState
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	ReadyAt       time.Time
-	FinishedAt    time.Time
-	NudgedAt      time.Time
+	ID             string
+	BotID          string
+	SessionID      string
+	TaskID         string
+	Title          string
+	Summary        string
+	StartedBy      string
+	ReportedStatus TaskStatus
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	CleanedAt      time.Time
+	NudgedAt       time.Time
 }
 
-const threadColumns = `id, bot_id, session_id, title, state, summary, started_by, reported_state, created_at, updated_at, ready_at, finished_at, nudged_at`
+func (thread Thread) Cleaned() bool {
+	return !thread.CleanedAt.IsZero()
+}
+
+const threadColumns = `id, bot_id, session_id, task_id, title, summary, started_by, reported_status, created_at, updated_at, cleaned_at, nudged_at`
 
 func (store *Store) CreateThread(ctx context.Context, thread Thread) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO threads (`+threadColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		thread.ID, thread.BotID, thread.SessionID, thread.Title, string(thread.State), thread.Summary, thread.StartedBy,
-		string(thread.ReportedState), formatTime(thread.CreatedAt), formatTime(thread.UpdatedAt),
-		optionalTime(thread.ReadyAt), optionalTime(thread.FinishedAt), optionalTime(thread.NudgedAt),
+		`INSERT INTO threads (`+threadColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		thread.ID, thread.BotID, thread.SessionID, thread.TaskID, thread.Title, thread.Summary, thread.StartedBy,
+		string(thread.ReportedStatus), formatTime(thread.CreatedAt), formatTime(thread.UpdatedAt),
+		optionalTime(thread.CleanedAt), optionalTime(thread.NudgedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("create thread: %w", err)
@@ -50,9 +44,9 @@ func (store *Store) CreateThread(ctx context.Context, thread Thread) error {
 
 func (store *Store) UpdateThread(ctx context.Context, thread Thread) error {
 	result, err := store.database.ExecContext(ctx,
-		`UPDATE threads SET title = ?, state = ?, summary = ?, reported_state = ?, updated_at = ?, ready_at = ?, finished_at = ?, nudged_at = ? WHERE id = ?`,
-		thread.Title, string(thread.State), thread.Summary, string(thread.ReportedState), formatTime(thread.UpdatedAt),
-		optionalTime(thread.ReadyAt), optionalTime(thread.FinishedAt), optionalTime(thread.NudgedAt), thread.ID,
+		`UPDATE threads SET title = ?, summary = ?, reported_status = ?, updated_at = ?, cleaned_at = ?, nudged_at = ? WHERE id = ?`,
+		thread.Title, thread.Summary, string(thread.ReportedStatus), formatTime(thread.UpdatedAt),
+		optionalTime(thread.CleanedAt), optionalTime(thread.NudgedAt), thread.ID,
 	)
 	if err != nil {
 		return fmt.Errorf("update thread %s: %w", thread.ID, err)
@@ -68,21 +62,16 @@ func (store *Store) ThreadOfSession(ctx context.Context, sessionID string) (Thre
 	return store.queryThread(ctx, `SELECT `+threadColumns+` FROM threads WHERE session_id = ?`, sessionID)
 }
 
+func (store *Store) ThreadOfTask(ctx context.Context, taskID string) (Thread, error) {
+	return store.queryThread(ctx, `SELECT `+threadColumns+` FROM threads WHERE task_id = ?`, taskID)
+}
+
 func (store *Store) ThreadsOfBot(ctx context.Context, botID string) ([]Thread, error) {
 	return store.queryThreads(ctx, `SELECT `+threadColumns+` FROM threads WHERE bot_id = ? ORDER BY created_at DESC`, botID)
 }
 
-func (store *Store) ThreadsInState(ctx context.Context, state ThreadState) ([]Thread, error) {
-	return store.queryThreads(ctx, `SELECT `+threadColumns+` FROM threads WHERE state = ? ORDER BY created_at`, string(state))
-}
-
-func (store *Store) UnreportedThreads(ctx context.Context, botID string) ([]Thread, error) {
-	return store.queryThreads(ctx,
-		`SELECT `+threadColumns+` FROM threads WHERE bot_id = ? AND state != reported_state ORDER BY updated_at`, botID)
-}
-
-func (store *Store) MarkThreadReported(ctx context.Context, id string, state ThreadState) error {
-	_, err := store.database.ExecContext(ctx, `UPDATE threads SET reported_state = ? WHERE id = ?`, string(state), id)
+func (store *Store) MarkThreadReported(ctx context.Context, id string, status TaskStatus) error {
+	_, err := store.database.ExecContext(ctx, `UPDATE threads SET reported_status = ? WHERE id = ?`, string(status), id)
 	if err != nil {
 		return fmt.Errorf("mark thread %s reported: %w", id, err)
 	}
@@ -119,18 +108,16 @@ func (store *Store) queryThreads(ctx context.Context, query string, arguments ..
 
 func scanThread(row interface{ Scan(...any) error }) (Thread, error) {
 	var thread Thread
-	var state, reported, createdAt, updatedAt, readyAt, finishedAt, nudgedAt string
-	err := row.Scan(&thread.ID, &thread.BotID, &thread.SessionID, &thread.Title, &state, &thread.Summary, &thread.StartedBy,
-		&reported, &createdAt, &updatedAt, &readyAt, &finishedAt, &nudgedAt)
+	var reported, createdAt, updatedAt, cleanedAt, nudgedAt string
+	err := row.Scan(&thread.ID, &thread.BotID, &thread.SessionID, &thread.TaskID, &thread.Title, &thread.Summary, &thread.StartedBy,
+		&reported, &createdAt, &updatedAt, &cleanedAt, &nudgedAt)
 	if err != nil {
 		return Thread{}, err
 	}
-	thread.State = ThreadState(state)
-	thread.ReportedState = ThreadState(reported)
+	thread.ReportedStatus = TaskStatus(reported)
 	thread.CreatedAt = parseTime(createdAt)
 	thread.UpdatedAt = parseTime(updatedAt)
-	thread.ReadyAt = parseTime(readyAt)
-	thread.FinishedAt = parseTime(finishedAt)
+	thread.CleanedAt = parseTime(cleanedAt)
 	thread.NudgedAt = parseTime(nudgedAt)
 	return thread, nil
 }

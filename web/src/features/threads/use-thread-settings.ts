@@ -12,7 +12,7 @@ export function useThreadSettings(bot: Bot) {
     try {
       await saveBot(bot.id, { threads: { ...bot.threads, ...next } });
     } catch (cause) {
-      setError(describeError(cause, "Could not save the thread settings."));
+      setError(describeError(cause, "Could not save the task settings."));
     }
   }
 

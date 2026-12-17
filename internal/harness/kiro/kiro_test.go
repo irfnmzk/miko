@@ -44,6 +44,8 @@ func runFakeAgent() {
 	chunk := func(sessionID string, text string) {
 		update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": text}})
 	}
+	steerCount := 0
+	queuedSteers := []string{}
 	for {
 		line, err := input.ReadBytes('\n')
 		if err != nil {
@@ -58,6 +60,7 @@ func runFakeAgent() {
 				SessionID    string          `json:"sessionId"`
 				ConfigID     string          `json:"configId"`
 				Value        string          `json:"value"`
+				Message      string          `json:"message"`
 				Prompt       []struct {
 					Type     string `json:"type"`
 					MimeType string `json:"mimeType"`
@@ -84,6 +87,16 @@ func runFakeAgent() {
 			if message.Params.ConfigID == "model" {
 				update(message.Params.SessionID, map[string]any{"sessionUpdate": "config_option_update", "configOptions": fakeConfig.options()})
 			}
+		case "_session/steer":
+			steerCount++
+			messageID := fmt.Sprintf("steer-%d", steerCount)
+			if strings.Contains(message.Params.Message, "late") {
+				queuedSteers = append(queuedSteers, messageID)
+			}
+			reply(map[string]any{"queued": true, "messageId": messageID})
+		case "_session/steer/clear":
+			reply(map[string]any{"cleared": true, "messageIds": queuedSteers})
+			queuedSteers = nil
 		case "_kiro/session/compact":
 			fmt.Fprintf(os.Stderr, "compact %s\n", message.Params.SessionID)
 			reply(map[string]any{"success": true})

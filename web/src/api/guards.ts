@@ -41,7 +41,7 @@ import type {
   MemberLimits,
   MemberUsage,
   Routine,
-  Thread,
+  Task,
   Watcher,
   Secret,
   SecretUse,
@@ -203,14 +203,21 @@ export function isRoutineList(value: unknown): value is Routine[] {
   return Array.isArray(value) && value.every(isRoutine);
 }
 
-export function isThread(value: unknown): value is Thread {
+function isTaskThread(value: unknown): boolean {
+  if (value === undefined) return true;
   if (!isRecord(value)) return false;
-  const stringKeys = ["id", "botId", "sessionId", "title", "state", "summary", "createdAt"];
-  return hasStrings(value, stringKeys) && hasBooleans(value, ["running"]);
+  const stringKeys = ["id", "sessionId", "summary", "startedBy"];
+  return hasStrings(value, stringKeys) && hasBooleans(value, ["cleaned"]);
 }
 
-export function isThreadList(value: unknown): value is Thread[] {
-  return Array.isArray(value) && value.every(isThread);
+export function isTask(value: unknown): value is Task {
+  if (!isRecord(value)) return false;
+  const stringKeys = ["id", "botId", "title", "notes", "state", "createdAt", "updatedAt"];
+  return hasStrings(value, stringKeys) && isTaskThread(value.thread);
+}
+
+export function isTaskList(value: unknown): value is Task[] {
+  return Array.isArray(value) && value.every(isTask);
 }
 
 export function isWatcher(value: unknown): value is Watcher {

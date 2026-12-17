@@ -30,7 +30,7 @@ func (service *Service) threadRunning(ctx context.Context, botID string) bool {
 		return false
 	}
 	for _, record := range threads {
-		if record.State != store.ThreadCleaned && service.options.Sessions.IsRunning(record.SessionID) {
+		if !record.Cleaned() && service.options.Sessions.IsRunning(record.SessionID) {
 			return true
 		}
 	}
@@ -44,18 +44,17 @@ func (service *Service) threadOfSession(ctx context.Context, sessionID string) (
 	return service.options.Threads.OfSession(ctx, sessionID)
 }
 
+func (service *Service) publishTasks(ctx context.Context, botID string) {
+	if service.options.Threads != nil {
+		service.options.Threads.Publish(ctx, botID)
+	}
+}
+
 func (service *Service) threadUpdates(ctx context.Context, botID string) string {
 	if service.options.Threads == nil {
 		return ""
 	}
 	return service.options.Threads.TakeUpdates(ctx, botID)
-}
-
-func (service *Service) threadsOverview(ctx context.Context, botID string) string {
-	if service.options.Threads == nil {
-		return ""
-	}
-	return service.options.Threads.Overview(ctx, botID)
 }
 
 func (service *Service) RunInHome(ctx context.Context, botID string, line string) (string, error) {

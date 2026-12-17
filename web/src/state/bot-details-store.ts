@@ -17,3 +17,7 @@ export function toggleBotDetails() {
 export function closeBotDetails() {
   useBotDetailsStore.setState({ open: false });
 }
+
+export function openBotDetails() {
+  useBotDetailsStore.setState({ open: true });
+}

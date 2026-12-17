@@ -9,6 +9,7 @@ type Session struct {
 	Model        string            `json:"model"`
 	ModelOptions map[string]string `json:"modelOptions"`
 	Running      bool              `json:"running"`
+	CanSteer     bool              `json:"canSteer"`
 	CreatedAt    string            `json:"createdAt"`
 	UpdatedAt    string            `json:"updatedAt"`
 }
@@ -56,6 +57,7 @@ type Item struct {
 	Connection  *ConnectionCard `json:"connection,omitempty"`
 	Computer    *ComputerCard   `json:"computer,omitempty"`
 	Secret      *SecretCard     `json:"secret,omitempty"`
+	Steered     bool            `json:"steered,omitempty"`
 	CreatedAt   string          `json:"createdAt"`
 	UpdatedAt   string          `json:"updatedAt"`
 }
@@ -115,6 +117,7 @@ type Card struct {
 	Arguments string      `json:"arguments,omitempty"`
 	SignIn    *SignInLink `json:"signIn,omitempty"`
 	Icon      string      `json:"icon,omitempty"`
+	Proposal  bool        `json:"proposal,omitempty"`
 }
 
 type SignInLink struct {
@@ -428,7 +431,7 @@ type Event struct {
 	BotID     string    `json:"botId,omitempty"`
 	Routines  []Routine `json:"routines,omitempty"`
 	Watchers  []Watcher `json:"watchers,omitempty"`
-	Threads   []Thread  `json:"threads,omitempty"`
+	Tasks     []Task    `json:"tasks,omitempty"`
 	Sections  []Section `json:"sections,omitempty"`
 	Group     *Group    `json:"group,omitempty"`
 	GroupID   string    `json:"groupId,omitempty"`

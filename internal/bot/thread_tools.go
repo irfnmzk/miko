@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/session"
@@ -12,36 +13,40 @@ import (
 )
 
 const (
-	threadStartedReply = "Started thread %s (%s). The chat already shows the user a line for it, and another when it is ready; do not announce it yourself."
-	threadMessageSent  = "Sent. The thread reads it after its current turn."
-	threadStopped      = "Stopped the thread's current turn. It stays open; the user can reply in it or finish it."
-	threadCleanedUp    = "Removed the thread's folder. If it held git worktrees, run git worktree prune in their repositories."
-	threadNoteSent     = "Sent to your main chat. It reads it right away; an answer comes back here as a message."
-	noThreads          = "You have no threads."
+	startTaskThreadTool = "start_task_thread"
+	threadProposed      = "The user sees a card asking to run task %s in a new thread. End your turn now and write nothing more. If they tap Yes, the thread starts and you get a message. If they write to you instead, the card closes and their message is the answer: do the task here, leave it as todo for later, or do what they ask."
+	threadStartedReply  = "Started a thread for task %s (%s). The chat already shows the user a line for it; tell them in one short sentence what it will do and that you will report back."
+	threadMessageSent   = "Sent. The thread reads it after its current turn."
+	threadStopped       = "Stopped the thread's current turn. Its task stays open; the user can reply in it or finish it."
+	threadCleanedUp     = "Removed the thread's folder, its worktrees and its merged branches."
+	threadNoteSent      = "Sent to your main chat. It reads it right away; an answer comes back here as a message."
 )
 
 var (
 	errThreadsUnavailable = errors.New("threads are not available")
 	errOnlyMainChat       = errors.New("only your main chat starts and manages threads")
 	errMainChatOnly       = errors.New("only your main chat changes your soul, job and skills; propose the change to it with message_main_chat")
+	errTaskListMainChat   = errors.New("only your main chat changes your task list; your last reply reaches your main chat on its own; suggest new tasks to it with message_main_chat")
 )
 
-var startThreadSchema = json.RawMessage(`{
+var proposeThreadSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
-    "title": {"type": "string", "description": "A short title the user recognizes, under 80 characters. Example: Review PR #42"},
-    "request": {"type": "string", "description": "What the thread should do, written as the full request with every detail it needs: it starts without this conversation."}
+    "task": {"type": "string", "description": "The id of a task in your list to run in the thread. Leave it out to add a new task with the title below."},
+    "title": {"type": "string", "description": "For a new task: a short title the user recognizes, under 80 characters. Example: Fix login redirect"},
+    "question": {"type": "string", "description": "The card's yes-or-no question, in the user's language, under 15 words, naming the work. Example: Research Reza Arap in a new thread?"},
+    "request": {"type": "string", "description": "What the thread should do, written as the full request with every detail it needs: it starts without this conversation. Say what done means."}
   },
-  "required": ["title", "request"]
+  "required": ["request"]
 }`)
 
 var messageThreadSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
-    "id": {"type": "string", "description": "The thread id from list_threads."},
+    "task": {"type": "string", "description": "The id of the task whose thread gets the message."},
     "text": {"type": "string", "description": "What to tell the thread."}
   },
-  "required": ["id", "text"]
+  "required": ["task", "text"]
 }`)
 
 var messageMainChatSchema = json.RawMessage(`{
@@ -52,12 +57,12 @@ var messageMainChatSchema = json.RawMessage(`{
   "required": ["text"]
 }`)
 
-var threadIDSchema = json.RawMessage(`{
+var taskIDSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
-    "id": {"type": "string", "description": "The thread id from list_threads."}
+    "task": {"type": "string", "description": "The id of the task that runs in the thread."}
   },
-  "required": ["id"]
+  "required": ["task"]
 }`)
 
 func (box toolbox) threadTools() []mcp.Tool {
@@ -70,11 +75,10 @@ func (box toolbox) threadTools() []mcp.Tool {
 		}
 	}
 	return []mcp.Tool{
-		{Name: "start_thread", Description: "Start a thread: a lasting worker next to this chat for one new topic (a feature, a PR, research, a report), while you keep talking to the user here. Only for a topic none of your threads covers; for follow-up work on an open or ready thread, use message_thread. The user may be asked first.", InputSchema: startThreadSchema},
-		{Name: "list_threads", Description: "List your threads with their state.", InputSchema: json.RawMessage(`{"type": "object", "properties": {}}`)},
-		{Name: "message_thread", Description: "Send one of your open or ready threads new work or a message: a follow-up on its topic, something the user asked here, or an answer to its note. It reads it after its current turn. After 10 messages and notes between you without the user, ask the user instead.", InputSchema: messageThreadSchema},
-		{Name: "stop_thread", Description: "Stop a thread's current turn when it is going wrong. The thread stays open.", InputSchema: threadIDSchema},
-		{Name: "clean_up_thread", Description: "Clean up a thread the user finished, once you no longer need its files: removes its git worktrees, its branches that are merged or have no new commits, and its folder. Its chat stays.", InputSchema: threadIDSchema},
+		{Name: "propose_thread", Description: "Ask the user whether to run a task in a new thread: a separate chat of yours where bigger work (a feature, a PR, research, a report) runs while you keep talking to the user here. Shows a card with your question and one Yes button; the task is added to your list as todo at once. Do not repeat the question in your message; call this last and end your turn.", InputSchema: proposeThreadSchema},
+		{Name: "message_thread", Description: "Send the thread of one of your open tasks more work on that task or a message: something the user asked here, or an answer to its note. It reads it after its current turn. After 10 messages and notes between you without the user, ask the user instead.", InputSchema: messageThreadSchema},
+		{Name: "stop_thread", Description: "Stop the current turn of a task's thread when it is going wrong. The task stays open.", InputSchema: taskIDSchema},
+		{Name: "clean_up_thread", Description: "Clean up the thread of a done or dropped task once you no longer need its files: removes its git worktrees, its branches that are merged or have no new commits, and its folder. Its chat stays.", InputSchema: taskIDSchema},
 	}
 }
 
@@ -95,31 +99,31 @@ func (box toolbox) callThreadTool(ctx context.Context, name string, arguments js
 		return "", errThreadsUnavailable
 	}
 	var input struct {
-		ID      string `json:"id"`
-		Title   string `json:"title"`
-		Request string `json:"request"`
-		Text    string `json:"text"`
+		Task     string `json:"task"`
+		Title    string `json:"title"`
+		Question string `json:"question"`
+		Request  string `json:"request"`
+		Text     string `json:"text"`
 	}
 	if err := json.Unmarshal(arguments, &input); err != nil {
 		return "", errors.New("arguments must be an object")
 	}
-	if name == "message_main_chat" {
+	switch name {
+	case "message_main_chat":
 		return box.messageMainChat(ctx, input.Text)
 	}
 	if box.threadID != "" {
 		return "", errOnlyMainChat
 	}
 	switch name {
-	case "start_thread":
-		return box.service.startThread(ctx, box.botID, input.Title, input.Request)
-	case "list_threads":
-		return orNoThreads(threads.Overview(ctx, box.botID)), nil
+	case "propose_thread":
+		return box.service.proposeThread(ctx, box.botID, threadProposal{Task: input.Task, Title: input.Title, Question: input.Question, Request: input.Request})
 	case "message_thread":
-		return threadMessageSent, threads.MessageFromMainChat(ctx, box.botID, input.ID, input.Text)
+		return threadMessageSent, threads.MessageFromMainChat(ctx, box.botID, input.Task, input.Text)
 	case "stop_thread":
-		return threadStopped, threads.StopOfBot(ctx, box.botID, input.ID)
+		return threadStopped, threads.StopOfBot(ctx, box.botID, input.Task)
 	}
-	return threadCleanedUp, threads.CleanUp(ctx, box.botID, input.ID)
+	return threadCleanedUp, threads.CleanUp(ctx, box.botID, input.Task)
 }
 
 func (box toolbox) messageMainChat(ctx context.Context, text string) (string, error) {
@@ -130,44 +134,47 @@ func (box toolbox) messageMainChat(ctx context.Context, text string) (string, er
 	return threadNoteSent, box.service.options.Threads.MessageFromThread(ctx, sessionID, text)
 }
 
-func orNoThreads(overview string) string {
-	if overview == "" {
-		return noThreads
-	}
-	return overview
+type threadProposal struct {
+	Task     string
+	Title    string
+	Question string
+	Request  string
 }
 
-func (service *Service) startThread(ctx context.Context, botID string, title string, request string) (string, error) {
-	if !service.options.Threads.Settings(ctx, botID).AskFirst {
-		return service.runStartThread(ctx, botID, title, request)
+func (service *Service) proposeThread(ctx context.Context, botID string, proposal threadProposal) (string, error) {
+	question := strings.TrimSpace(proposal.Question)
+	if err := checkCard(question, nil); question != "" && err != nil {
+		return "", err
 	}
-	arguments, err := json.Marshal(map[string]string{"title": title, "request": request})
+	task, err := service.taskToPropose(ctx, botID, proposal.Task, proposal.Title)
 	if err != nil {
 		return "", err
 	}
-	call := &session.HeldToolCall{Tool: "start_thread", Arguments: arguments}
-	return cardEndTurn, service.postToolApproval(ctx, botID, "Start thread: "+title, call)
-}
-
-func (service *Service) runStartThread(ctx context.Context, botID string, title string, request string) (string, error) {
-	started, err := service.options.Threads.Start(ctx, thread.StartRequest{BotID: botID, Title: title, Text: request, StartedBy: startedByBot})
+	if question == "" {
+		question = fmt.Sprintf("Do task %s in a new thread?", task.Title)
+	}
+	arguments, err := json.Marshal(map[string]string{"task": task.ID, "request": proposal.Request})
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf(threadStartedReply, started.Title, started.ID), nil
+	call := &session.HeldToolCall{Tool: startTaskThreadTool, Arguments: arguments}
+	if err := service.postProposal(ctx, botID, question, call); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(threadProposed, task.ID), nil
 }
 
 func (service *Service) runApprovedStartThread(ctx context.Context, botID string, call session.HeldToolCall) string {
 	var input struct {
-		Title   string `json:"title"`
+		Task    string `json:"task"`
 		Request string `json:"request"`
 	}
 	if err := json.Unmarshal(call.Arguments, &input); err != nil {
 		return "It did not run: the thread request was unreadable."
 	}
-	reply, err := service.runStartThread(ctx, botID, input.Title, input.Request)
+	started, err := service.options.Threads.Start(ctx, thread.StartRequest{BotID: botID, TaskID: input.Task, Text: input.Request, StartedBy: startedByBot})
 	if err != nil {
 		return "It did not run: " + err.Error()
 	}
-	return reply
+	return fmt.Sprintf(threadStartedReply, started.TaskID, started.Title)
 }

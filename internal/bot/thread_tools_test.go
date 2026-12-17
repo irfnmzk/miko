@@ -44,19 +44,21 @@ func toolNames(tools mcp.Toolbox) map[string]bool {
 	return names
 }
 
-func startThreadThroughTools(t *testing.T, test fixture, botID string) (mcp.Result, error) {
+func proposeThreadThroughTools(t *testing.T, test fixture, botID string) (mcp.Result, error) {
 	t.Helper()
 	arguments, _ := json.Marshal(map[string]string{"title": "Review PR #42", "request": "Review PR #42 in miko."})
-	return toolsOf(t, test, toolOwner{botID: botID}).Call(context.Background(), "start_thread", arguments)
+	return toolsOf(t, test, toolOwner{botID: botID}).Call(context.Background(), "propose_thread", arguments)
 }
 
 func startedThread(t *testing.T, test fixture, botID string) store.Thread {
 	t.Helper()
 	ctx := context.Background()
-	test.store.SaveThreadSettings(ctx, botID, store.ThreadSettings{AskFirst: false, MaxOpen: 3, CloseReadyDays: 7})
-	if _, err := startThreadThroughTools(t, test, botID); err != nil {
-		t.Fatalf("start thread: %v", err)
+	if _, err := proposeThreadThroughTools(t, test, botID); err != nil {
+		t.Fatalf("propose thread: %v", err)
 	}
+	tasks, _ := test.store.OpenBotTasks(ctx, botID)
+	arguments, _ := json.Marshal(map[string]string{"task": tasks[0].ID, "request": "Review PR #42 in miko."})
+	test.bots.RunApprovedToolCall(ctx, botID, session.HeldToolCall{Tool: startTaskThreadTool, Arguments: arguments})
 	threads, _ := test.store.ThreadsOfBot(ctx, botID)
 	if len(threads) != 1 {
 		t.Fatalf("expected one thread, got %d", len(threads))
@@ -65,7 +67,7 @@ func startedThread(t *testing.T, test fixture, botID string) store.Thread {
 	return threads[0]
 }
 
-func TestTheMainChatManagesThreadsAndAThreadOnlyNotesItsMainChat(t *testing.T) {
+func TestTheMainChatManagesThreadsAndAThreadOnlyNotesItsMainChatAndNeverFinishesItsTask(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
@@ -73,39 +75,74 @@ func TestTheMainChatManagesThreadsAndAThreadOnlyNotesItsMainChat(t *testing.T) {
 	main := toolNames(toolsOf(t, test, toolOwner{botID: created.ID}))
 	inThread := toolNames(toolsOf(t, test, toolOwner{botID: created.ID, threadID: started.ID}))
 
-	if !main["start_thread"] || !main["clean_up_thread"] || main["ready_for_review"] || main["message_main_chat"] {
+	if !main["propose_thread"] || !main["clean_up_thread"] || !main["add_task"] || main["message_main_chat"] {
 		t.Fatalf("unexpected main chat tools %v", main)
 	}
-	if inThread["ready_for_review"] || !inThread["message_main_chat"] || inThread["start_thread"] || inThread["message_thread"] {
+	if !inThread["message_main_chat"] || inThread["complete_task"] || inThread["propose_thread"] || inThread["message_thread"] || inThread["add_task"] || inThread["update_task"] {
 		t.Fatalf("unexpected thread tools %v", inThread)
 	}
 }
 
-func TestWithAskFirstOnStartingAThreadShowsAOneLineCard(t *testing.T) {
+func TestProposingAThreadAddsATodoTaskAndAYesCard(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	ctx := context.Background()
-	test.store.SaveThreadSettings(ctx, created.ID, store.ThreadSettings{AskFirst: true, MaxOpen: 3, CloseReadyDays: 7})
 
-	if _, err := startThreadThroughTools(t, test, created.ID); err != nil {
-		t.Fatalf("start thread: %v", err)
+	if _, err := proposeThreadThroughTools(t, test, created.ID); err != nil {
+		t.Fatalf("propose thread: %v", err)
 	}
 
 	threads, _ := test.store.ThreadsOfBot(ctx, created.ID)
-	if len(threads) != 0 {
-		t.Fatalf("expected no thread before the user allows it, got %d", len(threads))
+	tasks, _ := test.store.OpenBotTasks(ctx, created.ID)
+	if len(threads) != 0 || len(tasks) != 1 || tasks[0].Title != "Review PR #42" {
+		t.Fatalf("expected one todo task and no thread yet, got %d threads and %+v", len(threads), tasks)
 	}
-	listed := items(t, test, created.SessionID)
-	card := listed[len(listed)-1]
-	if card.Kind != api.ItemApproval || card.Text != "Start thread: Review PR #42" {
-		t.Fatalf("expected a one-line approval card, got %+v", card)
+	card := lastItemOfKind(t, test, created.SessionID, api.ItemApproval)
+	if card.Text != "Do task Review PR #42 in a new thread?" || card.Card == nil || !card.Card.Proposal {
+		t.Fatalf("expected a one-line proposal card, got %+v", card)
 	}
-	reply := test.bots.RunApprovedToolCall(ctx, created.ID, session.HeldToolCall{Tool: "start_thread", Arguments: json.RawMessage(`{"title": "Review PR #42", "request": "Review PR #42 in miko."}`)})
+	reply := test.bots.RunApprovedToolCall(ctx, created.ID, session.HeldToolCall{Tool: startTaskThreadTool, Arguments: json.RawMessage(`{"task": "` + tasks[0].ID + `", "request": "Review PR #42 in miko."}`)})
 	threads, _ = test.store.ThreadsOfBot(ctx, created.ID)
-	if len(threads) != 1 || !strings.HasPrefix(reply, "Started thread Review PR #42") {
-		t.Fatalf("expected the allowed thread to start, got %d threads and %q", len(threads), reply)
+	if len(threads) != 1 || threads[0].TaskID != tasks[0].ID || !strings.HasPrefix(reply, "Started a thread for task "+tasks[0].ID) {
+		t.Fatalf("expected the allowed thread to start for the task, got %d threads and %q", len(threads), reply)
 	}
 	waitIdle(t, test, threads[0].SessionID)
+}
+
+func TestWritingInsteadOfTappingYesClosesTheProposal(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	if _, err := proposeThreadThroughTools(t, test, created.ID); err != nil {
+		t.Fatalf("propose thread: %v", err)
+	}
+
+	sendMessage(t, test, created.SessionID, "no, just do it here")
+
+	card := lastItemOfKind(t, test, created.SessionID, api.ItemApproval)
+	if card.Card.State != api.CardSkipped {
+		t.Fatalf("expected the proposal skipped, got %s", card.Card.State)
+	}
+	if threads, _ := test.store.ThreadsOfBot(context.Background(), created.ID); len(threads) != 0 {
+		t.Fatalf("expected no thread, got %d", len(threads))
+	}
+}
+
+func TestMarkingAThreadTaskDoneInTheMainChatFinishesItsThread(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+
+	if _, err := callTool(t, test, created.ID, "update_task", map[string]any{"id": started.TaskID, "status": "done"}); err != nil {
+		t.Fatalf("update task: %v", err)
+	}
+
+	var finished bool
+	for _, item := range items(t, test, created.SessionID) {
+		finished = finished || (item.Thread != nil && item.Thread.Event == api.ThreadEventFinished)
+	}
+	if !finished {
+		t.Fatal("expected a finished line in the main chat")
+	}
 }
 
 func TestACardFromAThreadStaysInTheThread(t *testing.T) {
@@ -130,7 +167,7 @@ func TestACardFromAThreadStaysInTheThread(t *testing.T) {
 	}
 }
 
-func TestAThreadCannotChangeTheBotsJobOrSoul(t *testing.T) {
+func TestAThreadCannotChangeTheBotsJobOrSoulOrTaskList(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
@@ -140,9 +177,10 @@ func TestAThreadCannotChangeTheBotsJobOrSoul(t *testing.T) {
 	_, jobErr := tools.Call(ctx, "set_job", json.RawMessage(`{"job": "Review every PR"}`))
 	soulArguments := json.RawMessage(`{"target": "soul", "operations": [{"action": "replace", "content": "Grumpy."}]}`)
 	_, soulErr := tools.Call(ctx, "memory", soulArguments)
+	_, taskErr := tools.Call(ctx, "add_task", json.RawMessage(`{"title": "Another thing"}`))
 
-	if jobErr == nil || soulErr == nil || !strings.Contains(jobErr.Error(), "propose the change") {
-		t.Fatalf("expected both refused, got %v and %v", jobErr, soulErr)
+	if jobErr == nil || soulErr == nil || taskErr == nil || !strings.Contains(jobErr.Error(), "propose the change") {
+		t.Fatalf("expected all refused, got %v, %v and %v", jobErr, soulErr, taskErr)
 	}
 }
 
@@ -152,28 +190,27 @@ func TestAThreadTurnGetsItsThreadBlock(t *testing.T) {
 
 	started := startedThread(t, test, created.ID)
 
-	prompt := test.harness.lastPrompt()
-	if !strings.Contains(prompt, "<miko_thread>") || !strings.Contains(prompt, "/threads/"+started.ID) || !strings.Contains(prompt, "Review PR #42 in miko.") {
-		t.Fatalf("expected the thread block and request, got %q", prompt)
+	prompts := test.harness.promptsContaining("<miko_thread>")
+	if len(prompts) == 0 || !strings.Contains(prompts[0], "/threads/"+started.ID) || !strings.Contains(prompts[0], "Review PR #42 in miko.") {
+		t.Fatalf("expected the thread block and request, got %v", prompts)
 	}
 }
 
-func TestABotStartsAThreadOnItsOwnByDefault(t *testing.T) {
+func TestTheBotWritesTheProposalQuestionAndALongOneIsRefused(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
+	tools := toolsOf(t, test, toolOwner{botID: created.ID})
+	ctx := context.Background()
 
-	if _, err := startThreadThroughTools(t, test, created.ID); err != nil {
-		t.Fatalf("start thread: %v", err)
-	}
+	long, _ := json.Marshal(map[string]string{"title": "Riset", "question": strings.Repeat("panjang ", 20), "request": "Riset Reza Arap."})
+	_, refused := tools.Call(ctx, "propose_thread", long)
+	arguments, _ := json.Marshal(map[string]string{"title": "Riset Reza Arap", "question": "Riset Reza Arap di thread baru?", "request": "Riset Reza Arap."})
+	_, err := tools.Call(ctx, "propose_thread", arguments)
 
-	threads, _ := test.store.ThreadsOfBot(context.Background(), created.ID)
-	if len(threads) != 1 {
-		t.Fatalf("expected the thread started without a card, got %d threads", len(threads))
+	if refused == nil || err != nil {
+		t.Fatalf("expected the long question refused and the short one posted, got %v and %v", refused, err)
 	}
-	for _, item := range items(t, test, created.SessionID) {
-		if item.Kind == api.ItemApproval {
-			t.Fatal("expected no approval card")
-		}
+	if card := lastItemOfKind(t, test, created.SessionID, api.ItemApproval); card.Text != "Riset Reza Arap di thread baru?" {
+		t.Fatalf("expected the bot's question on the card, got %q", card.Text)
 	}
-	waitIdle(t, test, threads[0].SessionID)
 }

@@ -1,27 +1,29 @@
-import type { Session, Thread } from "~/api/types";
+import type { Session, Task, TaskThread } from "~/api/types";
+import { TaskWorking } from "~/api/types";
 import { useSessionChat } from "~/features/chat/use-session-chat";
 import { useSessionsStore } from "~/state/sessions-store";
 
-function sessionFromThread(thread: Thread): Session {
+function sessionFromTask(task: Task, thread: TaskThread): Session {
   return {
     id: thread.sessionId,
-    title: thread.title,
+    title: task.title,
     location: "bot",
     cwd: "",
     harness: "",
     model: "",
     modelOptions: {},
-    running: thread.running,
-    createdAt: thread.createdAt,
-    updatedAt: thread.createdAt,
+    running: task.state === TaskWorking,
+    canSteer: false,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
   };
 }
 
-export function useThreadChat(thread: Thread) {
+export function useThreadChat(task: Task, thread: TaskThread) {
   const chat = useSessionChat(thread.sessionId);
   const known = useSessionsStore((state) => state.botSessions[thread.sessionId]);
   const session = known
-    ? { ...known, running: known.running || thread.running }
-    : sessionFromThread(thread);
+    ? { ...known, running: known.running || task.state === TaskWorking }
+    : sessionFromTask(task, thread);
   return { ...chat, session };
 }

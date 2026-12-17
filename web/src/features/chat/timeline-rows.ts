@@ -19,6 +19,7 @@ import {
 } from "~/api/types";
 import { currentStepLabel } from "~/features/chat/plan-progress";
 import { toolCallFailed, toolCallIsRunning } from "~/features/chat/tool-call-status";
+import { workingStep } from "~/features/chat/working-step";
 
 export interface WorkTimelineRow {
   kind: "work";
@@ -32,7 +33,7 @@ export type TimelineRow =
   | { kind: "user"; id: string; item: Item }
   | { kind: "turn-fold"; id: string; durationMs: number; expanded: boolean }
   | { kind: "working"; id: string; startedAt: string }
-  | { kind: "replying"; id: string; step: string; place: string }
+  | { kind: "replying"; id: string; activity: string; step: string; place: string }
   | { kind: "assistant"; id: string; item: Item; streaming: boolean }
   | WorkTimelineRow
   | { kind: "plan"; id: string; item: Item }
@@ -281,6 +282,7 @@ function messageTurnRows(turn: Turn, context: TurnContext): TimelineRow[] {
     rows.push({
       kind: "replying",
       id: "replying-indicator-row",
+      activity: workingStep(turn.items),
       step: latestPlanStep(turn.items),
       place: workPlace(turn.prompt),
     });

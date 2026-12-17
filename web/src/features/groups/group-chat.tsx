@@ -8,6 +8,8 @@ import { useElementHeight } from "~/features/chat/use-element-height";
 import { GroupChatHeader } from "~/features/groups/group-chat-header";
 import { GroupComposer } from "~/features/groups/group-composer";
 import { GroupDetailsPanel } from "~/features/groups/group-details-panel";
+import { SidePanelSlot } from "~/features/panel/side-panel-slot";
+import { useSidePanelSlot } from "~/features/panel/use-side-panel-slot";
 import { useGroupChat } from "~/features/groups/use-group-chat";
 import { useBotDetailsStore } from "~/state/bot-details-store";
 
@@ -19,6 +21,7 @@ export function GroupChat({ group }: { group: Group }) {
   const chat = useGroupChat(group);
   const composerOverlay = useElementHeight();
   const detailsOpen = useBotDetailsStore((state) => state.open);
+  const panel = useSidePanelSlot(detailsOpen ? "details" : null);
 
   return (
     <SidebarInset className="h-[var(--visual-viewport-height,100svh)] min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
@@ -48,7 +51,11 @@ export function GroupChat({ group }: { group: Group }) {
             }
           />
         </div>
-        {detailsOpen ? <GroupDetailsPanel group={group} members={chat.members} /> : null}
+        <SidePanelSlot phase={panel.phase} settle={panel.settle}>
+          {panel.shownKey === null ? null : (
+            <GroupDetailsPanel group={group} members={chat.members} />
+          )}
+        </SidePanelSlot>
       </div>
     </SidebarInset>
   );

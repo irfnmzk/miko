@@ -249,7 +249,13 @@ describe("buildTimelineRows for group work", () => {
       showActivity: false,
     });
     expect(rows).toEqual([
-      { kind: "replying", id: "replying-indicator-row", step: "", place: "Team" },
+      {
+        kind: "replying",
+        id: "replying-indicator-row",
+        activity: "Working",
+        step: "",
+        place: "Team",
+      },
     ]);
   });
 
@@ -366,6 +372,7 @@ describe("buildTimelineRows plan step", () => {
     expect(rows.at(-1)).toEqual({
       kind: "replying",
       id: "replying-indicator-row",
+      activity: "Working",
       step: "Step 2 of 3",
       place: "",
     });

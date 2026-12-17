@@ -14,43 +14,68 @@ const maxSummaryCharacters = 4000
 
 var (
 	ErrNotAThread       = errors.New("this tool only works inside a thread")
-	ErrAlreadyFinished  = problem.New("This thread is already finished.")
-	errCleanUnfinished  = errors.New("only finished threads can be cleaned up; the user finishes threads")
+	ErrAlreadyFinished  = problem.New("This task is already finished.")
+	errCleanUnfinished  = errors.New("only a thread whose task is done or dropped can be cleaned up")
 	errAlreadyCleanedUp = errors.New("that thread is already cleaned up")
 )
 
-func (service *Service) Finish(ctx context.Context, threadID string) error {
-	thread, err := service.options.Store.Thread(ctx, threadID)
+func (service *Service) Finish(ctx context.Context, taskID string) error {
+	task, err := service.options.Store.BotTask(ctx, taskID)
 	if err != nil {
 		return err
 	}
-	return service.finish(ctx, thread, api.ThreadEventFinished)
+	return service.close(ctx, task, store.TaskDone, api.ThreadEventFinished)
 }
 
-func (service *Service) finish(ctx context.Context, thread store.Thread, event api.ThreadEvent) error {
-	if !isActive(thread.State) {
-		return ErrAlreadyFinished
-	}
-	service.options.Sessions.Cancel(ctx, thread.SessionID)
-	thread.State = store.ThreadFinished
-	thread.FinishedAt = service.options.Now()
-	if err := service.save(ctx, thread); err != nil {
+func (service *Service) Reopen(ctx context.Context, taskID string) error {
+	task, err := service.options.Store.BotTask(ctx, taskID)
+	if err != nil {
 		return err
 	}
-	service.postToMainChat(ctx, thread, event)
+	if !task.Status.Closed() {
+		return nil
+	}
+	reopened := store.TaskTodo
+	if _, err := service.options.Store.ThreadOfTask(ctx, task.ID); err == nil {
+		reopened = store.TaskWorking
+	}
+	if err := service.setStatus(ctx, &task, reopened); err != nil {
+		return err
+	}
+	service.Publish(ctx, task.BotID)
 	return nil
 }
 
-func (service *Service) Stop(ctx context.Context, threadID string) error {
-	thread, err := service.options.Store.Thread(ctx, threadID)
+func (service *Service) close(ctx context.Context, task store.BotTask, status store.TaskStatus, event api.ThreadEvent) error {
+	if task.Status.Closed() {
+		return ErrAlreadyFinished
+	}
+	if err := service.setStatus(ctx, &task, status); err != nil {
+		return err
+	}
+	service.TaskClosed(ctx, task, event)
+	return nil
+}
+
+func (service *Service) TaskClosed(ctx context.Context, task store.BotTask, event api.ThreadEvent) {
+	thread, err := service.options.Store.ThreadOfTask(ctx, task.ID)
+	if err == nil {
+		service.options.Sessions.Cancel(ctx, thread.SessionID)
+		service.postToMainChat(ctx, thread, event)
+	}
+	service.Publish(ctx, task.BotID)
+}
+
+func (service *Service) Stop(ctx context.Context, taskID string) error {
+	thread, err := service.options.Store.ThreadOfTask(ctx, taskID)
 	if err != nil {
 		return err
 	}
 	return service.options.Sessions.Cancel(ctx, thread.SessionID)
 }
 
-func (service *Service) StopOfBot(ctx context.Context, botID string, threadID string) error {
-	thread, err := service.ofBot(ctx, botID, threadID)
+func (service *Service) StopOfBot(ctx context.Context, botID string, taskID string) error {
+	_, thread, err := service.threadOfTask(ctx, botID, taskID)
 	if err != nil {
 		return err
 	}
@@ -60,19 +85,23 @@ func (service *Service) StopOfBot(ctx context.Context, botID string, threadID st
 func (service *Service) TurnStarted(ctx context.Context, sessionID string) {
 	thread, found := service.OfSession(ctx, sessionID)
 	if !found {
+		service.publishBotOfSession(ctx, sessionID)
 		return
 	}
 	service.mutex.Lock()
 	service.turnStarts[sessionID] = service.options.Now()
 	service.mutex.Unlock()
-	untitled := thread.Title == UntitledThread
 	service.nameFromFirstMessage(ctx, &thread)
-	if thread.State == store.ThreadOpen && !untitled {
-		service.Publish(ctx, thread.BotID)
+	service.reopen(ctx, thread)
+	service.Publish(ctx, thread.BotID)
+}
+
+func (service *Service) reopen(ctx context.Context, thread store.Thread) {
+	task, err := service.options.Store.BotTask(ctx, thread.TaskID)
+	if err != nil || task.Status == store.TaskWorking {
 		return
 	}
-	thread.State = store.ThreadOpen
-	thread.FinishedAt = time.Time{}
+	service.setStatus(ctx, &task, store.TaskWorking)
 	thread.NudgedAt = time.Time{}
 	service.save(ctx, thread)
 }
@@ -80,6 +109,7 @@ func (service *Service) TurnStarted(ctx context.Context, sessionID string) {
 func (service *Service) TurnEnded(ctx context.Context, sessionID string) {
 	thread, found := service.OfSession(ctx, sessionID)
 	if !found {
+		service.publishBotOfSession(ctx, sessionID)
 		return
 	}
 	service.mutex.Lock()
@@ -88,23 +118,34 @@ func (service *Service) TurnEnded(ctx context.Context, sessionID string) {
 	service.Publish(ctx, thread.BotID)
 }
 
-func (service *Service) CleanUp(ctx context.Context, botID string, threadID string) error {
-	thread, err := service.ofBot(ctx, botID, threadID)
+func (service *Service) publishBotOfSession(ctx context.Context, sessionID string) {
+	record, err := service.options.Store.Session(ctx, sessionID)
+	if err != nil || record.BotID == "" {
+		return
+	}
+	service.Publish(ctx, record.BotID)
+}
+
+func (service *Service) CleanUp(ctx context.Context, botID string, taskID string) error {
+	task, thread, err := service.threadOfTask(ctx, botID, taskID)
 	if err != nil {
 		return err
 	}
-	if thread.State == store.ThreadCleaned {
+	if thread.Cleaned() {
 		return errAlreadyCleanedUp
 	}
-	if thread.State != store.ThreadFinished {
+	if !task.Status.Closed() {
 		return errCleanUnfinished
 	}
 	if _, err := service.options.RunInHome(ctx, botID, cleanUpLine(service.Folder(botID, thread.ID))); err != nil {
 		return err
 	}
-	thread.State = store.ThreadCleaned
-	thread.ReportedState = store.ThreadCleaned
-	return service.save(ctx, thread)
+	thread.CleanedAt = service.options.Now()
+	if err := service.save(ctx, thread); err != nil {
+		return err
+	}
+	service.Publish(ctx, botID)
+	return nil
 }
 
 func (service *Service) postToMainChat(ctx context.Context, thread store.Thread, event api.ThreadEvent) {

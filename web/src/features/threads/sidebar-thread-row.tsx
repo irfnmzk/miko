@@ -1,25 +1,28 @@
-import { Link } from "@tanstack/react-router";
-
-import type { Thread } from "~/api/types";
+import type { Task } from "~/api/types";
 import { sidebarRowSurfaceClassName } from "~/features/sidebar/sidebar-row-classes";
-import { ThreadStatusDot } from "~/features/threads/thread-status-dot";
+import { TaskStateDot } from "~/features/tasks/task-state-dot";
+import { ThreadLink } from "~/features/threads/thread-link";
 
-export function SidebarThreadRow({ thread, isActive }: { thread: Thread; isActive: boolean }) {
+export function SidebarThreadRow({ task, isActive }: { task: Task; isActive: boolean }) {
+  if (task.thread === undefined) return null;
+
   return (
     <li className="list-none">
-      <Link
-        to="/bots/$botId/threads/$threadId"
-        params={{ botId: thread.botId, threadId: thread.id }}
-        aria-current={isActive ? "page" : undefined}
+      <ThreadLink
+        botId={task.botId}
+        threadId={task.thread.id}
+        isActive={isActive}
         className={sidebarRowSurfaceClassName(isActive, false)}
       >
         <span className="flex h-8 min-w-0 items-center gap-2 px-(--sidebar-row-content-inset)">
-          <ThreadStatusDot thread={thread} />
+          <span className="flex size-4 shrink-0 items-center justify-center">
+            <TaskStateDot task={task} />
+          </span>
           <span className="min-w-0 truncate text-sm text-sidebar-foreground" dir="auto">
-            {thread.title}
+            {task.title}
           </span>
         </span>
-      </Link>
+      </ThreadLink>
     </li>
   );
 }

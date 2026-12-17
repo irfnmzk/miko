@@ -31,6 +31,7 @@ type CardRequest struct {
 	Choices       []string
 	ToolCall      *HeldToolCall
 	SignIn        *api.SignInLink
+	Proposal      bool
 }
 
 type HeldToolCall struct {
@@ -49,6 +50,7 @@ type cardPayload struct {
 	BotSessionID string          `json:"botSessionId,omitempty"`
 	ToolCall     *HeldToolCall   `json:"toolCall,omitempty"`
 	SignIn       *api.SignInLink `json:"signIn,omitempty"`
+	Proposal     bool            `json:"proposal,omitempty"`
 }
 
 func (service *Service) RequestApproval(ctx context.Context, request CardRequest) (store.Item, error) {
@@ -77,6 +79,7 @@ func (service *Service) addCard(ctx context.Context, kind store.ItemKind, reques
 		BotSessionID: request.BotSessionID,
 		ToolCall:     request.ToolCall,
 		SignIn:       request.SignIn,
+		Proposal:     request.Proposal,
 	})
 	if err := service.addItem(ctx, card); err != nil {
 		return store.Item{}, err
@@ -129,6 +132,28 @@ func (service *Service) runHeldToolCall(card store.Item, payload cardPayload) {
 	}
 	note := fmt.Sprintf("The user allowed: %s\nmiko ran it for you. The result:\n%s", card.Text, result)
 	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, note))
+}
+
+func (service *Service) RequestProposal(ctx context.Context, request CardRequest) (store.Item, error) {
+	request.Proposal = true
+	return service.addCard(ctx, store.ItemApproval, request)
+}
+
+func (service *Service) skipProposals(ctx context.Context, chatSessionID string) {
+	items, err := service.options.Store.Items(ctx, chatSessionID)
+	if err != nil {
+		return
+	}
+	for _, item := range items {
+		payload := decodeCard(item.Payload)
+		if item.Kind != store.ItemApproval || !payload.Proposal || payload.State != api.CardPending {
+			continue
+		}
+		payload.State = api.CardSkipped
+		item.Payload = encode(payload)
+		item.UpdatedAt = service.options.Now()
+		service.updateItem(ctx, item)
+	}
 }
 
 func isAnswerableCard(kind store.ItemKind) bool {
@@ -234,7 +259,7 @@ func toAPICard(payload string) *api.Card {
 	if choices == nil {
 		choices = []string{}
 	}
-	card := &api.Card{State: decoded.State, Choices: choices, Answer: decoded.Answer, BotID: decoded.BotID, SignIn: decoded.SignIn}
+	card := &api.Card{State: decoded.State, Choices: choices, Answer: decoded.Answer, BotID: decoded.BotID, SignIn: decoded.SignIn, Proposal: decoded.Proposal}
 	if decoded.ToolCall != nil {
 		card.Tool = decoded.ToolCall.Tool
 		card.Arguments = indentedArguments(decoded.ToolCall.Arguments)

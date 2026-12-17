@@ -28,23 +28,26 @@ func (service *Service) Watch(ctx context.Context) {
 }
 
 func (service *Service) Check(ctx context.Context) {
-	service.closeStaleReady(ctx)
+	service.closeStaleWaiting(ctx)
 	service.stopLongTurns(ctx)
 }
 
-func (service *Service) closeStaleReady(ctx context.Context) {
-	threads, err := service.options.Store.ThreadsInState(ctx, store.ThreadReady)
+func (service *Service) closeStaleWaiting(ctx context.Context) {
+	tasks, err := service.options.Store.WorkingBotTasks(ctx)
 	if err != nil {
 		return
 	}
 	now := service.options.Now()
-	for _, thread := range threads {
-		settings, err := service.options.Store.ThreadSettings(ctx, thread.BotID)
-		if err != nil || settings.CloseReadyDays <= 0 {
+	for _, task := range tasks {
+		if service.StateOf(ctx, task) != api.TaskNeedsYou {
 			continue
 		}
-		if now.Sub(thread.ReadyAt) >= time.Duration(settings.CloseReadyDays)*day {
-			service.finish(ctx, thread, api.ThreadEventClosed)
+		settings, err := service.options.Store.ThreadSettings(ctx, task.BotID)
+		if err != nil || settings.CloseWaitingDays <= 0 {
+			continue
+		}
+		if now.Sub(task.UpdatedAt) >= time.Duration(settings.CloseWaitingDays)*day {
+			service.close(ctx, task, store.TaskDone, api.ThreadEventClosed)
 		}
 	}
 }

@@ -175,8 +175,23 @@ func (service *Service) postToolApproval(ctx context.Context, botID string, text
 	return nil
 }
 
+func (service *Service) postProposal(ctx context.Context, botID string, text string, call *session.HeldToolCall) error {
+	bot, err := service.options.Store.Bot(ctx, botID)
+	if err != nil {
+		return err
+	}
+	chatSessionID := service.cardChat(ctx, bot)
+	request := session.CardRequest{ChatSessionID: chatSessionID, BotSessionID: service.botSession(ctx, bot), BotID: botID, Text: text, ToolCall: call}
+	if _, err := service.options.Sessions.RequestProposal(ctx, request); err != nil {
+		return err
+	}
+	service.publish(ctx, bot)
+	service.publishGroupOfChat(ctx, chatSessionID)
+	return nil
+}
+
 func (service *Service) RunApprovedToolCall(ctx context.Context, botID string, call session.HeldToolCall) string {
-	if call.Tool == "start_thread" && service.options.Threads != nil {
+	if call.Tool == startTaskThreadTool && service.options.Threads != nil {
 		return service.runApprovedStartThread(ctx, botID, call)
 	}
 	if service.options.Connections == nil {

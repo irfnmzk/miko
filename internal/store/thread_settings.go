@@ -8,20 +8,18 @@ import (
 )
 
 type ThreadSettings struct {
-	AskFirst       bool
-	MaxOpen        int
-	CloseReadyDays int
+	CloseWaitingDays int
 }
 
 func DefaultThreadSettings() ThreadSettings {
-	return ThreadSettings{AskFirst: false, MaxOpen: 3, CloseReadyDays: 7}
+	return ThreadSettings{CloseWaitingDays: 7}
 }
 
 func (store *Store) ThreadSettings(ctx context.Context, botID string) (ThreadSettings, error) {
 	var settings ThreadSettings
 	err := store.database.QueryRowContext(ctx,
-		`SELECT ask_first, max_open, close_ready_days FROM bot_thread_settings WHERE bot_id = ?`, botID,
-	).Scan(&settings.AskFirst, &settings.MaxOpen, &settings.CloseReadyDays)
+		`SELECT close_waiting_days FROM bot_thread_settings WHERE bot_id = ?`, botID,
+	).Scan(&settings.CloseWaitingDays)
 	if errors.Is(err, sql.ErrNoRows) {
 		return DefaultThreadSettings(), nil
 	}
@@ -33,9 +31,9 @@ func (store *Store) ThreadSettings(ctx context.Context, botID string) (ThreadSet
 
 func (store *Store) SaveThreadSettings(ctx context.Context, botID string, settings ThreadSettings) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO bot_thread_settings (bot_id, ask_first, max_open, close_ready_days) VALUES (?, ?, ?, ?)
-		 ON CONFLICT (bot_id) DO UPDATE SET ask_first = excluded.ask_first, max_open = excluded.max_open, close_ready_days = excluded.close_ready_days`,
-		botID, settings.AskFirst, settings.MaxOpen, settings.CloseReadyDays)
+		`INSERT INTO bot_thread_settings (bot_id, close_waiting_days) VALUES (?, ?)
+		 ON CONFLICT (bot_id) DO UPDATE SET close_waiting_days = excluded.close_waiting_days`,
+		botID, settings.CloseWaitingDays)
 	if err != nil {
 		return fmt.Errorf("save thread settings of bot %s: %w", botID, err)
 	}
