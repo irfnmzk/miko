@@ -231,3 +231,32 @@ func TestABotKeepsOneScreenTokenAndUnknownBotsGetNone(t *testing.T) {
 		t.Fatal("expected an unknown bot to get no screen")
 	}
 }
+
+func TestAThreadsPagesAreReadFromItsOwnFolderFirst(t *testing.T) {
+	test := newComputerFixture(t)
+	created := createBot(t, test.fixture)
+	chat, _ := test.store.Session(context.Background(), created.SessionID)
+	run, err := test.sessions.CreateRunSession(context.Background(), chat, "Report")
+	if err != nil {
+		t.Fatalf("create run session: %v", err)
+	}
+	threadFolder := filepath.Join(test.bots.homeOf(created.ID), "threads", "t1")
+	test.sessions.SetWorkFolder(func(_ context.Context, record store.Session) string {
+		if record.ID == run.ID {
+			return threadFolder
+		}
+		return ""
+	})
+	test.machine.WriteFile(context.Background(), filepath.Join(threadFolder, "report.md"), strings.NewReader("# Report"))
+	test.machine.WriteFile(context.Background(), filepath.Join(test.bots.homeOf(created.ID), "notes.md"), strings.NewReader("# Notes"))
+
+	page, _, err := test.sessions.ReadBotFile(context.Background(), run.ID, "report.md")
+	home, _, homeErr := test.sessions.ReadBotFile(context.Background(), run.ID, "notes.md")
+
+	if err != nil || string(page.Content) != "# Report" {
+		t.Fatalf("expected the thread's page, got %q, %v", page.Content, err)
+	}
+	if homeErr != nil || string(home.Content) != "# Notes" {
+		t.Fatalf("expected the home file as a fallback, got %q, %v", home.Content, homeErr)
+	}
+}

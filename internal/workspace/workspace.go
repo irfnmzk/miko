@@ -278,6 +278,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	})
 	sessions.SetTurnListener(func(ctx context.Context, finished session.FinishedTurn) {
 		groups.OnTurnFinished(ctx, finished)
+		threads.OnTurnFinished(ctx, finished)
 		bots.OnTurnFinished(ctx, finished)
 		secrets.OnTurnFinished(ctx, finished)
 		notices.OnTurnFinished(ctx, finished)
@@ -318,6 +319,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	watchContext, stopWatching := context.WithCancel(context.Background())
 	workspace.onRelease(stopWatching)
 	sessions.SetHooks(bots)
+	sessions.SetWorkFolder(threads.FolderOfSession)
 	sessions.SetToolCallRunner(bots.RunApprovedToolCall)
 	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {
 		return nil, nil, fmt.Errorf("recover interrupted turns: %w", err)

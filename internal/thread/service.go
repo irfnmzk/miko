@@ -74,6 +74,14 @@ func (service *Service) OfSession(ctx context.Context, sessionID string) (store.
 	return thread, err == nil
 }
 
+func (service *Service) FolderOfSession(ctx context.Context, record store.Session) string {
+	thread, found := service.OfSession(ctx, record.ID)
+	if !found {
+		return ""
+	}
+	return service.Folder(thread.BotID, thread.ID)
+}
+
 func (service *Service) Folder(botID string, threadID string) string {
 	return path.Join(service.options.Home(botID), "threads", threadID)
 }

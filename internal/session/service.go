@@ -55,6 +55,7 @@ type Service struct {
 	idleCompactions map[string]time.Time
 	notes           map[string][]string
 	sideReplies     map[string]*sideReply
+	workFolder      WorkFolder
 	turnListener    TurnListener
 	toolCallRunner  ToolCallRunner
 	closing         bool
