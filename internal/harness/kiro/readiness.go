@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/irfnmzk/miko/internal/console"
 	"github.com/irfnmzk/miko/internal/harness"
 )
 
@@ -46,6 +47,7 @@ func (kiro *Kiro) command() (string, bool) {
 func (kiro *Kiro) cli(ctx context.Context, arguments ...string) *exec.Cmd {
 	command, _ := kiro.command()
 	run := exec.CommandContext(ctx, command, arguments...)
+	console.HideWindow(run)
 	if len(kiro.options.Environment) > 0 {
 		run.Env = append(os.Environ(), kiro.options.Environment...)
 	}
