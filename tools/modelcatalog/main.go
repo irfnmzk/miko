@@ -70,8 +70,9 @@ type sourceModel struct {
 		Context int `json:"context"`
 	} `json:"limit"`
 	Cost struct {
-		Input  float64 `json:"input"`
-		Output float64 `json:"output"`
+		Input     float64 `json:"input"`
+		Output    float64 `json:"output"`
+		CacheRead float64 `json:"cache_read"`
 	} `json:"cost"`
 	Modalities struct {
 		Input []string `json:"input"`
@@ -93,12 +94,13 @@ type Provider struct {
 }
 
 type Model struct {
-	Name          string  `json:"name"`
-	ContextLength int     `json:"contextLength"`
-	Tools         bool    `json:"tools"`
-	Images        bool    `json:"images"`
-	InputPrice    float64 `json:"inputPrice"`
-	OutputPrice   float64 `json:"outputPrice"`
+	Name           string  `json:"name"`
+	ContextLength  int     `json:"contextLength"`
+	Tools          bool    `json:"tools"`
+	Images         bool    `json:"images"`
+	InputPrice     float64 `json:"inputPrice"`
+	OutputPrice    float64 `json:"outputPrice"`
+	CacheReadPrice float64 `json:"cacheReadPrice"`
 }
 
 func main() {
@@ -169,12 +171,13 @@ func convertModels(source map[string]sourceModel) map[string]Model {
 	models := map[string]Model{}
 	for id, model := range source {
 		models[id] = Model{
-			Name:          model.Name,
-			ContextLength: model.Limit.Context,
-			Tools:         model.ToolCall,
-			Images:        slices.Contains(model.Modalities.Input, "image"),
-			InputPrice:    model.Cost.Input / 1_000_000,
-			OutputPrice:   model.Cost.Output / 1_000_000,
+			Name:           model.Name,
+			ContextLength:  model.Limit.Context,
+			Tools:          model.ToolCall,
+			Images:         slices.Contains(model.Modalities.Input, "image"),
+			InputPrice:     model.Cost.Input / 1_000_000,
+			OutputPrice:    model.Cost.Output / 1_000_000,
+			CacheReadPrice: model.Cost.CacheRead / 1_000_000,
 		}
 	}
 	return models

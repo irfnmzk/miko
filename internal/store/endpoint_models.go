@@ -7,20 +7,21 @@ import (
 )
 
 type EndpointModel struct {
-	EndpointID    string
-	ModelID       string
-	Name          string
-	Vendor        string
-	ContextLength int
-	InputPrice    float64
-	OutputPrice   float64
-	Tools         bool
-	Images        bool
-	Pinned        bool
-	Logo          string
+	EndpointID     string
+	ModelID        string
+	Name           string
+	Vendor         string
+	ContextLength  int
+	InputPrice     float64
+	OutputPrice    float64
+	CacheReadPrice float64
+	Tools          bool
+	Images         bool
+	Pinned         bool
+	Logo           string
 }
 
-const endpointModelColumns = `endpoint_id, model_id, name, vendor, context_length, input_price, output_price, tools, images, pinned, logo`
+const endpointModelColumns = `endpoint_id, model_id, name, vendor, context_length, input_price, output_price, tools, images, pinned, logo, cache_read_price`
 
 func (store *Store) EndpointModels(ctx context.Context, endpointID string) ([]EndpointModel, error) {
 	return store.queryEndpointModels(ctx,
@@ -56,9 +57,9 @@ func (store *Store) ReplaceEndpointModels(ctx context.Context, endpointID string
 	}
 	for _, model := range models {
 		_, err := transaction.ExecContext(ctx,
-			`INSERT INTO endpoint_models (`+endpointModelColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO endpoint_models (`+endpointModelColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			endpointID, model.ModelID, model.Name, model.Vendor, model.ContextLength, model.InputPrice, model.OutputPrice,
-			model.Tools, model.Images, pinned[model.ModelID] || model.Pinned, model.Logo,
+			model.Tools, model.Images, pinned[model.ModelID] || model.Pinned, model.Logo, model.CacheReadPrice,
 		)
 		if err != nil {
 			return fmt.Errorf("save endpoint model %s: %w", model.ModelID, err)
@@ -107,7 +108,7 @@ func (store *Store) queryEndpointModels(ctx context.Context, query string, argum
 	for rows.Next() {
 		var model EndpointModel
 		err := rows.Scan(&model.EndpointID, &model.ModelID, &model.Name, &model.Vendor, &model.ContextLength,
-			&model.InputPrice, &model.OutputPrice, &model.Tools, &model.Images, &model.Pinned, &model.Logo)
+			&model.InputPrice, &model.OutputPrice, &model.Tools, &model.Images, &model.Pinned, &model.Logo, &model.CacheReadPrice)
 		if err != nil {
 			return nil, fmt.Errorf("read endpoint model row: %w", err)
 		}

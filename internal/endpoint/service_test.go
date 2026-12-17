@@ -131,3 +131,16 @@ func anyCatalogModel(t *testing.T, service *Service, providerID string) (string,
 	t.Fatalf("the catalog has no %s models", providerID)
 	return "", catalog.Model{}
 }
+
+func TestDirectProviderModelsGetTheirCacheReadPrice(t *testing.T) {
+	test := newFixture(t)
+	modelID, known := anyCatalogModel(t, test.service, "deepseek")
+	test.models = []store.EndpointModel{{ModelID: modelID, Name: modelID, Tools: true}}
+
+	added, _ := test.service.Add(context.Background(), api.CreateModelEndpointRequest{Provider: "deepseek", BaseURL: "https://api.deepseek.com", APIKey: "sk"})
+
+	model, found, _ := test.store.EndpointModel(context.Background(), added.ID, modelID)
+	if !found || model.CacheReadPrice != known.CacheReadPrice || known.CacheReadPrice == 0 {
+		t.Fatalf("expected the catalog cache price %v, got %+v", known.CacheReadPrice, model)
+	}
+}

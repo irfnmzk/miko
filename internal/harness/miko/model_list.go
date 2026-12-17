@@ -21,8 +21,9 @@ type listedModel struct {
 	ContextLength       int      `json:"context_length"`
 	SupportedParameters []string `json:"supported_parameters"`
 	Pricing             *struct {
-		Prompt     string `json:"prompt"`
-		Completion string `json:"completion"`
+		Prompt         string `json:"prompt"`
+		Completion     string `json:"completion"`
+		InputCacheRead string `json:"input_cache_read"`
 	} `json:"pricing"`
 	Architecture *struct {
 		InputModalities []string `json:"input_modalities"`
@@ -64,6 +65,7 @@ func toEndpointModel(listed listedModel) store.EndpointModel {
 	if listed.Pricing != nil {
 		model.InputPrice = pricePerToken(listed.Pricing.Prompt)
 		model.OutputPrice = pricePerToken(listed.Pricing.Completion)
+		model.CacheReadPrice = pricePerToken(listed.Pricing.InputCacheRead)
 	}
 	if listed.Architecture != nil {
 		model.Images = slices.Contains(listed.Architecture.InputModalities, "image")

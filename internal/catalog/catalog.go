@@ -19,12 +19,13 @@ type Provider struct {
 }
 
 type Model struct {
-	Name          string  `json:"name"`
-	ContextLength int     `json:"contextLength"`
-	Tools         bool    `json:"tools"`
-	Images        bool    `json:"images"`
-	InputPrice    float64 `json:"inputPrice"`
-	OutputPrice   float64 `json:"outputPrice"`
+	Name           string  `json:"name"`
+	ContextLength  int     `json:"contextLength"`
+	Tools          bool    `json:"tools"`
+	Images         bool    `json:"images"`
+	InputPrice     float64 `json:"inputPrice"`
+	OutputPrice    float64 `json:"outputPrice"`
+	CacheReadPrice float64 `json:"cacheReadPrice"`
 }
 
 type Catalog struct {

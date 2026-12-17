@@ -63,9 +63,25 @@ type toolCallDelta struct {
 }
 
 type tokenUsage struct {
-	PromptTokens     int     `json:"prompt_tokens"`
-	CompletionTokens int     `json:"completion_tokens"`
-	Cost             float64 `json:"cost"`
+	PromptTokens         int     `json:"prompt_tokens"`
+	CompletionTokens     int     `json:"completion_tokens"`
+	Cost                 float64 `json:"cost"`
+	PromptCacheHitTokens int     `json:"prompt_cache_hit_tokens"`
+	CachedTokens         int     `json:"cached_tokens"`
+	PromptTokensDetails  *struct {
+		CachedTokens int `json:"cached_tokens"`
+	} `json:"prompt_tokens_details"`
+}
+
+func (usage tokenUsage) cachedTokens() int {
+	cached := usage.CachedTokens
+	if usage.PromptCacheHitTokens > 0 {
+		cached = usage.PromptCacheHitTokens
+	}
+	if usage.PromptTokensDetails != nil && usage.PromptTokensDetails.CachedTokens > 0 {
+		cached = usage.PromptTokensDetails.CachedTokens
+	}
+	return min(cached, usage.PromptTokens)
 }
 
 type apiError struct {

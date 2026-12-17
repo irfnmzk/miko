@@ -16,7 +16,7 @@ func TestOpenRouterModelsKeepPriceContextAndToolSupport(t *testing.T) {
 		}
 		fmt.Fprint(writer, `{"data":[
 			{"id":"anthropic/claude","name":"Claude","context_length":200000,"supported_parameters":["tools"],
-			 "pricing":{"prompt":"0.000003","completion":"0.000015"},"architecture":{"input_modalities":["text","image"]}},
+			 "pricing":{"prompt":"0.000003","completion":"0.000015","input_cache_read":"0.0000003"},"architecture":{"input_modalities":["text","image"]}},
 			{"id":"acme/chat","name":"Chat only","supported_parameters":["temperature"]}
 		]}`)
 	}))
@@ -28,7 +28,7 @@ func TestOpenRouterModelsKeepPriceContextAndToolSupport(t *testing.T) {
 		t.Fatalf("got %d models, %v", len(models), err)
 	}
 	claude := models[0]
-	if claude.Vendor != "anthropic" || claude.ContextLength != 200000 || !claude.Tools || !claude.Images || claude.OutputPrice != 0.000015 {
+	if claude.Vendor != "anthropic" || claude.ContextLength != 200000 || !claude.Tools || !claude.Images || claude.OutputPrice != 0.000015 || claude.CacheReadPrice != 0.0000003 {
 		t.Fatalf("unexpected model %+v", claude)
 	}
 	if models[1].Tools {

@@ -262,6 +262,9 @@ func withCatalogFacts(model store.EndpointModel, known catalog.Model) store.Endp
 	if model.InputPrice == 0 && model.OutputPrice == 0 {
 		model.InputPrice, model.OutputPrice = known.InputPrice, known.OutputPrice
 	}
+	if model.CacheReadPrice == 0 {
+		model.CacheReadPrice = known.CacheReadPrice
+	}
 	model.Tools = known.Tools
 	model.Images = model.Images || known.Images
 	return model

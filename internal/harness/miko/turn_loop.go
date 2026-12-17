@@ -173,7 +173,13 @@ func costOf(usage tokenUsage, model store.EndpointModel) float64 {
 	if usage.Cost > 0 {
 		return usage.Cost
 	}
-	return float64(usage.PromptTokens)*model.InputPrice + float64(usage.CompletionTokens)*model.OutputPrice
+	cached := usage.cachedTokens()
+	cachePrice := model.CacheReadPrice
+	if cachePrice == 0 {
+		cachePrice = model.InputPrice
+	}
+	uncached := float64(usage.PromptTokens - cached)
+	return uncached*model.InputPrice + float64(cached)*cachePrice + float64(usage.CompletionTokens)*model.OutputPrice
 }
 
 func (agent *Agent) turnModel(ctx context.Context, sessionID string) (turnModel, error) {
