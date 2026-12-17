@@ -347,6 +347,7 @@ export interface HarnessModel {
   id: string;
   name: string;
   isDefault: boolean;
+  creditMultiplier: number /* float64 */;
   options: HarnessOption[];
 }
 export interface SlashCommand {

@@ -307,10 +307,11 @@ type HarnessOption struct {
 }
 
 type HarnessModel struct {
-	ID        string          `json:"id"`
-	Name      string          `json:"name"`
-	IsDefault bool            `json:"isDefault"`
-	Options   []HarnessOption `json:"options"`
+	ID               string          `json:"id"`
+	Name             string          `json:"name"`
+	IsDefault        bool            `json:"isDefault"`
+	CreditMultiplier float64         `json:"creditMultiplier"`
+	Options          []HarnessOption `json:"options"`
 }
 
 type SlashCommand struct {

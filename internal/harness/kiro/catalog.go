@@ -54,8 +54,9 @@ var effortLabels = map[string]string{
 
 type modelList struct {
 	Models []struct {
-		ModelID   string `json:"model_id"`
-		ModelName string `json:"model_name"`
+		ModelID        string  `json:"model_id"`
+		ModelName      string  `json:"model_name"`
+		RateMultiplier float64 `json:"rate_multiplier"`
 	} `json:"models"`
 	DefaultModel string `json:"default_model"`
 }
@@ -178,11 +179,12 @@ func buildModels(list modelList, agents *harness.Option) []harness.Model {
 		}
 		if listed.ModelID == defaultID {
 			defaultModel.Name = name
+			defaultModel.CreditMultiplier = listed.RateMultiplier
 			models = append(models, defaultModel)
 			listedDefault = true
 			continue
 		}
-		models = append(models, harness.Model{ID: listed.ModelID, Name: name, Options: withAgents(effortOptions(listed.ModelID))})
+		models = append(models, harness.Model{ID: listed.ModelID, Name: name, CreditMultiplier: listed.RateMultiplier, Options: withAgents(effortOptions(listed.ModelID))})
 	}
 	if !listedDefault {
 		models = append([]harness.Model{defaultModel}, models...)

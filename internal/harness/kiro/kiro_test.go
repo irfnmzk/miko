@@ -22,7 +22,7 @@ const (
 
 func TestMain(m *testing.M) {
 	if os.Getenv(fakeAgentVariable) == "1" && len(os.Args) > 2 && os.Args[1] == "chat" && os.Args[2] == "--list-models" {
-		fmt.Print(`{"models":[{"model_id":"auto","model_name":"Auto"},{"model_id":"claude-opus-5.5","model_name":"Claude Opus 5.5"},{"model_id":"glm-5"}],"default_model":"auto"}`)
+		fmt.Print(`{"models":[{"model_id":"auto","model_name":"Auto","rate_multiplier":1},{"model_id":"claude-opus-5.5","model_name":"Claude Opus 5.5","rate_multiplier":2.2},{"model_id":"glm-5"}],"default_model":"auto"}`)
 		os.Exit(0)
 	}
 	if os.Getenv(fakeAgentVariable) == "1" {
@@ -326,6 +326,17 @@ func TestTheCatalogListsModelsEffortAndAgents(t *testing.T) {
 	}
 	if len(glm.Options) != 1 || glm.Options[0].ID != "mode" {
 		t.Fatalf("expected only the agent option on glm, got %+v", glm.Options)
+	}
+}
+
+func TestTheCatalogCarriesEachModelsCreditMultiplier(t *testing.T) {
+	kiro, _, _ := startFakeKiro(t)
+
+	catalog := kiro.Catalog(context.Background())
+
+	defaultModel, opus, glm := catalog.Models[0], catalog.Models[1], catalog.Models[2]
+	if defaultModel.CreditMultiplier != 1 || opus.CreditMultiplier != 2.2 || glm.CreditMultiplier != 0 {
+		t.Fatalf("unexpected multipliers: default %v, opus %v, glm %v", defaultModel.CreditMultiplier, opus.CreditMultiplier, glm.CreditMultiplier)
 	}
 }
 

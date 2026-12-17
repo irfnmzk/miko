@@ -109,7 +109,7 @@ func toAPICatalog(catalog harness.Catalog) api.HarnessCatalog {
 			}
 			options = append(options, api.HarnessOption{ID: option.ID, Label: option.Label, Choices: choices})
 		}
-		converted.Models = append(converted.Models, api.HarnessModel{ID: model.ID, Name: model.Name, IsDefault: model.IsDefault, Options: options})
+		converted.Models = append(converted.Models, api.HarnessModel{ID: model.ID, Name: model.Name, IsDefault: model.IsDefault, CreditMultiplier: model.CreditMultiplier, Options: options})
 	}
 	for _, command := range catalog.SlashCommands {
 		converted.SlashCommands = append(converted.SlashCommands, api.SlashCommand{Name: command.Name, Description: command.Description})

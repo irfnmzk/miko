@@ -35,6 +35,12 @@ export const ModelListRow = memo(function ModelListRow({
         </div>
         {isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
       </div>
+      {item.creditMultiplier ? (
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {item.creditMultiplier}
+          <span className="sr-only"> credits</span>
+        </span>
+      ) : null}
     </ComboboxItem>
   );
 });
