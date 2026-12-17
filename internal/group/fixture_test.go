@@ -27,7 +27,8 @@ type fakeHarness struct {
 	failWhen func(prompt string) bool
 }
 
-func (fake *fakeHarness) ID() string { return "kiro" }
+func (fake *fakeHarness) ID() string       { return "kiro" }
+func (fake *fakeHarness) CostUnit() string { return harness.UnitCredits }
 func (fake *fakeHarness) Catalog(context.Context) harness.Catalog {
 	return harness.Catalog{ID: "kiro", Name: "Kiro", Available: true}
 }

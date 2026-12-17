@@ -47,7 +47,7 @@ func (test fixture) add(t *testing.T, id string, name string, role string) conte
 
 func (test fixture) spend(t *testing.T, memberID string, credits float64) {
 	t.Helper()
-	cost := store.TurnCost{SessionID: "chat", MemberID: memberID, Credits: credits, CreatedAt: *test.now}
+	cost := store.TurnCost{SessionID: "chat", MemberID: memberID, Unit: store.UnitCredits, Amount: credits, CreatedAt: *test.now}
 	if err := test.store.AddTurnCost(context.Background(), cost); err != nil {
 		t.Fatalf("add turn cost: %v", err)
 	}
@@ -57,13 +57,13 @@ func TestAMemberIsStoppedAtTheirMonthlyCreditLimit(t *testing.T) {
 	test := newFixture(t)
 	test.service.SetLimits(test.owner, "rina", api.UpdateMemberLimitsRequest{Credits: 10, Bots: 5, CPUs: 2, MemoryMB: 4096, Computers: 1})
 	test.spend(t, "rina", 9)
-	if err := test.service.CheckCredits(context.Background(), "rina"); err != nil {
+	if err := test.service.CheckSpend(context.Background(), "rina", store.UnitCredits); err != nil {
 		t.Fatalf("expected room left, got %v", err)
 	}
 
 	test.spend(t, "rina", 1)
 
-	if err := test.service.CheckCredits(context.Background(), "rina"); err == nil {
+	if err := test.service.CheckSpend(context.Background(), "rina", store.UnitCredits); err == nil {
 		t.Fatal("expected the limit to stop the member")
 	}
 }
@@ -75,7 +75,7 @@ func TestCreditsFromLastMonthDoNotCount(t *testing.T) {
 
 	*test.now = test.now.AddDate(0, 1, 0)
 
-	if err := test.service.CheckCredits(context.Background(), "rina"); err != nil {
+	if err := test.service.CheckSpend(context.Background(), "rina", store.UnitCredits); err != nil {
 		t.Fatalf("expected a fresh month, got %v", err)
 	}
 }
@@ -84,7 +84,7 @@ func TestTheOwnerHasNoLimits(t *testing.T) {
 	test := newFixture(t)
 	test.spend(t, "irfan", 1000)
 
-	if err := test.service.CheckCredits(context.Background(), "irfan"); err != nil {
+	if err := test.service.CheckSpend(context.Background(), "irfan", store.UnitCredits); err != nil {
 		t.Fatalf("expected no credit limit, got %v", err)
 	}
 	me, _ := test.service.Me(test.owner)

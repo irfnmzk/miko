@@ -25,7 +25,8 @@ type fakeHarness struct {
 	sessions int
 }
 
-func (fake *fakeHarness) ID() string { return "kiro" }
+func (fake *fakeHarness) ID() string       { return "kiro" }
+func (fake *fakeHarness) CostUnit() string { return harness.UnitCredits }
 func (fake *fakeHarness) Catalog(context.Context) harness.Catalog {
 	return harness.Catalog{ID: "kiro", Name: "Kiro", Available: true}
 }
@@ -84,7 +85,7 @@ func newFixture(t *testing.T, reply string) fixture {
 	fake := &fakeHarness{reply: reply}
 	now := time.Date(2026, 12, 14, 7, 0, 0, 0, jakarta)
 	clock := func() time.Time { return now }
-	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, BotHarness: fake, Publisher: nopPublisher{}, Now: clock})
+	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}, Now: clock})
 	fake.listener = sessions.HandleHarnessEvent
 	chat, err := sessions.CreateBotChat(context.Background(), directory, "Watcher", api.SelectionRequest{})
 	if err != nil {

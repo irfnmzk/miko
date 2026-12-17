@@ -120,6 +120,9 @@ func (service *Service) moveToAnotherAccount(ctx context.Context, current *turn)
 }
 
 func (service *Service) HandleHarnessEvent(event harness.Event) {
+	if service.handleSideEvent(event) {
+		return
+	}
 	if service.handleContextEvent(event) {
 		return
 	}
@@ -141,6 +144,9 @@ func (service *Service) HandleHarnessEvent(event harness.Event) {
 		}
 	case harness.EventPlan:
 		service.recordPlan(ctx, current, event.Plan)
+	case harness.EventNotice:
+		service.closeStreaming(ctx, current)
+		service.addNotice(ctx, current.sessionID, store.ItemNotice, event.Text)
 	}
 }
 

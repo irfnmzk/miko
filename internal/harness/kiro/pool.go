@@ -49,6 +49,10 @@ func (pool *Pool) ID() string {
 	return harnessID
 }
 
+func (pool *Pool) CostUnit() string {
+	return harness.UnitCredits
+}
+
 func (pool *Pool) Name() string {
 	return harnessName
 }

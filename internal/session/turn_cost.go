@@ -20,9 +20,15 @@ func (service *Service) recordTurnCost(event harness.Event) {
 		BotID:     record.BotID,
 		GroupID:   service.groupOfTurn(event.HarnessSessionID),
 		MemberID:  service.payerOfTurn(ctx, record, event.HarnessSessionID),
-		Credits:   event.Credits,
+		HarnessID: service.sessionHarness(record).ID(),
+		Unit:      service.sessionHarness(record).CostUnit(),
+		Amount:    event.Cost,
 		CreatedAt: service.options.Now(),
 	}
+	service.saveCost(ctx, cost)
+}
+
+func (service *Service) saveCost(ctx context.Context, cost store.TurnCost) {
 	if err := service.options.Store.AddTurnCost(ctx, cost); err != nil {
 		log.Print(err)
 		return

@@ -12,6 +12,7 @@ export interface ComposerModelPicker {
   effortWord: string | null;
   lockedHarnessId: string | null;
   disabled: boolean;
+  ready: boolean;
   changeModel: (harnessId: string, modelId: string) => void;
   changeOption: (optionId: string, choiceId: string) => void;
 }
@@ -31,6 +32,7 @@ export function composerModelPicker(input: {
     modelLabel: model?.name ?? selection?.model ?? "",
     effortWord: effortWord(model, selection),
     disabled: input.catalogs.length === 0,
+    ready: input.catalogs.some((catalog) => catalog.available),
   };
 }
 

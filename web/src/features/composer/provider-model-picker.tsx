@@ -5,6 +5,7 @@ import { PopoverPopup } from "~/components/ui/popover-popup";
 import { composerControlClassName } from "~/features/chat/composer-control-classes";
 import { ComposerEffortColumn } from "~/features/composer/composer-effort-column";
 import { EffortTriggerSuffix } from "~/features/composer/effort-trigger-suffix";
+import { ModelPickerConnect } from "~/features/composer/model-picker-connect";
 import { ModelPickerContent } from "~/features/composer/model-picker-content";
 import {
   type ComposerModelPicker,
@@ -38,7 +39,12 @@ export function ProviderModelPicker({ picker }: { picker: ComposerModelPicker })
       >
         <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <span data-chat-provider-model-picker-icon className="contents">
-            <ProviderIcon className="size-4" iconClassName="size-4" />
+            <ProviderIcon
+              harnessId={picker.selection?.harness ?? ""}
+              logo={picker.model?.logo ?? ""}
+              className="size-4"
+              iconClassName="size-4"
+            />
           </span>
           <span
             className="min-w-0 max-w-56 flex-1 truncate overflow-hidden"
@@ -60,36 +66,43 @@ export function ProviderModelPicker({ picker }: { picker: ComposerModelPicker })
         touchBackdrop
       >
         <div className="flex max-h-(--available-height) flex-col">
-          <div className="flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col">
-            <ModelPickerContent
-              catalogs={picker.catalogs}
-              activeHarnessId={picker.selection?.harness ?? ""}
-              activeModelId={picker.selection?.model ?? ""}
-              lockedHarnessId={picker.lockedHarnessId}
-              searchInputRef={popup.searchInputRef}
-              onModelChange={popup.changeModel}
-              onRequestClose={() => popup.setOpen(false)}
-              onFocusEffort={() => popup.focusEffort("any")}
-            />
-            <div
-              data-model-picker-effort
-              className="flex min-h-0 w-48 flex-col border-l border-border/70 bg-muted/40 max-sm:h-64 max-sm:w-full max-sm:border-t max-sm:border-l-0 sm:shrink-0"
-              onKeyDown={(event) => {
-                if (event.key !== "ArrowLeft" || event.altKey || event.ctrlKey || event.metaKey) {
-                  return;
-                }
-                event.preventDefault();
-                event.stopPropagation();
-                popup.searchInputRef.current?.focus();
-              }}
-            >
-              <ComposerEffortColumn
-                model={picker.model}
-                selection={picker.selection}
-                modelLabel={triggerLabel}
-                onOptionChange={picker.changeOption}
+          <div
+            className={cn("flex min-h-0 max-sm:h-auto max-sm:flex-col", picker.ready && "h-86.5")}
+          >
+            {picker.ready ? null : <ModelPickerConnect />}
+            {picker.ready ? (
+              <ModelPickerContent
+                catalogs={picker.catalogs}
+                activeHarnessId={picker.selection?.harness ?? ""}
+                activeModelId={picker.selection?.model ?? ""}
+                lockedHarnessId={picker.lockedHarnessId}
+                searchInputRef={popup.searchInputRef}
+                onModelChange={popup.changeModel}
+                onRequestClose={() => popup.setOpen(false)}
+                onFocusEffort={() => popup.focusEffort("any")}
               />
-            </div>
+            ) : null}
+            {picker.ready ? (
+              <div
+                data-model-picker-effort
+                className="flex min-h-0 w-48 flex-col border-l border-border/70 bg-muted/40 max-sm:h-64 max-sm:w-full max-sm:border-t max-sm:border-l-0 sm:shrink-0"
+                onKeyDown={(event) => {
+                  if (event.key !== "ArrowLeft" || event.altKey || event.ctrlKey || event.metaKey) {
+                    return;
+                  }
+                  event.preventDefault();
+                  event.stopPropagation();
+                  popup.searchInputRef.current?.focus();
+                }}
+              >
+                <ComposerEffortColumn
+                  model={picker.model}
+                  selection={picker.selection}
+                  modelLabel={triggerLabel}
+                  onOptionChange={picker.changeOption}
+                />
+              </div>
+            ) : null}
           </div>
         </div>
       </PopoverPopup>

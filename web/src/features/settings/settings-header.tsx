@@ -3,16 +3,13 @@ import { Fragment } from "react";
 import { settingsCrumbs } from "~/features/settings/settings-breadcrumb";
 import { SettingsCloseButton } from "~/features/settings/settings-close-button";
 import { cn } from "~/lib/utils";
-import { useConnectionsStore } from "~/state/connections-store";
-import { showConnection, useSettingsStore } from "~/state/settings-store";
+import { useSettingsDetail } from "~/features/settings/use-settings-detail";
+import { backToSection, useSettingsStore } from "~/state/settings-store";
 
 export function SettingsHeader() {
   const section = useSettingsStore((state) => state.section);
-  const connectionId = useSettingsStore((state) => state.connectionId);
-  const connection = useConnectionsStore((state) =>
-    state.connections.find((each) => each.id === connectionId),
-  );
-  const crumbs = settingsCrumbs(section, connection);
+  const detail = useSettingsDetail();
+  const crumbs = settingsCrumbs(section, detail);
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
@@ -38,7 +35,7 @@ export function SettingsHeader() {
                     <button
                       type="button"
                       className="cursor-pointer hover:text-foreground"
-                      onClick={() => showConnection(null)}
+                      onClick={() => backToSection()}
                     >
                       {crumb.label}
                     </button>

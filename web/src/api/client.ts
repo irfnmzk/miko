@@ -17,6 +17,11 @@ import {
   isStandaloneJoin,
   isSetup,
   isUsage,
+  isDollarSpending,
+  isEndpointModelList,
+  isModelEndpoint,
+  isModelEndpointList,
+  isModelProviderList,
   isConnectResponse,
   isConnectionDetails,
   isConnectionList,
@@ -68,6 +73,13 @@ import type {
   ScanMachineResponse,
   Setup,
   Usage,
+  CreateModelEndpointRequest,
+  DollarSpending,
+  EndpointModel,
+  ModelEndpoint,
+  ModelProvider,
+  PinEndpointModelRequest,
+  SetModelVisionRequest,
   Connection,
   ConnectionDetails,
   ConnectRequest,
@@ -648,6 +660,58 @@ export function getSetup(): Promise<Setup> {
 
 export function getUsage(fresh: boolean): Promise<Usage> {
   return requestJson(fresh ? "/api/usage?fresh=1" : "/api/usage", isUsage);
+}
+
+export function getDollarSpending(): Promise<DollarSpending> {
+  return requestJson("/api/usage/dollars", isDollarSpending);
+}
+
+function modelEndpointPath(endpointId: string): string {
+  return `/api/model-endpoints/${encodeURIComponent(endpointId)}`;
+}
+
+export function listModelProviders(): Promise<ModelProvider[]> {
+  return requestJson("/api/model-providers", isModelProviderList);
+}
+
+export function listModelEndpoints(): Promise<ModelEndpoint[]> {
+  return requestJson("/api/model-endpoints", isModelEndpointList);
+}
+
+export function addModelEndpoint(body: CreateModelEndpointRequest): Promise<ModelEndpoint> {
+  return requestJson("/api/model-endpoints", isModelEndpoint, jsonBody(body));
+}
+
+export async function removeModelEndpoint(endpointId: string): Promise<void> {
+  await send(modelEndpointPath(endpointId), { method: "DELETE" });
+}
+
+export function refreshModelEndpoint(endpointId: string): Promise<ModelEndpoint> {
+  return requestJson(`${modelEndpointPath(endpointId)}/refresh`, isModelEndpoint, {
+    method: "POST",
+  });
+}
+
+export async function pinEndpointModel(
+  endpointId: string,
+  modelId: string,
+  pinned: boolean,
+): Promise<void> {
+  const body: PinEndpointModelRequest = { modelId, pinned };
+  await send(`${modelEndpointPath(endpointId)}/pins`, { ...jsonBody(body), method: "PUT" });
+}
+
+export async function setModelVision(
+  endpointId: string,
+  modelId: string,
+  images: boolean,
+): Promise<void> {
+  const body: SetModelVisionRequest = { modelId, images };
+  await send(`${modelEndpointPath(endpointId)}/vision`, { ...jsonBody(body), method: "PUT" });
+}
+
+export function listEndpointModels(): Promise<EndpointModel[]> {
+  return requestJson("/api/endpoint-models", isEndpointModelList);
 }
 
 function agentAccountPath(accountId: string): string {

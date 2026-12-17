@@ -19,11 +19,19 @@ export function MemberLimitsForm({ member }: { member: Member }) {
         <DialogTitle>Limits for {member.name}</DialogTitle>
       </DialogHeader>
       <DialogPanel>
-        <LimitField
-          label="Credits per month (0 = no limit)"
-          value={limits.form.credits}
-          onChange={(credits) => limits.change({ credits })}
-        />
+        <div className="flex gap-3">
+          <LimitField
+            label="Kiro credits per month"
+            value={limits.form.credits}
+            onChange={(credits) => limits.change({ credits })}
+          />
+          <LimitField
+            label="miko dollars per month"
+            value={limits.form.dollars}
+            onChange={(dollars) => limits.change({ dollars })}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">0 means no limit.</p>
         <div className="flex gap-3">
           <LimitField
             label="Bots"

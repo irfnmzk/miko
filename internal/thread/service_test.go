@@ -21,7 +21,8 @@ type fakeHarness struct {
 	prompts  []string
 }
 
-func (fake *fakeHarness) ID() string { return "kiro" }
+func (fake *fakeHarness) ID() string       { return "kiro" }
+func (fake *fakeHarness) CostUnit() string { return harness.UnitCredits }
 func (fake *fakeHarness) Catalog(context.Context) harness.Catalog {
 	return harness.Catalog{ID: "kiro", Name: "Kiro", Available: true}
 }
@@ -36,6 +37,18 @@ func (fake *fakeHarness) Configure(context.Context, string, harness.Selection) e
 func (fake *fakeHarness) RunCommand(context.Context, string, string) error           { return nil }
 func (fake *fakeHarness) Cancel(string) error                                        { return nil }
 func (fake *fakeHarness) Close(context.Context) error                                { return nil }
+func (fake *fakeHarness) promptsContaining(text string) []string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	var matching []string
+	for _, prompt := range fake.prompts {
+		if strings.Contains(prompt, text) {
+			matching = append(matching, prompt)
+		}
+	}
+	return matching
+}
+
 func (fake *fakeHarness) Prompt(ctx context.Context, id string, prompt harness.Prompt) (harness.StopReason, error) {
 	fake.mutex.Lock()
 	fake.prompts = append(fake.prompts, prompt.Text)
@@ -56,6 +69,7 @@ type fixture struct {
 	bot      store.Bot
 	now      *time.Time
 	commands *[]string
+	finished chan string
 }
 
 func newFixture(t *testing.T) fixture {
@@ -69,7 +83,7 @@ func newFixture(t *testing.T) fixture {
 	fake := &fakeHarness{}
 	now := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, BotHarness: fake, Publisher: nopPublisher{}, Now: clock})
+	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}, Now: clock})
 	fake.listener = sessions.HandleHarnessEvent
 	ctx := context.Background()
 	chat, err := sessions.CreateBotChat(ctx, directory, "Dev", api.SelectionRequest{})
@@ -92,7 +106,13 @@ func newFixture(t *testing.T) fixture {
 		},
 		Now: func() time.Time { return now },
 	})
-	return fixture{service: service, sessions: sessions, store: database, harness: fake, bot: bot, now: &now, commands: &commands}
+	t.Cleanup(func() { waitAllIdle(t, sessions, database, bot) })
+	finished := make(chan string, 100)
+	sessions.SetTurnListener(func(ctx context.Context, turn session.FinishedTurn) {
+		service.OnTurnFinished(ctx, turn)
+		finished <- turn.Session.ID
+	})
+	return fixture{service: service, sessions: sessions, store: database, harness: fake, bot: bot, now: &now, commands: &commands, finished: finished}
 }
 
 func (test fixture) start(t *testing.T, title string) store.Thread {
@@ -101,8 +121,45 @@ func (test fixture) start(t *testing.T, title string) store.Thread {
 	if err != nil {
 		t.Fatalf("start thread: %v", err)
 	}
-	test.waitIdle(t, started.SessionID)
+	test.waitFinished(t, started.SessionID)
 	return started
+}
+
+func (test fixture) waitFinished(t *testing.T, sessionID string) {
+	t.Helper()
+	deadline := time.After(3 * time.Second)
+	for {
+		select {
+		case finished := <-test.finished:
+			if finished == sessionID {
+				return
+			}
+		case <-deadline:
+			t.Fatalf("no turn in %s finished", sessionID)
+		}
+	}
+}
+
+func waitAllIdle(t *testing.T, sessions *session.Service, database *store.Store, bot store.Bot) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for anyRunning(sessions, database, bot) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(20 * time.Millisecond)
+}
+
+func anyRunning(sessions *session.Service, database *store.Store, bot store.Bot) bool {
+	if sessions.IsRunning(bot.SessionID) {
+		return true
+	}
+	threads, _ := database.ThreadsOfBot(context.Background(), bot.ID)
+	for _, thread := range threads {
+		if sessions.IsRunning(thread.SessionID) {
+			return true
+		}
+	}
+	return false
 }
 
 func (test fixture) waitIdle(t *testing.T, sessionID string) {
@@ -111,6 +168,17 @@ func (test fixture) waitIdle(t *testing.T, sessionID string) {
 	for test.sessions.IsRunning(sessionID) {
 		if time.Now().After(deadline) {
 			t.Fatalf("turn in %s did not end", sessionID)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func (test fixture) waitForWakes(t *testing.T, count int) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for len(test.harness.promptsContaining("<miko_thread_done>")) < count {
+		if time.Now().After(deadline) {
+			t.Fatalf("the main chat was not woken %d times", count)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
@@ -148,38 +216,57 @@ func TestAThreadWorksInItsOwnSessionAndLeavesTheMainChatFree(t *testing.T) {
 	if started.SessionID == test.bot.SessionID || started.State != store.ThreadOpen {
 		t.Fatalf("expected an open thread in its own session, got %+v", started)
 	}
-	if test.sessions.IsRunning(test.bot.SessionID) {
-		t.Fatal("expected the main chat to stay free")
+	for _, prompt := range test.harness.promptsContaining("Review PR #42 in miko.") {
+		if strings.Contains(prompt, "<miko_thread_done>") {
+			t.Fatal("expected the request only in the thread's own session")
+		}
 	}
-	if !strings.Contains(test.harness.prompts[0], "Review PR #42 in miko.") {
-		t.Fatalf("expected the thread to get the request, got %q", test.harness.prompts[0])
+	if len(test.harness.promptsContaining("Review PR #42 in miko.")) == 0 {
+		t.Fatal("expected the thread to get the request")
 	}
 }
 
-func TestStartingAndReadyShowAsLinesInTheMainChat(t *testing.T) {
+func TestAThreadIsReadyWhenItsTurnEndsAndOnlyItsStartShowsAsALine(t *testing.T) {
 	test := newFixture(t)
+
 	started := test.start(t, "Review PR #42")
 
-	if _, err := test.service.MarkReady(context.Background(), started.SessionID, "Tests pass; one review comment."); err != nil {
-		t.Fatalf("mark ready: %v", err)
+	ready := test.thread(t, started.ID)
+	if ready.State != store.ThreadReady || ready.Summary != "On it." {
+		t.Fatalf("expected the thread ready with its last reply, got %+v", ready)
 	}
-
-	if test.thread(t, started.ID).State != store.ThreadReady {
-		t.Fatal("expected the thread to be ready")
-	}
-	events := test.mainChatThreadEvents(t)
-	if strings.Join(events, ",") != "started,ready" {
-		t.Fatalf("expected a started and a ready line in the main chat, got %v", events)
+	if events := test.mainChatThreadEvents(t); strings.Join(events, ",") != "started" {
+		t.Fatalf("expected only a started line in the main chat, got %v", events)
 	}
 }
 
-func TestOnlyAThreadCanSayItIsReady(t *testing.T) {
+func TestTheMainChatIsWokenWithTheThreadsLastReply(t *testing.T) {
 	test := newFixture(t)
 
-	_, err := test.service.MarkReady(context.Background(), test.bot.SessionID, "Done.")
+	started := test.start(t, "Review PR #42")
+	test.waitForWakes(t, 1)
 
-	if err != ErrNotAThread {
-		t.Fatalf("expected ErrNotAThread, got %v", err)
+	woken := test.harness.promptsContaining("<miko_thread_done>")
+	if len(woken) != 1 || !strings.Contains(woken[0], started.ID) || !strings.Contains(woken[0], "On it.") {
+		t.Fatalf("expected the main chat woken once with the reply, got %v", woken)
+	}
+}
+
+func TestATurnTheUserDroveInTheThreadDoesNotWakeTheMainChat(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Review PR #42")
+	test.waitForWakes(t, 1)
+	test.waitFinished(t, test.bot.SessionID)
+
+	test.sessions.SendMessage(context.Background(), started.SessionID, api.SendMessageRequest{Text: "also fix the typo"})
+	test.waitFinished(t, started.SessionID)
+	before := 1
+
+	if after := len(test.harness.promptsContaining("<miko_thread_done>")); after != before {
+		t.Fatalf("expected no new wake, got %d after %d", after, before)
+	}
+	if test.thread(t, started.ID).State != store.ThreadReady {
+		t.Fatal("expected the thread ready again")
 	}
 }
 
@@ -187,7 +274,6 @@ func TestANewTurnReopensAReadyOrFinishedThread(t *testing.T) {
 	test := newFixture(t)
 	started := test.start(t, "Review PR #42")
 	ctx := context.Background()
-	test.service.MarkReady(ctx, started.SessionID, "Done.")
 	test.service.Finish(ctx, started.ID)
 
 	test.service.TurnStarted(ctx, started.SessionID)
@@ -202,7 +288,6 @@ func TestFinishingKeepsTheFolderAndPostsAFinishedLine(t *testing.T) {
 	test := newFixture(t)
 	started := test.start(t, "Review PR #42")
 	ctx := context.Background()
-	test.service.MarkReady(ctx, started.SessionID, "Fixed the lock.")
 
 	if err := test.service.Finish(ctx, started.ID); err != nil {
 		t.Fatalf("finish: %v", err)
@@ -215,8 +300,8 @@ func TestFinishingKeepsTheFolderAndPostsAFinishedLine(t *testing.T) {
 		t.Fatalf("expected the folder kept, got commands %v", *test.commands)
 	}
 	events := test.mainChatThreadEvents(t)
-	if strings.Join(events, ",") != "started,ready,finished" {
-		t.Fatalf("expected a finished line after the ready one, got %v", events)
+	if strings.Join(events, ",") != "started,finished" {
+		t.Fatalf("expected a finished line after the started one, got %v", events)
 	}
 }
 
@@ -247,9 +332,9 @@ func TestOnlyFinishedThreadsCanBeCleanedUp(t *testing.T) {
 	if test.thread(t, started.ID).State != store.ThreadCleaned {
 		t.Fatal("expected the thread cleaned")
 	}
-	want := "rm -rf -- '/home/miko/bots/dev/home/threads/" + started.ID + "'"
-	if len(*test.commands) != 1 || (*test.commands)[0] != want {
-		t.Fatalf("expected %q, got %v", want, *test.commands)
+	folder := "/home/miko/bots/dev/home/threads/" + started.ID
+	if len(*test.commands) != 1 || !strings.HasSuffix((*test.commands)[0], " miko-clean-up '"+folder+"'") {
+		t.Fatalf("expected the clean-up script for %s, got %v", folder, *test.commands)
 	}
 }
 
@@ -270,7 +355,6 @@ func TestReadyThreadsCloseAfterTheBotsDays(t *testing.T) {
 	test := newFixture(t)
 	started := test.start(t, "Review PR #42")
 	ctx := context.Background()
-	test.service.MarkReady(ctx, started.SessionID, "Done.")
 
 	*test.now = test.now.Add(6 * day)
 	test.service.Check(ctx)
@@ -293,12 +377,14 @@ func TestTenExchangesWithoutTheUserAreAllowedAndTheEleventhIsRefused(t *testing.
 	test := newFixture(t)
 	started := test.start(t, "Review PR #42")
 	ctx := context.Background()
+	test.waitForWakes(t, 1)
+	test.service.UserSpoke(ctx, test.bot.SessionID)
 
-	for count := 0; count < maxExchangesWithoutUser; count++ {
+	for round := 0; round < maxExchangesWithoutUser/2; round++ {
 		if err := test.service.MessageFromMainChat(ctx, test.bot.ID, started.ID, "Check the docs too."); err != nil {
-			t.Fatalf("message %d: %v", count, err)
+			t.Fatalf("message %d: %v", round, err)
 		}
-		test.waitIdle(t, started.SessionID)
+		test.waitForWakes(t, round+2)
 	}
 
 	if err := test.service.MessageFromThread(ctx, started.SessionID, "Done, anything else?"); err != errTooManyExchanges {
@@ -333,7 +419,7 @@ func TestANoteFromAThreadWakesTheMainChatAndShowsALine(t *testing.T) {
 	}
 	test.waitIdle(t, test.bot.SessionID)
 
-	if !strings.Contains(test.harness.prompts[len(test.harness.prompts)-1], "Two fixes needed; start a deploy thread after.") {
+	if len(test.harness.promptsContaining("Two fixes needed; start a deploy thread after.")) == 0 {
 		t.Fatal("expected the main chat woken with the note")
 	}
 	events := test.mainChatThreadEvents(t)
@@ -355,18 +441,21 @@ func TestTheMainChatCannotMessageAFinishedThread(t *testing.T) {
 
 func TestUpdatesReportEachChangeOnce(t *testing.T) {
 	test := newFixture(t)
-	started := test.start(t, "Review PR #42")
 	ctx := context.Background()
-
-	if updates := test.service.TakeUpdates(ctx, test.bot.ID); updates != "" {
-		t.Fatalf("expected no update for a thread the bot started, got %q", updates)
+	started, err := test.service.StartEmpty(ctx, test.bot.ID, "irfan")
+	if err != nil {
+		t.Fatalf("start empty: %v", err)
 	}
-	test.service.MarkReady(ctx, started.SessionID, "Done.")
+	started.Title = "Fix the login redirect"
+	test.store.UpdateThread(ctx, started)
+
+	test.sessions.SendMessage(ctx, started.SessionID, api.SendMessageRequest{Text: "Fix the login redirect"})
+	test.waitFinished(t, started.SessionID)
 	first := test.service.TakeUpdates(ctx, test.bot.ID)
 	second := test.service.TakeUpdates(ctx, test.bot.ID)
 
-	if !strings.Contains(first, "is ready for the user: Done.") || second != "" {
-		t.Fatalf("expected one ready update, got %q then %q", first, second)
+	if !strings.Contains(first, "is ready for the user: On it.") || second != "" {
+		t.Fatalf("expected the ready update once, got %q then %q", first, second)
 	}
 }
 
@@ -393,8 +482,8 @@ func TestAnEmptyThreadIsNamedAfterTheUsersFirstMessage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start empty thread: %v", err)
 	}
-	if started.Title != UntitledThread || len(test.harness.prompts) != 0 {
-		t.Fatalf("expected an untitled thread with no turn, got %+v and %d prompts", started, len(test.harness.prompts))
+	if started.Title != UntitledThread || len(test.harness.promptsContaining("")) != 0 {
+		t.Fatalf("expected an untitled thread with no turn, got %+v", started)
 	}
 	if updates := test.service.TakeUpdates(ctx, test.bot.ID); updates != "" {
 		t.Fatalf("expected no update for an untitled thread, got %q", updates)
@@ -431,15 +520,15 @@ func TestTheThreadBlockTellsTheThreadWhenToNoteItsMainChat(t *testing.T) {
 	fresh := test.service.PromptBlock(thread, true)
 	later := test.service.PromptBlock(thread, false)
 
-	for _, want := range []string{"message_main_chat", "a blocker your main chat can help with", "a problem worth raising on its own", "/home/miko/bots/dev/home/threads/t7", "-b thread/t7", "ready_for_review"} {
+	for _, want := range []string{"message_main_chat", "a blocker your main chat can help with", "a problem worth raising on its own", "/home/miko/bots/dev/home/threads/t7", "~/repos/<name>", "-b miko/", "propose it to your main chat"} {
 		if !strings.Contains(fresh, want) {
 			t.Fatalf("expected the first thread block to mention %q, got %q", want, fresh)
 		}
 	}
-	if !strings.Contains(fresh, "End every turn in one of two ways") {
-		t.Fatalf("expected the first thread block to say how every turn ends, got %q", fresh)
+	if strings.Contains(fresh, "ready_for_review") || !strings.Contains(fresh, "miko passes it to your main chat") {
+		t.Fatalf("expected the first thread block to say how a turn ends, got %q", fresh)
 	}
-	if !strings.Contains(later, "message_main_chat") || !strings.Contains(later, "never any other way") || strings.Contains(later, "%!") {
+	if !strings.Contains(later, "message_main_chat") || !strings.Contains(later, "miko/<slug>") || strings.Contains(later, "%!") {
 		t.Fatalf("unexpected later thread block %q", later)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/irfnmzk/miko/internal/auth"
 	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/connection"
+	"github.com/irfnmzk/miko/internal/endpoint"
 	"github.com/irfnmzk/miko/internal/fleet"
 	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/member"
@@ -38,6 +39,7 @@ type Server struct {
 	setup         *setup.Service
 	usage         *usage.Service
 	accounts      *account.Service
+	endpoints     *endpoint.Service
 	routines      *routine.Service
 	watchers      *watcher.Service
 	threads       *thread.Service
@@ -65,6 +67,7 @@ type Dependencies struct {
 	Setup         *setup.Service
 	Usage         *usage.Service
 	Accounts      *account.Service
+	Endpoints     *endpoint.Service
 	Auth          *auth.Service
 	Members       *member.Service
 	Store         *store.Store
@@ -76,7 +79,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, threads: dependencies.Threads, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, push: dependencies.Push, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, threads: dependencies.Threads, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, endpoints: dependencies.Endpoints, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, push: dependencies.Push, userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -106,6 +109,15 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("DELETE /api/bots/{id}/computer", server.guarded(server.ownBot, server.releaseComputer))
 	routes.HandleFunc("GET /api/setup", server.setupStatus)
 	routes.HandleFunc("GET /api/usage", server.currentUsage)
+	routes.HandleFunc("GET /api/usage/dollars", server.dollarSpending)
+	routes.HandleFunc("GET /api/model-providers", ownerOnly(server.listModelProviders))
+	routes.HandleFunc("GET /api/model-endpoints", ownerOnly(server.listModelEndpoints))
+	routes.HandleFunc("POST /api/model-endpoints", ownerOnly(server.addModelEndpoint))
+	routes.HandleFunc("DELETE /api/model-endpoints/{id}", ownerOnly(server.removeModelEndpoint))
+	routes.HandleFunc("POST /api/model-endpoints/{id}/refresh", ownerOnly(server.refreshModelEndpoint))
+	routes.HandleFunc("PUT /api/model-endpoints/{id}/pins", ownerOnly(server.pinEndpointModel))
+	routes.HandleFunc("PUT /api/model-endpoints/{id}/vision", ownerOnly(server.setModelVision))
+	routes.HandleFunc("GET /api/endpoint-models", server.listEndpointModels)
 	routes.HandleFunc("POST /api/agent-accounts", ownerOnly(server.addAgentAccount))
 	routes.HandleFunc("PATCH /api/agent-accounts/{id}", ownerOnly(server.updateAgentAccount))
 	routes.HandleFunc("DELETE /api/agent-accounts/{id}", ownerOnly(server.removeAgentAccount))

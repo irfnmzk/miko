@@ -23,7 +23,7 @@ func TestContextUsageIsReadFromSessionInfo(t *testing.T) {
 func TestATurnsCreditsAreAddedUp(t *testing.T) {
 	event, known := infoEvent(t, `{"sessionUpdate":"session_info_update","_meta":{"kiro":{"promptTurnSummaries":[{"unit":"credit","unitPlural":"credits","usage":0.38},{"unit":"credit","usage":0.12},{"unit":"token","usage":900}],"elapsedTime":6478,"status":"success","kind":"turn_completion"}}}`)
 
-	if !known || event.Kind != harness.EventTurnCost || event.Credits != 0.5 {
+	if !known || event.Kind != harness.EventTurnCost || event.Cost != 0.5 {
 		t.Fatalf("expected 0.5 credits, got %+v (%v)", event, known)
 	}
 }

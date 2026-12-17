@@ -123,15 +123,15 @@ func (service *Service) addSpending(ctx context.Context, usage *api.Usage) {
 	if first, found, err := service.options.Store.FirstTurnCost(ctx); err == nil && found {
 		usage.Counting = first.Local().Format(dayLayout)
 	}
-	bots, err := service.options.Store.CreditsByBot(ctx, memberID, since)
+	bots, err := service.options.Store.SpendByBot(ctx, store.UnitCredits, memberID, since)
 	if err != nil {
 		log.Print(err)
 	}
-	groups, err := service.options.Store.CreditsByGroup(ctx, memberID, since)
+	groups, err := service.options.Store.SpendByGroup(ctx, store.UnitCredits, memberID, since)
 	if err != nil {
 		log.Print(err)
 	}
-	people, err := service.options.Store.CreditsByMember(ctx, since)
+	people, err := service.options.Store.SpendByMember(ctx, store.UnitCredits, since)
 	if err != nil {
 		log.Print(err)
 	}
@@ -146,10 +146,10 @@ func periodStart(resetsOn string, now time.Time) time.Time {
 	return reset.AddDate(0, -1, 0)
 }
 
-func spends(totals []store.NamedCredits) []api.Spend {
+func spends(totals []store.NamedSpend) []api.Spend {
 	converted := make([]api.Spend, 0, len(totals))
 	for _, total := range totals {
-		converted = append(converted, api.Spend{ID: total.ID, Name: total.Name, Credits: total.Credits})
+		converted = append(converted, api.Spend{ID: total.ID, Name: total.Name, Credits: total.Amount})
 	}
 	return converted
 }

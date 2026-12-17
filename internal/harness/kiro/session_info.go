@@ -45,7 +45,7 @@ func sessionInfoEvent(sessionID string, update json.RawMessage) (harness.Event, 
 		event.Kind = harness.EventTurnCost
 		for _, summary := range kiro.PromptTurnSummaries {
 			if summary.Unit == creditUnit {
-				event.Credits += summary.Usage
+				event.Cost += summary.Usage
 			}
 		}
 	default:

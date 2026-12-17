@@ -61,7 +61,7 @@ func (service *Service) Place(ctx context.Context, ownerID string) (harness.Cred
 	}
 	chosen, found := pickAccount(accounts, ownerCounts(owners), service.today())
 	if !found {
-		return harness.Credential{}, problem.New("Every account is out of credits or reserved. Add an account in Settings → Providers, or wait for the monthly reset.")
+		return harness.Credential{}, problem.New("Every account is out of credits or reserved. Add an account in Settings → Harnesses → Kiro, or wait for the monthly reset.")
 	}
 	if ownerID != "" {
 		if err := service.options.Store.SetAccountOfOwner(ctx, ownerID, chosen.ID); err != nil {
