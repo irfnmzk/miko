@@ -12,11 +12,18 @@ func systemPrompt(modelName string, modelID string, endpointName string, cwd str
 		promptPreamble,
 		tagged("tools", toolsSection()),
 		tagged("rules", rulesSection()),
+		tagged("web", webSection),
 		tagged("model", modelLine(modelName, modelID, endpointName)),
 		tagged("cwd", cwd),
 	}
 	return strings.Join(sections, "\n\n")
 }
+
+const webSection = `You have no built-in web search.
+- To read a page whose address you know, fetch it with bash (curl -sL <url>) and read only the part you need, or open it in your browser.
+- To search the web, use a search tool from your connections: look for one with find_tools first.
+- If none is connected, ask the user which search service they want, offering a short choice such as Exa, Tavily, Brave Search or Perplexity. When they pick one, find its official MCP server URL in the vendor's own docs and propose the connection with propose_connection, then end your turn.
+- Do not search through your browser unless the user asks for that.`
 
 func tagged(name string, content string) string {
 	return fmt.Sprintf("<%s>\n%s\n</%s>", name, content, name)

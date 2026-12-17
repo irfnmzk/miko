@@ -159,7 +159,7 @@ func TestTheRequestCarriesTheSystemPromptAndTools(t *testing.T) {
 	if request.Model != "qwen/coder" || request.Messages[0].Role != roleSystem || len(request.Tools) != 4 {
 		t.Fatalf("unexpected request: model %q, first role %q, %d tools", request.Model, request.Messages[0].Role, len(request.Tools))
 	}
-	if !containsAll(request.Messages[0].text(), "<tools>", "- edit:", "<cwd>\n/home/bot\n</cwd>", "Qwen Coder (id: qwen/coder, provider: OpenRouter)") {
+	if !containsAll(request.Messages[0].text(), "<tools>", "- edit:", "<web>", "propose_connection", "<cwd>\n/home/bot\n</cwd>", "Qwen Coder (id: qwen/coder, provider: OpenRouter)") {
 		t.Fatalf("unexpected system prompt: %s", request.Messages[0].text())
 	}
 }
