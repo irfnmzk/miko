@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -53,6 +54,7 @@ type Service struct {
 	compacting      map[string]chan struct{}
 	idleCompactions map[string]time.Time
 	notes           map[string][]string
+	sideReplies     map[string]*sideReply
 	turnListener    TurnListener
 	toolCallRunner  ToolCallRunner
 	closing         bool
@@ -70,6 +72,7 @@ func NewService(options Options) *Service {
 		compacting:      map[string]chan struct{}{},
 		idleCompactions: map[string]time.Time{},
 		notes:           map[string][]string{},
+		sideReplies:     map[string]*sideReply{},
 	}
 }
 
@@ -220,11 +223,21 @@ func (service *Service) prepareHarnessSession(ctx context.Context, record store.
 	if err := service.options.Store.SetHarnessSessionID(ctx, record.ID, harnessSessionID); err != nil {
 		return "", false, "", err
 	}
-	handoff := ""
-	if record.HarnessSessionID != "" {
-		handoff = service.handoff(ctx, record.ID, skipItemID)
+	return harnessSessionID, true, service.freshHandoff(ctx, record, skipItemID), nil
+}
+
+func (service *Service) freshHandoff(ctx context.Context, record store.Session, skipItemID string) string {
+	if record.HandoffPending {
+		handoff := service.switchHandoff(ctx, record, skipItemID)
+		if err := service.options.Store.ClearHandoffPending(ctx, record.ID); err != nil {
+			log.Print(err)
+		}
+		return handoff
 	}
-	return harnessSessionID, true, handoff, nil
+	if record.HarnessSessionID != "" {
+		return service.handoff(ctx, record.ID, skipItemID)
+	}
+	return ""
 }
 
 func (service *Service) newItem(sessionID string, kind store.ItemKind) store.Item {

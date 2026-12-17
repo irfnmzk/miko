@@ -28,10 +28,7 @@ func (service *Service) SetSelection(ctx context.Context, sessionID string, requ
 	if err != nil {
 		return api.Session{}, err
 	}
-	if record.HarnessSessionID != "" && harnessID != record.Harness {
-		return api.Session{}, problem.New("The agent can't change after the first message. Start a new session to use another agent.")
-	}
-	if err := service.options.Store.SetSelection(ctx, sessionID, harnessID, request.Model, encodeOptions(request.ModelOptions)); err != nil {
+	if err := service.applySelection(ctx, record, harnessID, request); err != nil {
 		return api.Session{}, err
 	}
 	service.publishSession(ctx, sessionID)
@@ -40,6 +37,13 @@ func (service *Service) SetSelection(ctx context.Context, sessionID string, requ
 		return api.Session{}, err
 	}
 	return service.toAPISession(updated), nil
+}
+
+func (service *Service) applySelection(ctx context.Context, record store.Session, harnessID string, request api.SelectionRequest) error {
+	if record.HarnessSessionID != "" && harnessID != record.Harness {
+		return service.switchHarness(ctx, record, harnessID, request)
+	}
+	return service.options.Store.SetSelection(ctx, record.ID, harnessID, request.Model, encodeOptions(request.ModelOptions))
 }
 
 func (service *Service) validHarness(id string) (string, error) {

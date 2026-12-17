@@ -32,6 +32,7 @@ type fakeHarness struct {
 	owners      []string
 	creditsOut  bool
 	accountOut  bool
+	id          string
 }
 
 func (fake *fakeHarness) NewSession(ctx context.Context, setup harness.Setup) (string, error) {
@@ -56,13 +57,18 @@ func (fake *fakeHarness) ResumeSession(ctx context.Context, harnessSessionID str
 	return nil
 }
 
-func (fake *fakeHarness) ID() string       { return "kiro" }
+func (fake *fakeHarness) ID() string {
+	if fake.id == "" {
+		return "kiro"
+	}
+	return fake.id
+}
 func (fake *fakeHarness) CostUnit() string { return harness.UnitCredits }
 
 func (fake *fakeHarness) Catalog(ctx context.Context) harness.Catalog {
 	return harness.Catalog{
-		ID:            "kiro",
-		Name:          "Kiro",
+		ID:            fake.ID(),
+		Name:          strings.ToUpper(fake.ID()[:1]) + fake.ID()[1:],
 		Available:     true,
 		Models:        []harness.Model{{ID: "default", Name: "Auto", IsDefault: true}},
 		SlashCommands: []harness.SlashCommand{{Name: "compact", Description: "Summarize the conversation"}},

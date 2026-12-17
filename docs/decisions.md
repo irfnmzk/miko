@@ -4,6 +4,7 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-17 | A chat can switch harness between turns: the new harness starts a fresh session with a handoff (recent messages, or its own summary of a long chat plus the last 10 messages) instead of moving messages | Kiro cannot import sessions and old tool results are noise to another model; a summary works the same in both directions |
 | 2026-12-17 | Provider presets, provider detection, model facts and logos come from a models.dev (MIT) snapshot taken by `make catalog` and embedded in the binary, not fetched at runtime | One open source for providers, base URLs and logos; works offline and adds no package |
 | 2026-12-17 | Second harness `miko`: miko's own agent loop in Go on any OpenAI-compatible endpoint, with tools, prompt, edit matching and compaction ported from pi (MIT); spend is in dollars with its own member limit, separate from Kiro credits | pi and other agent CLIs run tools in their own process, lack MCP or need Node; a small loop keeps bot commands on the computer, reuses the MCP bot tools and adds no dependency |
 | 2026-12-17 | A thread and its main chat message each other freely (`message_main_chat`, `message_thread`); the only limit is 10 messages between them without the user, after which both must ask the user | Rules for when to wake the main bot were rigid; the bots decide, the user only caps runaway ping-pong |

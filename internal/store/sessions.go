@@ -19,18 +19,19 @@ type Session struct {
 	ModelOptions     string
 	BotID            string
 	ContextPercent   float64
+	HandoffPending   bool
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
 
-const sessionColumns = `id, title, location, cwd, harness_session_id, harness, model, model_options, bot_id, created_at, updated_at, context_percent`
+const sessionColumns = `id, title, location, cwd, harness_session_id, harness, model, model_options, bot_id, created_at, updated_at, context_percent, handoff_pending`
 
 func (store *Store) CreateSession(ctx context.Context, session Session) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO sessions (`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO sessions (`+sessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		session.ID, session.Title, session.Location, session.Cwd, session.HarnessSessionID,
 		session.Harness, session.Model, session.ModelOptions, session.BotID,
-		formatTime(session.CreatedAt), formatTime(session.UpdatedAt), session.ContextPercent,
+		formatTime(session.CreatedAt), formatTime(session.UpdatedAt), session.ContextPercent, session.HandoffPending,
 	)
 	if err != nil {
 		return fmt.Errorf("create session: %w", err)
@@ -111,6 +112,23 @@ func (store *Store) SetSelection(ctx context.Context, id string, harness string,
 	return nil
 }
 
+func (store *Store) SwitchHarness(ctx context.Context, id string, harness string, model string, modelOptions string) error {
+	result, err := store.database.ExecContext(ctx,
+		`UPDATE sessions SET harness = ?, model = ?, model_options = ?, harness_session_id = '', context_percent = 0, handoff_pending = 1
+		 WHERE id = ?`, harness, model, modelOptions, id)
+	if err != nil {
+		return fmt.Errorf("switch harness of session %s: %w", id, err)
+	}
+	if changed, err := result.RowsAffected(); err != nil || changed == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (store *Store) ClearHandoffPending(ctx context.Context, id string) error {
+	return store.updateSession(ctx, `UPDATE sessions SET handoff_pending = ? WHERE id = ?`, false, id)
+}
+
 func (store *Store) SetTurnRunning(ctx context.Context, id string, running bool) error {
 	return store.updateSession(ctx, `UPDATE sessions SET turn_running = ? WHERE id = ?`, running, id)
 }
@@ -157,7 +175,7 @@ func scanSession(row rowScanner) (Session, error) {
 	err := row.Scan(
 		&session.ID, &session.Title, &session.Location, &session.Cwd, &session.HarnessSessionID,
 		&session.Harness, &session.Model, &session.ModelOptions,
-		&session.BotID, &createdAt, &updatedAt, &session.ContextPercent,
+		&session.BotID, &createdAt, &updatedAt, &session.ContextPercent, &session.HandoffPending,
 	)
 	if err != nil {
 		return Session{}, err

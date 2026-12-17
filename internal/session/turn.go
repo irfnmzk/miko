@@ -120,6 +120,9 @@ func (service *Service) moveToAnotherAccount(ctx context.Context, current *turn)
 }
 
 func (service *Service) HandleHarnessEvent(event harness.Event) {
+	if service.handleSideEvent(event) {
+		return
+	}
 	if service.handleContextEvent(event) {
 		return
 	}

@@ -25,6 +25,10 @@ func (service *Service) recordTurnCost(event harness.Event) {
 		Amount:    event.Cost,
 		CreatedAt: service.options.Now(),
 	}
+	service.saveCost(ctx, cost)
+}
+
+func (service *Service) saveCost(ctx context.Context, cost store.TurnCost) {
 	if err := service.options.Store.AddTurnCost(ctx, cost); err != nil {
 		log.Print(err)
 		return

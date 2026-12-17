@@ -16,7 +16,7 @@ function harnessTooltip(catalog: HarnessCatalog, locked: boolean): string {
       : `${catalog.name}: Unavailable.`;
   }
   if (locked) {
-    return `${catalog.name} is unavailable in this session. Start a new session to switch harnesses.`;
+    return `Wait for the answer to finish to switch to ${catalog.name}.`;
   }
   return catalog.name;
 }
