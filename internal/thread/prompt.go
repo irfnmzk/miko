@@ -55,5 +55,5 @@ func (service *Service) groupTaskLine(ctx context.Context, thread store.Thread) 
 	if err != nil || task.GroupID == "" {
 		return ""
 	}
-	return fmt.Sprintf("This task is on the list of the group %q (id %s), where the people and bots who asked for it are. Hand off there with send_to_chat, with your files in files (never their paths in the text), and do not also send the handoff to your main chat: it already hears your status changes and cards.\n", service.groupName(ctx, task.GroupID), task.GroupID)
+	return fmt.Sprintf("This task is on the list of the group %q (id %s), where the people and bots who asked for it are. Hand off there with send_to_chat in one or two plain sentences: what came out of it, and the task link %s, where they open your pages, files and details. Send no pages, files or long results to the group, even if the request asks for them there: show them here, in the task. Do not also send the handoff to your main chat: it already hears your status changes and cards.\n", service.groupName(ctx, task.GroupID), task.GroupID, TaskLink(task))
 }

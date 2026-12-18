@@ -79,7 +79,7 @@ func TestTakingAGroupTaskStartsTheTakersThreadAndOnlyOneBotHasIt(t *testing.T) {
 	}
 	test.waitFinished(t, started.SessionID)
 	for _, fresh := range []bool{true, false} {
-		if block := test.service.PromptBlock(ctx, started, fresh); !strings.Contains(block, `group "Launch" (id g1)`) || !strings.Contains(block, "Hand off there with send_to_chat") {
+		if block := test.service.PromptBlock(ctx, started, fresh); !strings.Contains(block, `group "Launch" (id g1)`) || !strings.Contains(block, "Hand off there with send_to_chat in one or two plain sentences") || !strings.Contains(block, "(task:"+task.ID+")") {
 			t.Fatalf("expected the thread told to hand off in the group, got %q", block)
 		}
 	}

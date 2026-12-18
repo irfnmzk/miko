@@ -9,6 +9,7 @@ export function SidebarThreadRow({ task, isActive }: { task: Task; isActive: boo
   return (
     <li className="list-none">
       <ThreadLink
+        inBotChat
         botId={task.botId}
         threadId={task.thread.id}
         isActive={isActive}

@@ -6,9 +6,18 @@ import { ThreadPaneMissing } from "~/features/threads/thread-pane-missing";
 import { useCloseThreadPane } from "~/features/threads/use-close-thread-pane";
 import { useThreadTask } from "~/features/threads/use-thread-task";
 
-export function ThreadPane({ bot, threadId }: { bot: Bot; threadId: string }) {
+export function ThreadPane({
+  bot,
+  threadId,
+  onClose,
+}: {
+  bot: Bot;
+  threadId: string;
+  onClose?: () => void;
+}) {
   const found = useThreadTask(bot.id, threadId);
-  const close = useCloseThreadPane(bot.id);
+  const closeInBotChat = useCloseThreadPane(bot.id);
+  const close = onClose ?? closeInBotChat;
 
   return (
     <SidePane label="Task">
