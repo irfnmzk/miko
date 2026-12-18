@@ -66,7 +66,12 @@ func (service *Service) ComputerChanged(ctx context.Context, botID string) {
 }
 
 func (service *Service) wakeForTakeover(ctx context.Context, botID string) {
-	if service.options.Screen.Wake == nil || service.computerState(botID) == api.ComputerAwake {
+	state := service.computerState(botID)
+	if state == api.ComputerOnPC {
+		go service.options.Computers.StartPCBrowser(context.WithoutCancel(ctx), botID)
+		return
+	}
+	if service.options.Screen.Wake == nil || state == api.ComputerAwake {
 		return
 	}
 	service.WakeComputer(ctx, botID)

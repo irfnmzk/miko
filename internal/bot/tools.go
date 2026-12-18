@@ -127,7 +127,7 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 	case "cancel_takeover":
 		return textOrError(box.cancelTakeover(ctx))
 	case "computer_observe":
-		return box.observeScreen(ctx)
+		return box.observeScreen(ctx, arguments)
 	case "computer_act":
 		return box.actOnScreen(ctx, arguments)
 	case "search_history":

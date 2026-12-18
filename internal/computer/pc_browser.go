@@ -17,7 +17,7 @@ const (
 )
 
 const unixBrowserFunction = `browser() {
-  local tools=%[1]s profile=%[2]s port=%[3]d
+  local tools=%[1]s profile=%[2]s port=%[3]d mode=%[5]s
   local agent="$tools/agent-browser"
   if [ ! -x "$agent" ]; then
     local file sum
@@ -40,16 +40,24 @@ const unixBrowserFunction = `browser() {
       if command -v "$candidate" >/dev/null 2>&1 || [ -x "$candidate" ]; then chrome="$candidate"; break; fi
     done
     if [ -z "$chrome" ]; then echo "browser: install Google Chrome or Chromium on this PC first" >&2; return 2; fi
-    local flags=("--user-data-dir=$profile" "--remote-debugging-port=$port" --no-first-run --no-default-browser-check)
+    local flags=("--user-data-dir=$profile" "--remote-debugging-port=$port" --no-first-run --no-default-browser-check --disable-blink-features=AutomationControlled --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-session-crashed-bubble --hide-crash-restore-bubble)
+    if [ "$(cat "$mode" 2>/dev/null)" != visible ]; then
+      local major platform="X11; Linux x86_64" edge=""
+      major=$("$chrome" --version 2>/dev/null | grep -oE '[0-9]+' | head -1)
+      if [ "$(uname -s)" = Darwin ]; then platform="Macintosh; Intel Mac OS X 10_15_7"; fi
+      case "$chrome" in *edge*) edge=" Edg/${major:-0}.0.0.0" ;; esac
+      flags+=(--headless=new --window-size=1280,800 "--user-agent=Mozilla/5.0 ($platform) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major:-0}.0.0.0 Safari/537.36$edge")
+    fi
     if command -v setsid >/dev/null 2>&1; then setsid -f "$chrome" "${flags[@]}" >/dev/null 2>&1; else nohup "$chrome" "${flags[@]}" >/dev/null 2>&1 & fi
     for _ in $(seq 1 50); do curl -fs "http://127.0.0.1:$port/json/version" >/dev/null 2>&1 && break; sleep 0.2; done
   fi
+  if [ "${1:-}" = --miko-start ]; then return 0; fi
   AGENT_BROWSER_NO_VERSION_CHECK=1 "$agent" --cdp "$port" --session "$MIKO_BOT_ID" "$@"
 }
 `
 
 const windowsBrowserFunction = `function browser {
-  $tools = %[1]s; $profileFolder = %[2]s; $port = %[3]d
+  $tools = %[1]s; $profileFolder = %[2]s; $port = %[3]d; $mode = %[6]s
   $agent = Join-Path $tools 'agent-browser.exe'
   if (-not (Test-Path $agent)) {
     New-Item -ItemType Directory -Force -Path $tools | Out-Null
@@ -63,9 +71,17 @@ const windowsBrowserFunction = `function browser {
   if (-not $ready) {
     $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $chrome) { Write-Error 'browser: install Google Chrome or Microsoft Edge on this PC first'; return }
-    Start-Process -FilePath $chrome -ArgumentList @(('--user-data-dir="' + $profileFolder + '"'), "--remote-debugging-port=$port", '--no-first-run', '--no-default-browser-check')
+    $flags = @(('--user-data-dir="' + $profileFolder + '"'), "--remote-debugging-port=$port", '--no-first-run', '--no-default-browser-check', '--disable-blink-features=AutomationControlled', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-session-crashed-bubble', '--hide-crash-restore-bubble')
+    if ((Get-Content -Raw $mode -ErrorAction SilentlyContinue) -ne 'visible') {
+      $major = ((Get-Item $chrome).VersionInfo.ProductVersion -split '\.')[0]
+      $agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Safari/537.36"
+      if ($chrome -like '*msedge*') { $agent += " Edg/$major.0.0.0" }
+      $flags += @('--headless=new', '--window-size=1280,800', ('--user-agent="' + $agent + '"'))
+    }
+    Start-Process -FilePath $chrome -ArgumentList $flags
     for ($i = 0; $i -lt 50; $i++) { try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 "http://127.0.0.1:$port/json/version" | Out-Null; break } catch { Start-Sleep -Milliseconds 200 } }
   }
+  if ($args.Count -gt 0 -and $args[0] -eq '--miko-start') { return }
   $env:AGENT_BROWSER_NO_VERSION_CHECK = '1'
   & $agent --cdp $port --session $env:MIKO_BOT_ID @args
 }
@@ -88,11 +104,12 @@ func (computer *Computer) withPCBrowser(line string) string {
 	folder := pcWorkspaceFolder(computer.options.PCRoot)
 	tools := joinOnPC(folder, "tools")
 	profile := joinOnPC(folder, "browser")
+	mode := computer.pcBrowserModeFile()
 	port := pcBrowserPort(computer.options.PCRoot)
 	if computer.pcSystem() == "windows" {
-		return fmt.Sprintf(windowsBrowserFunction, powerShellQuote(tools), powerShellQuote(profile), port, powerShellQuote(pcBrowserDownloads+windowsBrowserFile), powerShellQuote(windowsBrowserSum)) + line
+		return fmt.Sprintf(windowsBrowserFunction, powerShellQuote(tools), powerShellQuote(profile), port, powerShellQuote(pcBrowserDownloads+windowsBrowserFile), powerShellQuote(windowsBrowserSum), powerShellQuote(mode)) + line
 	}
-	return fmt.Sprintf(unixBrowserFunction, shellQuote(tools), shellQuote(profile), port, shellQuote(pcBrowserDownloads)) + line
+	return fmt.Sprintf(unixBrowserFunction, shellQuote(tools), shellQuote(profile), port, shellQuote(pcBrowserDownloads), shellQuote(mode)) + line
 }
 
 func pcWorkspaceFolder(root string) string {
@@ -104,4 +121,8 @@ func pcBrowserPort(root string) int {
 	digest := fnv.New32a()
 	digest.Write([]byte(root))
 	return pcBrowserFirstPort + int(digest.Sum32()%pcBrowserPorts)
+}
+
+func (computer *Computer) pcBrowserModeFile() string {
+	return joinOnPC(pcWorkspaceFolder(computer.options.PCRoot), "browser-window")
 }

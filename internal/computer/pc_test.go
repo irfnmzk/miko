@@ -86,9 +86,9 @@ func TestKillingARunOnAPCStopsItsWholeProcessTree(t *testing.T) {
 	}
 }
 
-func TestAPCHasNoScreenOrSavedHome(t *testing.T) {
+func TestAPCShowsItsBrowserAsItsScreenAndHasNoSavedHome(t *testing.T) {
 	pc, _, _ := newTestPC(t)
-	if _, err := pc.LookAtScreen(context.Background(), pcTestBot, ""); !errors.Is(err, ErrNotOnPC) {
+	if _, err := pc.LookAtScreen(context.Background(), pcTestBot, ""); !errors.Is(err, ErrPCBrowserClosed) {
 		t.Fatalf("screen err = %v", err)
 	}
 	if err := pc.SaveHome(context.Background(), pcTestBot, nil, nil); !errors.Is(err, ErrNotOnPC) {

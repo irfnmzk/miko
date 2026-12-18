@@ -59,6 +59,7 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Tasks:       service.tasksText(ctx, botID),
 		Connections: service.connectionsText(ctx, botID),
 		Computer:    service.computerText(ctx, botID),
+		OnPC:        service.options.Computers != nil && service.options.Computers.OnPC(ctx, botID),
 	}
 	if turn.Session.ID == record.SessionID {
 		input.Notes = append(input.Notes, service.options.Inbox.TakeNotes(botID)...)

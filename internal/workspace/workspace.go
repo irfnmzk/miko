@@ -237,6 +237,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 			return onPC
 		},
 		AttachmentsRoot: filepath.Join(home, "attachments"),
+		PagesRoot:       filepath.Join(home, "pages"),
 		Publisher:       hub,
 		CheckSpend:      members.CheckSpend,
 		Charged: func(memberID string) {

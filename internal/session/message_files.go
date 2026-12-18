@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -120,6 +121,9 @@ func (service *Service) messageFileMachine(ctx context.Context, sessionID string
 
 func readSmallFile(ctx context.Context, machine harness.Machine, location string) (BotFile, error) {
 	size, err := fileSize(ctx, machine, location)
+	if errors.Is(err, files.ErrNotFound) {
+		return readWithoutStat(ctx, machine, location)
+	}
 	if err != nil {
 		return BotFile{}, err
 	}
@@ -129,6 +133,20 @@ func readSmallFile(ctx context.Context, machine harness.Machine, location string
 	content, err := machine.ReadFile(ctx, location)
 	if err != nil {
 		return BotFile{}, err
+	}
+	return BotFile{Name: path.Base(filepath.ToSlash(location)), Content: content}, nil
+}
+
+func readWithoutStat(ctx context.Context, machine harness.Machine, location string) (BotFile, error) {
+	content, err := machine.ReadFile(ctx, location)
+	if errors.Is(err, harness.ErrFileNotFound) {
+		return BotFile{}, files.ErrNotFound
+	}
+	if err != nil {
+		return BotFile{}, err
+	}
+	if len(content) > MaxMessageFileBytes {
+		return BotFile{}, ErrMessageFileTooLarge
 	}
 	return BotFile{Name: path.Base(filepath.ToSlash(location)), Content: content}, nil
 }

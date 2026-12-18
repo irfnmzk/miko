@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/cdp"
 	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/problem"
@@ -119,7 +120,7 @@ func describePC(record store.Computer) string {
 	if record.ID != store.ThisPCID {
 		system = pcSystemOf(record)
 	}
-	return fmt.Sprintf("%s, the user's own %s computer with no container. Commands run as the user in %s, with no limits. Risky commands (installs, deleting outside your home, git push, admin rights, system settings) wait for the user's approval. The browser command drives miko's own Chrome profile on this PC, in a window the user sees; sign in there once and it stays signed in. There is no screenshot tool here.", record.Name, systemName(system), ShellName(system))
+	return fmt.Sprintf("%s, the user's own %s computer with no container. Commands run as the user in %s, with no limits. Risky commands (installs, deleting outside your home, git push, admin rights, system settings) wait for the user's approval. The browser command drives a hidden Chrome with miko's own profile on this PC; the user watches it in miko and can take over to sign in, and sign-ins stay. computer_observe and computer_act work on its current page.", record.Name, systemName(system), ShellName(system))
 }
 
 func (service *Service) describePCWithHome(ctx context.Context, record store.Computer) string {
@@ -239,4 +240,39 @@ func (service *Service) holdPCConnection(computerID string) {
 	ctx, cancel := context.WithTimeout(service.watching, pcConnectLimit)
 	defer cancel()
 	opened.Ensure(ctx)
+}
+
+func (service *Service) pcComputerOfBot(ctx context.Context, botID string) (*computer.Computer, error) {
+	if !service.OnPC(ctx, botID) {
+		return nil, problem.New("This bot's computer isn't a PC.")
+	}
+	return service.workingComputer(ctx, botID)
+}
+
+func (service *Service) OpenPCBrowser(ctx context.Context, botID string) (*cdp.Conn, bool, error) {
+	opened, err := service.pcComputerOfBot(ctx, botID)
+	if err != nil {
+		return nil, false, err
+	}
+	browser, err := opened.OpenPCBrowser(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	return browser, opened.PCBrowserShown(ctx), nil
+}
+
+func (service *Service) StartPCBrowser(ctx context.Context, botID string) error {
+	opened, err := service.pcComputerOfBot(ctx, botID)
+	if err != nil {
+		return err
+	}
+	return opened.StartPCBrowser(ctx, botID)
+}
+
+func (service *Service) ShowPCBrowser(ctx context.Context, botID string, shown bool) error {
+	opened, err := service.pcComputerOfBot(ctx, botID)
+	if err != nil {
+		return err
+	}
+	return opened.ShowPCBrowser(ctx, botID, shown)
 }

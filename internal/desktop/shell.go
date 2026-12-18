@@ -6,35 +6,40 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/irfnmzk/miko/internal/agent"
+	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/workspace"
 	"github.com/irfnmzk/miko/web"
 )
 
 const (
-	shutdownTimeout = 15 * time.Second
-	chooserGrace    = time.Second
+	browserCloseLimit = 5 * time.Second
+	shutdownTimeout   = 15 * time.Second
+	chooserGrace      = time.Second
 )
 
 type shell struct {
-	settings workspace.Settings
-	file     *savedFile
-	navigate func(url string)
-	announce func(state deviceState)
-	failed   chan error
-	mutex    sync.Mutex
-	running  *workspace.Workspace
-	chooser  *http.Server
-	address  string
-	update   *availableUpdate
-	pcs      *pcAgents
+	settings   workspace.Settings
+	file       *savedFile
+	navigate   func(url string)
+	announce   func(state deviceState)
+	failed     chan error
+	mutex      sync.Mutex
+	running    *workspace.Workspace
+	chooser    *http.Server
+	address    string
+	update     *availableUpdate
+	pcs        *pcAgents
+	mikoFolder string
 }
 
 func newShell(settings workspace.Settings) *shell {
-	opened := &shell{settings: settings, file: &savedFile{home: settings.Home}, failed: make(chan error, 1), navigate: func(string) {}, announce: func(deviceState) {}, pcs: newPCAgents(settings.Home, agent.Start)}
+	opened := &shell{settings: settings, file: &savedFile{home: settings.Home}, failed: make(chan error, 1), navigate: func(string) {}, announce: func(deviceState) {}, pcs: newPCAgents(settings.Home, agent.Start), mikoFolder: mikoFolderOnThisPC()}
 	opened.pcs.changed = func() { go opened.announceState() }
 	return opened
 }
@@ -264,6 +269,23 @@ func (opened *shell) announceState() {
 	opened.announce(opened.state())
 }
 
+func mikoFolderOnThisPC() string {
+	userHome, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(userHome, "miko")
+}
+
+func (opened *shell) closeBrowsersOnThisPC() {
+	if opened.mikoFolder == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), browserCloseLimit)
+	defer cancel()
+	computer.ClosePCBrowsers(ctx, opened.mikoFolder)
+}
+
 func (opened *shell) registerPC(joinToken string) {
 	saved, err := opened.file.read()
 	if err != nil || saved.Mode != modeServer || saved.Server == "" {
@@ -275,6 +297,7 @@ func (opened *shell) registerPC(joinToken string) {
 
 func (opened *shell) shutdown() {
 	opened.pcs.stopAll()
+	opened.closeBrowsersOnThisPC()
 	opened.closeChooser()
 	running := opened.workspace()
 	if running == nil {

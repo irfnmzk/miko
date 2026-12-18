@@ -105,6 +105,7 @@ import type {
   Group,
   HarnessCatalog,
   HoldScreenRequest,
+  BrowserWindowRequest,
   Item,
   Me,
   Member,
@@ -331,6 +332,20 @@ function botPath(botId: string): string {
 export function botScreenUrl(botId: string): string {
   const protocol = location.protocol === "https:" ? "wss" : "ws";
   return `${protocol}://${location.host}${botPath(botId)}/screen`;
+}
+
+export function botBrowserUrl(botId: string): string {
+  const protocol = location.protocol === "https:" ? "wss" : "ws";
+  return `${protocol}://${location.host}${botPath(botId)}/browser`;
+}
+
+export async function startBotBrowser(botId: string): Promise<void> {
+  await send(`${botPath(botId)}/browser/start`, { method: "POST" });
+}
+
+export async function setBotBrowserWindow(botId: string, visible: boolean): Promise<void> {
+  const body: BrowserWindowRequest = { visible };
+  await send(`${botPath(botId)}/browser/window`, jsonBody(body));
 }
 
 export function listRoutines(botId: string): Promise<Routine[]> {

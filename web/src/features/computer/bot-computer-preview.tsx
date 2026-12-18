@@ -2,17 +2,18 @@ import { Maximize2Icon } from "lucide-react";
 
 import type { Bot } from "~/api/types";
 import { ComputerAwake, ComputerOnPC } from "~/api/types";
+import { BotBrowserPreview } from "~/features/computer/bot-browser-preview";
 import { BotScreenView } from "~/features/computer/bot-screen-view";
-import { ComputerOnPCRow } from "~/features/computer/computer-on-pc-row";
 import { ComputerSleepingRow } from "~/features/computer/computer-sleeping-row";
 import { openBotComputer, useBotComputerStore } from "~/state/bot-computer-store";
 
 export function BotComputerPreview({ bot }: { bot: Bot }) {
   const openFullWindow = useBotComputerStore((state) => state.openBotId === bot.id);
-  if (bot.computer === ComputerOnPC) {
-    return <ComputerOnPCRow />;
+  const onPC = bot.computer === ComputerOnPC;
+  if (onPC && !openFullWindow) {
+    return <BotBrowserPreview bot={bot} />;
   }
-  if (bot.computer !== ComputerAwake) {
+  if (!onPC && bot.computer !== ComputerAwake) {
     return <ComputerSleepingRow bot={bot} />;
   }
 

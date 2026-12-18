@@ -50,6 +50,7 @@ func newTestShellWith(t *testing.T, containerCommand string) (*shell, *recorder)
 		KiroCommand:      "miko-test-missing-kiro",
 		ContainerCommand: containerCommand,
 	})
+	opened.mikoFolder = t.TempDir()
 	seen := &recorder{}
 	opened.navigate = seen.navigate
 	opened.announce = seen.announce

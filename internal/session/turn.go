@@ -228,6 +228,7 @@ func (service *Service) finishTurn(ctx context.Context, current *turn, stopReaso
 	service.closeStreaming(ctx, current)
 	stopped := current.cancelled || stopReason == harness.StopCancelled
 	defer service.reportNotices(ctx, current, stopped, stopReason, err)
+	service.keepPagesOf(current.sessionID, current.replies)
 	return FinishedTurn{Origin: current.origin, LastReply: current.lastReply, Replies: current.replies, Stopped: stopped, Failed: err != nil}
 }
 

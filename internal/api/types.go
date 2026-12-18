@@ -696,6 +696,69 @@ type PCJoin struct {
 	JoinToken string   `json:"joinToken"`
 }
 
+type BrowserViewKind string
+
+const (
+	BrowserViewFrame  BrowserViewKind = "frame"
+	BrowserViewTabs   BrowserViewKind = "tabs"
+	BrowserViewClosed BrowserViewKind = "closed"
+	BrowserViewError  BrowserViewKind = "error"
+)
+
+type BrowserView struct {
+	Type    BrowserViewKind `json:"type"`
+	Frame   string          `json:"frame,omitempty"`
+	Width   int             `json:"width,omitempty"`
+	Height  int             `json:"height,omitempty"`
+	Tabs    []BrowserTab    `json:"tabs,omitempty"`
+	Visible bool            `json:"visible"`
+	Error   string          `json:"error,omitempty"`
+}
+
+type BrowserTab struct {
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	URL    string `json:"url"`
+	Active bool   `json:"active"`
+}
+
+type BrowserInputKind string
+
+const (
+	BrowserInputMouse     BrowserInputKind = "mouse"
+	BrowserInputWheel     BrowserInputKind = "wheel"
+	BrowserInputKey       BrowserInputKind = "key"
+	BrowserInputText      BrowserInputKind = "text"
+	BrowserInputNavigate  BrowserInputKind = "navigate"
+	BrowserInputBack      BrowserInputKind = "back"
+	BrowserInputForward   BrowserInputKind = "forward"
+	BrowserInputReload    BrowserInputKind = "reload"
+	BrowserInputSelectTab BrowserInputKind = "select-tab"
+	BrowserInputNewTab    BrowserInputKind = "new-tab"
+	BrowserInputCloseTab  BrowserInputKind = "close-tab"
+)
+
+type BrowserInput struct {
+	Type       BrowserInputKind `json:"type"`
+	Event      string           `json:"event,omitempty"`
+	X          float64          `json:"x,omitempty"`
+	Y          float64          `json:"y,omitempty"`
+	Button     string           `json:"button,omitempty"`
+	ClickCount int              `json:"clickCount,omitempty"`
+	DeltaX     float64          `json:"deltaX,omitempty"`
+	DeltaY     float64          `json:"deltaY,omitempty"`
+	Key        string           `json:"key,omitempty"`
+	Code       string           `json:"code,omitempty"`
+	Text       string           `json:"text,omitempty"`
+	Modifiers  int              `json:"modifiers,omitempty"`
+	URL        string           `json:"url,omitempty"`
+	TabID      string           `json:"tabId,omitempty"`
+}
+
+type BrowserWindowRequest struct {
+	Visible bool `json:"visible"`
+}
+
 type ComputerCardAction string
 
 const (

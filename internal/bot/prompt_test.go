@@ -89,3 +89,14 @@ func TestTheBotIsToldTheFullPathOfItsHome(t *testing.T) {
 		t.Fatalf("expected the home path in the block, got %q", block)
 	}
 }
+
+func TestABotOnAPCIsToldTheUserMayBeElsewhereAndToSharePagesHere(t *testing.T) {
+	onPC := sessionBlock(promptInput{Name: "Scout", OnPC: true})
+	inContainer := sessionBlock(promptInput{Name: "Scout"})
+	if !strings.Contains(onPC, "the user's own PC") || !strings.Contains(onPC, "from another device") || strings.Contains(onPC, "It is a container") {
+		t.Fatalf("pc rules wrong: %s", onPC)
+	}
+	if !strings.Contains(inContainer, "It is a container") || strings.Contains(inContainer, "the user's own PC") {
+		t.Fatalf("container rules wrong: %s", inContainer)
+	}
+}

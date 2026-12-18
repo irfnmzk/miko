@@ -33,6 +33,7 @@ type promptInput struct {
 	Connections    string
 	Offline        string
 	NoComputer     bool
+	OnPC           bool
 	Storage        string
 	StorageWarning bool
 	Computer       string
@@ -51,7 +52,7 @@ func sessionBlock(input promptInput) string {
 	builder.WriteString(input.Memory)
 	builder.WriteString(input.Skills)
 	builder.WriteString(input.Teammates)
-	builder.WriteString(sessionRules)
+	builder.WriteString(rulesFor(input.OnPC))
 	if input.Computer != "" {
 		builder.WriteString("\nYour computer: " + input.Computer + "\n")
 	}

@@ -42,6 +42,7 @@ type Options struct {
 	Charged         func(memberID string)
 	Hooks           Hooks
 	AttachmentsRoot string
+	PagesRoot       string
 	Publisher       Publisher
 	Now             func() time.Time
 }

@@ -31,6 +31,8 @@ import type {
   Section,
   Attachment,
   Bot,
+  BrowserTab,
+  BrowserView,
   Event,
   HarnessCatalog,
   HarnessChoice,
@@ -562,4 +564,20 @@ export function isBotPageList(value: unknown): value is BotPage[] {
         hasStrings(page, ["file", "title", "sessionId", "taskId", "taskTitle", "shownAt"]),
     )
   );
+}
+
+function isBrowserTab(value: unknown): value is BrowserTab {
+  if (!isRecord(value)) return false;
+  return hasStrings(value, ["id", "title", "url"]) && hasBooleans(value, ["active"]);
+}
+
+function hasOptionalTabs(record: UnknownRecord): boolean {
+  const tabs = record.tabs;
+  return tabs === undefined || tabs === null || (Array.isArray(tabs) && tabs.every(isBrowserTab));
+}
+
+export function isBrowserView(value: unknown): value is BrowserView {
+  if (!isRecord(value) || typeof value.type !== "string") return false;
+  const visibleIsValid = value.visible === undefined || typeof value.visible === "boolean";
+  return visibleIsValid && hasOptionalTabs(value);
 }

@@ -688,6 +688,57 @@ export interface PCJoin {
   computer: Computer;
   joinToken: string;
 }
+export type BrowserViewKind = string;
+export const BrowserViewFrame: BrowserViewKind = "frame";
+export const BrowserViewTabs: BrowserViewKind = "tabs";
+export const BrowserViewClosed: BrowserViewKind = "closed";
+export const BrowserViewError: BrowserViewKind = "error";
+export interface BrowserView {
+  type: BrowserViewKind;
+  frame?: string;
+  width?: number /* int */;
+  height?: number /* int */;
+  tabs?: BrowserTab[];
+  visible: boolean;
+  error?: string;
+}
+export interface BrowserTab {
+  id: string;
+  title: string;
+  url: string;
+  active: boolean;
+}
+export type BrowserInputKind = string;
+export const BrowserInputMouse: BrowserInputKind = "mouse";
+export const BrowserInputWheel: BrowserInputKind = "wheel";
+export const BrowserInputKey: BrowserInputKind = "key";
+export const BrowserInputText: BrowserInputKind = "text";
+export const BrowserInputNavigate: BrowserInputKind = "navigate";
+export const BrowserInputBack: BrowserInputKind = "back";
+export const BrowserInputForward: BrowserInputKind = "forward";
+export const BrowserInputReload: BrowserInputKind = "reload";
+export const BrowserInputSelectTab: BrowserInputKind = "select-tab";
+export const BrowserInputNewTab: BrowserInputKind = "new-tab";
+export const BrowserInputCloseTab: BrowserInputKind = "close-tab";
+export interface BrowserInput {
+  type: BrowserInputKind;
+  event?: string;
+  x?: number /* float64 */;
+  y?: number /* float64 */;
+  button?: string;
+  clickCount?: number /* int */;
+  deltaX?: number /* float64 */;
+  deltaY?: number /* float64 */;
+  key?: string;
+  code?: string;
+  text?: string;
+  modifiers?: number /* int */;
+  url?: string;
+  tabId?: string;
+}
+export interface BrowserWindowRequest {
+  visible: boolean;
+}
 export type ComputerCardAction = string;
 export const ComputerCardCreate: ComputerCardAction = "create";
 export const ComputerCardJoin: ComputerCardAction = "join";
