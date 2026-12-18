@@ -55,12 +55,13 @@ func (service *Service) Start(ctx context.Context, request StartRequest) (store.
 	if err := service.setStatus(ctx, &task, store.TaskWorking); err != nil {
 		return store.Thread{}, err
 	}
-	mention := api.ThreadMention{ID: thread.ID, BotID: thread.BotID, Title: thread.Title, Event: api.ThreadEventRequest}
+	mention := api.ThreadMention{ID: thread.ID, TaskID: thread.TaskID, BotID: thread.BotID, Title: thread.Title, Event: api.ThreadEventRequest}
 	service.options.Sessions.PostThreadRequest(ctx, thread.SessionID, mention, text)
 	if err := service.options.Sessions.StartHiddenTurn(ctx, thread.SessionID, TriggerStarted, text); err != nil {
 		return store.Thread{}, err
 	}
 	service.postToMainChat(ctx, thread, api.ThreadEventStarted)
+	service.postToGroup(ctx, task, thread)
 	service.Publish(ctx, thread.BotID)
 	return thread, nil
 }

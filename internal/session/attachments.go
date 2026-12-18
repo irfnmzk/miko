@@ -38,6 +38,7 @@ type messagePayload struct {
 	MemberID    string             `json:"memberId,omitempty"`
 	Files       []string           `json:"files,omitempty"`
 	Steered     bool               `json:"steered,omitempty"`
+	Aside       bool               `json:"aside,omitempty"`
 }
 
 type AttachmentFile struct {

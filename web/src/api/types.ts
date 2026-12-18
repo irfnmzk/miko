@@ -91,6 +91,7 @@ export interface TaskThread {
   id: string;
   sessionId: string;
   summary: string;
+  lastReply: string;
   startedBy: string;
   cleaned: boolean;
 }
@@ -107,6 +108,7 @@ export const ThreadEventClosed: ThreadEvent = "closed";
 export const ThreadEventNote: ThreadEvent = "note";
 export interface ThreadMention {
   id: string;
+  taskId?: string;
   botId: string;
   title: string;
   event: ThreadEvent;
@@ -168,6 +170,7 @@ export interface Item {
   computer?: ComputerCard;
   secret?: SecretCard;
   steered?: boolean;
+  aside?: boolean;
   createdAt: string;
   updatedAt: string;
 }

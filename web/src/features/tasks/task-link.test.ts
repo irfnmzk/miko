@@ -22,7 +22,14 @@ describe("task links", () => {
     const threaded = taskFixture({
       id: "t1",
       botId: "writer",
-      thread: { id: "th1", sessionId: "s1", summary: "", startedBy: "", cleaned: false },
+      thread: {
+        id: "th1",
+        sessionId: "s1",
+        summary: "",
+        lastReply: "",
+        startedBy: "",
+        cleaned: false,
+      },
     });
     expect(taskLinkTarget(threaded)).toEqual({ kind: "thread", botId: "writer", threadId: "th1" });
     expect(taskLinkTarget(taskFixture({ id: "t2", botId: "writer", state: TaskTodo }))).toEqual({

@@ -63,7 +63,7 @@ func TestABotTakesAGroupTaskWithStartThreadAndASecondBotIsRefused(t *testing.T) 
 	}
 	_, refused := callTool(t, test, lead.ID, "start_thread", map[string]any{"task": task.ID, "request": "Me too."})
 
-	if !strings.Contains(taken.Text, "the thread posts its result in the group") {
+	if !strings.Contains(taken.Text, "The group already shows a line for it") {
 		t.Fatalf("unexpected reply %q", taken.Text)
 	}
 	if refused == nil || !strings.Contains(refused.Error(), "Scout already has that task") {
@@ -77,7 +77,7 @@ func TestABotTakesAGroupTaskWithStartThreadAndASecondBotIsRefused(t *testing.T) 
 	waitIdle(t, test, threads[0].SessionID)
 }
 
-func TestAGroupTaskThreadReportsItsStatusInTheGroup(t *testing.T) {
+func TestAGroupTaskShowsOneTaskLineInTheGroupAndNoStatusNotices(t *testing.T) {
 	test, record, _, scout := newGroupTaskFixture(t)
 	ctx := context.Background()
 	task, _ := test.bots.options.Threads.AddGroupTask(ctx, record.ID, "Pricing research", "")
@@ -89,12 +89,17 @@ func TestAGroupTaskThreadReportsItsStatusInTheGroup(t *testing.T) {
 		t.Fatalf("review: %v", err)
 	}
 
-	noticed := false
+	lines, notices := 0, 0
 	for _, item := range items(t, test, record.SessionID) {
-		noticed = noticed || (item.Kind == api.ItemNotice && strings.Contains(item.Text, "Pricing research](task:"+task.ID+") is now Ready"))
+		if item.Thread != nil && item.Thread.ID == threads[0].ID && item.Thread.Event == api.ThreadEventStarted {
+			lines++
+		}
+		if item.Kind == api.ItemNotice {
+			notices++
+		}
 	}
-	if !noticed {
-		t.Fatal("expected a status line in the group")
+	if lines != 1 || notices != 0 {
+		t.Fatalf("expected one task line and no notices, got %d lines and %d notices", lines, notices)
 	}
 }
 

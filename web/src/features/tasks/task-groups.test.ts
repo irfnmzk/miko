@@ -37,6 +37,7 @@ describe("taskDetailLine", () => {
         id: "t",
         sessionId: "s",
         summary: "\n**Done.** [Pricing](task:abc) is ready\nmore",
+        lastReply: "",
         startedBy: "",
         cleaned: false,
       },
@@ -55,7 +56,14 @@ describe("taskDetailLine", () => {
     const task = taskFixture({
       summary: "Built a playable page",
       notes: "Make a game",
-      thread: { id: "t", sessionId: "s", summary: "Last reply", startedBy: "", cleaned: false },
+      thread: {
+        id: "t",
+        sessionId: "s",
+        summary: "Last reply",
+        lastReply: "",
+        startedBy: "",
+        cleaned: false,
+      },
     });
 
     expect(taskDetailLine(task)).toBe("Built a playable page");

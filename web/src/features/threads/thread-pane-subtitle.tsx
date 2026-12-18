@@ -1,5 +1,6 @@
 import type { Bot, Task } from "~/api/types";
 import { BotAvatar } from "~/features/bots/bot-avatar";
+import { TaskGroupLabel } from "~/features/groups/task-group-label";
 import { TaskStateDot } from "~/features/tasks/task-state-dot";
 import { taskStateLabel } from "~/features/tasks/task-state";
 
@@ -13,6 +14,7 @@ export function ThreadPaneSubtitle({ bot, task }: { bot: Bot; task: Task }) {
         <BotAvatar bot={bot} className="size-4 shrink-0" />
         <span className="min-w-0 truncate">{bot.name}</span>
       </span>
+      <TaskGroupLabel task={task} />
     </p>
   );
 }

@@ -39,3 +39,19 @@ func TestABotsPagesComeFromEveryChatNewestFirstAndOnce(t *testing.T) {
 		t.Fatalf("expected the main chat's page second, got %+v", pages[1])
 	}
 }
+
+func TestATaskCarriesTheTimeOfItsThreadsLastReply(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Competitor pricing")
+	at := time.Date(2026, 12, 18, 10, 30, 0, 0, time.UTC)
+	test.say(t, started.SessionID, "Here are the prices.", at)
+
+	task, err := test.service.Task(context.Background(), started.TaskID)
+	if err != nil {
+		t.Fatalf("task: %v", err)
+	}
+
+	if task.Thread == nil || task.Thread.LastReply != formatTime(at) {
+		t.Fatalf("expected the last reply at %s, got %+v", formatTime(at), task.Thread)
+	}
+}

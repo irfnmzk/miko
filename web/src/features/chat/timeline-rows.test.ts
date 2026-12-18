@@ -139,7 +139,7 @@ describe("buildTimelineRows with bot activity hidden", () => {
     expect(botRowKinds(items, true, false)).toEqual(["user", "replying"]);
   });
 
-  it("streams the reply above the working indicator", () => {
+  it("holds back a reply while it is still being written, keeping the working indicator", () => {
     const items = [
       item("message", { role: "user", text: "hi" }),
       item("tool_call", { toolCall: toolCall("completed") }),
@@ -152,9 +152,7 @@ describe("buildTimelineRows with bot activity hidden", () => {
       expandedIds: new Set(),
       showActivity: false,
     });
-    expect(rows.map((row) => row.kind)).toEqual(["user", "assistant", "replying"]);
-    const reply = rows[1];
-    expect(reply?.kind === "assistant" && reply.streaming).toBe(true);
+    expect(rows.map((row) => row.kind)).toEqual(["user", "replying"]);
   });
 });
 
@@ -305,7 +303,6 @@ describe("buildTimelineRows with bot messages", () => {
       "bot-message",
       "assistant",
       "bot-message",
-      "assistant",
     ]);
   });
 });
@@ -331,7 +328,6 @@ describe("timelineRowSpacing", () => {
       kind: "assistant" as const,
       id: "reply",
       item: item("message", {}),
-      streaming: false,
     };
     expect(timelineRowSpacing(row)).toBe("pt-2 pb-4");
     expect(timelineRowSpacing(assistant)).toBe("pb-2");
@@ -401,14 +397,16 @@ describe("buildTimelineRows with thread lines", () => {
     expect(threadRow && timelineRowSpacing(threadRow)).toBe("pt-2 pb-4");
   });
 
-  it("hides thread updates unless bot activity is shown, but keeps a thread's request", () => {
-    const update = { id: "t1", botId: "dev", title: "Hello report", event: "started" };
+  it("always shows a task's line and request, and other task updates only with bot activity", () => {
+    const started = { id: "t1", botId: "dev", title: "Hello report", event: "started" };
+    const finished = { id: "t1", botId: "dev", title: "Hello report", event: "finished" };
     const request = { id: "t1", botId: "dev", title: "Hello report", event: "request" };
     const items = [
       item("message", { role: "assistant", text: "Write the report.", thread: request }),
       item("message", { role: "user", text: "start a thread" }),
+      item("message", { role: "assistant", text: "", thread: started }),
       item("message", { role: "assistant", text: "Starting it." }),
-      item("message", { role: "assistant", text: "", thread: update }),
+      item("message", { role: "assistant", text: "", thread: finished }),
     ];
     const rows = buildTimelineRows({
       items,
@@ -418,7 +416,29 @@ describe("buildTimelineRows with thread lines", () => {
       showActivity: false,
     });
 
-    expect(rows.filter((row) => row.kind === "thread")).toHaveLength(1);
-    expect(rows.map((row) => row.kind)).toEqual(["thread", "user", "assistant"]);
+    expect(rows.map((row) => row.kind)).toEqual(["thread", "user", "thread", "assistant"]);
+  });
+});
+
+describe("buildTimelineRows with aside replies", () => {
+  it("hides what the bot wrote after group or bot work unless bot activity is shown", () => {
+    const items = [
+      item("message", { role: "user", text: "hi" }),
+      item("message", { role: "assistant", text: "Hello" }),
+      item("message", { role: "assistant", text: "(Posted in the group.)", aside: true }),
+    ];
+    const rows = (showActivity: boolean) =>
+      buildTimelineRows({
+        items,
+        running: false,
+        error: null,
+        expandedIds: new Set(),
+        showActivity,
+      })
+        .filter((row) => row.kind === "assistant")
+        .map((row) => (row.kind === "assistant" ? row.item.text : ""));
+
+    expect(rows(false)).toEqual(["Hello"]);
+    expect(rows(true)).toContain("(Posted in the group.)");
   });
 });

@@ -16,7 +16,7 @@ func (service *Service) tellMainChatAboutCard(ctx context.Context, botID string,
 	if !found {
 		return
 	}
-	service.options.Inbox.Wake(botID, fmt.Sprintf("%s needs the user: %s", thread.TaskLink(task), card))
+	service.tellMainChat(task, fmt.Sprintf("%s needs the user: %s", thread.TaskLink(task), card))
 }
 
 func (service *Service) tellMainChatAboutStatus(task store.BotTask) {
@@ -24,19 +24,15 @@ func (service *Service) tellMainChatAboutStatus(task store.BotTask) {
 	if task.Status == store.TaskBlocked && task.Notes != "" {
 		line = fmt.Sprintf("%s is now blocked: %s", thread.TaskLink(task), task.Notes)
 	}
-	service.options.Inbox.Wake(task.BotID, line)
-	service.noticeInGroup(context.Background(), task, line)
+	service.tellMainChat(task, line)
 }
 
-func (service *Service) noticeInGroup(ctx context.Context, task store.BotTask, line string) {
-	if task.GroupID == "" {
+func (service *Service) tellMainChat(task store.BotTask, line string) {
+	if task.GroupID != "" {
+		service.options.Inbox.Note(task.BotID, line)
 		return
 	}
-	group, err := service.options.Store.Group(ctx, task.GroupID)
-	if err != nil {
-		return
-	}
-	service.options.Sessions.AddNotice(ctx, group.SessionID, line)
+	service.options.Inbox.Wake(task.BotID, line)
 }
 
 func statusWord(status store.TaskStatus) string {

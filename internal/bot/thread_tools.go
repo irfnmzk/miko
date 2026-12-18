@@ -12,7 +12,7 @@ import (
 
 const (
 	threadStartedReply  = "Started %s in its own thread. The chat already shows the user a line for it; tell them in one short sentence what it will do and that you will report back, naming it by its task, not as a thread."
-	groupTaskTakenReply = "Took %s from the group's list into a thread; the thread posts its result in the group."
+	groupTaskTakenReply = "Took %s from the group's list into a thread. The group already shows a line for it; post there only if the work will take a while. The thread posts the result in the group."
 	threadMessageSent   = "Sent. The thread reads it after its current turn."
 	threadStopped       = "Stopped the thread's current turn. Its task stays open; the user can reply in it or finish it."
 	threadCleanedUp     = "Removed the thread's folder, its worktrees and its merged branches."

@@ -4,7 +4,7 @@ import { taskFixture } from "~/features/tasks/task-fixture";
 import { taskPreview } from "~/features/tasks/task-previews";
 
 function threadWith(summary: string) {
-  return { id: "t1", sessionId: "s1", summary, startedBy: "", cleaned: false };
+  return { id: "t1", sessionId: "s1", summary, lastReply: "", startedBy: "", cleaned: false };
 }
 
 describe("taskPreview", () => {

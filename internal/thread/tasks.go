@@ -91,7 +91,18 @@ func (service *Service) taskToAPI(task store.BotTask, thread store.Thread, hasTh
 
 func (service *Service) withGroupName(ctx context.Context, task api.Task) api.Task {
 	task.GroupName = service.groupName(ctx, task.GroupID)
+	if task.Thread != nil {
+		task.Thread.LastReply = service.lastReply(ctx, task.Thread.SessionID)
+	}
 	return task
+}
+
+func (service *Service) lastReply(ctx context.Context, sessionID string) string {
+	at, err := service.options.Store.LastReplyAt(ctx, sessionID)
+	if err != nil || at.IsZero() {
+		return ""
+	}
+	return formatTime(at)
 }
 
 func (service *Service) StateOf(ctx context.Context, task store.BotTask) api.TaskState {

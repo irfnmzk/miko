@@ -58,6 +58,7 @@ type Item struct {
 	Computer    *ComputerCard   `json:"computer,omitempty"`
 	Secret      *SecretCard     `json:"secret,omitempty"`
 	Steered     bool            `json:"steered,omitempty"`
+	Aside       bool            `json:"aside,omitempty"`
 	CreatedAt   string          `json:"createdAt"`
 	UpdatedAt   string          `json:"updatedAt"`
 }

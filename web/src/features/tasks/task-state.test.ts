@@ -59,7 +59,7 @@ describe("settledTasks", () => {
 });
 
 function threadOf(id: string) {
-  return { id, sessionId: id, summary: "", startedBy: "bot", cleaned: false };
+  return { id, sessionId: id, summary: "", lastReply: "", startedBy: "bot", cleaned: false };
 }
 
 describe("sidebarThreadTasks", () => {

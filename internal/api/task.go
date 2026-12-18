@@ -44,6 +44,7 @@ type TaskThread struct {
 	ID        string `json:"id"`
 	SessionID string `json:"sessionId"`
 	Summary   string `json:"summary"`
+	LastReply string `json:"lastReply"`
 	StartedBy string `json:"startedBy"`
 	Cleaned   bool   `json:"cleaned"`
 }

@@ -207,7 +207,7 @@ export function isRoutineList(value: unknown): value is Routine[] {
 function isTaskThread(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isRecord(value)) return false;
-  const stringKeys = ["id", "sessionId", "summary", "startedBy"];
+  const stringKeys = ["id", "sessionId", "summary", "lastReply", "startedBy"];
   return hasStrings(value, stringKeys) && hasBooleans(value, ["cleaned"]);
 }
 

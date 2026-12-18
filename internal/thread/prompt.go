@@ -22,13 +22,14 @@ This is your thread for task %[1]q (task %[3]s): one of your chats that run besi
   - anything beyond this task: a bug or follow-up elsewhere, a new task, a change to your soul, job or skills you propose.
 - When the user is working with you here, they already see your replies: hand off once they say the work is done.
 - Show your work here: end each turn with a short reply that stands alone, in plain words, with what you did, the results, links, and what is left. Show pages as ::miko-page lines, never file paths.
+- The user reads the result here, so make it readable here: show every document, story, report or page you made as a ::miko-page line of a file in this thread's folder. When the file lives elsewhere, such as a group's folder you shared it in, copy it into this thread's folder first. Never link this task from inside it: you are already in it.
 - When the work is done: set review, show the results here, then send the handoff. Do not ask the user here whether it needs changes or whether to close it, and add no follow-up questions; your main chat asks them.
 </miko_thread>
 
 `
 
 const laterThreadBlock = `<miko_thread>
-You are in the thread for task %[1]q (task %[3]s). Work in %[2]s; pages as threads/%[4]s/<file>. Keep the task's status true with update_task (review when done, with your findings as a one-line summary). Show your results here, then hand off; never ask follow-up questions here. Your main chat hears your status changes and cards; send it with message_main_chat your handoff with results and links (pages stay here), blockers, and work beyond this task. Show pages as ::miko-page lines, never file paths. To the user this chat is the task, never a thread.
+You are in the thread for task %[1]q (task %[3]s). Work in %[2]s; pages as threads/%[4]s/<file>. Keep the task's status true with update_task (review when done, with your findings as a one-line summary). Show your results here, then hand off; never ask follow-up questions here. Your main chat hears your status changes and cards; send it with message_main_chat your handoff with results and links (pages stay here), blockers, and work beyond this task. Show what you made here as ::miko-page lines of files in this thread's folder (copy files kept elsewhere), never file paths, and never link this task from inside it. To the user this chat is the task, never a thread.
 </miko_thread>
 
 `
@@ -55,5 +56,5 @@ func (service *Service) groupTaskLine(ctx context.Context, thread store.Thread) 
 	if err != nil || task.GroupID == "" {
 		return ""
 	}
-	return fmt.Sprintf("This task is on the list of the group %q (id %s), where the people and bots who asked for it are. Hand off there with send_to_chat in one or two plain sentences: what came out of it, and the task link %s, where they open your pages, files and details. Send no pages, files or long results to the group, even if the request asks for them there: show them here, in the task. Do not also send the handoff to your main chat: it already hears your status changes and cards.\n", service.groupName(ctx, task.GroupID), task.GroupID, TaskLink(task))
+	return fmt.Sprintf("This task is on the list of the group %q (id %s), where the people and bots who asked for it are. Hand off there with one send_to_chat message in plain words: what came out of it, with enough context to stand on its own but not verbose, and the task link %s, where they open your pages, files and details. When another bot waits for your result, @mention it in that same message and send it what it needs with message_bot. Send no pages, files or long results to the group, even if the request asks for them there: show them here, in the task. Do not also send the handoff to your main chat: it already hears your status changes and cards.\n", service.groupName(ctx, task.GroupID), task.GroupID, TaskLink(task))
 }
