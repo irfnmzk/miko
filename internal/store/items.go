@@ -120,3 +120,14 @@ func (store *Store) Item(ctx context.Context, id string) (Item, error) {
 	item.UpdatedAt = parseTime(updatedAt)
 	return item, nil
 }
+
+func (store *Store) LastReplyAt(ctx context.Context, sessionID string) (time.Time, error) {
+	var last sql.NullString
+	err := store.database.QueryRowContext(ctx,
+		`SELECT MAX(updated_at) FROM items WHERE session_id = ? AND kind = 'message' AND role = 'assistant' AND text != ''`,
+		sessionID).Scan(&last)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("read last reply of session %s: %w", sessionID, err)
+	}
+	return parseTime(last.String), nil
+}

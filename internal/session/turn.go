@@ -25,6 +25,7 @@ type turn struct {
 	plan             *store.Item
 	origin           Origin
 	lastReply        *store.Item
+	aside            bool
 	replies          []store.Item
 }
 
@@ -60,6 +61,7 @@ func (current *turn) belongsTo(harnessSessionID string) bool {
 
 func (service *Service) runTurn(record store.Session, current *turn, message turnMessage, trigger string, userItemID string) {
 	ctx := context.Background()
+	current.aside = trigger == TriggerGroup || trigger == TriggerBotMessage
 	service.hooks().BeforeTurn(ctx, record)
 	stopReason, err := service.promptHarness(ctx, record, current, message, trigger, userItemID)
 	if service.isClosing() {
@@ -164,6 +166,9 @@ func (service *Service) streamText(ctx context.Context, current *turn, kind stor
 	item := service.newItem(current.sessionID, kind)
 	if kind == store.ItemMessage {
 		item.Role = store.RoleAssistant
+		if current.aside {
+			item.Payload = encode(messagePayload{Aside: true})
+		}
 	}
 	item.Text = text
 	if service.addItem(ctx, item) == nil {

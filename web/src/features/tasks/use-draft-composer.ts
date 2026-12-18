@@ -23,7 +23,7 @@ export function useDraftComposer(bot: Bot, task: Task | null) {
       if (started.thread) openThread(bot.id, started.thread.id);
       return true;
     } catch (cause) {
-      setError(describeError(cause, "Could not start the thread."));
+      setError(describeError(cause, "Could not start the task."));
       return false;
     }
   }

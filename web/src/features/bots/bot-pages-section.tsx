@@ -15,14 +15,8 @@ export function BotPagesSection({ bot }: { bot: Bot }) {
         <DetailsPlaceholder>{`No pages yet. Ask ${bot.name} for a chart or a report.`}</DetailsPlaceholder>
       ) : (
         <ul className="-mx-2 flex flex-col">
-          {pages.shown.map((page) => (
-            <PageRow
-              key={page.file}
-              page={page}
-              sessionId={bot.sessionId}
-              origin={pages.origins.get(page.file)}
-              onOpen={pages.open}
-            />
+          {pages.shown.map((view) => (
+            <PageRow key={view.key} view={view} onOpen={pages.open} />
           ))}
           {pages.hiddenCount > 0 ? <ShowAllButton onClick={() => pages.setListOpen(true)} /> : null}
         </ul>
@@ -31,8 +25,6 @@ export function BotPagesSection({ bot }: { bot: Bot }) {
         open={pages.listOpen}
         onOpenChange={pages.setListOpen}
         pages={pages.pages}
-        origins={pages.origins}
-        sessionId={bot.sessionId}
         onOpenPage={pages.open}
       />
     </DetailsSection>

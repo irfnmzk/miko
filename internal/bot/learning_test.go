@@ -233,3 +233,64 @@ func TestEveryBotTurnRecordsHistoryOnTheComputer(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+func TestMarkingATaskDoneStartsALearningReviewOfItsChat(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+
+	callTool(t, test, created.ID, "update_task", map[string]any{"id": started.TaskID, "status": "done"})
+
+	prompt := waitForReviewPrompt(t, test, "which the user just marked done")
+	if !strings.Contains(prompt, `the task "Review PR #42"`) || !strings.Contains(prompt, "Review PR #42 in miko.") {
+		t.Fatalf("expected the task's chat in the review, got %q", prompt)
+	}
+	if strings.Contains(prompt, "list_routines") {
+		t.Fatalf("expected a task review to leave routines alone, got %q", prompt)
+	}
+	waitForReview(t, test)
+}
+
+func TestDroppingATaskStartsNoLearningReview(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+
+	callTool(t, test, created.ID, "update_task", map[string]any{"id": started.TaskID, "status": "dropped"})
+	time.Sleep(200 * time.Millisecond)
+
+	if _, found := reviewSession(t, test); found {
+		t.Fatal("expected no learning review for a dropped task")
+	}
+}
+
+func reviewSessionCount(t *testing.T, test fixture) int {
+	t.Helper()
+	sessions, err := test.sessions.SessionsOf(context.Background(), "")
+	if err != nil {
+		t.Fatalf("sessions: %v", err)
+	}
+	count := 0
+	for _, candidate := range sessions {
+		if candidate.Title == "Learning review" {
+			count++
+		}
+	}
+	return count
+}
+
+func TestATaskDoneAgainWithNothingNewIsNotReviewedTwice(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+	callTool(t, test, created.ID, "update_task", map[string]any{"id": started.TaskID, "status": "done"})
+	waitForReview(t, test)
+
+	callTool(t, test, created.ID, "update_task", map[string]any{"id": started.TaskID, "status": "working"})
+	callTool(t, test, created.ID, "update_task", map[string]any{"id": started.TaskID, "status": "done"})
+	time.Sleep(200 * time.Millisecond)
+
+	if count := reviewSessionCount(t, test); count != 1 {
+		t.Fatalf("expected one review, got %d", count)
+	}
+}

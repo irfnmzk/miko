@@ -259,6 +259,9 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		RunInHome: func(ctx context.Context, botID string, line string) (string, error) {
 			return bots.RunInHome(ctx, botID, line)
 		},
+		TaskDone: func(ctx context.Context, task store.BotTask, finished store.Thread) {
+			bots.ReviewTask(ctx, task, finished)
+		},
 	})
 	connections := connection.NewService(connection.Options{
 		Store:      database,

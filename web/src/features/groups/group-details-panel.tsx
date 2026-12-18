@@ -1,5 +1,6 @@
 import { LogOutIcon } from "lucide-react";
 
+import { detailsPanelWidth } from "~/features/panel/details-panel-width";
 import type { Bot, Group } from "~/api/types";
 import { Button } from "~/components/ui/button";
 import { ResizeHandle } from "~/components/ui/resize-handle";
@@ -13,14 +14,13 @@ import { GroupPersonRow } from "~/features/groups/group-person-row";
 import { memberStatus } from "~/features/groups/member-status";
 import { useGroupMembership } from "~/features/groups/use-group-membership";
 import { useSidePanelMotion } from "~/features/panel/side-panel-context";
+import { GroupTasksSection } from "~/features/tasks/group-tasks-section";
 import { useRightPanelWidth } from "~/features/panel/use-right-panel-width";
 import { mobileFullScreenPanelClassName } from "~/lib/mobile-panel";
 import { resizableWidthProperty } from "~/lib/use-resizable-width";
 import { cn } from "~/lib/utils";
 import { openLeaveGroupDialog } from "~/state/group-dialogs-store";
 import { useGroupsStore } from "~/state/groups-store";
-
-const detailsPanelWidth = { storageKey: "miko.botDetailsWidth", defaultWidth: 380 };
 
 export function GroupDetailsPanel({ group, members }: { group: Group; members: Bot[] }) {
   const panelWidth = useRightPanelWidth(detailsPanelWidth);
@@ -55,6 +55,7 @@ export function GroupDetailsPanel({ group, members }: { group: Group; members: B
       <DetailsPanelTopBar />
       <ScrollArea scrollFade className="min-h-0 flex-1">
         <NeedsYouSection waiting={group.waiting} botId={null} showGroup={false} />
+        <GroupTasksSection group={group} members={members} />
         <DetailsSection title="People" meta={membership.people.length}>
           <ul className="flex flex-col gap-0.5">
             {membership.people.map((person) => (

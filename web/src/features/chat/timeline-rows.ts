@@ -1,3 +1,4 @@
+import { arrangeTaskLines } from "~/features/chat/place-task-lines";
 import type { Item } from "~/api/types";
 import {
   ItemApproval,
@@ -17,6 +18,7 @@ import {
   ItemThought,
   ItemToolCall,
   ThreadEventRequest,
+  ThreadEventStarted,
 } from "~/api/types";
 import { currentStepLabel } from "~/features/chat/plan-progress";
 import { toolCallFailed, toolCallIsRunning } from "~/features/chat/tool-call-status";
@@ -35,7 +37,7 @@ export type TimelineRow =
   | { kind: "turn-fold"; id: string; durationMs: number; expanded: boolean }
   | { kind: "working"; id: string; startedAt: string }
   | { kind: "replying"; id: string; activity: string; step: string; place: string }
-  | { kind: "assistant"; id: string; item: Item; streaming: boolean }
+  | { kind: "assistant"; id: string; item: Item; taskLines?: Item[] }
   | WorkTimelineRow
   | { kind: "plan"; id: string; item: Item }
   | { kind: "notice"; id: string; item: Item }
@@ -65,6 +67,7 @@ interface TurnContext {
   live: boolean;
   streamingItemId: string | null;
   expandedIds: ReadonlySet<string>;
+  attached: ReadonlyMap<string, Item[]>;
 }
 
 function isUserMessage(item: Item): boolean {
@@ -171,16 +174,17 @@ function workRow(entries: Item[], context: TurnContext): WorkTimelineRow {
   };
 }
 
+function assistantRow(item: Item, taskLines: Item[] | undefined): TimelineRow {
+  if (taskLines === undefined) return { kind: "assistant", id: item.id, item };
+  return { kind: "assistant", id: item.id, item, taskLines };
+}
+
 function itemRow(item: Item, context: TurnContext): TimelineRow | null {
   switch (item.kind) {
     case ItemMessage:
       if (item.thread) return { kind: "thread", id: item.id, item };
-      return {
-        kind: "assistant",
-        id: item.id,
-        item,
-        streaming: item.id === context.streamingItemId,
-      };
+      if (item.id === context.streamingItemId) return null;
+      return assistantRow(item, context.attached.get(item.id));
     case ItemPlan:
       return { kind: "plan", id: item.id, item };
     case ItemNotice:
@@ -256,7 +260,13 @@ function isThreadChangeLine(item: Item): boolean {
   return item.thread !== undefined && item.thread.event !== ThreadEventRequest;
 }
 
+function isTaskLine(item: Item): boolean {
+  return item.thread?.event === ThreadEventStarted;
+}
+
 function isShownWithoutActivity(item: Item): boolean {
+  if (isTaskLine(item)) return true;
+  if (item.aside === true) return false;
   if (isThreadChangeLine(item)) return false;
   return (
     isAssistantMessage(item) ||
@@ -296,17 +306,23 @@ function messageTurnRows(turn: Turn, context: TurnContext): TimelineRow[] {
   return rows;
 }
 
-function turnContext(turn: Turn, live: boolean, expandedIds: ReadonlySet<string>): TurnContext {
+function turnContext(
+  turn: Turn,
+  live: boolean,
+  expandedIds: ReadonlySet<string>,
+  attached: ReadonlyMap<string, Item[]>,
+): TurnContext {
   const lastItem = turn.items.findLast((item) => !isCard(item));
   const streamingItemId = live && lastItem ? lastItem.id : null;
-  return { live, streamingItemId, expandedIds };
+  return { live, streamingItemId, expandedIds, attached };
 }
 
 export function buildTimelineRows(input: TimelineInput): TimelineRow[] {
-  const turns = splitTurns(input.items);
+  const arranged = arrangeTaskLines(input.items);
+  const turns = splitTurns(arranged.items);
   const rows = turns.flatMap((turn, index) => {
     const live = input.running && index === turns.length - 1;
-    const context = turnContext(turn, live, input.expandedIds);
+    const context = turnContext(turn, live, input.expandedIds, arranged.attached);
     return input.showActivity ? turnRows(turn, context) : messageTurnRows(turn, context);
   });
   if (input.error) rows.push({ kind: "error", id: "turn-error-row", error: input.error });
@@ -318,11 +334,11 @@ export function rowItemId(row: TimelineRow): string | undefined {
 }
 
 export function timelineRowSpacing(row: TimelineRow): string {
-  if (row.kind === "turn-fold" || row.kind === "working" || row.kind === "replying") {
-    return "pb-1.5";
-  }
+  if (row.kind === "replying") return "pb-2";
+  if (row.kind === "turn-fold" || row.kind === "working") return "pb-1.5";
   if (row.kind === "time") return "pt-2 pb-2";
-  if (row.kind === "thread") return "pt-2 pb-4";
+  if (row.kind === "thread")
+    return row.item.thread?.event === ThreadEventStarted ? "pt-2 pb-1" : "pt-2 pb-4";
   if (row.kind === "bot-message" || row.kind === "handoff") return "pt-2 pb-4";
   if (row.kind === "assistant" || row.kind === "card") return "pb-2";
   if (row.kind === "user") return "pt-2 pb-4";

@@ -1,0 +1,1 @@
+ALTER TABLE threads ADD COLUMN reviewed_at TEXT NOT NULL DEFAULT '';

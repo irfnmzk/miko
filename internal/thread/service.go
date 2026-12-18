@@ -25,6 +25,7 @@ type Options struct {
 	RunInHome func(ctx context.Context, botID string, line string) (string, error)
 	Inbox     *inbox.Service
 	Now       func() time.Time
+	TaskDone  func(ctx context.Context, task store.BotTask, thread store.Thread)
 }
 
 type Service struct {

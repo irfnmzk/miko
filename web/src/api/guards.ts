@@ -1,6 +1,7 @@
 import type {
   AboutResponse,
   AgentAccount,
+  BotPage,
   AuthSession,
   AuthStatus,
   PairingCode,
@@ -206,7 +207,7 @@ export function isRoutineList(value: unknown): value is Routine[] {
 function isTaskThread(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isRecord(value)) return false;
-  const stringKeys = ["id", "sessionId", "summary", "startedBy"];
+  const stringKeys = ["id", "sessionId", "summary", "lastReply", "startedBy"];
   return hasStrings(value, stringKeys) && hasBooleans(value, ["cleaned"]);
 }
 
@@ -535,4 +536,15 @@ function isModelProvider(value: unknown): value is ModelProvider {
 
 export function isModelProviderList(value: unknown): value is ModelProvider[] {
   return Array.isArray(value) && value.every(isModelProvider);
+}
+
+export function isBotPageList(value: unknown): value is BotPage[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (page) =>
+        isRecord(page) &&
+        hasStrings(page, ["file", "title", "sessionId", "taskId", "taskTitle", "shownAt"]),
+    )
+  );
 }

@@ -8,6 +8,7 @@ import { threadLeading } from "~/features/threads/thread-leading";
 import { ThreadStatusBar } from "~/features/threads/thread-status-bar";
 import { useThreadChat } from "~/features/threads/use-thread-chat";
 import { useBotActivityStore } from "~/state/bot-activity-store";
+import { useMarkTaskSeen } from "~/features/threads/use-mark-task-seen";
 
 const chatColumnStyle: CSSProperties = {
   "--chat-header-height": "var(--workspace-topbar-height)",
@@ -29,6 +30,7 @@ export function ThreadChatColumn({
   const chat = useThreadChat(task, thread);
   const composerOverlay = useElementHeight();
   const showActivity = useBotActivityStore((state) => state.show);
+  useMarkTaskSeen(thread, chat.items);
 
   return (
     <div
@@ -48,7 +50,7 @@ export function ThreadChatColumn({
         leading={threadLeading(task, chat.items, inPane)}
         composer={
           <>
-            {inPane ? null : <ThreadStatusBar task={task} running={chat.session.running} />}
+            <ThreadStatusBar task={task} running={chat.session.running} onlyReady={inPane} />
             <ChatComposer
               key={thread.sessionId}
               sessionId={thread.sessionId}

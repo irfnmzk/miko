@@ -55,7 +55,7 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Routines:    service.routinesText(ctx, botID),
 		Watchers:    service.watchersText(ctx, botID),
 		Notes:       turn.Notes,
-		Groups:      service.groupsLine(ctx, botID),
+		Groups:      service.groupsLine(ctx, botID) + service.groupTasksText(ctx, botID),
 		Tasks:       service.tasksText(ctx, botID),
 		Connections: service.connectionsText(ctx, botID),
 		Computer:    service.computerText(ctx, botID),

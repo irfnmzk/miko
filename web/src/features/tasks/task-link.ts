@@ -8,8 +8,8 @@ export function taskIdOfHref(href: unknown): string | null {
   return taskHrefPattern.exec(href.trim())?.[1] ?? null;
 }
 
-export function findTask(tasksByBot: Record<string, Task[]>, taskId: string): Task | null {
-  for (const tasks of Object.values(tasksByBot)) {
+export function findTask(tasksByOwner: Record<string, Task[]>, taskId: string): Task | null {
+  for (const tasks of Object.values(tasksByOwner)) {
     const found = tasks.find((task) => task.id === taskId);
     if (found) return found;
   }
@@ -24,6 +24,6 @@ export type TaskLinkTarget =
 export function taskLinkTarget(task: Task | null): TaskLinkTarget {
   if (task === null) return { kind: "none" };
   if (task.thread) return { kind: "thread", botId: task.botId, threadId: task.thread.id };
-  if (isSettledTask(task)) return { kind: "none" };
+  if (isSettledTask(task) || task.botId === "") return { kind: "none" };
   return { kind: "draft", botId: task.botId, taskId: task.id };
 }

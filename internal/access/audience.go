@@ -31,6 +31,8 @@ func (audience *Audience) Of(event api.Event) (everyone bool, memberIDs []string
 	case api.EventGroupChanged:
 		audience.forget()
 		return false, audience.ofGroup(ctx, groupOf(event))
+	case api.EventGroupTasksChanged:
+		return false, audience.ofGroup(ctx, groupOf(event))
 	}
 	audience.forget()
 	return true, nil

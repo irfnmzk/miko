@@ -1,7 +1,8 @@
 import { MessagesSquareIcon } from "lucide-react";
 
 import type { Item, ThreadMention } from "~/api/types";
-import { ThreadEventRequest } from "~/api/types";
+import { ThreadEventRequest, ThreadEventStarted } from "~/api/types";
+import { TaskLine } from "~/features/chat/task-line";
 import { threadEventVerb } from "~/features/chat/thread-event-text";
 import { ThreadLink } from "~/features/threads/thread-link";
 
@@ -36,5 +37,6 @@ function ThreadChangeLine({ thread }: { thread: ThreadMention }) {
 
 export function ThreadEventRow({ item, thread }: { item: Item; thread: ThreadMention }) {
   if (thread.event === ThreadEventRequest) return <ThreadRequestLine text={item.text} />;
+  if (thread.event === ThreadEventStarted) return <TaskLine item={item} thread={thread} />;
   return <ThreadChangeLine thread={thread} />;
 }

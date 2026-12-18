@@ -5,6 +5,7 @@ import {
   listComputers,
   listMachines,
   listConnections,
+  listGroupTasks,
   listGroups,
   listItems,
   listSections,
@@ -18,6 +19,7 @@ import { replaceGroups } from "~/state/groups-store";
 import { replaceMe } from "~/state/me-store";
 import { replaceMembers } from "~/state/members-store";
 import { replaceSections } from "~/state/sections-store";
+import { replaceGroupTasks } from "~/state/tasks-store";
 import { replaceVault } from "~/state/vault-store";
 import { loadedItemSessionIds, replaceItems, replaceSessions } from "~/state/sessions-store";
 
@@ -30,7 +32,13 @@ export async function refreshBots() {
 }
 
 export async function refreshGroups() {
-  replaceGroups(await listGroups());
+  const groups = await listGroups();
+  replaceGroups(groups);
+  await Promise.all(
+    groups.map(async (group) => {
+      replaceGroupTasks(group.id, await listGroupTasks(group.id));
+    }),
+  );
 }
 
 export async function refreshSidebarSections() {

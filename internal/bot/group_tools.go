@@ -30,7 +30,7 @@ var readChatSchema = json.RawMessage(`{
 
 func groupTools() []mcp.Tool {
 	return []mcp.Tool{
-		{Name: "send_to_chat", Description: "Post a message as yourself in one of your group chats. It wakes only the members you mention with @ and their name. Use it to answer in a group, to say you are starting longer work, to ask a question there, to ask another member for something, or to post a result.", InputSchema: sendToChatSchema},
+		{Name: "send_to_chat", Description: "Post a message as yourself in one of your group chats. It wakes only the members you mention with @ and their name. Use it to answer in a group, to say you are starting longer work, to ask a question there, to ask another member for something, or to post a result. At most 400 characters and no pages; a task's files stay in the task.", InputSchema: sendToChatSchema},
 		{Name: "read_chat", Description: "Read older messages of one of your group chats, or search it.", InputSchema: readChatSchema},
 	}
 }
@@ -59,6 +59,9 @@ func (box toolbox) callGroupTool(ctx context.Context, name string, arguments jso
 	groups := box.service.options.Groups
 	switch name {
 	case "send_to_chat":
+		if err := checkGroupPost(input.Text, input.Files); err != nil {
+			return "", err
+		}
 		return groups.SendToChat(ctx, box.botID, input.Chat, input.Text, input.Files)
 	default:
 		return groups.ReadChat(ctx, box.botID, input.Chat, input.Around, input.Query)

@@ -21,6 +21,7 @@ type fakeHarness struct {
 	listener harness.Listener
 	sessions int
 	prompts  []string
+	release  chan struct{}
 }
 
 func (fake *fakeHarness) ID() string       { return "kiro" }
@@ -57,7 +58,11 @@ func (fake *fakeHarness) promptsContaining(text string) []string {
 func (fake *fakeHarness) Prompt(ctx context.Context, id string, prompt harness.Prompt) (harness.StopReason, error) {
 	fake.mutex.Lock()
 	fake.prompts = append(fake.prompts, prompt.Text)
+	release := fake.release
 	fake.mutex.Unlock()
+	if release != nil {
+		<-release
+	}
 	fake.listener(harness.Event{HarnessSessionID: id, Kind: harness.EventTextDelta, Text: "On it."})
 	return harness.StopEndTurn, nil
 }
@@ -443,7 +448,7 @@ func TestTheThreadBlockTellsTheThreadToHandOffToItsMainChat(t *testing.T) {
 	fresh := test.service.PromptBlock(context.Background(), thread, true)
 	later := test.service.PromptBlock(context.Background(), thread, false)
 
-	for _, want := range []string{"task a1b2c3d4", "Only your main chat or the user closes it", "ask_user", "Your main chat hears when you change your task's status or ask the user for something", "your handoff when the work is done, after setting review", "a blocker it can help with", "update_task", "/home/miko/bots/dev/home/threads/t7", `file="threads/t7/report.html"`, "~/repos/<name>", "-b miko/", "a change to your soul, job or skills you propose", "Show pages as ::miko-page lines, never file paths.", "Do not ask the user here whether it needs changes or whether to close it"} {
+	for _, want := range []string{"task a1b2c3d4", "Only your main chat or the user closes it", "ask_user", "Your main chat hears when you change your task's status or ask the user for something", "your handoff when the work is done, after setting review", "a blocker it can help with", "update_task", "/home/miko/bots/dev/home/threads/t7", `file="threads/t7/report.html"`, "~/repos/<name>", "-b miko/", "a change to your soul, job or skills you propose", "Show pages as ::miko-page lines, never file paths.", "copy it into this thread's folder first", "Never link this task from inside it", "Do not ask the user here whether it needs changes or whether to close it"} {
 		if !strings.Contains(fresh, want) {
 			t.Fatalf("expected the first thread block to mention %q, got %q", want, fresh)
 		}
@@ -451,7 +456,7 @@ func TestTheThreadBlockTellsTheThreadToHandOffToItsMainChat(t *testing.T) {
 	if strings.Contains(fresh, "%!") {
 		t.Fatalf("unexpected first thread block %q", fresh)
 	}
-	for _, want := range []string{"Your main chat hears your status changes and cards", "handoff", "threads/t7/<file>", "update_task (review when done)", "never ask follow-up questions here", "Show pages as ::miko-page lines, never file paths."} {
+	for _, want := range []string{"Your main chat hears your status changes and cards", "handoff", "threads/t7/<file>", "update_task (review when done, with your findings as a one-line summary)", "never ask follow-up questions here", "copy files kept elsewhere", "never link this task from inside it"} {
 		if !strings.Contains(later, want) || strings.Contains(later, "%!") {
 			t.Fatalf("expected the later thread block to mention %q, got %q", want, later)
 		}

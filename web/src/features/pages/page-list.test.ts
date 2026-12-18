@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import type { BotPageView } from "~/features/pages/bot-page-view";
 import type { ListedPage } from "~/features/pages/collect-pages";
 import { matchingPages } from "~/features/pages/page-list";
 import { itemsOnScreen, itemsPerScreen, screenCount, screenRange } from "~/lib/screens";
@@ -8,32 +9,34 @@ function page(file: string, title: string | null): ListedPage {
   return { file, title, itemId: file, updatedAt: "2026-12-17T09:00:00Z" };
 }
 
+function view(file: string, title: string | null, origin = ""): BotPageView {
+  return { key: file, page: page(file, title), sessionId: "s", origin };
+}
+
 function manyPages(count: number): ListedPage[] {
   return Array.from({ length: count }, (_, index) => page(`page-${index}.md`, `Page ${index}`));
 }
 
 describe("matchingPages", () => {
-  const pages = [
-    page("sales-chart.html", "Sales by month"),
-    page("threads/t1/report.md", "Report"),
-    page("cat.png", null),
+  const views = [
+    view("sales-chart.html", "Sales by month"),
+    view("threads/t1/report.md", "Report", "Fix login"),
+    view("cat.png", null),
   ];
 
   it("keeps every page when the search is empty", () => {
-    expect(matchingPages(pages, new Map(), "  ")).toHaveLength(3);
+    expect(matchingPages(views, "  ")).toHaveLength(3);
   });
 
   it("finds pages by every word of the search in title, file or task, ignoring case", () => {
-    const origins = new Map([["threads/t1/report.md", "Fix login"]]);
-
-    expect(matchingPages(pages, origins, "sales MONTH").map((each) => each.file)).toEqual([
+    expect(matchingPages(views, "sales MONTH").map((each) => each.page.file)).toEqual([
       "sales-chart.html",
     ]);
-    expect(matchingPages(pages, origins, "login").map((each) => each.file)).toEqual([
+    expect(matchingPages(views, "login").map((each) => each.page.file)).toEqual([
       "threads/t1/report.md",
     ]);
-    expect(matchingPages(pages, origins, "cat.png")).toHaveLength(1);
-    expect(matchingPages(pages, origins, "sales login")).toHaveLength(0);
+    expect(matchingPages(views, "cat.png")).toHaveLength(1);
+    expect(matchingPages(views, "sales login")).toHaveLength(0);
   });
 });
 

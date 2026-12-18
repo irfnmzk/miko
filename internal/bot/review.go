@@ -133,3 +133,63 @@ func (service *Service) waitForReview(ctx context.Context, sessionID string) {
 		time.Sleep(reviewPollInterval)
 	}
 }
+
+func (service *Service) ReviewTask(ctx context.Context, task store.BotTask, finished store.Thread) {
+	key := "task:" + finished.ID
+	service.mutex.Lock()
+	if service.reviewing[key] {
+		service.mutex.Unlock()
+		return
+	}
+	service.reviewing[key] = true
+	service.mutex.Unlock()
+	go func() {
+		defer service.finishReviewing(key)
+		if err := service.reviewTask(context.WithoutCancel(ctx), task, finished); err != nil {
+			log.Printf("learning review of task %s: %v", task.ID, err)
+		}
+	}()
+}
+
+func (service *Service) reviewTask(ctx context.Context, task store.BotTask, finished store.Thread) error {
+	service.waitForTurnToEnd(finished.SessionID)
+	items, err := service.options.Sessions.Items(ctx, finished.SessionID)
+	if err != nil {
+		return err
+	}
+	reviewedAt, err := service.options.Store.ThreadReviewedAt(ctx, finished.ID)
+	if err != nil {
+		return err
+	}
+	digest := reviewDigest(items, reviewedAt)
+	if err := service.options.Store.MarkThreadReviewed(ctx, finished.ID, service.options.Now()); err != nil {
+		return err
+	}
+	if digest == "" {
+		return nil
+	}
+	bot, err := service.options.Store.Bot(ctx, finished.BotID)
+	if err != nil {
+		return err
+	}
+	chat, err := service.options.Store.Session(ctx, bot.SessionID)
+	if err != nil {
+		return err
+	}
+	run, err := service.options.Sessions.CreateRunSession(ctx, chat, "Learning review")
+	if err != nil {
+		return err
+	}
+	if err := service.options.Sessions.StartHiddenTurn(ctx, run.ID, reviewTrigger, taskReviewPrompt(task.Title, digest)); err != nil {
+		return err
+	}
+	service.waitForReview(ctx, run.ID)
+	return nil
+}
+
+func (service *Service) waitForTurnToEnd(sessionID string) {
+	deadline := time.Now().Add(reviewStopWait)
+	for service.options.Sessions.IsRunning(sessionID) && time.Now().Before(deadline) {
+		time.Sleep(reviewPollInterval)
+	}
+}
