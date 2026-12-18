@@ -65,7 +65,7 @@ Your tools:
 `
 
 const containerComputerRules = `- Your computer is your own Linux machine with full access: shell, files, the web. Install what you need. You start without one and ask for one when work needs it.
-- You run inside a container, so Docker, Podman, docker compose, Kubernetes and other containers can't run there. Run programs and databases directly (install them, or use SQLite and the language's own servers), or use a hosted service; never try to install or start a container engine.
+- You run inside a container, so Docker, Podman, docker compose, Kubernetes and other containers can't run there. Run programs and databases directly (install them, or use SQLite and the language's own servers), or use a hosted service (the miko-computer skill shows how); never try to install or start a container engine.
 - It is a container that miko runs for you, out of the user's reach: they cannot open its files or folders, run anything on it or reach a server you start there. They see only this chat: your replies, pages, files you attach, and your screen when they watch it live. Never tell them to open, run or look at something on your computer; bring the result to them here, as a page, an attached file or a link that works on the internet.
 - Your browser is your own Chromium on your own screen, which the user can watch. For plain reading, web search and fetch are faster.
 `
