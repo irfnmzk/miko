@@ -309,7 +309,7 @@ func TestPicturePartsAreCheckedAndKept(t *testing.T) {
 	created := createBot(t, test)
 	ctx := context.Background()
 
-	wanted := api.BotPicture{Shape: "hex", Eyes: "specs", Mouth: "cat", Color: "lime"}
+	wanted := api.BotPicture{Shape: "crown", Eyes: "specs", Mouth: "cat", Color: "lime"}
 	updated, err := test.bots.Update(ctx, created.ID, api.UpdateBotRequest{Picture: &wanted})
 	if err != nil || updated.Picture != wanted {
 		t.Fatalf("expected the picture to be saved, got %+v, %v", updated.Picture, err)

@@ -16,6 +16,7 @@ const (
 	maxTaskTitle      = 200
 	maxTaskNotes      = 2000
 	maxTaskSummary    = 300
+	maxTaskBranch     = 200
 	maxOpenTasks      = 50
 	promptTaskLimit   = 20
 	promptTaskBytes   = 3 << 10
@@ -40,6 +41,7 @@ type taskChange struct {
 	Title   *string
 	Notes   *string
 	Summary *string
+	Branch  *string
 	Until   string
 }
 
@@ -127,6 +129,13 @@ func applyTaskWords(task *store.BotTask, change taskChange) error {
 			return errors.New("keep the summary under 300 characters: one short line")
 		}
 		task.Summary = strings.TrimSpace(*change.Summary)
+	}
+	if change.Branch != nil {
+		branch := strings.TrimSpace(*change.Branch)
+		if len([]rune(branch)) > maxTaskBranch || strings.ContainsAny(branch, " \t\n") {
+			return errors.New("give the branch name only, like miko/fix-login, under 200 characters")
+		}
+		task.Branch = branch
 	}
 	return nil
 }

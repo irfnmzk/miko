@@ -4,6 +4,11 @@ export function taskBranches(task: Task): TaskWorktree[] {
   return task.thread?.worktrees ?? [];
 }
 
-export function branchLabel(worktree: TaskWorktree): string {
-  return `${worktree.repo} · ${worktree.branch}`;
+export function branchName(branch: string): string {
+  return branch.replace(/^miko\//, "");
+}
+
+export function otherBranchesText(task: Task): string {
+  const others = taskBranches(task).filter((worktree) => worktree.branch !== task.branch);
+  return others.length === 0 ? "" : `+${others.length}`;
 }

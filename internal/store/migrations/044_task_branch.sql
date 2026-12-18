@@ -1,0 +1,1 @@
+ALTER TABLE bot_tasks ADD COLUMN branch TEXT NOT NULL DEFAULT '';

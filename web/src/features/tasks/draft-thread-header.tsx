@@ -2,8 +2,7 @@ import { XIcon } from "lucide-react";
 
 import type { Bot, Task } from "~/api/types";
 import { Button } from "~/components/ui/button";
-import { ThreadPaneNotes } from "~/features/threads/thread-pane-notes";
-import { ThreadPaneSubtitle } from "~/features/threads/thread-pane-subtitle";
+import { DraftTaskSubtitle } from "~/features/tasks/draft-task-subtitle";
 
 export function DraftThreadHeader({
   bot,
@@ -38,8 +37,7 @@ export function DraftThreadHeader({
         <p className="text-xs text-muted-foreground">{`A new task for ${bot.name}`}</p>
       ) : (
         <>
-          <ThreadPaneSubtitle bot={bot} task={task} />
-          <ThreadPaneNotes notes={task.notes} />
+          <DraftTaskSubtitle bot={bot} task={task} />
         </>
       )}
     </header>

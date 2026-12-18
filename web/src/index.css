@@ -1288,6 +1288,12 @@ html[data-desktop-window] [data-window-controls-clearance] {
   --warning-surface: color-mix(in srgb, var(--warning) 8%, transparent);
   --update: var(--primary);
   --update-foreground: var(--primary);
+  --status-needs: #b03e0a;
+  --status-ready: #0062a8;
+  --status-working: #5b6673;
+  --status-blocked: #2f3540;
+  --status-done: #7a818b;
+  --status-glyph: #ffffff;
 
   --sidebar: #f2f2ef;
   --sidebar-foreground: var(--foreground);
@@ -1339,6 +1345,12 @@ html[data-desktop-window] [data-window-controls-clearance] {
     --warning-foreground: var(--color-amber-400);
     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
     --update-foreground: var(--color-blue-400);
+    --status-needs: #ff8a4c;
+    --status-ready: #5cb8ff;
+    --status-working: #a3acb8;
+    --status-blocked: #e2e6ea;
+    --status-done: #7d848e;
+    --status-glyph: #141414;
     --sidebar: var(--card);
     --sidebar-control-surface: var(--muted);
     --sidebar-row-hover: var(--accent);
@@ -2703,4 +2715,148 @@ code {
 
 .messages-timeline-scroll:focus-visible {
   outline: none;
+}
+
+.mascot-body {
+  transform-box: view-box;
+  transform-origin: 50px 87px;
+}
+
+.mascot-body[data-mood="idle"] {
+  animation: mascot-breathe 8s ease-in-out infinite;
+}
+
+.mascot-body[data-mood="working"] {
+  animation: mascot-sway 3s ease-in-out infinite;
+}
+
+.mascot-body[data-mood="needs"] {
+  animation: mascot-hop 2.8s ease-in-out infinite;
+}
+
+.mascot-body[data-mood="asleep"] {
+  animation: mascot-sag 10s ease-in-out infinite;
+}
+
+.mascot-glance {
+  animation: mascot-glance 2.6s ease-in-out infinite;
+}
+
+.mascot-sprout {
+  transform-box: view-box;
+  transform-origin: 50px 28px;
+  animation: mascot-sprout 3s ease-in-out infinite;
+}
+
+@keyframes mascot-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.006, 0.994);
+  }
+}
+
+@keyframes mascot-sway {
+  0%,
+  100% {
+    transform: scale(1, 1) rotate(0);
+  }
+  25% {
+    transform: scale(1.007, 0.993) rotate(-0.4deg);
+  }
+  75% {
+    transform: scale(0.996, 1.004) rotate(0.4deg);
+  }
+}
+
+@keyframes mascot-hop {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  66% {
+    transform: translateY(0) scale(1.02, 0.98);
+  }
+  74% {
+    transform: translateY(-4px) scale(0.99, 1.015);
+  }
+  84% {
+    transform: translateY(0) scale(1.015, 0.985);
+  }
+}
+
+@keyframes mascot-sag {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.015, 0.975);
+  }
+}
+
+@keyframes mascot-glance {
+  0%,
+  35%,
+  90%,
+  100% {
+    transform: translateX(0);
+  }
+  45%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+@keyframes mascot-sprout {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-body,
+  .mascot-glance,
+  .mascot-sprout {
+    animation: none;
+  }
+}
+
+.status-slime {
+  transform-box: view-box;
+  transform-origin: 50px 87px;
+}
+
+.status-slime[data-tone="needs"] {
+  animation: mascot-hop 2.8s ease-in-out infinite;
+}
+
+.status-spin {
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+  animation: status-spin 1.8s linear infinite;
+}
+
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-slime,
+  .status-spin {
+    animation: none;
+  }
+}
+
+[data-slot="sidebar"] {
+  --status-cutout: var(--sidebar);
 }

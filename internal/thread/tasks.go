@@ -73,6 +73,7 @@ func (service *Service) taskToAPI(ctx context.Context, task store.BotTask, threa
 		Title:     task.Title,
 		Notes:     task.Notes,
 		Summary:   task.Summary,
+		Branch:    task.Branch,
 		State:     state,
 		CreatedAt: formatTime(task.CreatedAt),
 		UpdatedAt: formatTime(task.UpdatedAt),

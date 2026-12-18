@@ -9,6 +9,7 @@ export function taskFixture(change: Partial<Task> = {}): Task {
     title: "Fix login redirect",
     notes: "",
     summary: "",
+    branch: "",
     state: "todo",
     createdAt: "2026-12-17T09:00:00Z",
     updatedAt: "2026-12-17T09:00:00Z",

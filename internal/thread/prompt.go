@@ -13,6 +13,7 @@ This is your thread for task %[1]q (task %[2]s): one of your chats that run besi
 - To the user this chat is the task: call it this task, never a thread.
 - Your working folder is your home, shared with your main chat and your other tasks. Name files you make after this task (like pricing-report.html, not report.html), so they do not clash with other tasks' files.
 - For code, call open_worktree for each repository you change; commit, push and open pull requests from the path it gives. Never work in ~/repos: miko manages it and your other chats use it.
+- The user sees your task's branch only when you set it: call update_task with branch when you start on a branch and whenever you move to another one.
 - Your browser is shared with your other chats: use it briefly and close what you opened.
 - Write page paths relative to your home folder: ::miko-page{file="pricing-report.html" title="Pricing report"}.
 - Keep your task's status true with update_task: working while you work, blocked when something other than the user holds it up, review when the work is done, always with a summary: your findings or result in one short line, shown under the task in the task list. Rename the task when the work turned out to be something else. Only your main chat or the user closes it.

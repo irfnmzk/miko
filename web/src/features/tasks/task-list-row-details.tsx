@@ -2,7 +2,6 @@ import { MessagesSquareIcon } from "lucide-react";
 
 import type { Task } from "~/api/types";
 import { Button } from "~/components/ui/button";
-import { TaskBranchList } from "~/features/tasks/task-branch-list";
 import { opensThreadOnClick } from "~/features/tasks/task-state";
 import { useOpenTaskDraft } from "~/features/tasks/use-open-task-draft";
 import { useOpenThread } from "~/features/threads/use-open-thread";
@@ -25,7 +24,6 @@ export function TaskListRowDetails({ task }: { task: Task }) {
       >
         {notes === "" ? "No notes." : notes}
       </p>
-      <TaskBranchList task={task} />
       {thread !== undefined ? (
         <Button size="compact" variant="outline" onClick={() => openThread(task.botId, thread.id)}>
           <MessagesSquareIcon />

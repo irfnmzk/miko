@@ -2,10 +2,10 @@ import { ArrowLeftIcon } from "lucide-react";
 
 import type { Bot, Task } from "~/api/types";
 import { Button } from "~/components/ui/button";
-import { TaskBranchList } from "~/features/tasks/task-branch-list";
 import { ThreadPaneMenu } from "~/features/threads/thread-pane-menu";
 import { ThreadPaneNotes } from "~/features/threads/thread-pane-notes";
 import { ThreadPaneSubtitle } from "~/features/threads/thread-pane-subtitle";
+import { useNotesToggle } from "~/features/threads/use-notes-toggle";
 
 export function ThreadPaneHeader({
   bot,
@@ -16,6 +16,8 @@ export function ThreadPaneHeader({
   task: Task;
   onClose: () => void;
 }) {
+  const notes = useNotesToggle(task.notes);
+
   return (
     <header
       data-chat-header
@@ -37,9 +39,13 @@ export function ThreadPaneHeader({
         </h2>
         <ThreadPaneMenu bot={bot} task={task} />
       </div>
-      <ThreadPaneSubtitle bot={bot} task={task} />
-      <TaskBranchList task={task} />
-      <ThreadPaneNotes notes={task.notes} />
+      <ThreadPaneSubtitle
+        bot={bot}
+        task={task}
+        notesOpen={notes.open}
+        onToggleNotes={notes.toggle}
+      />
+      {notes.open ? <ThreadPaneNotes notes={task.notes} /> : null}
     </header>
   );
 }

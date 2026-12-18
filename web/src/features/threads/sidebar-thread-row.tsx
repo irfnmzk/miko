@@ -1,6 +1,6 @@
 import type { Task } from "~/api/types";
 import { sidebarRowSurfaceClassName } from "~/features/sidebar/sidebar-row-classes";
-import { TaskStateDot } from "~/features/tasks/task-state-dot";
+import { TaskStateIcon } from "~/features/tasks/task-state-icon";
 import { ThreadLink } from "~/features/threads/thread-link";
 
 export function SidebarThreadRow({ task, isActive }: { task: Task; isActive: boolean }) {
@@ -16,8 +16,8 @@ export function SidebarThreadRow({ task, isActive }: { task: Task; isActive: boo
         className={sidebarRowSurfaceClassName(isActive, false)}
       >
         <span className="flex h-8 min-w-0 items-center gap-2 px-(--sidebar-row-content-inset)">
-          <span className="flex size-4 shrink-0 items-center justify-center">
-            <TaskStateDot task={task} />
+          <span className="flex w-6 shrink-0 items-center justify-center">
+            <TaskStateIcon task={task} />
           </span>
           <span className="min-w-0 truncate text-sm text-sidebar-foreground" dir="auto">
             {task.title}

@@ -63,3 +63,32 @@ func TestEveryChatHasTheWorktreeTools(t *testing.T) {
 		}
 	}
 }
+
+func TestTheBotSetsItsTasksBranchWithUpdateTask(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+
+	_, err := callAs(t, test, toolOwner{botID: created.ID, threadID: started.ID}, "update_task", map[string]any{"branch": "release/2.1"})
+	_, badErr := callAs(t, test, toolOwner{botID: created.ID}, "update_task", map[string]any{"id": started.TaskID, "branch": "two words"})
+
+	task, _ := test.bots.options.Threads.Task(context.Background(), started.TaskID)
+	if err != nil || task.Branch != "release/2.1" {
+		t.Fatalf("expected the branch set, got %q, %v", task.Branch, err)
+	}
+	if badErr == nil {
+		t.Fatal("expected a branch with spaces refused")
+	}
+}
+
+func TestOpeningAWorktreeLeavesTheTasksBranchToTheBot(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+
+	callAs(t, test, toolOwner{botID: created.ID, threadID: started.ID}, "open_worktree", map[string]any{"repo": "irfnmzk/miko", "slug": "typo"})
+
+	if task, _ := test.store.BotTask(context.Background(), started.TaskID); task.Branch != "" {
+		t.Fatalf("expected the task untouched, got %q", task.Branch)
+	}
+}

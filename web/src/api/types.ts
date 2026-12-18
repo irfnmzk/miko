@@ -82,6 +82,7 @@ export interface Task {
   title: string;
   notes: string;
   summary: string;
+  branch: string;
   state: TaskState;
   thread?: TaskThread;
   createdAt: string;

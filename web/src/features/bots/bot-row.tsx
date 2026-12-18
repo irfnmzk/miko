@@ -4,9 +4,8 @@ import { memo } from "react";
 
 import type { Bot } from "~/api/types";
 import { ContextMenuPopup } from "~/components/ui/context-menu-popup";
-import { BotAvatar } from "~/features/bots/bot-avatar";
 import { BotMenuItems } from "~/features/bots/bot-menu-items";
-import { BotRowIndicator } from "~/features/bots/bot-row-indicator";
+import { BotRowAvatar } from "~/features/bots/bot-row-avatar";
 import { BotRowMenu } from "~/features/bots/bot-row-menu";
 import { replyPreview } from "~/features/bots/reply-preview";
 import { sidebarRowSurfaceClassName } from "~/features/sidebar/sidebar-row-classes";
@@ -43,8 +42,9 @@ function BotRowBody({ bot, isActive, unread }: { bot: Bot; isActive: boolean; un
               "md:group-hover/bot-row:pe-8 md:group-has-[[data-popup-open]]/bot-row:pe-8 md:pointer-coarse:pe-8",
             )}
           >
-            <BotAvatar
+            <BotRowAvatar
               bot={bot}
+              unread={unread}
               className={cn(preview === "" ? "size-6" : "size-8", "max-md:size-12")}
             />
             <span className="flex min-w-0 flex-1 flex-col">
@@ -72,9 +72,6 @@ function BotRowBody({ bot, isActive, unread }: { bot: Bot; isActive: boolean; un
                   {preview}
                 </span>
               )}
-            </span>
-            <span className="flex shrink-0 items-center md:group-hover/bot-row:hidden md:group-has-[[data-popup-open]]/bot-row:hidden md:pointer-coarse:hidden">
-              <BotRowIndicator running={bot.running} unread={unread} needsYou={bot.needsYou} />
             </span>
           </div>
         </Link>
