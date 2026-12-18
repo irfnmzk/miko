@@ -1,7 +1,6 @@
 import { ChevronDownIcon } from "lucide-react";
 
-import type { Bot, Task } from "~/api/types";
-import { BotAvatar } from "~/features/bots/bot-avatar";
+import type { Task } from "~/api/types";
 import { TaskGroupLabel } from "~/features/groups/task-group-label";
 import { TaskBranchMenu } from "~/features/tasks/task-branch-menu";
 import { TaskStateIcon } from "~/features/tasks/task-state-icon";
@@ -9,41 +8,22 @@ import { taskStateLabel } from "~/features/tasks/task-state";
 import { cn } from "~/lib/utils";
 
 export function ThreadPaneSubtitle({
-  bot,
   task,
   notesOpen,
   onToggleNotes,
   className,
 }: {
-  bot?: Bot;
   task: Task;
   notesOpen?: boolean;
   onToggleNotes?: () => void;
   className?: string;
 }) {
-  const hasBranches = task.branch !== "";
-
   return (
     <div
       className={cn("flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground", className)}
     >
       <TaskStateIcon task={task} labelled={false} className="h-4 w-[1.33rem]" />
       <span className="shrink-0 text-foreground">{taskStateLabel(task)}</span>
-      {hasBranches ? (
-        <>
-          <span aria-hidden>·</span>
-          <TaskBranchMenu task={task} />
-        </>
-      ) : null}
-      {bot ? (
-        <>
-          <span aria-hidden>·</span>
-          <span title={bot.name} className="flex min-w-0 items-center gap-1">
-            <BotAvatar bot={bot} className="size-4 shrink-0" />
-            {hasBranches ? null : <span className="min-w-0 truncate">{bot.name}</span>}
-          </span>
-        </>
-      ) : null}
       {onToggleNotes ? (
         <button
           type="button"
@@ -59,7 +39,10 @@ export function ThreadPaneSubtitle({
           />
         </button>
       ) : null}
-      <TaskGroupLabel task={task} />
+      <span className="ms-auto flex min-w-0 items-center gap-2 ps-2">
+        <TaskGroupLabel task={task} />
+        {task.branch === "" ? null : <TaskBranchMenu task={task} />}
+      </span>
     </div>
   );
 }

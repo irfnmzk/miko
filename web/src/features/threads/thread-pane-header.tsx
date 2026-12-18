@@ -39,12 +39,7 @@ export function ThreadPaneHeader({
         </h2>
         <ThreadPaneMenu bot={bot} task={task} />
       </div>
-      <ThreadPaneSubtitle
-        bot={bot}
-        task={task}
-        notesOpen={notes.open}
-        onToggleNotes={notes.toggle}
-      />
+      <ThreadPaneSubtitle task={task} notesOpen={notes.open} onToggleNotes={notes.toggle} />
       {notes.open ? <ThreadPaneNotes notes={task.notes} /> : null}
     </header>
   );

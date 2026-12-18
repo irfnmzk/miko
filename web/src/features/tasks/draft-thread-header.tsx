@@ -37,7 +37,7 @@ export function DraftThreadHeader({
         <p className="text-xs text-muted-foreground">{`A new task for ${bot.name}`}</p>
       ) : (
         <>
-          <DraftTaskSubtitle bot={bot} task={task} />
+          <DraftTaskSubtitle task={task} />
         </>
       )}
     </header>

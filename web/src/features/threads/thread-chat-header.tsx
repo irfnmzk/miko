@@ -9,12 +9,17 @@ export function ThreadChatHeader({ bot, task }: { bot: Bot; task: Task }) {
     <header
       data-chat-header
       className={cn(
-        "flex min-h-[var(--workspace-topbar-height)] shrink-0 flex-col justify-center gap-0.5 bg-background pt-[var(--workspace-controls-top)] pr-[calc(var(--workspace-gutter-end)+var(--window-controls-width))] pb-2 pl-(--workspace-gutter-start)",
+        "flex shrink-0 flex-col bg-background pt-[var(--workspace-controls-top)] pr-[calc(var(--workspace-gutter-end)+var(--window-controls-width))] pb-2 pl-(--workspace-gutter-start)",
         collapsedSidebarTitlebarInsetClassName,
       )}
     >
-      <ThreadMenu bot={bot} task={task} />
-      <ThreadPaneSubtitle task={task} className="ps-1.5" />
+      <div className="flex h-[var(--workspace-topbar-height)] min-w-0 items-center">
+        <ThreadMenu bot={bot} task={task} />
+      </div>
+      <ThreadPaneSubtitle
+        task={task}
+        className="-mt-1 ps-1.5 max-md:ms-[calc(var(--workspace-controls-left)_+_(var(--workspace-titlebar-control-size)_-_1.25rem)_/_2_-_var(--workspace-titlebar-content-left))] max-md:ps-0"
+      />
     </header>
   );
 }
