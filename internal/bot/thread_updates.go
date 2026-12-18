@@ -25,6 +25,18 @@ func (service *Service) tellMainChatAboutStatus(task store.BotTask) {
 		line = fmt.Sprintf("%s is now blocked: %s", thread.TaskLink(task), task.Notes)
 	}
 	service.options.Inbox.Wake(task.BotID, line)
+	service.noticeInGroup(context.Background(), task, line)
+}
+
+func (service *Service) noticeInGroup(ctx context.Context, task store.BotTask, line string) {
+	if task.GroupID == "" {
+		return
+	}
+	group, err := service.options.Store.Group(ctx, task.GroupID)
+	if err != nil {
+		return
+	}
+	service.options.Sessions.AddNotice(ctx, group.SessionID, line)
 }
 
 func statusWord(status store.TaskStatus) string {

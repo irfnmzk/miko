@@ -20,7 +20,7 @@ export function DraftThreadColumn({
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
         <p className="text-sm text-muted-foreground">
           {task === null
-            ? "Say what this task is. The thread starts with your first message."
+            ? "Say what this task is. The task starts with your first message."
             : "Send a message to start working on this task here."}
         </p>
         {draft.error ? (

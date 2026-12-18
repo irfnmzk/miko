@@ -11,7 +11,7 @@ export function ThreadPane({ bot, threadId }: { bot: Bot; threadId: string }) {
   const close = useCloseThreadPane(bot.id);
 
   return (
-    <SidePane label="Thread">
+    <SidePane label="Task">
       {found.task !== null && found.thread !== null ? (
         <ThreadChatColumn
           key={found.thread.sessionId}

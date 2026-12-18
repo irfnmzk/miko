@@ -21,6 +21,7 @@ type fakeHarness struct {
 	listener harness.Listener
 	sessions int
 	prompts  []string
+	release  chan struct{}
 }
 
 func (fake *fakeHarness) ID() string       { return "kiro" }
@@ -57,7 +58,11 @@ func (fake *fakeHarness) promptsContaining(text string) []string {
 func (fake *fakeHarness) Prompt(ctx context.Context, id string, prompt harness.Prompt) (harness.StopReason, error) {
 	fake.mutex.Lock()
 	fake.prompts = append(fake.prompts, prompt.Text)
+	release := fake.release
 	fake.mutex.Unlock()
+	if release != nil {
+		<-release
+	}
 	fake.listener(harness.Event{HarnessSessionID: id, Kind: harness.EventTextDelta, Text: "On it."})
 	return harness.StopEndTurn, nil
 }

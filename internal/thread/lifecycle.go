@@ -46,7 +46,7 @@ func (service *Service) Reopen(ctx context.Context, taskID string) error {
 		return err
 	}
 	service.noteUserAction(task, "reopened {task}")
-	service.Publish(ctx, task.BotID)
+	service.PublishTask(ctx, task)
 	return nil
 }
 
@@ -67,7 +67,7 @@ func (service *Service) TaskClosed(ctx context.Context, task store.BotTask, even
 		service.options.Sessions.Cancel(ctx, thread.SessionID)
 		service.postToMainChat(ctx, thread, event)
 	}
-	service.Publish(ctx, task.BotID)
+	service.PublishTask(ctx, task)
 }
 
 func (service *Service) Stop(ctx context.Context, taskID string) error {

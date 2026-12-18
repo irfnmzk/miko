@@ -13,6 +13,7 @@ import { GroupPersonRow } from "~/features/groups/group-person-row";
 import { memberStatus } from "~/features/groups/member-status";
 import { useGroupMembership } from "~/features/groups/use-group-membership";
 import { useSidePanelMotion } from "~/features/panel/side-panel-context";
+import { GroupTasksSection } from "~/features/tasks/group-tasks-section";
 import { useRightPanelWidth } from "~/features/panel/use-right-panel-width";
 import { mobileFullScreenPanelClassName } from "~/lib/mobile-panel";
 import { resizableWidthProperty } from "~/lib/use-resizable-width";
@@ -55,6 +56,7 @@ export function GroupDetailsPanel({ group, members }: { group: Group; members: B
       <DetailsPanelTopBar />
       <ScrollArea scrollFade className="min-h-0 flex-1">
         <NeedsYouSection waiting={group.waiting} botId={null} showGroup={false} />
+        <GroupTasksSection group={group} members={members} />
         <DetailsSection title="People" meta={membership.people.length}>
           <ul className="flex flex-col gap-0.5">
             {membership.people.map((person) => (

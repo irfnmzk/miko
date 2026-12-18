@@ -4,16 +4,19 @@ import type { Task } from "~/api/types";
 import { TaskStateDot } from "~/features/tasks/task-state-dot";
 import { taskStateLabel } from "~/features/tasks/task-state";
 
-export function TaskRowContent({ task }: { task: Task }) {
+export function TaskRowContent({ task, taker = "" }: { task: Task; taker?: string }) {
   return (
     <>
       <span className="min-w-0 flex-1 truncate text-sm text-foreground" dir="auto">
         {task.title}
       </span>
+      {taker === "" ? null : (
+        <span className="max-w-[30%] shrink-0 truncate text-xs text-muted-foreground">{taker}</span>
+      )}
       {task.thread === undefined ? null : (
         <MessagesSquareIcon
           role="img"
-          aria-label="Thread"
+          aria-label="Has a chat"
           className="size-3.5 shrink-0 text-muted-foreground"
         />
       )}

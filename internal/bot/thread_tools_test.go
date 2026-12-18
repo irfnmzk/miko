@@ -95,7 +95,7 @@ func TestStartingAThreadWithATitleAddsItsTaskAndStartsAtOnceWithoutACard(t *test
 	if len(threads) != 1 || len(tasks) != 1 || threads[0].TaskID != tasks[0].ID || tasks[0].Title != "Review PR #42" {
 		t.Fatalf("expected one task running in one thread, got %d threads and %+v", len(threads), tasks)
 	}
-	if !strings.HasPrefix(result.Text, "Started a thread for [Review PR #42](task:"+tasks[0].ID+").") {
+	if !strings.HasPrefix(result.Text, "Started [Review PR #42](task:"+tasks[0].ID+") in its own thread.") {
 		t.Fatalf("expected the started reply, got %q", result.Text)
 	}
 	if items, _ := test.sessions.Items(ctx, created.SessionID); hasCard(items) {

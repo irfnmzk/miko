@@ -54,9 +54,19 @@ export const TaskBlocked: TaskState = "blocked";
 export const TaskDone: TaskState = "done";
 export const TaskDropped: TaskState = "dropped";
 export const EventTasksChanged: EventType = "tasks.changed";
+export const EventGroupTasksChanged: EventType = "group.tasks.changed";
+export interface NewGroupTaskRequest {
+  title: string;
+  notes: string;
+}
+export interface GiveTaskRequest {
+  botId: string;
+}
 export interface Task {
   id: string;
   botId: string;
+  groupId: string;
+  groupName: string;
   title: string;
   notes: string;
   state: TaskState;

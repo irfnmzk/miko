@@ -37,7 +37,7 @@ export function SidePane({ label, children }: { label: string; children: ReactNo
     >
       <ResizeHandle
         handlers={panelWidth.handlers}
-        label="Resize thread"
+        label="Resize task"
         aria-valuenow={panelWidth.width}
         aria-valuemin={panelWidth.minWidth}
         aria-valuemax={panelWidth.maxWidth}

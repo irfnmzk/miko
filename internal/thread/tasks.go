@@ -27,7 +27,11 @@ func (service *Service) Tasks(ctx context.Context, botID string) ([]api.Task, er
 		if found {
 			sessionID = thread.SessionID
 		}
-		listed = append(listed, service.taskToAPI(task, thread, found, service.stateIn(task, sessionID, found)))
+		state := service.stateIn(task, sessionID, found)
+		if task.GroupID != "" && state != api.TaskWorking {
+			continue
+		}
+		listed = append(listed, service.withGroupName(ctx, service.taskToAPI(task, thread, found, state)))
 	}
 	return listed, nil
 }
@@ -46,7 +50,7 @@ func (service *Service) Task(ctx context.Context, taskID string) (api.Task, erro
 		return api.Task{}, err
 	}
 	thread, err := service.options.Store.ThreadOfTask(ctx, taskID)
-	return service.taskToAPI(task, thread, err == nil, service.StateOf(ctx, task)), nil
+	return service.withGroupName(ctx, service.taskToAPI(task, thread, err == nil, service.StateOf(ctx, task))), nil
 }
 
 func (service *Service) threadsByTask(ctx context.Context, botID string) map[string]store.Thread {
@@ -65,6 +69,7 @@ func (service *Service) taskToAPI(task store.BotTask, thread store.Thread, hasTh
 	listed := api.Task{
 		ID:        task.ID,
 		BotID:     task.BotID,
+		GroupID:   task.GroupID,
 		Title:     task.Title,
 		Notes:     task.Notes,
 		State:     state,
@@ -81,6 +86,11 @@ func (service *Service) taskToAPI(task store.BotTask, thread store.Thread, hasTh
 		}
 	}
 	return listed
+}
+
+func (service *Service) withGroupName(ctx context.Context, task api.Task) api.Task {
+	task.GroupName = service.groupName(ctx, task.GroupID)
+	return task
 }
 
 func (service *Service) StateOf(ctx context.Context, task store.BotTask) api.TaskState {
@@ -144,9 +154,38 @@ func (service *Service) touchTask(ctx context.Context, taskID string) {
 }
 
 func (service *Service) Publish(ctx context.Context, botID string) {
+	if botID == "" {
+		return
+	}
 	listed, err := service.Tasks(ctx, botID)
 	if err != nil {
 		return
 	}
 	service.options.Publisher.Publish(api.Event{Type: api.EventTasksChanged, BotID: botID, Tasks: listed})
+	for _, groupID := range service.groupsWithTasksOf(ctx, botID) {
+		service.PublishGroup(ctx, groupID)
+	}
+}
+
+func (service *Service) PublishTask(ctx context.Context, task store.BotTask) {
+	service.Publish(ctx, task.BotID)
+	if task.BotID == "" {
+		service.PublishGroup(ctx, task.GroupID)
+	}
+}
+
+func (service *Service) groupsWithTasksOf(ctx context.Context, botID string) []string {
+	tasks, err := service.options.Store.BotTasks(ctx, botID, listedTasks)
+	if err != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	groups := []string{}
+	for _, task := range tasks {
+		if task.GroupID != "" && !seen[task.GroupID] {
+			seen[task.GroupID] = true
+			groups = append(groups, task.GroupID)
+		}
+	}
+	return groups
 }

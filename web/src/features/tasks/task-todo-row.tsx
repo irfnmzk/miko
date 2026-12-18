@@ -10,7 +10,7 @@ export function TaskTodoRow({ task }: { task: Task }) {
     <button
       type="button"
       className={taskRowClassName}
-      title="Work on this task in a thread"
+      title="Start this task"
       onClick={() => openDraft(task.botId, task.id)}
     >
       <TaskRowContent task={task} />

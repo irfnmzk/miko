@@ -22,7 +22,7 @@ export function useTaskActions(task: Task) {
   return {
     finish: () => run(finishTask, "Could not finish the task."),
     reopen: () => run(reopenTask, "Could not reopen the task."),
-    stop: () => run(stopTask, "Could not stop the thread."),
+    stop: () => run(stopTask, "Could not stop the task."),
     busy,
     error,
   };

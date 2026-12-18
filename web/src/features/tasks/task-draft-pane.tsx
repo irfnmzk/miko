@@ -7,7 +7,7 @@ export function TaskDraftPane({ bot, draft }: { bot: Bot; draft: string }) {
   const close = useCloseThreadPane(bot.id);
 
   return (
-    <SidePane label="New thread">
+    <SidePane label="New task">
       <TaskDraft bot={bot} draft={draft} onClose={close} />
     </SidePane>
   );

@@ -18,7 +18,7 @@ export function ThreadPaneMenu({ bot, task }: { bot: Bot; task: Task }) {
   return (
     <Menu.Root>
       <Menu.Trigger
-        aria-label="Thread menu"
+        aria-label="Task menu"
         className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent sm:size-7 [-webkit-app-region:no-drag]"
       >
         <EllipsisIcon className="size-4" />

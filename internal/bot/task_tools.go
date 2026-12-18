@@ -24,7 +24,8 @@ var addTaskSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
     "title": {"type": "string", "description": "What needs doing, in a few words."},
-    "notes": {"type": "string", "description": "Optional details: who asked, where you are, what is next."}
+    "notes": {"type": "string", "description": "Optional details: who asked, where you are, what is next."},
+    "group": {"type": "string", "description": "Only for work a group asked for: the group's name or id. The task goes on that group's list, where anyone in it can see it and a member bot takes it."}
   },
   "required": ["title"]
 }`)
@@ -49,7 +50,12 @@ var threadTaskSchema = json.RawMessage(`{
   }
 }`)
 
-var listTasksSchema = json.RawMessage(`{"type": "object", "properties": {}}`)
+var listTasksSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "group": {"type": "string", "description": "A group's name or id, to list that group's tasks instead of yours."}
+  }
+}`)
 
 var requestApprovalSchema = json.RawMessage(`{
   "type": "object",
@@ -96,6 +102,7 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 	var input struct {
 		ID       string   `json:"id"`
 		Title    string   `json:"title"`
+		Group    string   `json:"group"`
 		Notes    *string  `json:"notes"`
 		Status   string   `json:"status"`
 		Until    string   `json:"until"`
@@ -117,6 +124,9 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 	}
 	switch name {
 	case "add_task":
+		if input.Group != "" {
+			return box.service.addGroupTask(ctx, box.botID, input.Group, input.Title, valueOf(input.Notes))
+		}
 		task, err := box.service.AddTask(ctx, box.botID, input.Title, valueOf(input.Notes))
 		return "Added task " + task.ID + ": " + thread.TaskLink(task) + ".", err
 	case "update_task":
@@ -126,6 +136,9 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 		}
 		return fmt.Sprintf("%s is %s.", thread.TaskLink(task), task.Status), err
 	case "list_tasks":
+		if input.Group != "" {
+			return box.service.listGroupTasks(ctx, box.botID, input.Group)
+		}
 		return box.listTasks(ctx)
 	case "request_approval":
 		return cardEndTurn, box.service.postCard(ctx, box.botID, store.ItemApproval, input.Action, nil)

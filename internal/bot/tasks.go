@@ -80,7 +80,7 @@ func (service *Service) taskToStart(ctx context.Context, botID string, taskID st
 
 func (service *Service) UpdateTask(ctx context.Context, botID string, change taskChange) (store.BotTask, error) {
 	task, err := service.options.Store.BotTask(ctx, change.ID)
-	if err != nil || task.BotID != botID {
+	if err != nil || !service.canChangeTask(ctx, botID, task) {
 		return store.BotTask{}, fmt.Errorf("you have no task %s", change.ID)
 	}
 	wasClosed := task.Status.Closed()
