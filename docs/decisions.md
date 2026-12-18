@@ -4,6 +4,9 @@ One line per decision: date, what, why. Newest first. When a decision changes, r
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-18 | The desktop checks a saved server before opening it and shows its own "Can't reach" page with retry and the other workspaces | A server that was down opened a blank page with no way back, since the workspace switcher lives in the server's own UI |
+| 2026-12-18 | A bot on a PC works in `Documents\miko\<bot name>` (`~/miko/<bot name>` elsewhere), and miko's own files hide in `miko/.miko/<workspace>` | The old `Documents\miko\<server>\bots\<id>\home` was four meaningless levels for people who open their bot's files |
+| 2026-12-18 | Writing in a chat skips every open card, a turn raises at most one approval, and package managers need approval only for changes | Users answer in words; two cards for one job and approvals for `winget --version` taught them to ignore cards |
 | 2026-12-18 | Background runs cannot close tasks, and the shell type goes to kiro as session metadata | A learning review closed a task the user never approved; kiro picks the shell while creating a session, before miko knows its id |
 | 2026-12-18 | A thread's status changes and questions reach the main chat only as quiet notes for its next turn; only `message_main_chat` wakes it | Each wake made the main chat repeat what the user was already answering inside the task |
 | 2026-12-18 | Bots on a PC read PC versions of the computer and browser skills, and the rules forbid talking to the user about tools, shells or access | A bot that read the container skills looked for a terminal on the screen, gave up and told the user it had no terminal |

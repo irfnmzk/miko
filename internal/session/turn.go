@@ -27,6 +27,17 @@ type turn struct {
 	lastReply        *store.Item
 	aside            bool
 	replies          []store.Item
+	askedApproval    bool
+}
+
+func (current *turn) takeApproval() bool {
+	current.mutex.Lock()
+	defer current.mutex.Unlock()
+	if current.askedApproval {
+		return false
+	}
+	current.askedApproval = true
+	return true
 }
 
 func newTurn(sessionID string) *turn {
@@ -191,6 +202,7 @@ func (service *Service) closeStreaming(ctx context.Context, current *turn) {
 }
 
 func (service *Service) recordToolCall(ctx context.Context, current *turn, update harness.ToolCall) {
+	update = service.withShownPaths(ctx, current.sessionID, update)
 	existing := current.toolCalls[update.ID]
 	if existing == nil {
 		service.closeStreaming(ctx, current)
@@ -204,6 +216,25 @@ func (service *Service) recordToolCall(ctx context.Context, current *turn, updat
 	existing.Payload = encode(mergeToolCall(decodeToolCall(existing.Payload), update))
 	existing.UpdatedAt = service.options.Now()
 	service.updateItem(ctx, *existing)
+}
+
+func (service *Service) withShownPaths(ctx context.Context, sessionID string, update harness.ToolCall) harness.ToolCall {
+	if len(update.Diffs) == 0 && len(update.Locations) == 0 {
+		return update
+	}
+	hooks := service.hooks()
+	diffs := make([]harness.Diff, len(update.Diffs))
+	for index, diff := range update.Diffs {
+		diff.Path = hooks.ShowPath(ctx, sessionID, diff.Path)
+		diffs[index] = diff
+	}
+	locations := make([]string, len(update.Locations))
+	for index, location := range update.Locations {
+		locations[index] = hooks.ShowPath(ctx, sessionID, location)
+	}
+	update.Diffs = diffs
+	update.Locations = locations
+	return update
 }
 
 func (service *Service) recordPlan(ctx context.Context, current *turn, entries []harness.PlanEntry) {

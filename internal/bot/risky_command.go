@@ -16,6 +16,7 @@ const (
 var (
 	commandSeparators = regexp.MustCompile(`&&|\|\||[;|\n]`)
 	installers        = map[string]bool{"apt": true, "apt-get": true, "dnf": true, "yum": true, "zypper": true, "pacman": true, "snap": true, "flatpak": true, "brew": true, "winget": true, "choco": true, "scoop": true, "rpm-ostree": true}
+	changingActions   = map[string]bool{"install": true, "in": true, "reinstall": true, "add": true, "upgrade": true, "update": true, "up": true, "refresh": true, "dist-upgrade": true, "full-upgrade": true, "uninstall": true, "remove": true, "rm": true, "erase": true, "purge": true, "autoremove": true, "import": true}
 	adminCommands     = map[string]bool{"sudo": true, "su": true, "doas": true, "pkexec": true, "runas": true}
 	systemCommands    = map[string]bool{"systemctl": true, "shutdown": true, "reboot": true, "poweroff": true, "mkfs": true, "dd": true, "reg": true, "netsh": true, "sc": true, "sc.exe": true, "launchctl": true, "set-executionpolicy": true, "defaults": true, "gsettings": true, "bcdedit": true, "diskpart": true, "stop-computer": true, "restart-computer": true, "loginctl": true}
 	deleteCommands    = map[string]bool{"rm": true, "rmdir": true, "del": true, "erase": true, "rd": true, "remove-item": true, "ri": true}
@@ -40,7 +41,7 @@ func riskyPart(words []string) (string, bool) {
 	switch {
 	case adminCommands[name] || startsElevated(name, arguments):
 		return reasonAdmin, true
-	case installers[name] || globalInstall(name, arguments):
+	case installers[name] && changesPackages(arguments), globalInstall(name, arguments):
 		return reasonInstalls, true
 	case name == "git" && hasWord(arguments, "push"):
 		return reasonPushes, true
@@ -78,6 +79,19 @@ func hasWord(words []string, wanted string) bool {
 
 func startsElevated(name string, arguments []string) bool {
 	return (name == "start-process" || name == "saps") && hasWord(arguments, "runas")
+}
+
+func changesPackages(arguments []string) bool {
+	for _, argument := range arguments {
+		if changingActions[strings.ToLower(argument)] || pacmanChange(argument) {
+			return true
+		}
+	}
+	return false
+}
+
+func pacmanChange(word string) bool {
+	return len(word) > 1 && word[0] == '-' && word[1] != '-' && strings.ContainsAny(word[1:2], "SRU")
 }
 
 func globalInstall(name string, arguments []string) bool {

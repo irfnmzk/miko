@@ -88,6 +88,7 @@ func Run(settings workspace.Settings) error {
 	})
 	reportMaximisedChanges(window)
 	go quitWhenTheWorkspaceFails(app, opened)
+	go opened.watchServer(serverCheckEvery)
 	go newUpdateChecker(opened).watch(updateChecks)
 	go quitOnSignal(app)
 	return app.Run()

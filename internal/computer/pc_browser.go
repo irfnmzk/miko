@@ -103,7 +103,7 @@ func (computer *Computer) withPCBrowser(line string) string {
 	if !strings.Contains(line, "browser") {
 		return line
 	}
-	folder := pcWorkspaceFolder(computer.options.PCRoot)
+	folder := computer.options.PCRoot
 	tools := joinOnPC(folder, "tools")
 	profile := joinOnPC(folder, "browser")
 	mode := computer.pcBrowserModeFile()
@@ -114,11 +114,6 @@ func (computer *Computer) withPCBrowser(line string) string {
 	return fmt.Sprintf(unixBrowserFunction, shellQuote(tools), shellQuote(profile), port, shellQuote(pcBrowserDownloads), shellQuote(mode)) + line
 }
 
-func pcWorkspaceFolder(root string) string {
-	trimmed := strings.TrimRight(root, `/\`)
-	return strings.TrimRight(strings.TrimSuffix(trimmed, "bots"), `/\`)
-}
-
 func pcBrowserPort(root string) int {
 	digest := fnv.New32a()
 	digest.Write([]byte(root))
@@ -126,5 +121,5 @@ func pcBrowserPort(root string) int {
 }
 
 func (computer *Computer) pcBrowserModeFile() string {
-	return joinOnPC(pcWorkspaceFolder(computer.options.PCRoot), "browser-window")
+	return joinOnPC(computer.options.PCRoot, "browser-window")
 }

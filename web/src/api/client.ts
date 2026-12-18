@@ -842,6 +842,10 @@ export async function runMikoHere(): Promise<void> {
   await send("/api/desktop/run-here", { method: "POST" });
 }
 
+export async function retryDesktopServer(): Promise<void> {
+  await send("/api/desktop/retry", { method: "POST" });
+}
+
 export async function connectToServer(link: string): Promise<void> {
   await send("/api/desktop/connect", jsonBody({ link }));
 }

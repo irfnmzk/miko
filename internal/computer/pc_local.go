@@ -76,6 +76,14 @@ func (localPC) start(ctx context.Context, request pcCommand, output io.Writer) (
 	return wait, nil
 }
 
+func (localPC) exists(ctx context.Context, path string) (bool, error) {
+	_, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 func (localPC) homeFolder(ctx context.Context) (string, error) {
 	return os.UserHomeDir()
 }

@@ -28,6 +28,7 @@ type Options struct {
 	Standalone   bool
 	PC           bool
 	PCRoot       string
+	PCBase       string
 	PCSystem     string
 	PCShell      string
 	Command      string
@@ -49,17 +50,19 @@ type Options struct {
 type Progress func(step string)
 
 type Computer struct {
-	options  Options
-	runner   runner
-	ensuring sync.Mutex
-	ready    bool
-	runs     sync.Mutex
-	running  map[string]*process
-	gateway  gatewayAddress
-	desktops desktopStates
-	use      usage
-	pcHost   pcHost
-	userHome string
+	options    Options
+	runner     runner
+	ensuring   sync.Mutex
+	ready      bool
+	runs       sync.Mutex
+	running    map[string]*process
+	gateway    gatewayAddress
+	desktops   desktopStates
+	use        usage
+	pcHost     pcHost
+	userHome   string
+	pcBots     pcBotFolders
+	mikoFolder string
 }
 
 func New(options Options) *Computer {

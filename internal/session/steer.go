@@ -23,7 +23,7 @@ func (service *Service) steer(ctx context.Context, record store.Session, text st
 	if harnessSessionID == "" {
 		return api.Item{}, ErrTurnRunning
 	}
-	if err := service.sessionHarness(record).Steer(ctx, harnessSessionID, text); err != nil {
+	if err := service.sessionHarness(record).Steer(ctx, harnessSessionID, withSkippedCards(text, service.pendingCardTexts(ctx, record.ID))); err != nil {
 		return api.Item{}, err
 	}
 	current.mutex.Lock()

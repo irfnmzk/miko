@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/problem"
@@ -22,6 +24,8 @@ const (
 )
 
 var ErrCardAnswered = problem.New("This card is already answered.")
+
+var ErrApprovalAlreadyAsked = errors.New("you already asked the user for approval in this turn; end your turn now and wait for their answer")
 
 type CardRequest struct {
 	ChatSessionID string
@@ -53,6 +57,9 @@ type cardPayload struct {
 }
 
 func (service *Service) RequestApproval(ctx context.Context, request CardRequest) (store.Item, error) {
+	if current := service.runningTurn(request.BotSessionID); current != nil && !current.takeApproval() {
+		return store.Item{}, ErrApprovalAlreadyAsked
+	}
 	return service.addCard(ctx, store.ItemApproval, request)
 }
 
@@ -132,29 +139,100 @@ func (service *Service) runHeldToolCall(card store.Item, payload cardPayload) {
 	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, note))
 }
 
-func (service *Service) skipCardsAnsweredByWriting(ctx context.Context, chatSessionID string) {
+func (service *Service) skipCardsAnsweredByWriting(ctx context.Context, chatSessionID string) []string {
 	record, err := service.options.Store.Session(ctx, chatSessionID)
 	if err != nil || record.Location != LocationBot {
-		return
+		return nil
 	}
 	items, err := service.options.Store.Items(ctx, chatSessionID)
 	if err != nil {
-		return
+		return nil
 	}
+	skipped := []string{}
 	for _, item := range items {
-		payload := decodeCard(item.Payload)
-		if !answeredByWriting(item.Kind) || payload.State != api.CardPending {
+		if !isPendingCard(item) {
 			continue
 		}
-		payload.State = api.CardSkipped
-		item.Payload = encode(payload)
+		item.Payload = skippedPayload(item)
 		item.UpdatedAt = service.options.Now()
-		service.updateItem(ctx, item)
+		if service.updateItem(ctx, item) == nil {
+			skipped = append(skipped, item.Text)
+		}
 	}
+	return skipped
 }
 
-func answeredByWriting(kind store.ItemKind) bool {
-	return kind == store.ItemQuestion || kind == store.ItemSignIn
+func (service *Service) AnsweredByWritingSince(ctx context.Context, chatSessionID string, call HeldToolCall, since time.Time) bool {
+	items, err := service.options.Store.Items(ctx, chatSessionID)
+	if err != nil {
+		return false
+	}
+	for _, item := range items {
+		if item.Kind != store.ItemApproval || item.UpdatedAt.Before(since) {
+			continue
+		}
+		payload := decodeCard(item.Payload)
+		if payload.State == api.CardSkipped && sameToolCall(payload.ToolCall, call) {
+			return true
+		}
+	}
+	return false
+}
+
+func sameToolCall(held *HeldToolCall, call HeldToolCall) bool {
+	return held != nil && held.Tool == call.Tool && bytes.Equal(held.Arguments, call.Arguments)
+}
+
+func (service *Service) pendingCardTexts(ctx context.Context, chatSessionID string) []string {
+	items, err := service.options.Store.Items(ctx, chatSessionID)
+	if err != nil {
+		return nil
+	}
+	texts := []string{}
+	for _, item := range items {
+		if isPendingCard(item) {
+			texts = append(texts, item.Text)
+		}
+	}
+	return texts
+}
+
+func skippedPayload(item store.Item) string {
+	switch item.Kind {
+	case store.ItemTakeover:
+		payload := decodeTakeover(item.Payload)
+		payload.State = api.TakeoverSkipped
+		return encode(payload)
+	case store.ItemConnection:
+		payload := decodeConnectionCard(item.Payload)
+		payload.State = api.ConnectionCardDismissed
+		return encode(payload)
+	case store.ItemComputer:
+		payload := decodeComputerCard(item.Payload)
+		payload.State = api.ComputerCardRejected
+		return encode(payload)
+	case store.ItemSecret:
+		payload := decodeSecretCard(item.Payload)
+		payload.State = api.SecretCardRejected
+		return encode(payload)
+	}
+	payload := decodeCard(item.Payload)
+	payload.State = api.CardSkipped
+	return encode(payload)
+}
+
+func withSkippedCards(text string, skipped []string) string {
+	if len(skipped) == 0 {
+		return text
+	}
+	var builder strings.Builder
+	builder.WriteString("The user wrote this instead of answering your open cards, which are now closed:\n")
+	for _, card := range skipped {
+		builder.WriteString("- " + card + "\n")
+	}
+	builder.WriteString("Read their message as the answer. A command that waited for approval did not run; run it again if they allowed it.\n\n")
+	builder.WriteString(text)
+	return builder.String()
 }
 
 func isAnswerableCard(kind store.ItemKind) bool {

@@ -32,6 +32,7 @@ type Options struct {
 	LocalOff     bool
 	ThisPC       bool
 	PCRoot       string
+	PCBase       string
 	Image        string
 	LocalImage   bool
 	PublicURL    string

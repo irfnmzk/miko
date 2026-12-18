@@ -28,11 +28,10 @@ func (service *Service) forgetRestored(botID string) {
 }
 
 func (service *Service) ensureRestored(ctx context.Context, botID string, computerID string, target *computer.Computer) error {
-	if service.isRestored(botID, computerID) {
-		return nil
-	}
 	if target.IsPC() {
-		service.markRestored(botID, computerID)
+		return service.ensurePCFolder(ctx, botID, computerID, target)
+	}
+	if service.isRestored(botID, computerID) {
 		return nil
 	}
 	lock := service.saveLock(botID)

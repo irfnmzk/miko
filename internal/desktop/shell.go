@@ -23,22 +23,24 @@ const (
 )
 
 type shell struct {
-	settings   workspace.Settings
-	file       *savedFile
-	navigate   func(url string)
-	announce   func(state deviceState)
-	failed     chan error
-	mutex      sync.Mutex
-	running    *workspace.Workspace
-	chooser    *http.Server
-	address    string
-	update     *availableUpdate
-	pcs        *pcAgents
-	mikoFolder string
+	settings    workspace.Settings
+	file        *savedFile
+	navigate    func(url string)
+	announce    func(state deviceState)
+	failed      chan error
+	mutex       sync.Mutex
+	running     *workspace.Workspace
+	chooser     *http.Server
+	address     string
+	update      *availableUpdate
+	pcs         *pcAgents
+	mikoFolder  string
+	unreachable string
+	answers     func(server string) bool
 }
 
 func newShell(settings workspace.Settings) *shell {
-	opened := &shell{settings: settings, file: &savedFile{home: settings.Home}, failed: make(chan error, 1), navigate: func(string) {}, announce: func(deviceState) {}, pcs: newPCAgents(settings.Home, agent.Start), mikoFolder: mikoFolderOnThisPC()}
+	opened := &shell{settings: settings, file: &savedFile{home: settings.Home}, failed: make(chan error, 1), navigate: func(string) {}, announce: func(deviceState) {}, pcs: newPCAgents(settings.Home, agent.Start), mikoFolder: mikoFolderOnThisPC(), answers: serverAnswers}
 	opened.pcs.changed = func() { go opened.announceState() }
 	return opened
 }
@@ -52,7 +54,7 @@ func (opened *shell) begin() (string, error) {
 	case modeLocal:
 		return opened.startHere()
 	case modeServer:
-		return saved.Server, nil
+		return opened.openServer(saved.Server), nil
 	}
 	return opened.openChooser()
 }
@@ -99,10 +101,11 @@ func (opened *shell) switchTo(target string) {
 		log.Printf("switch to %s: %v", target, err)
 		return
 	}
-	opened.navigate(target + "/")
+	opened.navigate(opened.openServer(target))
 }
 
 func (opened *shell) switchToLocal() {
+	opened.setUnreachable("")
 	if err := opened.file.update(func(saved *savedSettings) { saved.Mode = modeLocal }); err != nil {
 		log.Printf("switch to this computer: %v", err)
 		return
@@ -133,6 +136,7 @@ func (opened *shell) forget(server string) {
 }
 
 func (opened *shell) openStartPage() {
+	opened.setUnreachable("")
 	address, err := opened.openChooser()
 	if err != nil {
 		log.Printf("open the start page: %v", err)
@@ -203,7 +207,7 @@ func (opened *shell) openChooser() (string, error) {
 		return "", fmt.Errorf("open the start page: %w", err)
 	}
 	opened.address = listener.Addr().String()
-	opened.chooser = &http.Server{Handler: chooserHandler(web.Files(), chooserActions{runHere: opened.runHere, connect: opened.connect})}
+	opened.chooser = &http.Server{Handler: chooserHandler(web.Files(), chooserActions{runHere: opened.runHere, connect: opened.connect, retry: opened.retryServer, unreachable: opened.unreachableServer})}
 	go opened.chooser.Serve(listener)
 	return "http://" + opened.address + "/", nil
 }

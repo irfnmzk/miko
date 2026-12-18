@@ -17,8 +17,12 @@ const windowsTestBot = "0123456789abcdef01234567"
 
 func newWindowsTestPC(t *testing.T) (*Computer, string, string) {
 	hostRoot := t.TempDir()
-	pcRoot := filepath.Join(t.TempDir(), "bots")
-	return New(Options{PC: true, PCRoot: pcRoot, HostRoot: hostRoot}), hostRoot, pcRoot
+	pc := New(Options{PC: true, PCRoot: PCDataFolder("local"), PCBase: t.TempDir(), HostRoot: hostRoot})
+	botHome, err := pc.UseBotFolderOnPC(context.Background(), windowsTestBot, "Scout")
+	if err != nil {
+		t.Fatalf("give the bot a folder: %v", err)
+	}
+	return pc, hostRoot, botHome
 }
 
 func runOnWindowsPC(t *testing.T, pc *Computer, hostRoot string, command harness.MachineCommand) harness.MachineProcess {
@@ -37,24 +41,24 @@ func runOnWindowsPC(t *testing.T, pc *Computer, hostRoot string, command harness
 }
 
 func TestAWindowsPCKeepsABotsFilesUnderItsBotsFolder(t *testing.T) {
-	pc, hostRoot, pcRoot := newWindowsTestPC(t)
+	pc, hostRoot, botHome := newWindowsTestPC(t)
 	hostPath := filepath.Join(hostRoot, windowsTestBot, "home", "notes.md")
 	if err := pc.WriteFile(context.Background(), hostPath, strings.NewReader("héllo")); err != nil {
 		t.Fatal(err)
 	}
-	onDisk, err := os.ReadFile(filepath.Join(pcRoot, windowsTestBot, "home", "notes.md"))
+	onDisk, err := os.ReadFile(filepath.Join(botHome, "notes.md"))
 	if err != nil || string(onDisk) != "héllo" {
 		t.Fatalf("file = %q, %v", onDisk, err)
 	}
 }
 
 func TestAWindowsPCRunsPowerShellInTheBotsFolderWithItsIDAndSecrets(t *testing.T) {
-	pc, hostRoot, pcRoot := newWindowsTestPC(t)
+	pc, hostRoot, botHome := newWindowsTestPC(t)
 	run := runOnWindowsPC(t, pc, hostRoot, harness.MachineCommand{
 		Line:    `Write-Output "$((Get-Location).Path)|$env:MIKO_BOT_ID|$env:GREETING|héllo"`,
 		Secrets: []string{"GREETING=hi"},
 	})
-	want := filepath.Join(pcRoot, windowsTestBot, "home") + "|" + windowsTestBot + "|hi|héllo"
+	want := botHome + "|" + windowsTestBot + "|hi|héllo"
 	if run.ExitCode() != 0 || strings.TrimSpace(string(run.Output())) != want {
 		t.Fatalf("exit %d, output %q; want %q", run.ExitCode(), run.Output(), want)
 	}

@@ -21,17 +21,21 @@ const pcTestBot = "0123456789abcdef01234567"
 
 func newTestPC(t *testing.T) (*Computer, string, string) {
 	hostRoot := t.TempDir()
-	pcRoot := filepath.Join(t.TempDir(), "bots")
-	return New(Options{PC: true, PCRoot: pcRoot, HostRoot: hostRoot}), hostRoot, pcRoot
+	pc := New(Options{PC: true, PCRoot: PCDataFolder("local"), PCBase: t.TempDir(), HostRoot: hostRoot})
+	botHome, err := pc.UseBotFolderOnPC(context.Background(), pcTestBot, "Scout")
+	if err != nil {
+		t.Fatalf("give the bot a folder: %v", err)
+	}
+	return pc, hostRoot, botHome
 }
 
 func TestAPCKeepsABotsFilesUnderItsOwnBotsFolder(t *testing.T) {
-	pc, hostRoot, pcRoot := newTestPC(t)
+	pc, hostRoot, botHome := newTestPC(t)
 	hostPath := filepath.Join(hostRoot, pcTestBot, "home", "notes.md")
 	if err := pc.WriteFile(context.Background(), hostPath, strings.NewReader("hello")); err != nil {
 		t.Fatal(err)
 	}
-	onDisk, err := os.ReadFile(filepath.Join(pcRoot, pcTestBot, "home", "notes.md"))
+	onDisk, err := os.ReadFile(filepath.Join(botHome, "notes.md"))
 	if err != nil || string(onDisk) != "hello" {
 		t.Fatalf("file on the pc = %q, %v", onDisk, err)
 	}
@@ -50,7 +54,7 @@ func TestAPCSaysWhenAFileIsMissing(t *testing.T) {
 }
 
 func TestAPCRunsACommandInTheBotsHomeWithItsID(t *testing.T) {
-	pc, hostRoot, pcRoot := newTestPC(t)
+	pc, hostRoot, botHome := newTestPC(t)
 	run, err := pc.Start(context.Background(), harness.MachineCommand{
 		Line:      `echo "$PWD $MIKO_BOT_ID $GREETING"`,
 		Directory: filepath.Join(hostRoot, pcTestBot, "home"),
@@ -62,7 +66,7 @@ func TestAPCRunsACommandInTheBotsHomeWithItsID(t *testing.T) {
 	if run.ExitCode() != 0 {
 		t.Fatalf("exit %d: %s", run.ExitCode(), run.Output())
 	}
-	want := filepath.Join(pcRoot, pcTestBot, "home") + " " + pcTestBot + " hi"
+	want := botHome + " " + pcTestBot + " hi"
 	if got := strings.TrimSpace(string(run.Output())); got != want {
 		t.Fatalf("output = %q, want %q", got, want)
 	}
@@ -112,11 +116,11 @@ func TestALinuxPCRunsCommandsInBashInTheBotsFolder(t *testing.T) {
 }
 
 func TestTheBrowserOnAPCDrivesMikosOwnProfileForEachBot(t *testing.T) {
-	pc, hostRoot, pcRoot := newTestPC(t)
-	folder := pcWorkspaceFolder(pcRoot)
+	pc, hostRoot, _ := newTestPC(t)
+	folder := pc.options.PCRoot
 	os.MkdirAll(filepath.Join(folder, "tools"), 0o755)
 	os.WriteFile(filepath.Join(folder, "tools", "agent-browser"), []byte("#!/bin/sh\necho \"driver $*\"\n"), 0o755)
-	port := pcBrowserPort(pcRoot)
+	port := pcBrowserPort(folder)
 	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
 	if err != nil {
 		t.Skipf("port %d is busy: %v", port, err)
@@ -141,22 +145,24 @@ func TestTheBrowserFunctionOnlyJoinsCommandsThatUseIt(t *testing.T) {
 	if pc.withPCBrowser("ls -la") != "ls -la" {
 		t.Fatal("a plain command got the browser function")
 	}
-	windows := New(Options{PC: true, PCRoot: `C:\Users\me\miko\local\bots`, PCSystem: "windows", SSH: &SSHTarget{}})
+	windows := New(Options{PC: true, PCRoot: `C:\Users\me\miko\.miko\local`, PCSystem: "windows", SSH: &SSHTarget{}})
 	script := windows.withPCBrowser("browser snapshot")
-	if !strings.Contains(script, "function browser {") || !strings.Contains(script, `'C:\Users\me\miko\local\browser'`) || strings.Count(script, "$agent = ") != 1 || !strings.HasSuffix(script, "browser snapshot") {
+	if !strings.Contains(script, "function browser {") || !strings.Contains(script, `'C:\Users\me\miko\.miko\local\browser'`) || strings.Count(script, "$agent = ") != 1 || !strings.HasSuffix(script, "browser snapshot") {
 		t.Fatalf("script = %q", script)
 	}
 }
 
 func newRemoteWindowsPC(t *testing.T) (*Computer, string) {
 	hostRoot := t.TempDir()
-	options := Options{PC: true, PCRoot: `C:\Users\me\Documents\miko\example\bots`, HostRoot: hostRoot, PCSystem: "windows", SSH: &SSHTarget{}}
-	return New(options), hostRoot
+	options := Options{PC: true, PCRoot: `C:\Users\me\Documents\miko\.miko\example`, HostRoot: hostRoot, PCSystem: "windows", SSH: &SSHTarget{}}
+	pc := New(options)
+	pc.pcBots.set(pcTestBot, `C:\Users\me\Documents\miko\Scout`)
+	return pc, hostRoot
 }
 
 func TestARemoteWindowsPCKnowsWhichBotACommandRunsFor(t *testing.T) {
 	pc, _ := newRemoteWindowsPC(t)
-	botID, found := pc.botOfPCPath(`C:\Users\me\Documents\miko\example\bots\` + pcTestBot + `\home`)
+	botID, found := pc.botOfPCPath(`C:\Users\me\Documents\miko\Scout\threads`)
 	if !found || botID != pcTestBot {
 		t.Fatalf("bot = %q, found = %v", botID, found)
 	}
@@ -174,7 +180,7 @@ func TestARemoteWindowsPCRunsInAWindowsFolderTheBotNamed(t *testing.T) {
 func TestARemoteWindowsPCMapsTheBotsHomeToItsWindowsFolder(t *testing.T) {
 	pc, hostRoot := newRemoteWindowsPC(t)
 	path, err := pc.pcPath(filepath.Join(hostRoot, pcTestBot, "home"))
-	want := `C:\Users\me\Documents\miko\example\bots\` + pcTestBot + `\home`
+	want := `C:\Users\me\Documents\miko\Scout`
 	if err != nil || path != want {
 		t.Fatalf("path = %q, err = %v", path, err)
 	}

@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/irfnmzk/miko/internal/api"
@@ -96,7 +97,7 @@ func TestWritingClosesAPendingSignInCardSoTheBotWakesOnce(t *testing.T) {
 	}
 }
 
-func TestWritingClosesAPendingQuestionButNotAnApproval(t *testing.T) {
+func TestWritingClosesEveryOpenCardAndTellsTheBotWhichOnes(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
 	ctx := context.Background()
 	created := newChat(t, test, api.SelectionRequest{})
@@ -111,7 +112,45 @@ func TestWritingClosesAPendingQuestionButNotAnApproval(t *testing.T) {
 	if decodeCard(asked.Payload).State != api.CardSkipped {
 		t.Fatalf("expected the question skipped, got %+v", decodeCard(asked.Payload))
 	}
-	if decodeCard(allowed.Payload).State != api.CardPending {
-		t.Fatalf("expected the approval still pending, got %+v", decodeCard(allowed.Payload))
+	if decodeCard(allowed.Payload).State != api.CardSkipped {
+		t.Fatalf("expected the approval skipped, got %+v", decodeCard(allowed.Payload))
+	}
+	prompt := lastPrompt(test.harness)
+	if !strings.Contains(prompt, "- Send the invoice") || !strings.Contains(prompt, "- Anything else, or close it?") || !strings.Contains(prompt, "add the 2025 controversies too") {
+		t.Fatalf("expected the closed cards and the reply in the prompt, got %q", prompt)
+	}
+}
+
+func TestWritingClosesAnOpenTakeover(t *testing.T) {
+	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
+	ctx := context.Background()
+	created := newChat(t, test, api.SelectionRequest{})
+	request := pendingTakeover(t, test, created.ID)
+
+	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "done, I solved it"})
+	turnFinishes(t, test, created.ID)
+
+	settled, _ := test.store.Item(ctx, request.ID)
+	if decodeTakeover(settled.Payload).State != api.TakeoverSkipped {
+		t.Fatalf("expected the takeover skipped, got %+v", decodeTakeover(settled.Payload))
+	}
+}
+
+func TestATurnMayAskForApprovalOnlyOnce(t *testing.T) {
+	release := make(chan struct{})
+	test := newFixture(t, &fakeHarness{release: release})
+	ctx := context.Background()
+	created := newChat(t, test, api.SelectionRequest{})
+	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "install rust"})
+	waitUntil(t, func() bool { return promptCount(test.harness) == 1 })
+
+	_, first := test.service.RequestApproval(ctx, CardRequest{ChatSessionID: created.ID, BotSessionID: created.ID, Text: "Install Rust"})
+	_, second := test.service.RequestApproval(ctx, CardRequest{ChatSessionID: created.ID, BotSessionID: created.ID, Text: "Check prerequisites"})
+	close(release)
+	turnFinishes(t, test, created.ID)
+	_, afterTheTurn := test.service.RequestApproval(ctx, CardRequest{ChatSessionID: created.ID, BotSessionID: created.ID, Text: "Install Git"})
+
+	if first != nil || !errors.Is(second, ErrApprovalAlreadyAsked) || afterTheTurn != nil {
+		t.Fatalf("first %v, second %v, after the turn %v", first, second, afterTheTurn)
 	}
 }

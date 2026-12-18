@@ -140,7 +140,8 @@ func (computer *Computer) actOnPCBrowser(ctx context.Context, botID string, acti
 }
 
 func ClosePCBrowsers(ctx context.Context, mikoFolder string) {
-	entries, err := os.ReadDir(mikoFolder)
+	dataFolder := filepath.Join(mikoFolder, PCDataFolderName)
+	entries, err := os.ReadDir(dataFolder)
 	if err != nil {
 		return
 	}
@@ -149,7 +150,7 @@ func ClosePCBrowsers(ctx context.Context, mikoFolder string) {
 		if !entry.IsDir() {
 			continue
 		}
-		for _, root := range botsFolderSpellings(mikoFolder, entry.Name()) {
+		for _, root := range dataFolderSpellings(mikoFolder, entry.Name()) {
 			port := pcBrowserPort(root)
 			if closed[port] {
 				continue
@@ -160,9 +161,9 @@ func ClosePCBrowsers(ctx context.Context, mikoFolder string) {
 	}
 }
 
-func botsFolderSpellings(mikoFolder string, workspace string) []string {
-	native := filepath.Join(mikoFolder, workspace, "bots")
-	joined := joinOnPC(filepath.Dir(mikoFolder), "miko/"+workspace+"/bots")
+func dataFolderSpellings(mikoFolder string, workspace string) []string {
+	native := filepath.Join(mikoFolder, PCDataFolderName, workspace)
+	joined := joinOnPC(mikoFolder, PCDataFolderName+"/"+workspace)
 	if native == joined {
 		return []string{native}
 	}

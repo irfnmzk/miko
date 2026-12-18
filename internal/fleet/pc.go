@@ -38,7 +38,7 @@ func (service *Service) pcOptions(record store.Computer) (computer.Options, erro
 		if !service.options.ThisPC {
 			return computer.Options{}, errPCNotHere
 		}
-		return computer.Options{PC: true, PCRoot: service.options.PCRoot, HostRoot: service.options.HostRoot, Now: service.options.Now}, nil
+		return computer.Options{PC: true, PCRoot: service.options.PCRoot, PCBase: service.options.PCBase, HostRoot: service.options.HostRoot, Now: service.options.Now}, nil
 	}
 	options, err := service.standaloneOptions(record)
 	if err != nil {
@@ -47,7 +47,7 @@ func (service *Service) pcOptions(record store.Computer) (computer.Options, erro
 	options.Standalone = false
 	options.PC = true
 	options.PCSystem, options.PCShell = pcSystemOf(record)
-	options.PCRoot = "miko/" + service.workspaceFolder() + "/bots"
+	options.PCRoot = computer.PCDataFolder(service.workspaceFolder())
 	return options, nil
 }
 
@@ -115,7 +115,7 @@ func describePC(record store.Computer) string {
 	if record.ID != store.ThisPCID {
 		system, shell = pcSystemOf(record)
 	}
-	return fmt.Sprintf("%s, the user's own %s computer with no container. Commands run as the user in %s, with no limits.%s Risky commands (installs, deleting outside your home, git push, admin rights, system settings) wait for the user's approval. The browser command drives a hidden Chrome with miko's own profile on this PC; never open Chrome or the default browser yourself, that opens the user's own windows; the user watches it in miko, and request_takeover lets them take over for captchas and sign-ins, which stay. Your commands already run on this PC: use your usual command tool. computer_observe and computer_act see only that hidden browser's page, never a desktop or terminal.", record.Name, systemName(system), ShellName(system, shell), windowsGuidance(system))
+	return fmt.Sprintf("%s, the user's own %s computer with no container. Commands run as the user in %s, with no limits.%s Risky commands (installs, deleting outside your home, git push, admin rights, system settings) show the user their own approval card when you run them: just run the command, and never also ask with request_approval. The browser command drives a hidden Chrome with miko's own profile on this PC; never open Chrome or the default browser yourself, that opens the user's own windows; the user watches it in miko, and request_takeover lets them take over for captchas and sign-ins, which stay. Your commands already run on this PC: use your usual command tool. computer_observe and computer_act see only that hidden browser's page, never a desktop or terminal.", record.Name, systemName(system), ShellName(system, shell), windowsGuidance(system))
 }
 
 func (service *Service) describePCWithHome(ctx context.Context, record store.Computer) string {
@@ -168,10 +168,22 @@ func (service *Service) OnPC(ctx context.Context, botID string) bool {
 }
 
 func (service *Service) PCGroupsFolder(ctx context.Context, botID string) (string, bool) {
-	if _, onPC := service.PCHome(ctx, botID); !onPC {
+	if !service.OnPC(ctx, botID) {
 		return "", false
 	}
-	return filepath.Join(filepath.Dir(service.options.PCRoot), "groups"), true
+	computerID, err := service.options.Store.BotComputer(ctx, botID)
+	if err != nil {
+		return "", true
+	}
+	opened, err := service.computer(ctx, computerID)
+	if err != nil {
+		return "", true
+	}
+	dataFolder, err := opened.PCDataFolder(ctx)
+	if err != nil {
+		return "", true
+	}
+	return computer.JoinOnPC(dataFolder, "groups"), true
 }
 
 func (service *Service) PCHome(ctx context.Context, botID string) (string, bool) {
@@ -187,11 +199,33 @@ func (service *Service) PCHome(ctx context.Context, botID string) (string, bool)
 	if err != nil {
 		return "", true
 	}
+	if err := service.ensurePCFolder(ctx, botID, computerID, opened); err != nil {
+		return "", true
+	}
 	home, err := opened.BotHomeOnPC(ctx, botID)
 	if err != nil {
 		return "", true
 	}
 	return home, true
+}
+
+func (service *Service) PathOnPC(ctx context.Context, botID string, hostPath string) (string, bool) {
+	home, onPC := service.PCHome(ctx, botID)
+	if !onPC || home == "" {
+		return "", false
+	}
+	path := hostPath
+	if unescaped, err := url.PathUnescape(hostPath); err == nil {
+		path = unescaped
+	}
+	if windowsPath, found := computer.WindowsPathInside(path); found {
+		return windowsPath, true
+	}
+	relative, err := filepath.Rel(filepath.Join(service.options.HostRoot, botID, "home"), path)
+	if err != nil || relative == ".." || strings.HasPrefix(relative, "../") {
+		return "", false
+	}
+	return computer.JoinOnPC(home, filepath.ToSlash(relative)), true
 }
 
 func (service *Service) RegisterPC(ctx context.Context, name string) (api.PCJoin, error) {

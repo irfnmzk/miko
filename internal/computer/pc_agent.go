@@ -65,6 +65,18 @@ func (remote agentPC) makeFolder(ctx context.Context, folder string) error {
 	return err
 }
 
+func (remote agentPC) exists(ctx context.Context, path string) (bool, error) {
+	arguments := []string{"sh", "-c", `if [ -e "$1" ]; then printf yes; else printf no; fi`, "miko-exists", path}
+	if remote.windows() {
+		arguments = powerShellArguments(fmt.Sprintf(`if (Test-Path -LiteralPath %s) { [Console]::Out.Write('yes') } else { [Console]::Out.Write('no') }`, powerShellQuote(path)))
+	}
+	output, err := remote.output(ctx, nil, arguments)
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(string(output)) == "yes", nil
+}
+
 func (remote agentPC) readFile(ctx context.Context, path string) ([]byte, error) {
 	arguments := []string{"cat", "--", path}
 	if remote.windows() {

@@ -953,8 +953,9 @@ type DollarSpending struct {
 }
 
 type AuthStatus struct {
-	SignedIn     bool `json:"signedIn"`
-	DesktopSetup bool `json:"desktopSetup"`
+	SignedIn     bool   `json:"signedIn"`
+	DesktopSetup bool   `json:"desktopSetup"`
+	Unreachable  string `json:"unreachable,omitempty"`
 }
 
 type PairRequest struct {

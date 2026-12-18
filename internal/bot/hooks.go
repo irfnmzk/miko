@@ -156,3 +156,17 @@ func (service *Service) skillsSection(ctx context.Context, botID string, offline
 	}
 	return builtinSkillsIndex() + skillsIndex(service.skills(ctx, botID))
 }
+
+func (service *Service) ShowPath(ctx context.Context, sessionID string, path string) string {
+	if service.options.Computers == nil {
+		return path
+	}
+	record, err := service.options.Store.Session(ctx, sessionID)
+	if err != nil || record.BotID == "" {
+		return path
+	}
+	if shown, onPC := service.options.Computers.PathOnPC(ctx, record.BotID, path); onPC {
+		return shown
+	}
+	return path
+}

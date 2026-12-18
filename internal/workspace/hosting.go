@@ -2,7 +2,6 @@ package workspace
 
 import (
 	"os/exec"
-	"path/filepath"
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/computer"
@@ -37,10 +36,6 @@ func onPath(command string) bool {
 	return err == nil
 }
 
-func pcRoot(home string) string {
-	base, err := computer.PCBaseFolder()
-	if err != nil {
-		return filepath.Join(home, "pc", "bots")
-	}
-	return filepath.Join(base, "miko", "local", "bots")
+func pcRoot() string {
+	return computer.PCDataFolder("local")
 }

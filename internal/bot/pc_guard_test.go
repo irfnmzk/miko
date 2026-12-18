@@ -61,3 +61,23 @@ func TestARiskyCommandOnAPCWaitsForTheUsersApproval(t *testing.T) {
 		t.Fatal("no approval card for the risky command")
 	}
 }
+
+func TestARiskyCommandRunsWhenRetriedAfterTheUserAnsweredItsCardInWriting(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	machine := &recordingMachine{}
+	guard := pcGuard{service: test.bots, machine: machine, botID: created.ID, chatSessionID: created.SessionID}
+	install := harness.MachineCommand{Line: "winget install Rustlang.Rustup", Directory: "/tmp"}
+	guard.Start(context.Background(), install)
+
+	sendMessage(t, test, created.SessionID, "izinkan")
+	_, retried := guard.Start(context.Background(), install)
+	_, other := guard.Start(context.Background(), harness.MachineCommand{Line: "winget install Git.Git", Directory: "/tmp"})
+
+	if retried != nil || len(machine.started) != 1 || machine.started[0] != install.Line {
+		t.Fatalf("retried %v, started %v", retried, machine.started)
+	}
+	if other == nil {
+		t.Fatal("a different risky command ran without approval")
+	}
+}

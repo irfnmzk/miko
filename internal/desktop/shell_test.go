@@ -27,6 +27,12 @@ func (seen *recorder) announce(state deviceState) {
 	seen.states = append(seen.states, state)
 }
 
+func (seen *recorder) addressesSince(index int) []string {
+	seen.mutex.Lock()
+	defer seen.mutex.Unlock()
+	return append([]string{}, seen.addresses[index:]...)
+}
+
 func (seen *recorder) lastState() deviceState {
 	seen.mutex.Lock()
 	defer seen.mutex.Unlock()
@@ -51,6 +57,7 @@ func newTestShellWith(t *testing.T, containerCommand string) (*shell, *recorder)
 		ContainerCommand: containerCommand,
 	})
 	opened.mikoFolder = t.TempDir()
+	opened.answers = func(string) bool { return true }
 	seen := &recorder{}
 	opened.navigate = seen.navigate
 	opened.announce = seen.announce

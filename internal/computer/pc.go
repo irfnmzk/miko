@@ -21,6 +21,7 @@ type pcHost interface {
 	homeFolder(ctx context.Context) (string, error)
 	baseFolder(ctx context.Context) (string, error)
 	makeFolder(ctx context.Context, folder string) error
+	exists(ctx context.Context, path string) (bool, error)
 	readFile(ctx context.Context, path string) ([]byte, error)
 	writeFile(ctx context.Context, path string, content io.Reader) error
 	start(ctx context.Context, command pcCommand, output io.Writer) (func() error, error)
@@ -44,7 +45,42 @@ func (computer *Computer) BotHomeOnPC(ctx context.Context, botID string) (string
 	if err := computer.ensurePC(ctx); err != nil {
 		return "", err
 	}
-	return joinOnPC(computer.options.PCRoot, botID+"/home"), nil
+	home, known := computer.pcBots.home(botID)
+	if !known {
+		return "", fmt.Errorf("bot %s has no folder on this pc yet", botID)
+	}
+	return home, nil
+}
+
+func (computer *Computer) HasBotFolderOnPC(botID string) bool {
+	_, known := computer.pcBots.home(botID)
+	return known
+}
+
+func (computer *Computer) UseBotFolderOnPC(ctx context.Context, botID string, name string) (string, error) {
+	if err := computer.ensurePC(ctx); err != nil {
+		return "", err
+	}
+	home := joinOnPC(computer.mikoFolder, name)
+	if err := computer.pcHost.makeFolder(ctx, home); err != nil {
+		return "", fmt.Errorf("make the folder %s: %w", home, err)
+	}
+	computer.pcBots.set(botID, home)
+	return home, nil
+}
+
+func (computer *Computer) FolderNameTakenOnPC(ctx context.Context, name string) (bool, error) {
+	if err := computer.ensurePC(ctx); err != nil {
+		return false, err
+	}
+	return computer.pcHost.exists(ctx, joinOnPC(computer.mikoFolder, name))
+}
+
+func (computer *Computer) PCDataFolder(ctx context.Context) (string, error) {
+	if err := computer.ensurePC(ctx); err != nil {
+		return "", err
+	}
+	return computer.options.PCRoot, nil
 }
 
 func (computer *Computer) ensurePC(ctx context.Context) error {
@@ -57,7 +93,7 @@ func (computer *Computer) ensurePC(ctx context.Context) error {
 		return err
 	}
 	if err := computer.pcHost.makeFolder(ctx, computer.options.PCRoot); err != nil {
-		return fmt.Errorf("make the bots folder on this pc: %w", err)
+		return fmt.Errorf("make miko's folder on this pc: %w", err)
 	}
 	computer.ready = true
 	return nil
@@ -76,15 +112,22 @@ func (computer *Computer) resolvePCRoot(ctx context.Context) error {
 		return fmt.Errorf("find the home folder on the pc: %w", err)
 	}
 	computer.userHome = home
-	if isFullPath(computer.options.PCRoot) {
-		return nil
-	}
-	base, err := computer.pcHost.baseFolder(ctx)
+	base, err := computer.pcBase(ctx)
 	if err != nil {
 		return fmt.Errorf("find the folder for bots on the pc: %w", err)
 	}
-	computer.options.PCRoot = joinOnPC(base, computer.options.PCRoot)
+	computer.mikoFolder = joinOnPC(base, MikoFolderName)
+	if !isFullPath(computer.options.PCRoot) {
+		computer.options.PCRoot = joinOnPC(base, computer.options.PCRoot)
+	}
 	return nil
+}
+
+func (computer *Computer) pcBase(ctx context.Context) (string, error) {
+	if computer.options.PCBase != "" {
+		return computer.options.PCBase, nil
+	}
+	return computer.pcHost.baseFolder(ctx)
 }
 
 func (computer *Computer) UserHomeOnPC(ctx context.Context) (string, error) {
@@ -100,6 +143,14 @@ func isFullPath(path string) bool {
 
 func withForwardSlashes(path string) string {
 	return strings.ReplaceAll(path, `\`, "/")
+}
+
+func WindowsPathInside(path string) (string, bool) {
+	return windowsPathInside(path)
+}
+
+func JoinOnPC(folder string, relative string) string {
+	return joinOnPC(folder, relative)
 }
 
 func windowsPathInside(path string) (string, bool) {
@@ -124,7 +175,7 @@ func (computer *Computer) pcPath(hostPath string) (string, error) {
 		return windowsPath, nil
 	}
 	if relative, inside := relativeTo(computer.options.HostRoot, hostPath); inside {
-		return joinOnPC(computer.options.PCRoot, filepath.ToSlash(relative)), nil
+		return computer.pcPathOfBotFile(filepath.ToSlash(relative)), nil
 	}
 	if isFullPath(hostPath) {
 		return hostPath, nil
@@ -190,12 +241,19 @@ func (computer *Computer) startOnPC(ctx context.Context, request harness.Machine
 	return run, nil
 }
 
-func (computer *Computer) botOfPCPath(directory string) (string, bool) {
-	root := strings.TrimRight(withForwardSlashes(computer.options.PCRoot), "/") + "/"
-	relative, inside := strings.CutPrefix(withForwardSlashes(directory), root)
-	if !inside {
-		return "", false
+func (computer *Computer) pcPathOfBotFile(relative string) string {
+	botID, rest, _ := strings.Cut(relative, "/")
+	inHome, isHome := strings.CutPrefix(rest, "home")
+	home, known := computer.pcBots.home(botID)
+	if known && isHome && (inHome == "" || strings.HasPrefix(inHome, "/")) {
+		if inHome == "" {
+			return home
+		}
+		return joinOnPC(home, inHome)
 	}
-	botID, _, _ := strings.Cut(relative, "/")
-	return botID, botIDPattern.MatchString(botID)
+	return joinOnPC(computer.options.PCRoot, "bots/"+relative)
+}
+
+func (computer *Computer) botOfPCPath(directory string) (string, bool) {
+	return computer.pcBots.botOf(withForwardSlashes(directory))
 }

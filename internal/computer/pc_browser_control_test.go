@@ -51,7 +51,7 @@ func fakeBrowserOnPort(t *testing.T, port int) <-chan string {
 
 func TestQuittingTheAppClosesEveryMikoBrowserOnThisPC(t *testing.T) {
 	mikoFolder := filepath.Join(t.TempDir(), "miko")
-	pc := New(Options{PC: true, PCRoot: filepath.Join(mikoFolder, "local", "bots")})
+	pc := New(Options{PC: true, PCRoot: filepath.Join(mikoFolder, PCDataFolderName, "local")})
 	pc.pcHost.makeFolder(context.Background(), pc.options.PCRoot)
 	calls := fakeBrowserOnPort(t, pcBrowserPort(pc.options.PCRoot))
 

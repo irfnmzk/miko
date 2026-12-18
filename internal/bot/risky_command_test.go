@@ -15,6 +15,9 @@ func TestRiskyCommandsOnAPCNeedTheUsersApproval(t *testing.T) {
 		`Remove-Item -Recurse C:\Users\me\Notes`: reasonDeletes,
 		"Start-Process powershell -Verb RunAs":   reasonAdmin,
 		"FOO=1 /usr/bin/sudo ls":                 reasonAdmin,
+		"winget upgrade --all":                   reasonInstalls,
+		"brew uninstall node":                    reasonInstalls,
+		"pacman -Syu":                            reasonInstalls,
 	} {
 		reason, risky := riskyCommand(line)
 		if !risky || reason != want {
@@ -32,6 +35,11 @@ func TestEverydayCommandsOnAPCRunWithoutAsking(t *testing.T) {
 		"npm install",
 		"python3 script.py | head",
 		"Get-ChildItem",
+		"winget --version",
+		"winget list rust",
+		"brew list",
+		"pacman -Qi git",
+		"$items = 'rustup','cargo','winget'; foreach ($i in $items) { Get-Command $i -ErrorAction SilentlyContinue }",
 	} {
 		if reason, risky := riskyCommand(line); risky {
 			t.Errorf("%q was risky: %s", line, reason)

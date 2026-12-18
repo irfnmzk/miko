@@ -15,10 +15,11 @@ import (
 )
 
 const (
-	pcCommandTool       = "pc_command"
-	pcCommandTimeout    = 10 * time.Minute
-	pcCardCommandLength = 60
-	pcOutputLimit       = 8000
+	pcCommandTool        = "pc_command"
+	pcCommandTimeout     = 10 * time.Minute
+	pcCardCommandLength  = 60
+	pcOutputLimit        = 8000
+	writtenApprovalLasts = 10 * time.Minute
 )
 
 type pcCommandCall struct {
@@ -65,7 +66,7 @@ func (guard pcGuard) WriteFile(ctx context.Context, path string, content io.Read
 
 func (guard pcGuard) Start(ctx context.Context, command harness.MachineCommand) (harness.MachineProcess, error) {
 	reason, risky := riskyCommand(command.Line)
-	if !risky {
+	if !risky || guard.userAllowedInWriting(ctx, command) {
 		return guard.machine.Start(ctx, command)
 	}
 	if err := guard.holdForApproval(ctx, command, reason); err != nil {
@@ -74,8 +75,25 @@ func (guard pcGuard) Start(ctx context.Context, command harness.MachineCommand) 
 	return nil, problem.New(fmt.Sprintf("This command %s on the user's PC, so it needs their approval. %s If they allow it, miko runs it and sends you the result.", reason, cardEndTurn))
 }
 
-func (guard pcGuard) holdForApproval(ctx context.Context, command harness.MachineCommand, reason string) error {
+func (guard pcGuard) userAllowedInWriting(ctx context.Context, command harness.MachineCommand) bool {
+	call, err := heldCommand(command)
+	if err != nil {
+		return false
+	}
+	since := time.Now().Add(-writtenApprovalLasts)
+	return guard.service.options.Sessions.AnsweredByWritingSince(ctx, guard.chatSessionID, call, since)
+}
+
+func heldCommand(command harness.MachineCommand) (session.HeldToolCall, error) {
 	arguments, err := json.Marshal(pcCommandCall{Line: command.Line, Directory: command.Directory})
+	if err != nil {
+		return session.HeldToolCall{}, err
+	}
+	return session.HeldToolCall{Tool: pcCommandTool, Arguments: arguments}, nil
+}
+
+func (guard pcGuard) holdForApproval(ctx context.Context, command harness.MachineCommand, reason string) error {
+	call, err := heldCommand(command)
 	if err != nil {
 		return err
 	}
@@ -84,7 +102,7 @@ func (guard pcGuard) holdForApproval(ctx context.Context, command harness.Machin
 		BotSessionID:  guard.chatSessionID,
 		BotID:         guard.botID,
 		Text:          "Run on your PC: " + shortCommand(command.Line),
-		ToolCall:      &session.HeldToolCall{Tool: pcCommandTool, Arguments: arguments},
+		ToolCall:      &call,
 	}
 	if _, err := guard.service.options.Sessions.RequestApproval(ctx, request); err != nil {
 		return fmt.Errorf("ask to run a command that %s: %w", reason, err)

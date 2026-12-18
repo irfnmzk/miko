@@ -206,7 +206,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		BuiltInName:  computerName(home),
 		LocalOff:     !localMachine,
 		ThisPC:       settings.Desktop,
-		PCRoot:       pcRoot(home),
+		PCRoot:       pcRoot(),
 		Image:        settings.ComputerImage,
 		LocalImage:   settings.ComputerImage != "",
 		PublicURL:    settings.PublicURL,

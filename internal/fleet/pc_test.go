@@ -12,6 +12,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/agent"
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -24,13 +25,14 @@ func newPCFixture(t *testing.T) (fixture, string) {
 func newPCFixtureWithContainers(t *testing.T, containerCommand string) (fixture, string) {
 	t.Helper()
 	test := newFixture(t, containerCommand)
-	pcRoot := filepath.Join(t.TempDir(), "bots")
+	base := t.TempDir()
 	test.service.options.ThisPC = true
-	test.service.options.PCRoot = pcRoot
+	test.service.options.PCRoot = computer.PCDataFolder("local")
+	test.service.options.PCBase = base
 	if err := test.service.Open(context.Background()); err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	return test, pcRoot
+	return test, filepath.Join(base, computer.MikoFolderName)
 }
 
 func findComputer(t *testing.T, service *Service, computerID string) (api.Computer, bool) {
@@ -63,14 +65,14 @@ func TestAServerHidesThisPC(t *testing.T) {
 	}
 }
 
-func TestABotOnThisPCWorksInItsFolderUnderTheBotsFolder(t *testing.T) {
-	test, pcRoot := newPCFixture(t)
+func TestABotOnThisPCWorksInAFolderNamedAfterIt(t *testing.T) {
+	test, mikoFolder := newPCFixture(t)
 	test.addBot(t, "bot1")
 	if err := test.service.MoveAndWait(context.Background(), "bot1", store.ThisPCID, func(string) {}); err != nil {
 		t.Fatalf("join this pc: %v", err)
 	}
 	home, onPC := test.service.PCHome(context.Background(), "bot1")
-	if !onPC || home != filepath.Join(pcRoot, "bot1", "home") {
+	if !onPC || home != filepath.Join(mikoFolder, "bot1") {
 		t.Fatalf("home = %q, on pc %v", home, onPC)
 	}
 }
@@ -125,7 +127,7 @@ func TestARegisteredPCJoinsAndRunsABotsCommandsInItsOwnFolder(t *testing.T) {
 	home, onPC := test.service.PCHome(context.Background(), "bot1")
 	run, err := test.service.ForBot("bot1").Start(context.Background(), harness.MachineCommand{Line: "pwd", Directory: home})
 
-	want := filepath.Join(pcHome, "miko", "miko.example.com", "bots", "bot1", "home")
+	want := filepath.Join(pcHome, "miko", "bot1")
 	if !onPC || home != want || err != nil {
 		t.Fatalf("home = %q (on pc %v), start err %v; want %q", home, onPC, err, want)
 	}
@@ -238,5 +240,22 @@ func TestABotOnAWindowsPCGetsPowerShellAndOthersGetBash(t *testing.T) {
 
 	if windows != harness.ShellPowerShell || linux != harness.ShellBash || nowhere != harness.ShellBash {
 		t.Fatalf("windows %s, linux %s, nowhere %s", windows, linux, nowhere)
+	}
+}
+
+func TestAPCBotsPathsAreShownAsPathsOnThePC(t *testing.T) {
+	test, mikoFolder := newPCFixture(t)
+	test.addBot(t, "bot1")
+	if err := test.service.MoveAndWait(context.Background(), "bot1", store.ThisPCID, func(string) {}); err != nil {
+		t.Fatalf("join this pc: %v", err)
+	}
+	hostHome := filepath.Join(test.service.options.HostRoot, "bot1", "home")
+
+	inHome, _ := test.service.PathOnPC(context.Background(), "bot1", filepath.Join(hostHome, "notes", "a.md"))
+	encoded, _ := test.service.PathOnPC(context.Background(), "bot1", hostHome+`/C%3A%5CUsers%5Cme%5CCargo.toml`)
+	_, outside := test.service.PathOnPC(context.Background(), "bot1", "/etc/hosts")
+
+	if inHome != filepath.Join(mikoFolder, "bot1", "notes", "a.md") || encoded != `C:\Users\me\Cargo.toml` || outside {
+		t.Fatalf("in home %q, encoded %q, outside %v", inHome, encoded, outside)
 	}
 }

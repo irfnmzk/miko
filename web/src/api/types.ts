@@ -901,6 +901,7 @@ export interface DollarSpending {
 export interface AuthStatus {
   signedIn: boolean;
   desktopSetup: boolean;
+  unreachable?: string;
 }
 export interface PairRequest {
   code: string;
