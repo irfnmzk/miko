@@ -38,6 +38,20 @@ func (server *Server) ownBot(ctx context.Context, botID string) error {
 	return server.bots.RequireOwnBot(ctx, botID)
 }
 
+func (server *Server) visibleBot(ctx context.Context, botID string) error {
+	audience, err := server.store.BotAudience(ctx, botID)
+	if err != nil {
+		return err
+	}
+	viewerID := member.CurrentID(ctx)
+	for _, memberID := range audience {
+		if memberID == viewerID {
+			return nil
+		}
+	}
+	return store.ErrNotFound
+}
+
 func (server *Server) visibleSession(ctx context.Context, sessionID string) error {
 	audience, err := server.store.SessionAudience(ctx, sessionID)
 	if err != nil {
@@ -92,5 +106,5 @@ func (server *Server) ownTask(ctx context.Context, taskID string) error {
 	if task.GroupID != "" {
 		return server.visibleGroup(ctx, task.GroupID)
 	}
-	return server.ownBot(ctx, task.BotID)
+	return server.visibleBot(ctx, task.BotID)
 }

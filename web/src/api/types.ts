@@ -311,6 +311,9 @@ export interface Bot {
   pinned: boolean;
   hidden: boolean;
   sectionId: string;
+  shared: boolean;
+  sharedWith?: string[];
+  sharedWithAll: boolean;
   job: Job;
   running: boolean;
   computer: ComputerState;
@@ -345,6 +348,8 @@ export interface UpdateBotRequest {
   pinned?: boolean;
   hidden?: boolean;
   sectionId?: string;
+  shareWith?: string[];
+  shareWithAll?: boolean;
 }
 export interface BotMemory {
   text: string;

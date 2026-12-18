@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 	"sync"
@@ -135,8 +136,23 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 	}
 	skipped := service.skipCardsAnsweredByWriting(ctx, sessionID)
 	service.publishSession(ctx, sessionID)
-	go service.runTurn(record, current, turnMessage{Text: withSkippedCards(text, skipped), Attachments: attachments}, TriggerUser, userMessage.ID)
+	go service.runTurn(record, current, turnMessage{Text: withSkippedCards(service.senderPrompt(ctx, record, text), skipped), Attachments: attachments}, TriggerUser, userMessage.ID)
 	return toAPIItem(userMessage), nil
+}
+
+func (service *Service) senderPrompt(ctx context.Context, record store.Session, text string) string {
+	if record.BotID == "" {
+		return text
+	}
+	bot, err := service.options.Store.Bot(ctx, record.BotID)
+	if err != nil || bot.OwnerID == member.CurrentID(ctx) {
+		return text
+	}
+	person, err := service.options.Store.Member(ctx, member.CurrentID(ctx))
+	if err != nil || strings.TrimSpace(person.Name) == "" {
+		return text
+	}
+	return fmt.Sprintf("%s wrote:\n%s", person.Name, text)
 }
 
 func (service *Service) StartHiddenTurn(ctx context.Context, sessionID string, trigger string, text string) error {

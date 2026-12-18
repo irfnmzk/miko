@@ -1,7 +1,8 @@
 import { useParams } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { botIsUnread } from "~/features/bots/bot-unread";
+import { sidebarBots } from "~/features/bots/bot-sidebar-list";
 import {
   allTags,
   buildChatList,
@@ -25,6 +26,10 @@ export function useSidebarChats() {
   const myId = useMyId();
   const members = useMembersStore((state) => state.members);
   const ownBots = useOwnBots();
+  const sharedBots = useMemo(
+    () => bots.filter((bot) => bot.ownerId !== myId && bot.shared),
+    [bots, myId],
+  );
   const botsLoaded = useBotsStore((state) => state.botsLoaded);
   const groups = useGroupsStore((state) => state.groups);
   const sections = useSectionsStore((state) => state.sections);
@@ -44,8 +49,10 @@ export function useSidebarChats() {
 
   return {
     list: buildChatList(chatEntries(ownBots, groups), sections, bots, filter),
+    shared: sidebarBots(sharedBots, query),
     tags: tagsInUse(ownBots),
     loaded: botsLoaded,
+    activeBotId,
     filtering: isFiltering(filter),
     hiddenCount: ownBots.filter((bot) => bot.hidden).length,
     query,

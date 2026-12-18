@@ -52,6 +52,7 @@ func (service *Service) publicView(full api.Bot) api.Bot {
 		OwnerID:   full.OwnerID,
 		Name:      full.Name,
 		Picture:   full.Picture,
+		Shared:    full.Shared,
 		Running:   full.Running,
 		WorkingIn: full.WorkingIn,
 		Waiting:   []api.WaitingItem{},

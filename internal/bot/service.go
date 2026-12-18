@@ -213,6 +213,29 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 		}
 		record.SectionID = *request.SectionID
 	}
+	if request.ShareWith != nil || request.ShareWithAll != nil {
+		if service.options.Computers != nil && service.options.Computers.OnPC(ctx, id) {
+			return api.Bot{}, problem.New("A bot on a PC cannot be shared. Move it to a container computer first.")
+		}
+		everyone := request.ShareWithAll != nil && *request.ShareWithAll
+		seen := map[string]bool{}
+		wanted := make([]string, 0, len(request.ShareWith))
+		for _, memberID := range request.ShareWith {
+			memberID = strings.TrimSpace(memberID)
+			if memberID == "" || memberID == record.OwnerID || seen[memberID] {
+				continue
+			}
+			person, err := service.options.Store.Member(ctx, memberID)
+			if err != nil || person.Removed() {
+				return api.Bot{}, problem.New("That workspace member no longer exists.")
+			}
+			seen[memberID] = true
+			wanted = append(wanted, memberID)
+		}
+		if err := service.options.Store.SetBotShares(ctx, id, wanted, everyone); err != nil {
+			return api.Bot{}, err
+		}
+	}
 	record.UpdatedAt = service.options.Now()
 	if err := service.options.Store.UpdateBot(ctx, record); err != nil {
 		return api.Bot{}, err
@@ -327,29 +350,42 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 	job, _ := service.options.Store.CurrentJob(ctx, record.ID)
 	reply := service.lastReply(ctx, record)
 	waiting := service.waitingFor(ctx, record)
+	shares, _ := service.options.Store.BotShares(ctx, record.ID)
+	sharedWithAll := false
+	sharedWith := make([]string, 0, len(shares))
+	for _, memberID := range shares {
+		if memberID == store.ShareEveryone {
+			sharedWithAll = true
+			continue
+		}
+		sharedWith = append(sharedWith, memberID)
+	}
 	return api.Bot{
-		ID:          record.ID,
-		OwnerID:     record.OwnerID,
-		Name:        record.Name,
-		Picture:     pictureOf(record),
-		Label:       record.Label,
-		SessionID:   record.SessionID,
-		Pinned:      record.Pinned,
-		Hidden:      record.Hidden,
-		SectionID:   record.SectionID,
-		Job:         toAPIJob(job),
-		Running:     service.options.Sessions.IsRunning(record.SessionID),
-		Computer:    service.computerState(record.ID),
-		ComputerID:  service.computerID(ctx, record.ID),
-		Save:        service.saveState(ctx, record.ID),
-		Move:        service.moveState(record.ID),
-		LastReply:   reply.text,
-		LastReplyAt: reply.at,
-		WorkingIn:   service.workingIn(record.ID),
-		NeedsYou:    len(waiting) > 0,
-		Waiting:     waiting,
-		CreatedAt:   record.CreatedAt.UTC().Format(time.RFC3339Nano),
-		UpdatedAt:   record.UpdatedAt.UTC().Format(time.RFC3339Nano),
+		ID:            record.ID,
+		OwnerID:       record.OwnerID,
+		Name:          record.Name,
+		Picture:       pictureOf(record),
+		Label:         record.Label,
+		SessionID:     record.SessionID,
+		Pinned:        record.Pinned,
+		Hidden:        record.Hidden,
+		SectionID:     record.SectionID,
+		Shared:        len(shares) > 0,
+		SharedWith:    sharedWith,
+		SharedWithAll: sharedWithAll,
+		Job:           toAPIJob(job),
+		Running:       service.options.Sessions.IsRunning(record.SessionID),
+		Computer:      service.computerState(record.ID),
+		ComputerID:    service.computerID(ctx, record.ID),
+		Save:          service.saveState(ctx, record.ID),
+		Move:          service.moveState(record.ID),
+		LastReply:     reply.text,
+		LastReplyAt:   reply.at,
+		WorkingIn:     service.workingIn(record.ID),
+		NeedsYou:      len(waiting) > 0,
+		Waiting:       waiting,
+		CreatedAt:     record.CreatedAt.UTC().Format(time.RFC3339Nano),
+		UpdatedAt:     record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 
