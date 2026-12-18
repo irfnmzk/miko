@@ -2,10 +2,10 @@ import { useState } from "react";
 
 import { tasksShownInPanel } from "~/features/tasks/task-list";
 import { openTasks } from "~/features/tasks/task-state";
-import { useBotTasks } from "~/features/tasks/use-bot-tasks";
+import { useGroupTasks } from "~/features/tasks/use-group-tasks";
 
-export function useBotTasksSection(botId: string) {
-  const tasks = useBotTasks(botId) ?? [];
+export function useGroupTasksSection(groupId: string) {
+  const tasks = useGroupTasks(groupId) ?? [];
   const open = openTasks(tasks);
   const shown = open.slice(0, tasksShownInPanel);
   const [listOpen, setListOpen] = useState(false);

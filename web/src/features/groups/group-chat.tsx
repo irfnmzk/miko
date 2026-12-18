@@ -11,22 +11,40 @@ import { GroupDetailsPanel } from "~/features/groups/group-details-panel";
 import { SidePanelSlot } from "~/features/panel/side-panel-slot";
 import { useSidePanelSlot } from "~/features/panel/use-side-panel-slot";
 import { useGroupChat } from "~/features/groups/use-group-chat";
+import { GroupThreadPane } from "~/features/groups/group-thread-pane";
 import { useBotDetailsStore } from "~/state/bot-details-store";
 
 const chatColumnStyle: CSSProperties = {
   "--chat-header-height": "var(--workspace-topbar-height)",
 };
 
-export function GroupChat({ group }: { group: Group }) {
+export interface OpenGroupThread {
+  botId: string;
+  threadId: string;
+}
+
+export function GroupChat({
+  group,
+  openThread,
+}: {
+  group: Group;
+  openThread: OpenGroupThread | null;
+}) {
   const chat = useGroupChat(group);
   const composerOverlay = useElementHeight();
   const detailsOpen = useBotDetailsStore((state) => state.open);
-  const panel = useSidePanelSlot(detailsOpen ? "details" : null);
+  const panel = useSidePanelSlot(
+    openThread === null
+      ? detailsOpen
+        ? "details"
+        : null
+      : `thread:${openThread.botId}:${openThread.threadId}`,
+  );
 
   return (
     <SidebarInset className="h-[var(--visual-viewport-height,100svh)] min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
       <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background">
-        <BotTitlebarControls />
+        {openThread === null ? <BotTitlebarControls /> : null}
         <div
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip"
           data-chat-column
@@ -52,7 +70,9 @@ export function GroupChat({ group }: { group: Group }) {
           />
         </div>
         <SidePanelSlot phase={panel.phase} settle={panel.settle}>
-          {panel.shownKey === null ? null : (
+          {panel.shownKey === null ? null : panel.shownKey.startsWith("thread:") ? (
+            <GroupThreadPane key={panel.shownKey} groupId={group.id} paneKey={panel.shownKey} />
+          ) : (
             <GroupDetailsPanel group={group} members={chat.members} />
           )}
         </SidePanelSlot>

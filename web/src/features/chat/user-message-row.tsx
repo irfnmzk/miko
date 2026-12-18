@@ -5,6 +5,9 @@ import { UserMessageImages } from "~/features/chat/user-message-images";
 import { isPreviewableImage } from "~/features/composer/composer-attachments";
 import { useMentionTargets } from "~/features/groups/use-mention-targets";
 import { useSenderLabel } from "~/features/members/use-sender-label";
+import { useState } from "react";
+
+import { isFreshMessage } from "~/features/chat/fresh-message";
 import { cn } from "~/lib/utils";
 
 export function UserMessageRow({
@@ -13,13 +16,16 @@ export function UserMessageRow({
   text,
   attachments,
   steered = false,
+  sentAt,
 }: {
   sessionId: string;
   memberId: string | undefined;
   text: string;
   attachments: Attachment[];
   steered?: boolean;
+  sentAt: string;
 }) {
+  const [fresh] = useState(() => isFreshMessage(sentAt, Date.now()));
   const mentionTargets = useMentionTargets(sessionId);
   const sender = useSenderLabel(memberId);
   const images = attachments.filter((attachment) => isPreviewableImage(attachment.mimeType));
@@ -28,7 +34,12 @@ export function UserMessageRow({
   const mediaAboveText = (images.length > 0 || files.length > 0) && hasText;
 
   return (
-    <div className="group @container flex flex-col items-end gap-1">
+    <div
+      className={cn(
+        "group @container flex origin-bottom-right flex-col items-end gap-1",
+        fresh && "motion-safe:animate-message-sent",
+      )}
+    >
       {sender === null ? null : (
         <p className="mb-0.5 text-label text-muted-foreground" dir="auto">
           {sender}

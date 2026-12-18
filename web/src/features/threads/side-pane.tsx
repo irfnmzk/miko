@@ -1,23 +1,14 @@
 import type { ReactNode } from "react";
 
 import { ResizeHandle } from "~/components/ui/resize-handle";
+import { detailsPanelWidth } from "~/features/panel/details-panel-width";
 import { useSidePanelMotion } from "~/features/panel/side-panel-context";
 import { useRightPanelWidth } from "~/features/panel/use-right-panel-width";
 import { resizableWidthProperty } from "~/lib/use-resizable-width";
 import { cn } from "~/lib/utils";
 
-const threadPaneStorageKey = "miko.threadPaneWidth";
-const threadPaneDefaultFraction = 0.5;
-
-function threadPaneWidth() {
-  return {
-    storageKey: threadPaneStorageKey,
-    defaultWidth: Math.floor(window.innerWidth * threadPaneDefaultFraction),
-  };
-}
-
 export function SidePane({ label, children }: { label: string; children: ReactNode }) {
-  const panelWidth = useRightPanelWidth(threadPaneWidth());
+  const panelWidth = useRightPanelWidth(detailsPanelWidth);
   const motion = useSidePanelMotion();
 
   return (
@@ -34,10 +25,11 @@ export function SidePane({ label, children }: { label: string; children: ReactNo
         width: `var(${resizableWidthProperty})`,
       }}
       data-right-panel
+      data-side-pane
     >
       <ResizeHandle
         handlers={panelWidth.handlers}
-        label="Resize thread"
+        label="Resize task"
         aria-valuenow={panelWidth.width}
         aria-valuemin={panelWidth.minWidth}
         aria-valuemax={panelWidth.maxWidth}

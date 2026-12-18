@@ -16,6 +16,18 @@ export interface JoinComputerResponse {
 }
 
 //////////
+// source: page.go
+
+export interface BotPage {
+  file: string;
+  title: string;
+  sessionId: string;
+  taskId: string;
+  taskTitle: string;
+  shownAt: string;
+}
+
+//////////
 // source: push.go
 
 export interface PushKey {
@@ -54,11 +66,22 @@ export const TaskBlocked: TaskState = "blocked";
 export const TaskDone: TaskState = "done";
 export const TaskDropped: TaskState = "dropped";
 export const EventTasksChanged: EventType = "tasks.changed";
+export const EventGroupTasksChanged: EventType = "group.tasks.changed";
+export interface NewGroupTaskRequest {
+  title: string;
+  notes: string;
+}
+export interface GiveTaskRequest {
+  botId: string;
+}
 export interface Task {
   id: string;
   botId: string;
+  groupId: string;
+  groupName: string;
   title: string;
   notes: string;
+  summary: string;
   state: TaskState;
   thread?: TaskThread;
   createdAt: string;
@@ -68,6 +91,7 @@ export interface TaskThread {
   id: string;
   sessionId: string;
   summary: string;
+  lastReply: string;
   startedBy: string;
   cleaned: boolean;
 }
@@ -84,6 +108,7 @@ export const ThreadEventClosed: ThreadEvent = "closed";
 export const ThreadEventNote: ThreadEvent = "note";
 export interface ThreadMention {
   id: string;
+  taskId?: string;
   botId: string;
   title: string;
   event: ThreadEvent;
@@ -145,6 +170,7 @@ export interface Item {
   computer?: ComputerCard;
   secret?: SecretCard;
   steered?: boolean;
+  aside?: boolean;
   createdAt: string;
   updatedAt: string;
 }

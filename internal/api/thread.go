@@ -12,8 +12,9 @@ const (
 )
 
 type ThreadMention struct {
-	ID    string      `json:"id"`
-	BotID string      `json:"botId"`
-	Title string      `json:"title"`
-	Event ThreadEvent `json:"event"`
+	ID     string      `json:"id"`
+	TaskID string      `json:"taskId,omitempty"`
+	BotID  string      `json:"botId"`
+	Title  string      `json:"title"`
+	Event  ThreadEvent `json:"event"`
 }

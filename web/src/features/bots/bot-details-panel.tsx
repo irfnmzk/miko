@@ -1,15 +1,13 @@
 import type { Bot } from "~/api/types";
 import { ResizeHandle } from "~/components/ui/resize-handle";
-import { ScrollArea } from "~/components/ui/scroll-area";
 import { DetailsPanelTopBar } from "~/features/bots/details-panel-top-bar";
-import { BotOverview } from "~/features/bots/bot-overview";
+import { BotDetailsTabs } from "~/features/bots/bot-details-tabs";
+import { detailsPanelWidth } from "~/features/panel/details-panel-width";
 import { useSidePanelMotion } from "~/features/panel/side-panel-context";
 import { useRightPanelWidth } from "~/features/panel/use-right-panel-width";
 import { mobileFullScreenPanelClassName } from "~/lib/mobile-panel";
 import { resizableWidthProperty } from "~/lib/use-resizable-width";
 import { cn } from "~/lib/utils";
-
-const detailsPanelWidth = { storageKey: "miko.botDetailsWidth", defaultWidth: 380 };
 
 export function BotDetailsPanel({ bot }: { bot: Bot }) {
   const panelWidth = useRightPanelWidth(detailsPanelWidth);
@@ -40,9 +38,7 @@ export function BotDetailsPanel({ bot }: { bot: Bot }) {
         aria-valuemax={panelWidth.maxWidth}
       />
       <DetailsPanelTopBar />
-      <ScrollArea scrollFade className="min-h-0 flex-1">
-        <BotOverview bot={bot} />
-      </ScrollArea>
+      <BotDetailsTabs bot={bot} />
     </aside>
   );
 }

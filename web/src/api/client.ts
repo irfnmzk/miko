@@ -47,8 +47,10 @@ import {
   isSessionList,
   isSecret,
   isVault,
+  isBotPageList,
 } from "~/api/guards";
 import type {
+  BotPage,
   AboutResponse,
   AgentAccount,
   AuthSession,
@@ -106,6 +108,8 @@ import type {
   RunCommandRequest,
   SelectionRequest,
   SendMessageRequest,
+  GiveTaskRequest,
+  NewGroupTaskRequest,
   Session,
   TakeoverState,
   UpdateBotRequest,
@@ -347,6 +351,10 @@ export async function deleteRoutine(routineId: string): Promise<void> {
   await send(`/api/routines/${encodeURIComponent(routineId)}`, { method: "DELETE" });
 }
 
+export function listBotPages(botId: string): Promise<BotPage[]> {
+  return requestJson(`${botPath(botId)}/pages`, isBotPageList);
+}
+
 export function listTasks(botId: string): Promise<Task[]> {
   return requestJson(`${botPath(botId)}/tasks`, isTaskList);
 }
@@ -379,6 +387,24 @@ export async function reopenTask(taskId: string): Promise<void> {
 
 export async function stopTask(taskId: string): Promise<void> {
   await send(`${taskPath(taskId)}/stop`, { method: "POST" });
+}
+
+export async function giveTask(taskId: string, botId: string): Promise<void> {
+  const body: GiveTaskRequest = { botId };
+  await send(`${taskPath(taskId)}/give`, jsonBody(body));
+}
+
+function groupTasksPath(groupId: string): string {
+  return `/api/groups/${encodeURIComponent(groupId)}/tasks`;
+}
+
+export function listGroupTasks(groupId: string): Promise<Task[]> {
+  return requestJson(groupTasksPath(groupId), isTaskList);
+}
+
+export function addGroupTask(groupId: string, title: string, notes: string): Promise<Task> {
+  const body: NewGroupTaskRequest = { title, notes };
+  return requestJson(groupTasksPath(groupId), isTask, jsonBody(body));
 }
 
 export function listWatchers(botId: string): Promise<Watcher[]> {

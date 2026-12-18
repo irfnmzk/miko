@@ -11,11 +11,12 @@ import (
 )
 
 const (
-	threadStartedReply = "Started a thread for %s. The chat already shows the user a line for it; tell them in one short sentence what it will do and that you will report back."
-	threadMessageSent  = "Sent. The thread reads it after its current turn."
-	threadStopped      = "Stopped the thread's current turn. Its task stays open; the user can reply in it or finish it."
-	threadCleanedUp    = "Removed the thread's folder, its worktrees and its merged branches."
-	threadNoteSent     = "Sent to your main chat. It reads it right away; an answer, if any, comes back here as a message."
+	threadStartedReply  = "Started %s in its own thread. The chat already shows the user a line for it; tell them in one short sentence what it will do and that you will report back, naming it by its task, not as a thread."
+	groupTaskTakenReply = "Took %s from the group's list into a thread. The group already shows a line for it; post there only if the work will take a while. The thread posts the result in the group."
+	threadMessageSent   = "Sent. The thread reads it after its current turn."
+	threadStopped       = "Stopped the thread's current turn. Its task stays open; the user can reply in it or finish it."
+	threadCleanedUp     = "Removed the thread's folder, its worktrees and its merged branches."
+	threadNoteSent      = "Sent to your main chat. It reads it right away; an answer, if any, comes back here as a message."
 )
 
 var (
@@ -23,6 +24,7 @@ var (
 	errOnlyMainChat       = errors.New("only your main chat starts and manages threads")
 	errMainChatOnly       = errors.New("only your main chat changes your soul, job and skills; propose the change to it with message_main_chat")
 	errTaskListMainChat   = errors.New("only your main chat adds tasks; suggest new ones to it with message_main_chat")
+	errReadyNeedsSummary  = errors.New("add a summary when you set review: one short line of what you found or made, shown under the task in the task list")
 	errThreadClosesNoTask = errors.New("set your task working, review or blocked; only your main chat or the user marks it done or dropped")
 )
 
@@ -48,7 +50,7 @@ var messageThreadSchema = json.RawMessage(`{
 var messageMainChatSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
-    "text": {"type": "string", "description": "The message, with everything your main chat needs to act on it: results, file paths, ::miko-page lines, links."}
+    "text": {"type": "string", "description": "The message, with everything your main chat needs to act on it: results, file paths, links. A thread keeps its pages in the thread."}
   },
   "required": ["text"]
 }`)
@@ -78,7 +80,7 @@ func (box toolbox) threadTools() []mcp.Tool {
 		return nil
 	}
 	return []mcp.Tool{
-		{Name: "start_thread", Description: "Start a task in a new thread: a separate chat of yours where bigger work (a feature, a PR, research, a report) runs while you keep talking to the user here. Start one only when the user asked for a thread or agreed to one. Adds the task when you give a title instead of a task id.", InputSchema: startThreadSchema},
+		{Name: "start_thread", Description: "Start a task in a new thread: a separate chat of yours where the work runs while you keep talking to the user here. Use it for anything more than a quick answer or one small edit, without asking first. Adds the task when you give a title instead of a task id, or takes a task from a group's list.", InputSchema: startThreadSchema},
 		{Name: "message_thread", Description: "Send the thread of one of your open tasks more work on that task or a message: something the user asked here, or an answer to its note. It reads it after its current turn.", InputSchema: messageThreadSchema},
 		{Name: "read_thread", Description: "Read the chat of one of your task's threads to check its progress or find its results: its request, the user's and its own messages, your messages to it, its tool calls and cards. Without a cursor it gives the latest messages; follow the cursors it gives to read the rest.", InputSchema: readThreadSchema},
 		{Name: "stop_thread", Description: "Stop the current turn of a task's thread when it is going wrong. The task stays open.", InputSchema: taskIDSchema},
@@ -150,6 +152,12 @@ func (box toolbox) messageMainChat(ctx context.Context, arguments json.RawMessag
 }
 
 func (service *Service) startThread(ctx context.Context, botID string, taskID string, title string, request string) (string, error) {
+	if group, found := service.untakenGroupTask(ctx, taskID); found {
+		return service.takeGroupTask(ctx, botID, group, request)
+	}
+	if taker, found := service.otherTaker(ctx, botID, taskID); found {
+		return "", fmt.Errorf("%s already has that task", taker)
+	}
 	task, err := service.taskToStart(ctx, botID, taskID, title)
 	if err != nil {
 		return "", err

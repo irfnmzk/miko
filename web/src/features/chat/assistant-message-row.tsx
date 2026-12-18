@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import type { Item } from "~/api/types";
 import { botBubbleClassName, botBubbleTextClassName } from "~/features/chat/bot-bubble-classes";
@@ -14,23 +14,31 @@ import { splitPageDirectives } from "~/features/pages/page-directives";
 import { cn } from "~/lib/utils";
 import { useMentionTargets } from "~/features/groups/use-mention-targets";
 import { useBot } from "~/state/bots-store";
+import { isFreshMessage } from "~/features/chat/fresh-message";
+import { TaskStatusFooter } from "~/features/chat/task-status-footer";
 
 export function AssistantMessageRow({
   item,
-  streaming,
+  taskLines,
   pages,
 }: {
   item: Item;
-  streaming: boolean;
+  taskLines?: Item[];
   pages: PageView;
 }) {
+  const [fresh] = useState(() => isFreshMessage(item.updatedAt, Date.now()));
   const parts = useMemo(() => splitPageDirectives(item.text), [item.text]);
   const speaker = useBot(item.botId ?? "");
   const pageSessionId = speaker?.sessionId ?? item.sessionId;
   const mentionTargets = useMentionTargets(item.sessionId);
 
   return (
-    <div className="relative flex min-w-0 flex-col items-start gap-1">
+    <div
+      className={cn(
+        "relative flex min-w-0 flex-col items-start gap-1",
+        fresh && "motion-safe:animate-bubble-in",
+      )}
+    >
       <h3 className="sr-only select-none">Assistant</h3>
       {item.botId ? <MessageSpeaker botId={item.botId} /> : null}
       {item.routine ? <RoutineLabel name={item.routine} /> : null}
@@ -42,11 +50,7 @@ export function AssistantMessageRow({
             className={botBubbleClassName}
             data-assistant-message-bubble=""
           >
-            <div
-              dir="auto"
-              className={cn("chat-markdown", botBubbleTextClassName)}
-              data-streaming={streaming ? "" : undefined}
-            >
+            <div dir="auto" className={cn("chat-markdown", botBubbleTextClassName)}>
               <ChatMarkdown text={part.text} mentions={mentionTargets} />
             </div>
           </div>
@@ -62,6 +66,9 @@ export function AssistantMessageRow({
         ),
       )}
       {hasMessageFiles(item) ? <BotMessageFiles item={item} /> : null}
+      {taskLines?.map((line) =>
+        line.thread ? <TaskStatusFooter key={line.id} thread={line.thread} /> : null,
+      )}
     </div>
   );
 }

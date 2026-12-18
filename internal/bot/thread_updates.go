@@ -16,13 +16,21 @@ func (service *Service) tellMainChatAboutCard(ctx context.Context, botID string,
 	if !found {
 		return
 	}
-	service.options.Inbox.Wake(botID, fmt.Sprintf("%s needs the user: %s", thread.TaskLink(task), card))
+	service.tellMainChat(task, fmt.Sprintf("%s needs the user: %s", thread.TaskLink(task), card))
 }
 
 func (service *Service) tellMainChatAboutStatus(task store.BotTask) {
 	line := fmt.Sprintf("%s is now %s.", thread.TaskLink(task), statusWord(task.Status))
 	if task.Status == store.TaskBlocked && task.Notes != "" {
 		line = fmt.Sprintf("%s is now blocked: %s", thread.TaskLink(task), task.Notes)
+	}
+	service.tellMainChat(task, line)
+}
+
+func (service *Service) tellMainChat(task store.BotTask, line string) {
+	if task.GroupID != "" {
+		service.options.Inbox.Note(task.BotID, line)
+		return
 	}
 	service.options.Inbox.Wake(task.BotID, line)
 }

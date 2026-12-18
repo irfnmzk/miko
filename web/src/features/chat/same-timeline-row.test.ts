@@ -20,25 +20,19 @@ describe("sameTimelineRow", () => {
     const message = item("a", "hello");
     expect(
       sameTimelineRow(
-        { kind: "assistant", id: "a", item: message, streaming: false },
-        { kind: "assistant", id: "a", item: message, streaming: false },
+        { kind: "assistant", id: "a", item: message },
+        { kind: "assistant", id: "a", item: message },
       ),
     ).toBe(true);
   });
 
-  it("sees a streamed message or a changed flag as different", () => {
+  it("sees a changed message as different", () => {
     const message = item("a", "hello");
     const longer = { ...message, text: "hello there" };
     expect(
       sameTimelineRow(
-        { kind: "assistant", id: "a", item: message, streaming: true },
-        { kind: "assistant", id: "a", item: longer, streaming: true },
-      ),
-    ).toBe(false);
-    expect(
-      sameTimelineRow(
-        { kind: "assistant", id: "a", item: message, streaming: true },
-        { kind: "assistant", id: "a", item: message, streaming: false },
+        { kind: "assistant", id: "a", item: message },
+        { kind: "assistant", id: "a", item: longer },
       ),
     ).toBe(false);
   });

@@ -1,12 +1,12 @@
 import { useState } from "react";
 
-import type { ListedPage } from "~/features/pages/collect-pages";
+import type { BotPageView } from "~/features/pages/bot-page-view";
 import { matchingPages } from "~/features/pages/page-list";
 import { useScreens } from "~/lib/use-screens";
 
-export function usePageList(pages: readonly ListedPage[], origins: ReadonlyMap<string, string>) {
+export function usePageList(views: readonly BotPageView[]) {
   const [query, setQuery] = useState("");
-  const matching = matchingPages(pages, origins, query);
+  const matching = matchingPages(views, query);
   const screens = useScreens(matching);
 
   return {

@@ -3,6 +3,7 @@ package thread
 import "strings"
 
 const cleanUpScript = `folder="$1"
+shift
 for worktree in "$folder"/* "$folder"/*/*; do
   [ -f "$worktree/.git" ] || continue
   repository="$(dirname "$(git -C "$worktree" rev-parse --path-format=absolute --git-common-dir)")"
@@ -17,10 +18,25 @@ done
 for repository in "$HOME"/repos/*/; do
   [ -d "$repository/.git" ] && git -C "$repository" worktree prune
 done
-rm -rf -- "$folder"`
+kept="$(mktemp -d)"
+for page in "$@"; do
+  [ -f "$folder/$page" ] || continue
+  mkdir -p "$kept/$(dirname "$page")"
+  mv "$folder/$page" "$kept/$page"
+done
+rm -rf -- "$folder"
+if [ -n "$(ls -A "$kept")" ]; then
+  mkdir -p "$folder"
+  cp -a "$kept/." "$folder/"
+fi
+rm -rf -- "$kept"`
 
-func cleanUpLine(folder string) string {
-	return "bash -c " + shellQuote(cleanUpScript) + " miko-clean-up " + shellQuote(folder)
+func cleanUpLine(folder string, pages []string) string {
+	line := "bash -c " + shellQuote(cleanUpScript) + " miko-clean-up " + shellQuote(folder)
+	for _, page := range pages {
+		line += " " + shellQuote(page)
+	}
+	return line
 }
 
 func shellQuote(value string) string {

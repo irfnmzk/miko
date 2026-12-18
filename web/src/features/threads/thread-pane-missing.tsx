@@ -13,8 +13,8 @@ export function ThreadPaneMissing({ loading, onClose }: { loading: boolean; onCl
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="Close thread"
-          title="Close thread"
+          aria-label="Close task"
+          title="Close task"
           className="[-webkit-app-region:no-drag]"
           onClick={onClose}
         >
@@ -22,7 +22,7 @@ export function ThreadPaneMissing({ loading, onClose }: { loading: boolean; onCl
         </Button>
       </header>
       {loading ? (
-        <LoadingState label="Loading thread" />
+        <LoadingState label="Loading task" />
       ) : (
         <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
           This thread is gone.

@@ -46,7 +46,7 @@ func (service *Service) Reopen(ctx context.Context, taskID string) error {
 		return err
 	}
 	service.noteUserAction(task, "reopened {task}")
-	service.Publish(ctx, task.BotID)
+	service.PublishTask(ctx, task)
 	return nil
 }
 
@@ -67,7 +67,10 @@ func (service *Service) TaskClosed(ctx context.Context, task store.BotTask, even
 		service.options.Sessions.Cancel(ctx, thread.SessionID)
 		service.postToMainChat(ctx, thread, event)
 	}
-	service.Publish(ctx, task.BotID)
+	service.PublishTask(ctx, task)
+	if err == nil && task.Status == store.TaskDone && service.options.TaskDone != nil {
+		service.options.TaskDone(ctx, task, thread)
+	}
 }
 
 func (service *Service) Stop(ctx context.Context, taskID string) error {
@@ -127,7 +130,11 @@ func (service *Service) CleanUp(ctx context.Context, botID string, taskID string
 	if !task.Status.Closed() {
 		return errCleanUnfinished
 	}
-	if _, err := service.options.RunInHome(ctx, botID, cleanUpLine(service.Folder(botID, thread.ID))); err != nil {
+	items, err := service.options.Sessions.Items(ctx, thread.SessionID)
+	if err != nil {
+		return err
+	}
+	if _, err := service.options.RunInHome(ctx, botID, cleanUpLine(service.Folder(botID, thread.ID), pagesOfFolder(items, thread.ID))); err != nil {
 		return err
 	}
 	thread.CleanedAt = service.options.Now()
@@ -138,11 +145,26 @@ func (service *Service) CleanUp(ctx context.Context, botID string, taskID string
 	return nil
 }
 
+func (service *Service) postToGroup(ctx context.Context, task store.BotTask, thread store.Thread) {
+	if task.GroupID == "" {
+		return
+	}
+	group, err := service.options.Store.Group(ctx, task.GroupID)
+	if err != nil {
+		return
+	}
+	mention := api.ThreadMention{ID: thread.ID, TaskID: thread.TaskID, BotID: thread.BotID, Title: task.Title, Event: api.ThreadEventStarted}
+	service.options.Sessions.PostThreadUpdate(ctx, group.SessionID, mention)
+}
+
 func (service *Service) postToMainChat(ctx context.Context, thread store.Thread, event api.ThreadEvent) {
+	if task, err := service.options.Store.BotTask(ctx, thread.TaskID); err == nil && task.GroupID != "" {
+		return
+	}
 	bot, err := service.options.Store.Bot(ctx, thread.BotID)
 	if err != nil {
 		return
 	}
-	mention := api.ThreadMention{ID: thread.ID, BotID: thread.BotID, Title: thread.Title, Event: event}
+	mention := api.ThreadMention{ID: thread.ID, TaskID: thread.TaskID, BotID: thread.BotID, Title: thread.Title, Event: event}
 	service.options.Sessions.PostThreadUpdate(ctx, bot.SessionID, mention)
 }

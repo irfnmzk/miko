@@ -23,21 +23,6 @@ export function collectPages(items: readonly Item[]): ListedPage[] {
   return pages;
 }
 
-export function samePages(first: readonly ListedPage[], second: readonly ListedPage[]): boolean {
-  if (first === second) return true;
-  if (first.length !== second.length) return false;
-  return first.every((page, index) => {
-    const other = second[index];
-    return (
-      other !== undefined &&
-      page.file === other.file &&
-      page.title === other.title &&
-      page.itemId === other.itemId &&
-      page.updatedAt === other.updatedAt
-    );
-  });
-}
-
 export interface PageView {
   readonly version: string;
   readonly latestItemOf: ReadonlyMap<string, string>;

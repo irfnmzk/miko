@@ -28,8 +28,8 @@ export function ThreadPaneHeader({
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="Close thread"
-          title="Close thread"
+          aria-label="Close task"
+          title="Close task"
           className="shrink-0 [-webkit-app-region:no-drag]"
           onClick={onClose}
         >

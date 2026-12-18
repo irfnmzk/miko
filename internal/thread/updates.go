@@ -14,5 +14,8 @@ func TaskLink(task store.BotTask) string {
 }
 
 func (service *Service) noteUserAction(task store.BotTask, action string) {
+	if task.BotID == "" {
+		return
+	}
 	service.options.Inbox.Note(task.BotID, "The user "+strings.Replace(action, "{task}", TaskLink(task), 1)+".")
 }

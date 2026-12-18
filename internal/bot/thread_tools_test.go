@@ -22,6 +22,7 @@ func newThreadFixture(t *testing.T) fixture {
 		Publisher: nopPublisher{},
 		Home:      test.bots.WorkingHome,
 		RunInHome: func(context.Context, string, string) (string, error) { return "", nil },
+		TaskDone:  test.bots.ReviewTask,
 	})
 	return test
 }
@@ -95,7 +96,7 @@ func TestStartingAThreadWithATitleAddsItsTaskAndStartsAtOnceWithoutACard(t *test
 	if len(threads) != 1 || len(tasks) != 1 || threads[0].TaskID != tasks[0].ID || tasks[0].Title != "Review PR #42" {
 		t.Fatalf("expected one task running in one thread, got %d threads and %+v", len(threads), tasks)
 	}
-	if !strings.HasPrefix(result.Text, "Started a thread for [Review PR #42](task:"+tasks[0].ID+").") {
+	if !strings.HasPrefix(result.Text, "Started [Review PR #42](task:"+tasks[0].ID+") in its own thread.") {
 		t.Fatalf("expected the started reply, got %q", result.Text)
 	}
 	if items, _ := test.sessions.Items(ctx, created.SessionID); hasCard(items) {
@@ -195,7 +196,7 @@ func TestAThreadSetsItsOwnTaskButOnlyTheMainChatClosesIt(t *testing.T) {
 	owner := toolOwner{botID: created.ID, threadID: started.ID}
 	ctx := context.Background()
 
-	if _, err := callAs(t, test, owner, "update_task", map[string]any{"status": "review"}); err != nil {
+	if _, err := callAs(t, test, owner, "update_task", map[string]any{"status": "review", "summary": "Found three options."}); err != nil {
 		t.Fatalf("set review: %v", err)
 	}
 	if task, _ := test.store.BotTask(ctx, started.TaskID); task.Status != store.TaskReview {
@@ -285,7 +286,7 @@ func TestAThreadMarkingItsTaskReadyTellsTheMainChat(t *testing.T) {
 	started := startedThread(t, test, created.ID)
 	task, _ := test.store.BotTask(context.Background(), started.TaskID)
 
-	if _, err := callAs(t, test, toolOwner{botID: created.ID, threadID: started.ID}, "update_task", map[string]any{"status": "review"}); err != nil {
+	if _, err := callAs(t, test, toolOwner{botID: created.ID, threadID: started.ID}, "update_task", map[string]any{"status": "review", "summary": "Found three options."}); err != nil {
 		t.Fatalf("set review: %v", err)
 	}
 
@@ -323,7 +324,7 @@ func TestAThreadCannotAskFollowUpQuestionsOnceItsTaskIsReady(t *testing.T) {
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
 	owner := toolOwner{botID: created.ID, threadID: started.ID}
-	callAs(t, test, owner, "update_task", map[string]any{"status": "review"})
+	callAs(t, test, owner, "update_task", map[string]any{"status": "review", "summary": "Found three options."})
 
 	_, refused := callAs(t, test, owner, "ask_user", map[string]any{"question": "Does it need any changes?"})
 	callAs(t, test, owner, "update_task", map[string]any{"status": "working"})
@@ -349,5 +350,55 @@ func TestTaskToolsNameTasksAsLinks(t *testing.T) {
 	link := "[Book the venue](task:" + id + ")"
 	if !strings.Contains(added.Text, link) || !strings.Contains(listed.Text, "- "+link+" (todo)") {
 		t.Fatalf("expected links, got %q and %q", added.Text, listed.Text)
+	}
+}
+
+func TestAThreadRenamesItsTaskAndSetsTheSummaryTheTaskListShows(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+	ctx := context.Background()
+
+	if _, err := callAs(t, test, toolOwner{botID: created.ID, threadID: started.ID}, "update_task", map[string]any{"title": "Game of Life", "summary": "Built a playable page."}); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+
+	task, _ := test.store.BotTask(ctx, started.TaskID)
+	if task.Title != "Game of Life" || task.Summary != "Built a playable page." {
+		t.Fatalf("expected the new title and summary, got %q and %q", task.Title, task.Summary)
+	}
+	thread, _ := test.store.Thread(ctx, started.ID)
+	if thread.Title != "Game of Life" {
+		t.Fatalf("expected the thread renamed too, got %q", thread.Title)
+	}
+}
+
+func TestTheMainChatRenamesATaskButNotToNothing(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+
+	if _, err := callTool(t, test, created.ID, "update_task", map[string]any{"id": started.TaskID, "title": "  "}); err == nil {
+		t.Fatal("expected an empty title refused")
+	}
+	if _, err := callTool(t, test, created.ID, "update_task", map[string]any{"id": started.TaskID, "title": "Pricing page", "summary": "Waiting on the price points."}); err != nil {
+		t.Fatalf("rename: %v", err)
+	}
+	if task, _ := test.store.BotTask(context.Background(), started.TaskID); task.Title != "Pricing page" || task.Summary != "Waiting on the price points." {
+		t.Fatalf("expected the rename and summary, got %q and %q", task.Title, task.Summary)
+	}
+}
+
+func TestAThreadMarksItsTaskReadyOnlyWithASummaryOfItsFindings(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+	owner := toolOwner{botID: created.ID, threadID: started.ID}
+
+	if _, err := callAs(t, test, owner, "update_task", map[string]any{"status": "review"}); err == nil || !strings.Contains(err.Error(), "add a summary") {
+		t.Fatalf("expected review without a summary refused, got %v", err)
+	}
+	if task, _ := test.store.BotTask(context.Background(), started.TaskID); task.Status == store.TaskReview {
+		t.Fatal("expected the task not marked ready")
 	}
 }

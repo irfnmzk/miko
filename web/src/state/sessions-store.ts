@@ -7,6 +7,7 @@ export interface SessionsState {
   botSessions: Record<string, Session>;
   sessionsLoaded: boolean;
   itemsBySession: Record<string, Item[]>;
+  fullyLoaded: Record<string, true>;
   errorBySession: Record<string, string>;
 }
 
@@ -15,6 +16,7 @@ export const useSessionsStore = create<SessionsState>(() => ({
   botSessions: {},
   sessionsLoaded: false,
   itemsBySession: {},
+  fullyLoaded: {},
   errorBySession: {},
 }));
 
@@ -60,7 +62,12 @@ export function upsertSession(session: Session) {
 export function replaceItems(sessionId: string, items: Item[]) {
   useSessionsStore.setState((state) => ({
     itemsBySession: { ...state.itemsBySession, [sessionId]: items },
+    fullyLoaded: { ...state.fullyLoaded, [sessionId]: true },
   }));
+}
+
+export function isFullyLoaded(sessionId: string): boolean {
+  return useSessionsStore.getState().fullyLoaded[sessionId] === true;
 }
 
 function withItem(items: Item[], item: Item): Item[] {

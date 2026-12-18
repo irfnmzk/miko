@@ -89,5 +89,8 @@ func (server *Server) ownTask(ctx context.Context, taskID string) error {
 	if err != nil {
 		return err
 	}
+	if task.GroupID != "" {
+		return server.visibleGroup(ctx, task.GroupID)
+	}
 	return server.ownBot(ctx, task.BotID)
 }

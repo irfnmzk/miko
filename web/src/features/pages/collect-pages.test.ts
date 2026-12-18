@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Item } from "~/api/types";
-import {
-  collectPages,
-  isShownAgainLater,
-  pageView,
-  samePages,
-} from "~/features/pages/collect-pages";
+import { collectPages, isShownAgainLater, pageView } from "~/features/pages/collect-pages";
 
 function message(id: string, role: string, text: string): Item {
   return {
@@ -47,19 +42,5 @@ describe("pages shown again later", () => {
     expect(isShownAgainLater(view, "snake.html", "a")).toBe(true);
     expect(isShownAgainLater(view, "snake.html", "b")).toBe(false);
     expect(isShownAgainLater(view, "chart.html", "c")).toBe(false);
-  });
-});
-
-describe("samePages", () => {
-  const page = { file: "a.md", title: "A", itemId: "m1", updatedAt: "t1" };
-
-  it("treats rebuilt lists with the same pages as the same", () => {
-    expect(samePages([page], [{ ...page }])).toBe(true);
-  });
-
-  it("sees a new, retitled or newer page as a change", () => {
-    expect(samePages([page], [page, { ...page, file: "b.md" }])).toBe(false);
-    expect(samePages([page], [{ ...page, title: "B" }])).toBe(false);
-    expect(samePages([page], [{ ...page, updatedAt: "t2" }])).toBe(false);
   });
 });
