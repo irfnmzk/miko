@@ -1,11 +1,11 @@
 package workspace
 
 import (
-	"os"
 	"os/exec"
 	"path/filepath"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/computer"
 )
 
 var containerCommands = []string{"docker", "podman"}
@@ -38,9 +38,9 @@ func onPath(command string) bool {
 }
 
 func pcRoot(home string) string {
-	userHome, err := os.UserHomeDir()
+	base, err := computer.PCBaseFolder()
 	if err != nil {
 		return filepath.Join(home, "pc", "bots")
 	}
-	return filepath.Join(userHome, "miko", "local", "bots")
+	return filepath.Join(base, "miko", "local", "bots")
 }

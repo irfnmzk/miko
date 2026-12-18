@@ -18,7 +18,12 @@ import (
 
 func newPCFixture(t *testing.T) (fixture, string) {
 	t.Helper()
-	test := newFixture(t, "docker")
+	return newPCFixtureWithContainers(t, "docker")
+}
+
+func newPCFixtureWithContainers(t *testing.T, containerCommand string) (fixture, string) {
+	t.Helper()
+	test := newFixture(t, containerCommand)
 	pcRoot := filepath.Join(t.TempDir(), "bots")
 	test.service.options.ThisPC = true
 	test.service.options.PCRoot = pcRoot
@@ -70,15 +75,17 @@ func TestABotOnThisPCWorksInItsFolderUnderTheBotsFolder(t *testing.T) {
 	}
 }
 
-func TestABotCannotMoveStraightBetweenAPCAndAContainer(t *testing.T) {
-	test, _ := newPCFixture(t)
+func TestABotMovesStraightBetweenAPCAndAContainer(t *testing.T) {
+	needsUnixTrue(t)
+	test, _ := newPCFixtureWithContainers(t, "true")
 	test.addBot(t, "bot1")
 	if err := test.service.MoveAndWait(context.Background(), "bot1", store.ThisPCID, func(string) {}); err != nil {
 		t.Fatalf("join this pc: %v", err)
 	}
 	err := test.service.MoveAndWait(context.Background(), "bot1", store.BuiltInComputerID, func(string) {})
-	if !errors.Is(err, errMoveAcrossPC) {
-		t.Fatalf("err = %v, want the move refused", err)
+	nowOn, _ := test.store.BotComputer(context.Background(), "bot1")
+	if err != nil || nowOn != store.BuiltInComputerID {
+		t.Fatalf("err = %v, on %s, want the move done", err, nowOn)
 	}
 }
 
@@ -186,11 +193,50 @@ func TestARegisteredPCCanBeDeleted(t *testing.T) {
 func TestABotOnAPCIsToldWhereTheUsersOwnHomeIs(t *testing.T) {
 	userHome := t.TempDir()
 	t.Setenv("HOME", userHome)
+	t.Setenv("USERPROFILE", userHome)
 	test, _ := newPCFixture(t)
 
 	description, err := test.service.Describe(context.Background(), store.ThisPCID)
 
 	if err != nil || !strings.Contains(description, "The user's own home folder is "+userHome) {
 		t.Fatalf("description = %q, %v", description, err)
+	}
+}
+
+func TestAWindowsPCWithPowerShellSevenIsDescribedThatWay(t *testing.T) {
+	record := store.Computer{ID: "pc1", Name: "Desk", Kind: store.ComputerKindPC, AgentImage: "pc-windows-pwsh"}
+	system, shell := pcSystemOf(record)
+	description := describePC(record)
+	if system != "windows" || shell != "pwsh" {
+		t.Fatalf("system %q, shell %q", system, shell)
+	}
+	if !strings.Contains(description, "PowerShell 7") || !strings.Contains(description, "Write PowerShell, not bash") {
+		t.Fatalf("description = %q", description)
+	}
+	linux, _ := pcSystemOf(store.Computer{AgentImage: "pc-linux"})
+	if linux != "linux" || strings.Contains(describePC(store.Computer{ID: "pc2", AgentImage: "pc-linux"}), "Write PowerShell") {
+		t.Fatal("a linux pc got windows guidance")
+	}
+}
+
+func TestABotOnAWindowsPCGetsPowerShellAndOthersGetBash(t *testing.T) {
+	test := newFixture(t, "true")
+	ctx := context.Background()
+	now := time.Now()
+	test.store.CreateComputer(ctx, store.Computer{ID: "desk", Name: "Desk", Kind: store.ComputerKindPC, AgentImage: "pc-windows", CreatedAt: now, UpdatedAt: now})
+	test.store.CreateComputer(ctx, store.Computer{ID: "laptop", Name: "Laptop", Kind: store.ComputerKindPC, AgentImage: "pc-linux", CreatedAt: now, UpdatedAt: now})
+	test.addBot(t, "onwindows")
+	test.addBot(t, "onlinux")
+	test.addBot(t, "nowhere")
+	test.store.SetBotComputer(ctx, "onwindows", "desk")
+	test.store.SetBotComputer(ctx, "onlinux", "laptop")
+
+	folderOf := func(botID string) string { return filepath.Join(test.service.options.HostRoot, botID, "home") }
+	windows := test.service.ShellForFolder(ctx, folderOf("onwindows"))
+	linux := test.service.ShellForFolder(ctx, folderOf("onlinux"))
+	nowhere := test.service.ShellForFolder(ctx, folderOf("nowhere"))
+
+	if windows != harness.ShellPowerShell || linux != harness.ShellBash || nowhere != harness.ShellBash {
+		t.Fatalf("windows %s, linux %s, nowhere %s", windows, linux, nowhere)
 	}
 }

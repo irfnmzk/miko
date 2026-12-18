@@ -126,7 +126,7 @@ func (server *Server) moveBot(writer http.ResponseWriter, request *http.Request)
 	if !readJSON(writer, request, &body) {
 		return
 	}
-	if err := server.fleet.Move(request.Context(), request.PathValue("id"), body.ComputerID, body.Force); err != nil {
+	if err := server.fleet.Move(request.Context(), request.PathValue("id"), body.ComputerID); err != nil {
 		writeError(writer, err)
 		return
 	}

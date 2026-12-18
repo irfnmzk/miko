@@ -13,12 +13,12 @@ import (
 const (
 	unixWriteScript = `mkdir -p "$(dirname "$1")" && cat > "$1"`
 	unixRunScript   = `mkdir -p "$1" && cd "$1" && exec bash -c "$2"`
-	powerShell      = "powershell.exe"
 )
 
 type agentPC struct {
 	runner runner
 	system string
+	shell  string
 }
 
 func (remote agentPC) windows() bool {
@@ -39,6 +39,21 @@ func (remote agentPC) homeFolder(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("the pc didn't say where its home folder is")
 	}
 	return home, nil
+}
+
+func (remote agentPC) baseFolder(ctx context.Context) (string, error) {
+	if !remote.windows() {
+		return remote.homeFolder(ctx)
+	}
+	output, err := remote.output(ctx, nil, powerShellArguments(`[Console]::Out.Write([Environment]::GetFolderPath('MyDocuments'))`))
+	if err != nil {
+		return "", err
+	}
+	documents := strings.TrimSpace(string(output))
+	if documents == "" {
+		return "", fmt.Errorf("the pc didn't say where its Documents folder is")
+	}
+	return documents, nil
 }
 
 func (remote agentPC) makeFolder(ctx context.Context, folder string) error {
@@ -77,7 +92,7 @@ func (remote agentPC) start(ctx context.Context, request pcCommand, output io.Wr
 
 func (remote agentPC) runArguments(request pcCommand) []string {
 	if remote.windows() {
-		return powerShellArguments(windowsRunScript(request))
+		return powerShellCommand(powerShellProgram(remote.shell), windowsRunScript(request))
 	}
 	arguments := []string{"env"}
 	arguments = append(arguments, request.environment...)
@@ -94,8 +109,7 @@ func windowsRunScript(request pcCommand) string {
 		fmt.Fprintf(&script, "$env:%s = %s; ", name, powerShellQuote(value))
 	}
 	fmt.Fprintf(&script, "[IO.Directory]::CreateDirectory(%[1]s) | Out-Null; Set-Location -LiteralPath %[1]s; ", powerShellQuote(request.directory))
-	script.WriteString(request.line)
-	script.WriteString("\nif ($LASTEXITCODE) { exit $LASTEXITCODE }")
+	script.WriteString(userCommandScript(request.line))
 	return script.String()
 }
 
@@ -109,7 +123,7 @@ func (remote agentPC) output(ctx context.Context, input io.Reader, arguments []s
 }
 
 func powerShellArguments(script string) []string {
-	return []string{powerShell, "-NoProfile", "-NonInteractive", "-Command", script}
+	return powerShellCommand(windowsPowerShell, script)
 }
 
 func powerShellQuote(value string) string {

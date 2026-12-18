@@ -32,6 +32,7 @@ type promptInput struct {
 	Tasks          string
 	Connections    string
 	Offline        string
+	BackOnline     bool
 	NoComputer     bool
 	OnPC           bool
 	Storage        string
@@ -82,6 +83,9 @@ func turnBlock(input promptInput, jobChanged bool) string {
 	builder.WriteString("<miko_turn>\n")
 	builder.WriteString(turnLine(input.Now, input.Trigger))
 	builder.WriteString(offlineLine(input.Offline, input.NoComputer))
+	if input.BackOnline {
+		builder.WriteString(backOnlineLine)
+	}
 	if input.StorageWarning {
 		builder.WriteString(input.Storage + "\n")
 	}
@@ -95,12 +99,16 @@ func turnBlock(input promptInput, jobChanged bool) string {
 	return builder.String()
 }
 
+const computerWorksLine = "Your computer works this turn: your shell, files and browser are ready. Never go by an earlier belief that you could not run commands; try first.\n"
+
+const backOnlineLine = "Your computer is back online: your shell, files and browser work again, so try them before saying you can't.\n"
+
 func offlineLine(reason string, noComputer bool) string {
 	if noComputer {
 		return "You have no computer yet: no shell, files or browser. If this work needs them, ask for one with request_computer.\n"
 	}
 	if reason == "" {
-		return ""
+		return computerWorksLine
 	}
 	return fmt.Sprintf("Your computer is offline (%s): no shell, files or browser this turn. Use your connections, or tell the user what you could not do.\n", reason)
 }

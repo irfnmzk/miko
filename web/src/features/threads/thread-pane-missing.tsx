@@ -1,4 +1,4 @@
-import { XIcon } from "lucide-react";
+import { ArrowLeftIcon } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { LoadingState } from "~/components/ui/loading-state";
@@ -8,7 +8,7 @@ export function ThreadPaneMissing({ loading, onClose }: { loading: boolean; onCl
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-chat-column>
       <header
         data-chat-header
-        className="flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center justify-end bg-background pt-[var(--workspace-controls-top)] pr-3"
+        className="flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center bg-background pt-[var(--workspace-controls-top)] pl-2"
       >
         <Button
           size="icon-sm"
@@ -18,7 +18,7 @@ export function ThreadPaneMissing({ loading, onClose }: { loading: boolean; onCl
           className="[-webkit-app-region:no-drag]"
           onClick={onClose}
         >
-          <XIcon />
+          <ArrowLeftIcon />
         </Button>
       </header>
       {loading ? (

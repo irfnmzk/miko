@@ -12,7 +12,7 @@ import (
 	"github.com/irfnmzk/miko/internal/mcp"
 )
 
-//go:embed builtin_skills/*.md
+//go:embed builtin_skills/*.md builtin_skills_pc/*.md
 var builtinSkillFiles embed.FS
 
 var readMikoSkillSchema = json.RawMessage(`{
@@ -53,11 +53,16 @@ func builtinSkillsIndex() string {
 	return builder.String()
 }
 
-func readMikoSkill(name string) (string, error) {
+func readMikoSkill(name string, onPC bool) (string, error) {
 	name = strings.TrimSpace(name)
 	for _, entry := range builtinSkills() {
 		if entry.name != name {
 			continue
+		}
+		if onPC {
+			if content, err := builtinSkillFiles.ReadFile(path.Join("builtin_skills_pc", entry.folder+".md")); err == nil {
+				return string(content), nil
+			}
 		}
 		content, err := builtinSkillFiles.ReadFile(path.Join("builtin_skills", entry.folder+".md"))
 		if err != nil {

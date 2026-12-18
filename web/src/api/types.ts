@@ -769,11 +769,9 @@ export interface BotMove {
   computerId: string;
   step: MoveStep;
   error: string;
-  canForce: boolean;
 }
 export interface MoveBotRequest {
   computerId: string;
-  force: boolean;
 }
 export interface Setup {
   system: string;

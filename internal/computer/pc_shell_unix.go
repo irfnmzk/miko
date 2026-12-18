@@ -14,6 +14,10 @@ func shellFor(line string) (string, []string) {
 	return "sh", []string{"-c", line}
 }
 
+func LocalShell() string {
+	return ""
+}
+
 func startOwnProcessGroup(command *exec.Cmd) {
 	if command.SysProcAttr == nil {
 		command.SysProcAttr = &syscall.SysProcAttr{}

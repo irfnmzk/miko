@@ -12,10 +12,12 @@ import { composerControlClassName } from "~/features/chat/composer-control-class
 import {
   choosableComputers,
   computerChipText,
+  computerName,
   isOnThisMachine,
   isOnUnreadyBuiltIn,
   noComputerValue,
 } from "~/features/bots/move-text";
+import { MoveBotDialog } from "~/features/bots/move-bot-dialog";
 import { useMoveBot } from "~/features/bots/use-move-bot";
 import { useComputersStore } from "~/state/computers-store";
 import { openSettings } from "~/state/settings-store";
@@ -45,56 +47,62 @@ export function ComposerComputerPicker({ bot }: { bot: Bot }) {
   const label = computerChipText(bot, computers, notSetUp);
 
   return (
-    <MenuPrimitive.Root modal={false}>
-      <MenuPrimitive.Trigger
-        disabled={moving.moving}
-        render={
-          <button
-            type="button"
-            aria-label={`Computer: ${label}`}
-            className={composerControlClassName("sm", "max-w-64 min-w-0 shrink")}
-          />
-        }
-      >
-        <ChipIcon
-          moving={moving.moving}
-          failed={failed || notSetUp}
-          builtIn={isOnThisMachine(current)}
-        />
-        <span className="min-w-0 truncate max-sm:sr-only" data-composer-control-label>
-          {label}
-        </span>
-      </MenuPrimitive.Trigger>
-      <MenuPopup align="end" side="top" className="max-w-72">
-        <p className="px-2 py-1.5 text-xs text-muted-foreground sm:hidden">{label}</p>
-        {failed && moving.move ? (
-          <>
-            <p className="px-2 py-1.5 text-xs text-destructive-foreground">{moving.move.error}</p>
-            {moving.move.canForce ? (
-              <MenuItem onClick={moving.forceMove}>Move anyway</MenuItem>
-            ) : null}
-            <MenuItem onClick={moving.dismiss}>Dismiss</MenuItem>
-            <MenuSeparator />
-          </>
-        ) : null}
-        <MenuPrimitive.RadioGroup
-          value={bot.computerId}
-          onValueChange={(value: unknown) => {
-            if (typeof value === "string") moving.choose(value);
-          }}
+    <>
+      <MenuPrimitive.Root modal={false}>
+        <MenuPrimitive.Trigger
+          disabled={moving.moving}
+          render={
+            <button
+              type="button"
+              aria-label={`Computer: ${label}`}
+              className={composerControlClassName("sm", "max-w-64 min-w-0 shrink")}
+            />
+          }
         >
-          <MenuRadioItem value={noComputerValue} closeOnClick>
-            No computer
-          </MenuRadioItem>
-          {choosableComputers(computers, bot.ownerId).map((computer) => (
-            <MenuRadioItem key={computer.id} value={computer.id} closeOnClick>
-              {computer.name}
+          <ChipIcon
+            moving={moving.moving}
+            failed={failed || notSetUp}
+            builtIn={isOnThisMachine(current)}
+          />
+          <span className="min-w-0 truncate max-sm:sr-only" data-composer-control-label>
+            {label}
+          </span>
+        </MenuPrimitive.Trigger>
+        <MenuPopup align="end" side="top" className="max-w-72">
+          <p className="px-2 py-1.5 text-xs text-muted-foreground sm:hidden">{label}</p>
+          {failed && moving.move ? (
+            <>
+              <p className="px-2 py-1.5 text-xs text-destructive-foreground">{moving.move.error}</p>
+              <MenuItem onClick={moving.dismiss}>Dismiss</MenuItem>
+              <MenuSeparator />
+            </>
+          ) : null}
+          <MenuPrimitive.RadioGroup
+            value={bot.computerId}
+            onValueChange={(value: unknown) => {
+              if (typeof value === "string") moving.choose(value);
+            }}
+          >
+            <MenuRadioItem value={noComputerValue} closeOnClick>
+              No computer
             </MenuRadioItem>
-          ))}
-        </MenuPrimitive.RadioGroup>
-        <MenuSeparator />
-        <MenuItem onClick={() => openSettings("computers")}>Manage computers…</MenuItem>
-      </MenuPopup>
-    </MenuPrimitive.Root>
+            {choosableComputers(computers, bot.ownerId).map((computer) => (
+              <MenuRadioItem key={computer.id} value={computer.id} closeOnClick>
+                {computer.name}
+              </MenuRadioItem>
+            ))}
+          </MenuPrimitive.RadioGroup>
+          <MenuSeparator />
+          <MenuItem onClick={() => openSettings("computers")}>Manage computers…</MenuItem>
+        </MenuPopup>
+      </MenuPrimitive.Root>
+      <MoveBotDialog
+        botName={bot.name}
+        computerName={computerName(computers, moving.chosenComputerId)}
+        open={moving.chosenComputerId !== null}
+        onConfirm={moving.confirmMove}
+        onCancel={moving.cancelMove}
+      />
+    </>
   );
 }

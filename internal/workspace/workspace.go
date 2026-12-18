@@ -222,7 +222,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		}
 		return bots.GuardPCCommands(ctx, agentSessionID, machine), nil
 	}
-	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: machines}
+	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: machines, Shells: computers.ShellForFolder}
 	botAgent, accounts := startAgents(home, database, sealer, agentOptions)
 	workspace.agents = []*kiro.Pool{botAgent}
 	endpoints := endpoint.NewService(endpoint.Options{Store: database, Sealer: sealer, Publisher: hub})
@@ -270,8 +270,8 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Publisher: hub,
 		Inbox:     updates,
 		Home:      func(botID string) string { return bots.WorkingHome(botID) },
-		RunInHome: func(ctx context.Context, botID string, line string) (string, error) {
-			return bots.RunInHome(ctx, botID, line)
+		RunInHome: func(ctx context.Context, botID string, line string, windowsLine string) (string, error) {
+			return bots.RunInHome(ctx, botID, line, windowsLine)
 		},
 		TaskDone: func(ctx context.Context, task store.BotTask, finished store.Thread) {
 			bots.ReviewTask(ctx, task, finished)

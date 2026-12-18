@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -49,6 +50,9 @@ func (machine *recordingMachine) Start(_ context.Context, command harness.Machin
 	machine.mutex.Lock()
 	defer machine.mutex.Unlock()
 	content, found := machine.files[filepath.Join(command.Directory, strings.Trim(name, "'"))]
+	if !found {
+		content, found = machine.files[path.Join(command.Directory, strings.Trim(name, "'"))]
+	}
 	if !found {
 		return finishedProcess{exitCode: 1}, nil
 	}

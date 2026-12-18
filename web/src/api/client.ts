@@ -705,8 +705,8 @@ export async function rejectComputerRequest(requestId: string): Promise<void> {
   await send(`/api/computer-requests/${encodeURIComponent(requestId)}/reject`, { method: "POST" });
 }
 
-export async function moveBot(botId: string, computerId: string, force: boolean): Promise<void> {
-  const body: MoveBotRequest = { computerId, force };
+export async function moveBot(botId: string, computerId: string): Promise<void> {
+  const body: MoveBotRequest = { computerId };
   await send(`/api/bots/${encodeURIComponent(botId)}/computer`, {
     ...jsonBody(body),
     method: "PUT",

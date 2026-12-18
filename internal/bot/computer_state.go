@@ -76,3 +76,17 @@ func (service *Service) wakeForTakeover(ctx context.Context, botID string) {
 	}
 	service.WakeComputer(ctx, botID)
 }
+
+func (service *Service) cameBackOnline(botID string, offlineNow bool) bool {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	if offlineNow {
+		service.toldOffline[botID] = true
+		return false
+	}
+	if !service.toldOffline[botID] {
+		return false
+	}
+	delete(service.toldOffline, botID)
+	return true
+}

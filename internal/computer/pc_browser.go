@@ -52,6 +52,7 @@ const unixBrowserFunction = `browser() {
     for _ in $(seq 1 50); do curl -fs "http://127.0.0.1:$port/json/version" >/dev/null 2>&1 && break; sleep 0.2; done
   fi
   if [ "${1:-}" = --miko-start ]; then return 0; fi
+  if [ -z "${MIKO_BOT_ID:-}" ]; then echo "browser: run it from your home folder" >&2; return 2; fi
   AGENT_BROWSER_NO_VERSION_CHECK=1 "$agent" --cdp "$port" --session "$MIKO_BOT_ID" "$@"
 }
 `
@@ -74,14 +75,15 @@ const windowsBrowserFunction = `function browser {
     $flags = @(('--user-data-dir="' + $profileFolder + '"'), "--remote-debugging-port=$port", '--no-first-run', '--no-default-browser-check', '--disable-blink-features=AutomationControlled', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-session-crashed-bubble', '--hide-crash-restore-bubble')
     if ((Get-Content -Raw $mode -ErrorAction SilentlyContinue) -ne 'visible') {
       $major = ((Get-Item $chrome).VersionInfo.ProductVersion -split '\.')[0]
-      $agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Safari/537.36"
-      if ($chrome -like '*msedge*') { $agent += " Edg/$major.0.0.0" }
-      $flags += @('--headless=new', '--window-size=1280,800', ('--user-agent="' + $agent + '"'))
+      $userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Safari/537.36"
+      if ($chrome -like '*msedge*') { $userAgent += " Edg/$major.0.0.0" }
+      $flags += @('--headless=new', '--window-size=1280,800', ('--user-agent="' + $userAgent + '"'))
     }
     Start-Process -FilePath $chrome -ArgumentList $flags
     for ($i = 0; $i -lt 50; $i++) { try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 "http://127.0.0.1:$port/json/version" | Out-Null; break } catch { Start-Sleep -Milliseconds 200 } }
   }
   if ($args.Count -gt 0 -and $args[0] -eq '--miko-start') { return }
+  if (-not $env:MIKO_BOT_ID) { Write-Error 'browser: run it from your home folder'; return }
   $env:AGENT_BROWSER_NO_VERSION_CHECK = '1'
   & $agent --cdp $port --session $env:MIKO_BOT_ID @args
 }

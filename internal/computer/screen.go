@@ -8,7 +8,7 @@ import (
 
 func (computer *Computer) LookAtScreen(ctx context.Context, botID string, token string) ([]byte, error) {
 	if computer.options.PC {
-		return computer.lookAtPCBrowser(ctx)
+		return computer.lookAtPCBrowser(ctx, botID)
 	}
 	if _, err := computer.Desktop(ctx, botID, token); err != nil {
 		return nil, err
@@ -26,7 +26,7 @@ func (computer *Computer) LookAtScreen(ctx context.Context, botID string, token 
 
 func (computer *Computer) ActOnScreen(ctx context.Context, botID string, token string, action []string) error {
 	if computer.options.PC {
-		return computer.actOnPCBrowser(ctx, action)
+		return computer.actOnPCBrowser(ctx, botID, action)
 	}
 	if _, err := computer.Desktop(ctx, botID, token); err != nil {
 		return err

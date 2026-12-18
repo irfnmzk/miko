@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path"
 	"strconv"
 	"strings"
 	"sync"
@@ -85,7 +86,7 @@ func (registry *terminals) killSession(sessionID string) {
 func (kiro *Kiro) handleMachineRequest(ctx context.Context, method string, params json.RawMessage) (any, error) {
 	switch method {
 	case methodShellType:
-		return map[string]string{"shellType": "bash"}, nil
+		return map[string]string{"shellType": kiro.shellOf(ctx, params)}, nil
 	case acp.MethodReadTextFile:
 		return kiro.readTextFile(ctx, params)
 	case acp.MethodWriteTextFile:
@@ -151,6 +152,36 @@ func (kiro *Kiro) writeTextFile(ctx context.Context, params json.RawMessage) (an
 	return nil, nil
 }
 
+func (kiro *Kiro) shellOf(ctx context.Context, params json.RawMessage) string {
+	var request struct {
+		SessionID string `json:"sessionId"`
+	}
+	json.Unmarshal(params, &request)
+	kiro.state.Lock()
+	defer kiro.state.Unlock()
+	if shell, known := kiro.shells[request.SessionID]; known {
+		return shell
+	}
+	return harness.ShellBash
+}
+
+func (kiro *Kiro) shellFor(ctx context.Context, folder string) string {
+	if kiro.options.Shells == nil {
+		return harness.ShellBash
+	}
+	return kiro.options.Shells(ctx, folder)
+}
+
+func (kiro *Kiro) rememberShell(harnessSessionID string, shell string) {
+	kiro.state.Lock()
+	defer kiro.state.Unlock()
+	kiro.shells[harnessSessionID] = shell
+}
+
+func shellMeta(shell string) map[string]any {
+	return map[string]any{"kiro": map[string]any{"shellType": shell}}
+}
+
 func (kiro *Kiro) createTerminal(ctx context.Context, params json.RawMessage) (any, error) {
 	var request acp.CreateTerminalParams
 	if err := json.Unmarshal(params, &request); err != nil {
@@ -173,11 +204,26 @@ func (kiro *Kiro) createTerminal(ctx context.Context, params json.RawMessage) (a
 }
 
 func commandLine(command string, arguments []string) string {
+	if script, wrapped := powerShellScript(command, arguments); wrapped {
+		return script
+	}
 	parts := []string{command}
 	for _, argument := range arguments {
 		parts = append(parts, shellQuote(argument))
 	}
 	return strings.Join(parts, " ")
+}
+
+func powerShellScript(command string, arguments []string) (string, bool) {
+	name := strings.ToLower(strings.TrimSuffix(path.Base(strings.ReplaceAll(command, `\`, "/")), ".exe"))
+	if name != "powershell" && name != "pwsh" || len(arguments) < 2 {
+		return "", false
+	}
+	flag := strings.ToLower(arguments[len(arguments)-2])
+	if flag != "-command" && flag != "-c" {
+		return "", false
+	}
+	return arguments[len(arguments)-1], true
 }
 
 func shellQuote(value string) string {

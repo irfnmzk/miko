@@ -9,10 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 
 	"github.com/irfnmzk/miko/internal/console"
 	"github.com/irfnmzk/miko/internal/harness"
 )
+
+const leftoverOutputWait = 2 * time.Second
 
 type localPC struct{}
 
@@ -53,6 +56,7 @@ func (localPC) start(ctx context.Context, request pcCommand, output io.Writer) (
 	command.Env = append(os.Environ(), request.environment...)
 	command.Stdout = output
 	command.Stderr = output
+	command.WaitDelay = leftoverOutputWait
 	console.HideWindow(command)
 	startOwnProcessGroup(command)
 	command.Cancel = func() error {
@@ -62,9 +66,20 @@ func (localPC) start(ctx context.Context, request pcCommand, output io.Writer) (
 	if err := command.Start(); err != nil {
 		return nil, err
 	}
-	return command.Wait, nil
+	wait := func() error {
+		err := command.Wait()
+		if errors.Is(err, exec.ErrWaitDelay) {
+			return nil
+		}
+		return err
+	}
+	return wait, nil
 }
 
 func (localPC) homeFolder(ctx context.Context) (string, error) {
 	return os.UserHomeDir()
+}
+
+func (localPC) baseFolder(ctx context.Context) (string, error) {
+	return PCBaseFolder()
 }

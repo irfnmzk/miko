@@ -110,8 +110,19 @@ func (computer *Computer) closePCBrowser(ctx context.Context) {
 	}
 }
 
-func (computer *Computer) lookAtPCBrowser(ctx context.Context) ([]byte, error) {
+func (computer *Computer) openOrStartPCBrowser(ctx context.Context, botID string) (*cdp.Conn, error) {
 	browser, err := computer.OpenPCBrowser(ctx)
+	if !errors.Is(err, ErrPCBrowserClosed) {
+		return browser, err
+	}
+	if err := computer.StartPCBrowser(ctx, botID); err != nil {
+		return nil, err
+	}
+	return computer.OpenPCBrowser(ctx)
+}
+
+func (computer *Computer) lookAtPCBrowser(ctx context.Context, botID string) ([]byte, error) {
+	browser, err := computer.openOrStartPCBrowser(ctx, botID)
 	if err != nil {
 		return nil, err
 	}
@@ -119,8 +130,8 @@ func (computer *Computer) lookAtPCBrowser(ctx context.Context) ([]byte, error) {
 	return pcbrowser.Screenshot(ctx, browser)
 }
 
-func (computer *Computer) actOnPCBrowser(ctx context.Context, action []string) error {
-	browser, err := computer.OpenPCBrowser(ctx)
+func (computer *Computer) actOnPCBrowser(ctx context.Context, botID string, action []string) error {
+	browser, err := computer.openOrStartPCBrowser(ctx, botID)
 	if err != nil {
 		return err
 	}

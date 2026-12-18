@@ -5,6 +5,7 @@ import { botFixture } from "~/features/bots/bot-fixture";
 import {
   choosableComputers,
   computerChipText,
+  computerName,
   isOnUnreadyBuiltIn,
   movingPlaceholder,
   moveProgressText,
@@ -28,19 +29,15 @@ const bazzite: Computer = {
 
 describe("move progress", () => {
   it("says the first setup can take a while", () => {
-    const text = moveProgressText(
-      { computerId: "bazzite", step: "preparing", error: "", canForce: false },
-      [bazzite],
-    );
+    const text = moveProgressText({ computerId: "bazzite", step: "preparing", error: "" }, [
+      bazzite,
+    ]);
     expect(text).toContain("Moving to Bazzite: setting it up");
     expect(text).toContain("a few minutes");
   });
 
   it("says when the files are being copied", () => {
-    const text = moveProgressText(
-      { computerId: "bazzite", step: "copying", error: "", canForce: false },
-      [bazzite],
-    );
+    const text = moveProgressText({ computerId: "bazzite", step: "copying", error: "" }, [bazzite]);
     expect(text).toBe("Moving to Bazzite: copying the home folder.");
   });
 });
@@ -60,7 +57,7 @@ describe("composer computer chip", () => {
   it("says where the bot is moving and freezes the composer", () => {
     const moving = botFixture({
       name: "Tomang",
-      move: { computerId: "bazzite", step: "copying", error: "", canForce: false },
+      move: { computerId: "bazzite", step: "copying", error: "" },
     });
     expect(computerChipText(moving, [builtIn, bazzite])).toBe("Moving to Bazzite…");
     expect(movingPlaceholder(moving)).toBe("Tomang is moving to another computer…");
@@ -68,7 +65,7 @@ describe("composer computer chip", () => {
 
   it("does not freeze the composer after a failed move", () => {
     const failed = botFixture({
-      move: { computerId: "bazzite", step: "failed", error: "offline", canForce: true },
+      move: { computerId: "bazzite", step: "failed", error: "offline" },
     });
     expect(computerChipText(failed, [builtIn, bazzite])).toBe("This machine");
     expect(movingPlaceholder(failed)).toBeNull();
@@ -108,5 +105,15 @@ describe("computer choices", () => {
     expect(choosableComputers([bazzite, theirs], "me").map((computer) => computer.id)).toEqual([
       "bazzite",
     ]);
+  });
+});
+
+describe("move confirmation", () => {
+  it("names the computer the bot moves to", () => {
+    expect(computerName([bazzite], "bazzite")).toBe("Bazzite");
+  });
+
+  it("falls back when the computer is gone", () => {
+    expect(computerName([bazzite], "gone")).toBe("another computer");
   });
 });

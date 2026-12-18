@@ -33,6 +33,7 @@ func Run(settings workspace.Settings) error {
 		return err
 	}
 	defer stopLogging()
+	loadShellEnvironment()
 	windowKey, err := newWindowKey()
 	if err != nil {
 		return err

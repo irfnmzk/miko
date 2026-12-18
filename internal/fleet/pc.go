@@ -31,7 +31,6 @@ var pcFolderName = regexp.MustCompile(`[^a-z0-9.-]+`)
 var (
 	errPCHasNoLimits = problem.New("A PC has no limits to change.")
 	errPCNotHere     = fmt.Errorf("%w: %w", computer.ErrOffline, problem.New("This PC is reachable only while miko runs in the desktop app on it."))
-	errMoveAcrossPC  = problem.New("A bot can't move between a PC and a container computer. Release its computer first, then pick the other one.")
 )
 
 func (service *Service) pcOptions(record store.Computer) (computer.Options, error) {
@@ -47,7 +46,7 @@ func (service *Service) pcOptions(record store.Computer) (computer.Options, erro
 	}
 	options.Standalone = false
 	options.PC = true
-	options.PCSystem = pcSystemOf(record)
+	options.PCSystem, options.PCShell = pcSystemOf(record)
 	options.PCRoot = "miko/" + service.workspaceFolder() + "/bots"
 	return options, nil
 }
@@ -68,11 +67,21 @@ func (service *Service) pcStatus(record store.Computer) api.ComputerStatus {
 	return api.ComputerOffline
 }
 
-func pcSystemOf(record store.Computer) string {
-	if system, found := strings.CutPrefix(record.AgentImage, pcImagePrefix); found {
-		return system
+func pcSystem(record store.Computer) string {
+	if record.ID == store.ThisPCID {
+		return runtime.GOOS
 	}
-	return "linux"
+	system, _ := pcSystemOf(record)
+	return system
+}
+
+func pcSystemOf(record store.Computer) (string, string) {
+	reported, found := strings.CutPrefix(record.AgentImage, pcImagePrefix)
+	if !found || reported == "" {
+		return "linux", ""
+	}
+	system, shell, _ := strings.Cut(reported, "-")
+	return system, shell
 }
 
 func (service *Service) workspaceFolder() string {
@@ -101,26 +110,12 @@ func (service *Service) ownerOf(ctx context.Context, record store.Computer) stri
 	return owner.ID
 }
 
-func (service *Service) refuseMoveAcrossPC(ctx context.Context, currentID string, destination store.Computer) error {
-	if currentID == "" {
-		return nil
-	}
-	current, err := service.options.Store.Computer(ctx, currentID)
-	if err != nil {
-		return nil
-	}
-	if current.PC() != destination.PC() {
-		return errMoveAcrossPC
-	}
-	return nil
-}
-
 func describePC(record store.Computer) string {
-	system := runtime.GOOS
+	system, shell := runtime.GOOS, computer.LocalShell()
 	if record.ID != store.ThisPCID {
-		system = pcSystemOf(record)
+		system, shell = pcSystemOf(record)
 	}
-	return fmt.Sprintf("%s, the user's own %s computer with no container. Commands run as the user in %s, with no limits. Risky commands (installs, deleting outside your home, git push, admin rights, system settings) wait for the user's approval. The browser command drives a hidden Chrome with miko's own profile on this PC; the user watches it in miko and can take over to sign in, and sign-ins stay. computer_observe and computer_act work on its current page.", record.Name, systemName(system), ShellName(system))
+	return fmt.Sprintf("%s, the user's own %s computer with no container. Commands run as the user in %s, with no limits.%s Risky commands (installs, deleting outside your home, git push, admin rights, system settings) wait for the user's approval. The browser command drives a hidden Chrome with miko's own profile on this PC; never open Chrome or the default browser yourself, that opens the user's own windows; the user watches it in miko, and request_takeover lets them take over for captchas and sign-ins, which stay. Your commands already run on this PC: use your usual command tool. computer_observe and computer_act see only that hidden browser's page, never a desktop or terminal.", record.Name, systemName(system), ShellName(system, shell), windowsGuidance(system))
 }
 
 func (service *Service) describePCWithHome(ctx context.Context, record store.Computer) string {
@@ -146,11 +141,21 @@ func systemName(system string) string {
 	return "Linux"
 }
 
-func ShellName(system string) string {
-	if system == "windows" {
-		return "PowerShell"
+func ShellName(system string, shell string) string {
+	if system != "windows" {
+		return "bash"
 	}
-	return "bash"
+	if shell == computer.PowerShellSeven {
+		return "PowerShell 7"
+	}
+	return "Windows PowerShell 5.1"
+}
+
+func windowsGuidance(system string) string {
+	if system != "windows" {
+		return ""
+	}
+	return " Write PowerShell, not bash: Windows paths, Get-ChildItem and Get-Content, Start-Process -WindowStyle Hidden -RedirectStandardOutput <file> for something that must keep running (like a sign-in that waits), winget to install software, and git and gh as usual."
 }
 
 func (service *Service) OnPC(ctx context.Context, botID string) bool {

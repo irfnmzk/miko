@@ -119,7 +119,7 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		if err := json.Unmarshal(arguments, &input); err != nil {
 			return mcp.Result{}, errors.New("arguments must be an object with a name string")
 		}
-		return textOrError(readMikoSkill(input.Name))
+		return textOrError(readMikoSkill(input.Name, box.service.onPC(ctx, box.botID)))
 	case "message_bot":
 		return textOrError(box.callMessageBot(ctx, arguments))
 	case "request_takeover":

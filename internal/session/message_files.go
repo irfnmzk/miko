@@ -155,8 +155,8 @@ func fileSize(ctx context.Context, machine harness.Machine, location string) (in
 	ctx, cancel := context.WithTimeout(ctx, fileSizeTimeout)
 	defer cancel()
 	process, err := machine.Start(ctx, harness.MachineCommand{
-		Line:      "stat -c %s -- " + shellQuote(filepath.Base(location)),
-		Directory: filepath.Dir(location),
+		Line:      "stat -c %s -- " + shellQuote(baseName(location)),
+		Directory: folderOf(location),
 	})
 	if err != nil {
 		return 0, fmt.Errorf("check file size: %w", err)
@@ -179,4 +179,18 @@ func fileSize(ctx context.Context, machine harness.Machine, location string) (in
 
 func shellQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
+}
+
+func folderOf(location string) string {
+	if strings.HasPrefix(location, "/") {
+		return path.Dir(location)
+	}
+	return filepath.Dir(location)
+}
+
+func baseName(location string) string {
+	if strings.HasPrefix(location, "/") {
+		return path.Base(location)
+	}
+	return filepath.Base(location)
 }

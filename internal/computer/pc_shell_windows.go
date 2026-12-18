@@ -10,7 +10,15 @@ import (
 )
 
 func shellFor(line string) (string, []string) {
-	return "powershell.exe", []string{"-NoProfile", "-NonInteractive", "-Command", line}
+	command := powerShellCommand(powerShellProgram(LocalShell()), userCommandScript(line))
+	return command[0], command[1:]
+}
+
+func LocalShell() string {
+	if _, err := exec.LookPath(powerShellSeven); err == nil {
+		return PowerShellSeven
+	}
+	return ""
 }
 
 func startOwnProcessGroup(command *exec.Cmd) {}

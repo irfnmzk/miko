@@ -86,11 +86,8 @@ func TestKillingARunOnAPCStopsItsWholeProcessTree(t *testing.T) {
 	}
 }
 
-func TestAPCShowsItsBrowserAsItsScreenAndHasNoSavedHome(t *testing.T) {
+func TestAPCHasNoSavedHome(t *testing.T) {
 	pc, _, _ := newTestPC(t)
-	if _, err := pc.LookAtScreen(context.Background(), pcTestBot, ""); !errors.Is(err, ErrPCBrowserClosed) {
-		t.Fatalf("screen err = %v", err)
-	}
 	if err := pc.SaveHome(context.Background(), pcTestBot, nil, nil); !errors.Is(err, ErrNotOnPC) {
 		t.Fatalf("save err = %v", err)
 	}
@@ -144,9 +141,59 @@ func TestTheBrowserFunctionOnlyJoinsCommandsThatUseIt(t *testing.T) {
 	if pc.withPCBrowser("ls -la") != "ls -la" {
 		t.Fatal("a plain command got the browser function")
 	}
-	windows := New(Options{PC: true, PCRoot: `C:\Users\me/miko/local/bots`, PCSystem: "windows", SSH: &SSHTarget{}})
+	windows := New(Options{PC: true, PCRoot: `C:\Users\me\miko\local\bots`, PCSystem: "windows", SSH: &SSHTarget{}})
 	script := windows.withPCBrowser("browser snapshot")
-	if !strings.Contains(script, "function browser {") || !strings.Contains(script, `'C:\Users\me/miko/local/browser'`) || !strings.HasSuffix(script, "browser snapshot") {
+	if !strings.Contains(script, "function browser {") || !strings.Contains(script, `'C:\Users\me\miko\local\browser'`) || strings.Count(script, "$agent = ") != 1 || !strings.HasSuffix(script, "browser snapshot") {
 		t.Fatalf("script = %q", script)
+	}
+}
+
+func newRemoteWindowsPC(t *testing.T) (*Computer, string) {
+	hostRoot := t.TempDir()
+	options := Options{PC: true, PCRoot: `C:\Users\me\Documents\miko\example\bots`, HostRoot: hostRoot, PCSystem: "windows", SSH: &SSHTarget{}}
+	return New(options), hostRoot
+}
+
+func TestARemoteWindowsPCKnowsWhichBotACommandRunsFor(t *testing.T) {
+	pc, _ := newRemoteWindowsPC(t)
+	botID, found := pc.botOfPCPath(`C:\Users\me\Documents\miko\example\bots\` + pcTestBot + `\home`)
+	if !found || botID != pcTestBot {
+		t.Fatalf("bot = %q, found = %v", botID, found)
+	}
+}
+
+func TestARemoteWindowsPCRunsInAWindowsFolderTheBotNamed(t *testing.T) {
+	pc, hostRoot := newRemoteWindowsPC(t)
+	joinedByTheHarness := filepath.Join(hostRoot, pcTestBot, "home") + `/C:\Users\me`
+	path, err := pc.pcPath(joinedByTheHarness)
+	if err != nil || path != `C:\Users\me` {
+		t.Fatalf("path = %q, err = %v", path, err)
+	}
+}
+
+func TestARemoteWindowsPCMapsTheBotsHomeToItsWindowsFolder(t *testing.T) {
+	pc, hostRoot := newRemoteWindowsPC(t)
+	path, err := pc.pcPath(filepath.Join(hostRoot, pcTestBot, "home"))
+	want := `C:\Users\me\Documents\miko\example\bots\` + pcTestBot + `\home`
+	if err != nil || path != want {
+		t.Fatalf("path = %q, err = %v", path, err)
+	}
+}
+
+func TestAPCCommandFinishesWhenAChildItLeftBehindKeepsItsOutputOpen(t *testing.T) {
+	pc, hostRoot, _ := newTestPC(t)
+	began := time.Now()
+	run, err := pc.Start(context.Background(), harness.MachineCommand{
+		Line:      `sleep 6 & echo started`,
+		Directory: filepath.Join(hostRoot, pcTestBot, "home"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(began); took > 5*time.Second {
+		t.Fatalf("the command took %s", took)
+	}
+	if run.ExitCode() != 0 || strings.TrimSpace(string(run.Output())) != "started" {
+		t.Fatalf("exit %d: %s", run.ExitCode(), run.Output())
 	}
 }

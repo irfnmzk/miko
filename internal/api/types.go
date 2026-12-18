@@ -802,12 +802,10 @@ type BotMove struct {
 	ComputerID string   `json:"computerId"`
 	Step       MoveStep `json:"step"`
 	Error      string   `json:"error"`
-	CanForce   bool     `json:"canForce"`
 }
 
 type MoveBotRequest struct {
 	ComputerID string `json:"computerId"`
-	Force      bool   `json:"force"`
 }
 
 type Setup struct {

@@ -92,6 +92,10 @@ func (box toolbox) taskTools() []mcp.Tool {
 	return kept
 }
 
+func closesTask(status string) bool {
+	return status == string(store.TaskDone) || status == string(store.TaskDropped)
+}
+
 func allTaskTools() []mcp.Tool {
 	return []mcp.Tool{
 		{Name: "add_task", Description: "Add a task to your task list: work you have taken on that will not be done in this turn. The user sees the list next to your chat.", InputSchema: addTaskSchema},
@@ -123,6 +127,9 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 	}
 	if box.threadID != "" && name == "ask_user" && box.service.threadTaskIsReady(ctx) {
 		return "", errAskAfterHandoff
+	}
+	if box.runSessionID != "" && name == "update_task" && closesTask(input.Status) {
+		return "", errCloseFromRun
 	}
 	if box.threadID != "" && name == "update_task" {
 		return box.updateThreadTask(ctx, taskChange{Status: input.Status, Title: input.Title, Notes: input.Notes, Summary: input.Summary, Until: input.Until})

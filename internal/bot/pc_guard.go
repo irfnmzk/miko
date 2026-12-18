@@ -33,6 +33,14 @@ type pcGuard struct {
 	chatSessionID string
 }
 
+func (service *Service) onPC(ctx context.Context, botID string) bool {
+	if service.options.Computers == nil {
+		return false
+	}
+	_, onPC := service.options.Computers.PCHome(ctx, botID)
+	return onPC
+}
+
 func (service *Service) GuardPCCommands(ctx context.Context, agentSessionID string, machine harness.Machine) harness.Machine {
 	if service.options.Computers == nil {
 		return machine

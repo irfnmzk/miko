@@ -61,6 +61,7 @@ func runFakeAgent() {
 				ConfigID     string          `json:"configId"`
 				Value        string          `json:"value"`
 				Message      string          `json:"message"`
+				Meta         json.RawMessage `json:"_meta"`
 				Prompt       []struct {
 					Type     string `json:"type"`
 					MimeType string `json:"mimeType"`
@@ -77,6 +78,7 @@ func runFakeAgent() {
 			fmt.Fprintf(os.Stderr, "account key=%s data=%s\n", os.Getenv("KIRO_API_KEY"), os.Getenv("XDG_DATA_HOME"))
 			reply(map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{"loadSession": true}})
 		case "session/new":
+			fmt.Fprintf(os.Stderr, "new session meta %s\n", message.Params.Meta)
 			reply(map[string]any{"sessionId": "fake-session", "configOptions": fakeConfig.options()})
 		case "_kiro/config/template":
 			reply(map[string]any{"configOptions": fakeConfig.options()})
@@ -233,6 +235,33 @@ func startFakeKiro(t *testing.T) (*Kiro, *collectedEvents, *lockedBuffer) {
 	kiro := New(Options{Command: os.Args[0], Arguments: []string{}, Logs: logs, Listener: events.listen})
 	t.Cleanup(func() { kiro.Close(context.Background()) })
 	return kiro, events, logs
+}
+
+func TestASessionInAWindowsBotsFolderIsCreatedWithPowerShell(t *testing.T) {
+	t.Setenv(fakeAgentVariable, "1")
+	logs := &lockedBuffer{}
+	windowsFolder := t.TempDir()
+	shells := func(ctx context.Context, folder string) string {
+		if folder == windowsFolder {
+			return harness.ShellPowerShell
+		}
+		return harness.ShellBash
+	}
+	kiro := New(Options{Command: os.Args[0], Arguments: []string{}, Logs: logs, Shells: shells, Machines: machineFinder(newFakeMachine())})
+	t.Cleanup(func() { kiro.Close(context.Background()) })
+
+	sessionID, err := kiro.NewSession(context.Background(), harness.Setup{Cwd: windowsFolder})
+	if err != nil {
+		t.Fatalf("new session: %v", err)
+	}
+	probe := request(t, kiro, methodShellType, map[string]string{"sessionId": sessionID})
+
+	if !strings.Contains(logs.String(), `new session meta {"kiro":{"shellType":"powershell"}}`) {
+		t.Fatalf("logs = %s", logs.String())
+	}
+	if string(probe) != `{"shellType":"powershell"}` {
+		t.Fatalf("probe = %s", probe)
+	}
 }
 
 func TestPromptStreamsTheAgentsReply(t *testing.T) {

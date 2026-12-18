@@ -29,6 +29,7 @@ type Options struct {
 	PC           bool
 	PCRoot       string
 	PCSystem     string
+	PCShell      string
 	Command      string
 	Image        string
 	LocalImage   bool

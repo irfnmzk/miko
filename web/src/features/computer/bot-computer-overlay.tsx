@@ -1,4 +1,4 @@
-import { MousePointerClickIcon, XIcon } from "lucide-react";
+import { Minimize2Icon, MousePointerClickIcon } from "lucide-react";
 
 import type { Bot } from "~/api/types";
 import { ComputerAwake, ComputerOnPC } from "~/api/types";
@@ -59,12 +59,14 @@ export function BotComputerOverlay({ bot }: { bot: Bot }) {
           </Button>
         )}
         <Button
-          size="icon-xs"
-          variant="ghost-muted"
-          aria-label="Close computer"
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Exit full view"
+          title="Exit full view"
+          className="shrink-0 [-webkit-app-region:no-drag]"
           onClick={closeBotComputer}
         >
-          <XIcon />
+          <Minimize2Icon className="size-4" />
         </Button>
       </header>
       <div className="relative min-h-0 flex-1 bg-muted">

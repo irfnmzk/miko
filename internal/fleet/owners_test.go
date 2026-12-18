@@ -87,7 +87,7 @@ func TestABotCannotMoveToAnotherMembersComputer(t *testing.T) {
 	test.addBot(t, "scout")
 	created, _ := test.service.CreateComputer(context.Background(), NewComputer{OwnerID: "irfan", Name: "irfans", MachineID: store.LocalMachineID, CPUs: 1, MemoryMB: 1024}, func(string) {})
 
-	if err := test.service.Move(context.Background(), "scout", created.ID, false); err == nil {
+	if err := test.service.Move(context.Background(), "scout", created.ID); err == nil {
 		t.Fatal("expected the move refused")
 	}
 }

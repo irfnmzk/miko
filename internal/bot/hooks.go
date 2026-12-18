@@ -65,6 +65,7 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		input.Notes = append(input.Notes, service.options.Inbox.TakeNotes(botID)...)
 	}
 	input.Offline, input.NoComputer = service.computerProblem(ctx, botID)
+	input.BackOnline = service.cameBackOnline(botID, input.Offline != "" || input.NoComputer)
 	if !input.NoComputer {
 		input.Storage, input.StorageWarning = service.storageText(ctx, record)
 	}

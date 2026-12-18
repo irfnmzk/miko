@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/irfnmzk/miko/internal/agent"
+	"github.com/irfnmzk/miko/internal/computer"
 )
 
 const pcAgentsFolder = "pc-agents"
@@ -85,13 +86,20 @@ func (agents *pcAgents) run(server string, joinToken string) {
 	agents.running[server] = current
 	agents.mutex.Unlock()
 	agents.changed()
-	settings := agent.Settings{Server: server, JoinToken: joinToken, StateFolder: agents.stateFolder(server), Image: "pc-" + runtime.GOOS}
+	settings := agent.Settings{Server: server, JoinToken: joinToken, StateFolder: agents.stateFolder(server), Image: pcImage()}
 	go func() {
 		if err := agents.start(ctx, settings); err != nil && ctx.Err() == nil {
 			log.Printf("this pc stopped serving %s: %v", server, err)
 		}
 		agents.finished(server, current)
 	}()
+}
+
+func pcImage() string {
+	if shell := computer.LocalShell(); shell != "" {
+		return "pc-" + runtime.GOOS + "-" + shell
+	}
+	return "pc-" + runtime.GOOS
 }
 
 func (agents *pcAgents) finished(server string, ended *runningAgent) {

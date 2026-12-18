@@ -30,6 +30,22 @@ func (service *Service) ForAgentSession(ctx context.Context, agentSessionID stri
 	return service.ForBot(record.BotID), nil
 }
 
+func (service *Service) ShellForFolder(ctx context.Context, folder string) string {
+	botID, found := computer.BotOfPath(service.options.HostRoot, folder)
+	if !found {
+		return harness.ShellBash
+	}
+	computerID, err := service.options.Store.BotComputer(ctx, botID)
+	if err != nil || computerID == "" {
+		return harness.ShellBash
+	}
+	onComputer, err := service.options.Store.Computer(ctx, computerID)
+	if err != nil || !onComputer.PC() || pcSystem(onComputer) != "windows" {
+		return harness.ShellBash
+	}
+	return harness.ShellPowerShell
+}
+
 func (machine botMachine) ReadFile(ctx context.Context, path string) ([]byte, error) {
 	target, err := machine.service.workingComputer(ctx, machine.botID)
 	if err != nil {

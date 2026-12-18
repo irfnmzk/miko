@@ -6,7 +6,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -270,11 +269,11 @@ func (opened *shell) announceState() {
 }
 
 func mikoFolderOnThisPC() string {
-	userHome, err := os.UserHomeDir()
+	base, err := computer.PCBaseFolder()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(userHome, "miko")
+	return filepath.Join(base, "miko")
 }
 
 func (opened *shell) closeBrowsersOnThisPC() {

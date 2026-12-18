@@ -34,6 +34,7 @@ func TestSecretEnvGoesThroughStdinAndNeverIntoTheDockerExecArguments(t *testing.
 }
 
 func TestTheSecretsScriptExportsEachVariableBeforeRunningTheCommand(t *testing.T) {
+	needsPOSIXShell(t)
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash is not installed")
 	}
