@@ -11,15 +11,35 @@ import (
 	"github.com/irfnmzk/miko/internal/harness"
 )
 
-const homeCommandTimeout = 30 * time.Second
+const (
+	homeCommandTimeout = 30 * time.Second
+	gitCommandTimeout  = 10 * time.Minute
+)
 
 func (service *Service) runInHome(ctx context.Context, botID string, line string, windowsLine string) (string, error) {
+	return service.runCommandInHome(ctx, botID, harness.MachineCommand{Line: line, WindowsLine: windowsLine}, homeCommandTimeout)
+}
+
+func (service *Service) RunGitInHome(ctx context.Context, botID string, line string, windowsLine string) (string, error) {
+	command := harness.MachineCommand{Line: line, WindowsLine: windowsLine}
+	if service.options.Vault != nil {
+		command.Secrets = service.options.Vault.ArmedEnvironment(botID)
+	}
+	output, err := service.runCommandInHome(ctx, botID, command, gitCommandTimeout)
+	if service.options.Vault != nil {
+		output = service.options.Vault.Scrub(botID, output)
+	}
+	return output, err
+}
+
+func (service *Service) runCommandInHome(ctx context.Context, botID string, command harness.MachineCommand, timeout time.Duration) (string, error) {
 	if service.options.Machine == nil {
 		return "", errors.New("the bot has no computer")
 	}
-	ctx, cancel := context.WithTimeout(ctx, homeCommandTimeout)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	process, err := service.options.Machine.Start(ctx, harness.MachineCommand{Line: line, WindowsLine: windowsLine, Directory: service.homeOf(botID)})
+	command.Directory = service.homeOf(botID)
+	process, err := service.options.Machine.Start(ctx, command)
 	if err != nil {
 		return "", fmt.Errorf("run in bot home: %w", err)
 	}

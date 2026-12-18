@@ -38,6 +38,7 @@ var updateTaskSchema = json.RawMessage(`{
     "title": {"type": "string", "description": "A new title, when the work turned out to be something else than the title says: a few words."},
     "summary": {"type": "string", "description": "One short line the user sees under the task in the task list: where it stands or what came out of it."},
     "notes": {"type": "string", "description": "Replaces the notes: progress, or what it is blocked on."},
+    "branch": {"type": "string", "description": "The git branch this task works on now, like miko/fix-login. The user sees it on the task. Set it when you switch to another branch; empty clears it."},
     "until": {"type": "string", "description": "Only for blocked: when to check again, like 2026-12-20T10:00 in the user's local time. You are woken then."}
   },
   "required": ["id"]
@@ -50,6 +51,7 @@ var threadTaskSchema = json.RawMessage(`{
     "title": {"type": "string", "description": "A new title, when the work turned out to be something else than the title says: a few words."},
     "summary": {"type": "string", "description": "One short line the user sees under the task in the task list: what you found or made. Required with review."},
     "notes": {"type": "string", "description": "Replaces the notes: progress, or what it is blocked on."},
+    "branch": {"type": "string", "description": "The git branch this task works on now, like miko/fix-login. The user sees it on the task. Set it when you switch to another branch; empty clears it."},
     "until": {"type": "string", "description": "Only for blocked: when to check again, like 2026-12-20T10:00 in the user's local time. You are woken then."}
   }
 }`)
@@ -113,6 +115,7 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 		Group    string   `json:"group"`
 		Notes    *string  `json:"notes"`
 		Summary  *string  `json:"summary"`
+		Branch   *string  `json:"branch"`
 		Status   string   `json:"status"`
 		Until    string   `json:"until"`
 		Action   string   `json:"action"`
@@ -132,7 +135,7 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 		return "", errCloseFromRun
 	}
 	if box.threadID != "" && name == "update_task" {
-		return box.updateThreadTask(ctx, taskChange{Status: input.Status, Title: input.Title, Notes: input.Notes, Summary: input.Summary, Until: input.Until})
+		return box.updateThreadTask(ctx, taskChange{Status: input.Status, Title: input.Title, Notes: input.Notes, Summary: input.Summary, Branch: input.Branch, Until: input.Until})
 	}
 	switch name {
 	case "add_task":
@@ -142,7 +145,7 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 		task, err := box.service.AddTask(ctx, box.botID, valueOf(input.Title), valueOf(input.Notes))
 		return "Added task " + task.ID + ": " + thread.TaskLink(task) + ".", err
 	case "update_task":
-		task, err := box.service.UpdateTask(ctx, box.botID, taskChange{ID: input.ID, Status: input.Status, Title: input.Title, Notes: input.Notes, Summary: input.Summary, Until: input.Until})
+		task, err := box.service.UpdateTask(ctx, box.botID, taskChange{ID: input.ID, Status: input.Status, Title: input.Title, Notes: input.Notes, Summary: input.Summary, Branch: input.Branch, Until: input.Until})
 		if err != nil {
 			return "", err
 		}

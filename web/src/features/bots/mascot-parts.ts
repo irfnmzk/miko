@@ -1,18 +1,7 @@
 import type { BotPicture } from "~/api/types";
+import { type SlimeShape, slimeShapes } from "~/features/bots/slime-shapes";
 
-export const mascotShapes = [
-  "circle",
-  "squircle",
-  "hex",
-  "drop",
-  "triangle",
-  "diamond",
-  "pill",
-  "tall",
-  "flower",
-  "shield",
-  "octagon",
-] as const;
+export const mascotShapes = slimeShapes;
 
 export const mascotEyes = [
   "dot",
@@ -43,7 +32,7 @@ export const mascotColorNames = [
   "slate",
 ] as const;
 
-export type MascotShape = (typeof mascotShapes)[number];
+export type MascotShape = SlimeShape;
 export type MascotEyes = (typeof mascotEyes)[number];
 export type MascotMouth = (typeof mascotMouths)[number];
 export type MascotColor = (typeof mascotColorNames)[number];
@@ -96,7 +85,7 @@ function pick<T>(choices: readonly T[], random: () => number, fallback: T): T {
 
 export function toMascot(picture: BotPicture): Mascot {
   return {
-    shape: oneOf(mascotShapes, picture.shape, "squircle"),
+    shape: oneOf(mascotShapes, picture.shape, "mochi"),
     eyes: oneOf(mascotEyes, picture.eyes, "dot"),
     mouth: oneOf(mascotMouths, picture.mouth, "smile"),
     color: oneOf(mascotColorNames, picture.color, "blue"),
@@ -105,7 +94,7 @@ export function toMascot(picture: BotPicture): Mascot {
 
 export function randomMascot(random: () => number = Math.random): Mascot {
   return {
-    shape: pick(mascotShapes, random, "squircle"),
+    shape: pick(mascotShapes, random, "mochi"),
     eyes: pick(mascotEyes, random, "dot"),
     mouth: pick(mascotMouths, random, "smile"),
     color: pick(mascotColorNames, random, "blue"),
@@ -113,7 +102,6 @@ export function randomMascot(random: () => number = Math.random): Mascot {
 }
 
 const labels: Readonly<Record<string, string>> = {
-  hex: "Hexagon",
   o: "Surprised",
   spark: "Sparkle",
   specs: "Glasses",

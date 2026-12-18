@@ -94,6 +94,7 @@ func (box toolbox) ownTools() []mcp.Tool {
 	tools = append(tools, routineTools()...)
 	tools = append(tools, watcherTools()...)
 	tools = append(tools, computerTools()...)
+	tools = append(tools, worktreeTools()...)
 	tools = append(tools, box.taskTools()...)
 	tools = append(tools, connectionTools()...)
 	tools = append(tools, vaultTools()...)
@@ -150,6 +151,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.callVaultTool(ctx, name, arguments))
 	case "message_main_chat":
 		return textOrError(box.messageMainChat(ctx, arguments))
+	case "open_worktree", "close_worktree":
+		return textOrError(box.callWorktreeTool(ctx, name, arguments))
 	case "start_thread", "message_thread", "read_thread", "stop_thread", "clean_up_thread":
 		return textOrError(box.callThreadTool(ctx, name, arguments))
 	}

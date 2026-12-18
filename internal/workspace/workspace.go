@@ -40,6 +40,7 @@ import (
 	"github.com/irfnmzk/miko/internal/usage"
 	"github.com/irfnmzk/miko/internal/vault"
 	"github.com/irfnmzk/miko/internal/watcher"
+	"github.com/irfnmzk/miko/internal/worktree"
 	"github.com/irfnmzk/miko/web"
 )
 
@@ -264,15 +265,19 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	computers.SetSessions(sessions)
 	routines := routine.NewService(routine.Options{Store: database, Sessions: sessions, Publisher: hub})
 	updates := inbox.ForBotChats(database, sessions, inbox.DefaultDelay)
+	worktrees := worktree.NewService(worktree.Options{
+		Store: database,
+		Home:  func(botID string) string { return bots.WorkingHome(botID) },
+		Run: func(ctx context.Context, botID string, line string, windowsLine string) (string, error) {
+			return bots.RunGitInHome(ctx, botID, line, windowsLine)
+		},
+	})
 	threads := thread.NewService(thread.Options{
 		Store:     database,
 		Sessions:  sessions,
 		Publisher: hub,
 		Inbox:     updates,
-		Home:      func(botID string) string { return bots.WorkingHome(botID) },
-		RunInHome: func(ctx context.Context, botID string, line string, windowsLine string) (string, error) {
-			return bots.RunInHome(ctx, botID, line, windowsLine)
-		},
+		Worktrees: worktrees,
 		TaskDone: func(ctx context.Context, task store.BotTask, finished store.Thread) {
 			bots.ReviewTask(ctx, task, finished)
 		},
@@ -320,6 +325,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Connections: connections,
 		Vault:       secrets,
 		Threads:     threads,
+		Worktrees:   worktrees,
 		Inbox:       updates,
 		CheckNewBot: members.CheckNewBot,
 		Screen: bot.ScreenControl{
@@ -341,7 +347,6 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	watchContext, stopWatching := context.WithCancel(context.Background())
 	workspace.onRelease(stopWatching)
 	sessions.SetHooks(bots)
-	sessions.SetWorkFolder(threads.FolderOfSession)
 	sessions.SetToolCallRunner(bots.RunApprovedToolCall)
 	if err := sessions.RecoverInterruptedTurns(context.Background()); err != nil {
 		return nil, nil, fmt.Errorf("recover interrupted turns: %w", err)

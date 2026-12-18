@@ -6,7 +6,15 @@ import { taskLineState } from "~/features/tasks/task-line-state";
 function readyTask(lastReply: string) {
   return taskFixture({
     state: "review",
-    thread: { id: "t1", sessionId: "s1", summary: "", lastReply, startedBy: "", cleaned: false },
+    thread: {
+      id: "t1",
+      sessionId: "s1",
+      summary: "",
+      lastReply,
+      startedBy: "",
+      cleaned: false,
+      worktrees: [],
+    },
   });
 }
 

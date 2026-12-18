@@ -1,6 +1,6 @@
 import type { Task } from "~/api/types";
 import { taskDetailLine } from "~/features/tasks/task-groups";
-import { TaskStateDot } from "~/features/tasks/task-state-dot";
+import { TaskStateIcon } from "~/features/tasks/task-state-icon";
 import { taskStateTextClassName } from "~/features/tasks/task-state-text-classes";
 import { taskStateLabel } from "~/features/tasks/task-state";
 import { shortAgo } from "~/lib/short-ago";
@@ -22,7 +22,7 @@ export function TaskRowContent({ task, taker = "" }: { task: Task; taker?: strin
         </span>
       </span>
       <span className="flex min-w-0 items-center gap-1.5 text-xs">
-        <TaskStateDot task={task} labelled={false} />
+        <TaskStateIcon task={task} labelled={false} />
         <span className={cn("shrink-0", taskStateTextClassName(task))}>{taskStateLabel(task)}</span>
         {taker === "" ? null : (
           <span className="max-w-[40%] shrink-0 truncate text-muted-foreground">· {taker}</span>

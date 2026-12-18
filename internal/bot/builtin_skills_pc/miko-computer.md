@@ -15,4 +15,4 @@ Your computer is the user's own PC, with no container. Your commands already run
 - There are no limits, no idle stop and no saved copy of your home: when you move to another computer, your files stay on this PC.
 
 ## Keeping your home in order
-- skills/ for your skills, repos/<name>/ for one clone of each repository (kept on its default branch: fetch, never edit or switch branches there), threads/<id>/ for your threads' work, and your other files where they make sense.
+- Your main chat and all your tasks share your home folder. skills/ holds your skills, repos/ holds the repositories miko cloned for you (only miko changes them), worktrees/<task>/ holds the worktrees open_worktree made, and your other files go where they make sense, named after their task or topic (pricing-report.html, not report.html).

@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	pictureShapes = []string{"circle", "squircle", "hex", "drop", "triangle", "diamond", "pill", "tall", "flower", "shield", "octagon"}
+	pictureShapes = []string{"mochi", "drop", "bunny", "cat", "crown", "swirl", "peanut", "ghost", "puddle", "sprout"}
 	pictureEyes   = []string{"dot", "happy", "wink", "line", "big", "sleepy", "oval", "spark", "specs"}
 	pictureMouths = []string{"smile", "open", "flat", "o", "grin", "cat", "none"}
 	pictureColors = []string{"blue", "sky", "teal", "green", "lime", "amber", "orange", "red", "pink", "violet", "indigo", "slate"}

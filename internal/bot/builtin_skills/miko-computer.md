@@ -18,4 +18,4 @@ A computer is a Linux container (Debian, user miko, passwordless sudo) on one of
 - miko saves your home folder to the host after you go quiet and restores it on any computer you move to; .cache, node_modules, .venv, target and paths in ~/.mikoignore are left out.
 
 ## Keeping your home in order
-- skills/ for your skills, repos/<name>/ for one clone of each repository (kept on its default branch: fetch, never edit or switch branches there), threads/<id>/ for your threads' work, and your other files where they make sense.
+- Your main chat and all your tasks share your home folder. skills/ holds your skills, repos/ holds the repositories miko cloned for you (only miko changes them), worktrees/<task>/ holds the worktrees open_worktree made, and your other files go where they make sense, named after their task or topic (pricing-report.html, not report.html).

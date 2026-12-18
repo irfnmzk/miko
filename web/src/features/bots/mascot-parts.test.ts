@@ -21,15 +21,15 @@ describe("randomMascot", () => {
   });
 
   it("reaches the first and last choices", () => {
-    expect(randomMascot(() => 0).shape).toBe("circle");
-    expect(randomMascot(() => 0.9999).shape).toBe("octagon");
+    expect(randomMascot(() => 0).shape).toBe("mochi");
+    expect(randomMascot(() => 0.9999).shape).toBe("sprout");
   });
 });
 
 describe("toMascot", () => {
   it("keeps known parts", () => {
-    expect(toMascot({ shape: "hex", eyes: "specs", mouth: "cat", color: "lime" })).toEqual({
-      shape: "hex",
+    expect(toMascot({ shape: "crown", eyes: "specs", mouth: "cat", color: "lime" })).toEqual({
+      shape: "crown",
       eyes: "specs",
       mouth: "cat",
       color: "lime",
@@ -38,7 +38,7 @@ describe("toMascot", () => {
 
   it("falls back for unknown parts", () => {
     expect(toMascot({ shape: "cloud", eyes: "angry", mouth: "tongue", color: "plaid" })).toEqual({
-      shape: "squircle",
+      shape: "mochi",
       eyes: "dot",
       mouth: "smile",
       color: "blue",

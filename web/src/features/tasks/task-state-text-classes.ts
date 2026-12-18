@@ -1,11 +1,9 @@
 import type { Task } from "~/api/types";
-import { TaskBlocked, TaskNeedsYou, TaskReview, TaskWorking } from "~/api/types";
+import { TaskNeedsYou, TaskReview } from "~/api/types";
 
 const textClassNames: Record<string, string> = {
-  [TaskNeedsYou]: "text-warning-foreground",
-  [TaskReview]: "text-success-foreground",
-  [TaskWorking]: "text-info-foreground",
-  [TaskBlocked]: "text-destructive-foreground",
+  [TaskNeedsYou]: "text-(--status-needs)",
+  [TaskReview]: "text-(--status-ready)",
 };
 
 export function taskStateTextClassName(task: Task): string {

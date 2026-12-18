@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/thread"
+	"github.com/irfnmzk/miko/internal/worktree"
 )
 
 const (
@@ -15,7 +17,7 @@ const (
 	groupTaskTakenReply = "Took %s from the group's list into a thread. The group already shows a line for it; post there only if the work will take a while. The thread posts the result in the group."
 	threadMessageSent   = "Sent. The thread reads it after its current turn."
 	threadStopped       = "Stopped the thread's current turn. Its task stays open; the user can reply in it or finish it."
-	threadCleanedUp     = "Removed the thread's folder, its worktrees and its merged branches."
+	threadCleanedUp     = "Cleaned up the task: it had no worktrees left."
 	threadNoteSent      = "Sent to your main chat. It reads it right away; an answer, if any, comes back here as a message."
 )
 
@@ -84,7 +86,7 @@ func (box toolbox) threadTools() []mcp.Tool {
 		{Name: "message_thread", Description: "Send the thread of one of your open tasks more work on that task or a message: something the user asked here, or an answer to its note. It reads it after its current turn.", InputSchema: messageThreadSchema},
 		{Name: "read_thread", Description: "Read the chat of one of your task's threads to check its progress or find its results: its request, the user's and its own messages, your messages to it, its tool calls and cards. Without a cursor it gives the latest messages; follow the cursors it gives to read the rest.", InputSchema: readThreadSchema},
 		{Name: "stop_thread", Description: "Stop the current turn of a task's thread when it is going wrong. The task stays open.", InputSchema: taskIDSchema},
-		{Name: "clean_up_thread", Description: "Clean up the thread of a done or dropped task once you no longer need its files: removes its git worktrees, its branches that are merged or have no new commits, and its folder. Its chat stays.", InputSchema: taskIDSchema},
+		{Name: "clean_up_thread", Description: "Clean up a done or dropped task: removes its worktrees, and deletes their branches when merged or fully pushed. Refuses while a worktree has uncommitted changes. Its chat and your files stay.", InputSchema: taskIDSchema},
 	}
 }
 
@@ -127,7 +129,19 @@ func (box toolbox) callThreadTool(ctx context.Context, name string, arguments js
 	case "stop_thread":
 		return threadStopped, threads.StopOfBot(ctx, box.botID, input.Task)
 	}
-	return threadCleanedUp, threads.CleanUp(ctx, box.botID, input.Task)
+	closed, err := threads.CleanUp(ctx, box.botID, input.Task)
+	return cleanedUpText(closed), err
+}
+
+func cleanedUpText(closed []worktree.Closed) string {
+	if len(closed) == 0 {
+		return threadCleanedUp
+	}
+	lines := make([]string, 0, len(closed))
+	for _, one := range closed {
+		lines = append(lines, closedText(one))
+	}
+	return strings.Join(lines, "\n")
 }
 
 func messageMainChatTool() mcp.Tool {

@@ -25,6 +25,7 @@ import (
 	"github.com/irfnmzk/miko/internal/thread"
 	"github.com/irfnmzk/miko/internal/vault"
 	"github.com/irfnmzk/miko/internal/watcher"
+	"github.com/irfnmzk/miko/internal/worktree"
 )
 
 const (
@@ -57,6 +58,7 @@ type Options struct {
 	Connections *connection.Service
 	Vault       *vault.Service
 	Threads     *thread.Service
+	Worktrees   *worktree.Service
 	Inbox       *inbox.Service
 	CheckNewBot func(ctx context.Context, memberID string) error
 	Now         func() time.Time
