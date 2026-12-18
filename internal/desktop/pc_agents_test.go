@@ -115,3 +115,15 @@ func TestThisPCKnowsWhichServersItServesUntilAnAgentStops(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+func TestTheWindowCanOpenOnlyWebLinksInTheBrowser(t *testing.T) {
+	request, known := parseWindowMessage("miko:window:key:open-url:https://github.com/login/device?x=1", "key")
+	if !known || request.action != actionOpenURL || request.target != "https://github.com/login/device?x=1" {
+		t.Fatalf("request = %+v, known %v", request, known)
+	}
+	for _, refused := range []string{"file:///etc/passwd", "javascript:alert(1)", "notaurl"} {
+		if _, known := parseWindowMessage("miko:window:key:open-url:"+refused, "key"); known {
+			t.Errorf("%q was accepted", refused)
+		}
+	}
+}

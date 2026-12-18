@@ -77,6 +77,25 @@ func TestAMessageDuringATurnIsRefusedWhenTheHarnessCannotSteer(t *testing.T) {
 	}
 }
 
+func TestWritingClosesAPendingSignInCardSoTheBotWakesOnce(t *testing.T) {
+	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
+	ctx := context.Background()
+	created := newChat(t, test, api.SelectionRequest{})
+	link := api.SignInLink{Service: "GitHub", URL: "https://github.com/login/device", Domain: "github.com"}
+	card, _ := test.service.RequestSignIn(ctx, CardRequest{ChatSessionID: created.ID, BotSessionID: created.ID, Text: "Please sign in to GitHub", SignIn: &link})
+
+	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "done"})
+	turnFinishes(t, test, created.ID)
+
+	settled, _ := test.store.Item(ctx, card.ID)
+	if decodeCard(settled.Payload).State != api.CardSkipped {
+		t.Fatalf("expected the sign-in card skipped, got %+v", decodeCard(settled.Payload))
+	}
+	if _, err := test.service.AnswerCard(ctx, created.ID, card.ID, "done"); !errors.Is(err, ErrCardAnswered) {
+		t.Fatalf("expected a later Done refused, got %v", err)
+	}
+}
+
 func TestWritingClosesAPendingQuestionButNotAnApproval(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
 	ctx := context.Background()

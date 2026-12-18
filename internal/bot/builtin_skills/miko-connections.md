@@ -1,6 +1,6 @@
 ---
 name: miko-connections
-description: "Use when you need an outside service (GitHub, Linear, Notion, Gmail and others) that is not connected yet, or when a tool asks you to sign in."
+description: "Use when you need an outside service (Linear, Notion, Gmail and others) that is not connected yet, or when a tool asks you to sign in. For GitHub, use the gh CLI first."
 ---
 # Outside services
 

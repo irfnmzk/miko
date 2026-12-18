@@ -10,7 +10,7 @@ export type WindowAction =
   | "leave-server"
   | "add-server";
 
-export type TargetedWindowAction = "switch" | "forget" | "register-pc";
+export type TargetedWindowAction = "switch" | "forget" | "register-pc" | "open-url";
 
 export const thisComputerTarget = "local";
 

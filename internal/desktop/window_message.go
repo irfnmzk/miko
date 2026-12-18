@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -21,6 +22,7 @@ const (
 	actionSwitch         windowAction = "switch"
 	actionForget         windowAction = "forget"
 	actionRegisterPC     windowAction = "register-pc"
+	actionOpenURL        windowAction = "open-url"
 	actionAddServer      windowAction = "add-server"
 	localTarget                       = "local"
 	windowStateEvent                  = "miko:window-state"
@@ -57,8 +59,15 @@ func parseWindowMessage(message string, key string) (windowRequest, bool) {
 		return windowRequest{action: action}, !hasTarget
 	case actionSwitch, actionForget, actionRegisterPC:
 		return windowRequest{action: action, target: target}, hasTarget && target != ""
+	case actionOpenURL:
+		return windowRequest{action: action, target: target}, hasTarget && isWebAddress(target)
 	}
 	return windowRequest{}, false
+}
+
+func isWebAddress(address string) bool {
+	parsed, err := url.Parse(address)
+	return err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != ""
 }
 
 func windowKeyScript(key string) string {

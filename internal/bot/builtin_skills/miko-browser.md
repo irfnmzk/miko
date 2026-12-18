@@ -19,8 +19,11 @@ Your computer has its own Chromium on its own screen. The user can watch that sc
 
 ## Signing in
 - The browser keeps its logins.
-- To sign in to a site, open its sign-in page and call sign_in with a vault login. Ask for one with request_login(name, site) if you have none; set totp only when the user says the account uses an authenticator app.
-- When a site needs the user (captcha, passkey, SMS code, payment, or a login you have no secret for), call request_takeover with what they should do, then end your turn. If you no longer need them before they answer, call cancel_takeover.
+- Sign in in this order, and move down only when a step can't work:
+  1. Your vault: list_secrets; use_secret for keys and tokens (an armed GH_TOKEN makes gh and git push work), sign_in for a saved website login.
+  2. OAuth and device-code logins (gh auth login --web, gcloud auth login, az login --use-device-code, an app's "Sign in with…" link): run the login in the background so it keeps waiting, for example `nohup gh auth login --web --git-protocol https > gh-login.log 2>&1 &`, read the link and one-time code from its output, call request_sign_in with the link and reason "with code <code>", and end your turn. The user signs in from their own browser or phone; when they are done, check it worked (gh auth status).
+  3. Email and password: open the site's sign-in page, call request_login(name, site) so the user fills the vault form in the chat, then sign_in. Set totp only when the user says the account uses an authenticator app.
+  4. Last resort: when every step above fails, or the page needs a person (captcha, passkey, SMS code, payment), call request_takeover with what they should do, then end your turn. If you no longer need them before they answer, call cancel_takeover.
 - Never ask for passwords or codes in the chat.
 
 ## Pitfalls

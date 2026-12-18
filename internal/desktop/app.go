@@ -145,6 +145,10 @@ func handleWindowMessage(window *application.WebviewWindow, opened *shell, windo
 		go opened.openStartPage()
 	case actionRegisterPC:
 		go opened.registerPC(request.target)
+	case actionOpenURL:
+		if err := application.Get().Browser.OpenURL(request.target); err != nil {
+			log.Printf("open %s in the browser: %v", request.target, err)
+		}
 	}
 }
 

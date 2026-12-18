@@ -134,7 +134,7 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 		service.endTurn(ctx, sessionID)
 		return api.Item{}, err
 	}
-	service.skipPendingQuestions(ctx, sessionID)
+	service.skipCardsAnsweredByWriting(ctx, sessionID)
 	service.publishSession(ctx, sessionID)
 	go service.runTurn(record, current, turnMessage{Text: text, Attachments: attachments}, TriggerUser, userMessage.ID)
 	return toAPIItem(userMessage), nil

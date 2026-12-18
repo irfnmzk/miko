@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/irfnmzk/miko/internal/api"
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/connection"
@@ -53,7 +54,7 @@ func connectionTools() []mcp.Tool {
 	return []mcp.Tool{
 		{Name: "find_tools", Description: "Search the tools of the outside services connected for you (like GitHub, Linear, Notion, Gmail). Returns matching tools with their input schemas. Search before saying you cannot do something with an outside service.", InputSchema: findToolsSchema},
 		{Name: "use_tool", Description: "Call one outside tool found with find_tools. Some tools first show the user an approval card, so write your short message before calling it; if it asks, end your turn and wait.", InputSchema: useToolSchema},
-		{Name: "request_sign_in", Description: "When an outside tool gives you a sign-in link for an app (for example from Composio), show it to the user as a card with a Sign in button instead of pasting the link in the chat. You get a new message when they are done or skip.", InputSchema: requestSignInSchema},
+		{Name: "request_sign_in", Description: "Show the user a sign-in link as a card with a Sign in button instead of pasting it in the chat: a link from an outside tool (for example Composio), or the browser or device-code link of a CLI login like gh auth login --web. Reason finishes the sentence 'Please sign in to <service> …': what it is for, or 'with code ABCD-1234' when the user must enter a one-time code. You get a new message when they are done or skip.", InputSchema: requestSignInSchema},
 		{Name: "propose_connection", Description: "Ask the user to connect an outside service through its MCP server, or to give you access to one already connected. Shows a card with Connect; the user signs in there. Never ask for keys or passwords in the chat.", InputSchema: proposeConnectionSchema},
 	}
 }
@@ -155,7 +156,7 @@ func (box toolbox) requestSignIn(ctx context.Context, arguments json.RawMessage)
 		return "", err
 	}
 	chatSessionID := box.service.cardChat(ctx, bot)
-	request := session.CardRequest{ChatSessionID: chatSessionID, BotSessionID: box.service.botSession(ctx, bot), BotID: box.botID, Text: "Please sign in to " + link.Service, SignIn: &link}
+	request := session.CardRequest{ChatSessionID: chatSessionID, BotSessionID: box.service.botSession(ctx, bot), BotID: box.botID, Text: signInCardText(link), SignIn: &link}
 	if _, err := box.service.options.Sessions.RequestSignIn(ctx, request); err != nil {
 		return "", err
 	}
@@ -205,4 +206,11 @@ func (service *Service) ConnectionsChanged(ctx context.Context, botID string, ch
 	if chatSessionID != "" {
 		service.publishGroupOfChat(ctx, chatSessionID)
 	}
+}
+
+func signInCardText(link api.SignInLink) string {
+	if link.Reason == "" {
+		return "Please sign in to " + link.Service
+	}
+	return "Please sign in to " + link.Service + " " + link.Reason
 }

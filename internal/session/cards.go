@@ -132,7 +132,7 @@ func (service *Service) runHeldToolCall(card store.Item, payload cardPayload) {
 	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, note))
 }
 
-func (service *Service) skipPendingQuestions(ctx context.Context, chatSessionID string) {
+func (service *Service) skipCardsAnsweredByWriting(ctx context.Context, chatSessionID string) {
 	record, err := service.options.Store.Session(ctx, chatSessionID)
 	if err != nil || record.Location != LocationBot {
 		return
@@ -143,7 +143,7 @@ func (service *Service) skipPendingQuestions(ctx context.Context, chatSessionID 
 	}
 	for _, item := range items {
 		payload := decodeCard(item.Payload)
-		if item.Kind != store.ItemQuestion || payload.State != api.CardPending {
+		if !answeredByWriting(item.Kind) || payload.State != api.CardPending {
 			continue
 		}
 		payload.State = api.CardSkipped
@@ -151,6 +151,10 @@ func (service *Service) skipPendingQuestions(ctx context.Context, chatSessionID 
 		item.UpdatedAt = service.options.Now()
 		service.updateItem(ctx, item)
 	}
+}
+
+func answeredByWriting(kind store.ItemKind) bool {
+	return kind == store.ItemQuestion || kind == store.ItemSignIn
 }
 
 func isAnswerableCard(kind store.ItemKind) bool {
