@@ -72,6 +72,7 @@ func (service *Service) taskToAPI(task store.BotTask, thread store.Thread, hasTh
 		GroupID:   task.GroupID,
 		Title:     task.Title,
 		Notes:     task.Notes,
+		Summary:   task.Summary,
 		State:     state,
 		CreatedAt: formatTime(task.CreatedAt),
 		UpdatedAt: formatTime(task.UpdatedAt),

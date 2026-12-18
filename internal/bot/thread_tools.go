@@ -24,6 +24,7 @@ var (
 	errOnlyMainChat       = errors.New("only your main chat starts and manages threads")
 	errMainChatOnly       = errors.New("only your main chat changes your soul, job and skills; propose the change to it with message_main_chat")
 	errTaskListMainChat   = errors.New("only your main chat adds tasks; suggest new ones to it with message_main_chat")
+	errReadyNeedsSummary  = errors.New("add a summary when you set review: one short line of what you found or made, shown under the task in the task list")
 	errThreadClosesNoTask = errors.New("set your task working, review or blocked; only your main chat or the user marks it done or dropped")
 )
 
@@ -49,7 +50,7 @@ var messageThreadSchema = json.RawMessage(`{
 var messageMainChatSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
-    "text": {"type": "string", "description": "The message, with everything your main chat needs to act on it: results, file paths, ::miko-page lines, links."}
+    "text": {"type": "string", "description": "The message, with everything your main chat needs to act on it: results, file paths, links. A thread keeps its pages in the thread."}
   },
   "required": ["text"]
 }`)

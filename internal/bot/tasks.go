@@ -15,6 +15,7 @@ import (
 const (
 	maxTaskTitle      = 200
 	maxTaskNotes      = 2000
+	maxTaskSummary    = 300
 	maxOpenTasks      = 50
 	promptTaskLimit   = 20
 	promptTaskBytes   = 3 << 10
@@ -34,10 +35,12 @@ var validTaskStatus = map[store.TaskStatus]bool{
 }
 
 type taskChange struct {
-	ID     string
-	Status string
-	Notes  *string
-	Until  string
+	ID      string
+	Status  string
+	Title   *string
+	Notes   *string
+	Summary *string
+	Until   string
 }
 
 func (service *Service) AddTask(ctx context.Context, botID string, title string, notes string) (store.BotTask, error) {
@@ -84,6 +87,7 @@ func (service *Service) UpdateTask(ctx context.Context, botID string, change tas
 		return store.BotTask{}, fmt.Errorf("you have no task %s", change.ID)
 	}
 	wasClosed := task.Status.Closed()
+	oldTitle := task.Title
 	if err := applyTaskChange(&task, change, service.options.Now()); err != nil {
 		return store.BotTask{}, err
 	}
@@ -91,6 +95,9 @@ func (service *Service) UpdateTask(ctx context.Context, botID string, change tas
 	task.UpdatedAt = service.options.Now()
 	if err := service.options.Store.UpdateBotTask(ctx, task); err != nil {
 		return store.BotTask{}, err
+	}
+	if task.Title != oldTitle && service.options.Threads != nil {
+		service.options.Threads.Renamed(ctx, task)
 	}
 	service.afterTaskChange(ctx, task, closing)
 	return task, nil
@@ -107,7 +114,27 @@ func (service *Service) afterTaskChange(ctx context.Context, task store.BotTask,
 	threads.Publish(ctx, task.BotID)
 }
 
+func applyTaskWords(task *store.BotTask, change taskChange) error {
+	if change.Title != nil {
+		title := strings.TrimSpace(*change.Title)
+		if title == "" || len([]rune(title)) > maxTaskTitle {
+			return errors.New("the title needs 1 to 200 characters")
+		}
+		task.Title = title
+	}
+	if change.Summary != nil {
+		if len([]rune(*change.Summary)) > maxTaskSummary {
+			return errors.New("keep the summary under 300 characters: one short line")
+		}
+		task.Summary = strings.TrimSpace(*change.Summary)
+	}
+	return nil
+}
+
 func applyTaskChange(task *store.BotTask, change taskChange, now time.Time) error {
+	if err := applyTaskWords(task, change); err != nil {
+		return err
+	}
 	if change.Notes != nil {
 		if len([]rune(*change.Notes)) > maxTaskNotes {
 			return errors.New("keep the notes under 2000 characters")
@@ -228,8 +255,11 @@ func (service *Service) wakeForTask(ctx context.Context, task store.BotTask) {
 var threadTaskStatus = map[string]bool{"": true, "working": true, "review": true, "blocked": true}
 
 func (box toolbox) updateThreadTask(ctx context.Context, change taskChange) (string, error) {
-	if !threadTaskStatus[change.Status] {
+	if change.Status != "" && !threadTaskStatus[change.Status] {
 		return "", errThreadClosesNoTask
+	}
+	if change.Status == string(store.TaskReview) && strings.TrimSpace(valueOf(change.Summary)) == "" {
+		return "", errReadyNeedsSummary
 	}
 	record, err := box.service.options.Store.Thread(ctx, box.threadID)
 	if err != nil {

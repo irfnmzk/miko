@@ -48,7 +48,7 @@ export function ThreadChatColumn({
         leading={threadLeading(task, chat.items, inPane)}
         composer={
           <>
-            {inPane ? null : <ThreadStatusBar task={task} running={chat.session.running} />}
+            <ThreadStatusBar task={task} running={chat.session.running} onlyReady={inPane} />
             <ChatComposer
               key={thread.sessionId}
               sessionId={thread.sessionId}

@@ -7,7 +7,7 @@ import { DialogPopup } from "~/components/ui/dialog-popup";
 import { DialogTitle } from "~/components/ui/dialog-title";
 import { ListPager } from "~/features/lists/list-pager";
 import { ListSearchField } from "~/features/lists/list-search-field";
-import type { ListedPage } from "~/features/pages/collect-pages";
+import type { BotPageView } from "~/features/pages/bot-page-view";
 import { PageRow } from "~/features/pages/page-row";
 import { usePageList } from "~/features/pages/use-page-list";
 
@@ -15,18 +15,14 @@ export function AllPagesDialog({
   open,
   onOpenChange,
   pages,
-  origins,
-  sessionId,
   onOpenPage,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  pages: ListedPage[];
-  origins: Map<string, string>;
-  sessionId: string;
-  onOpenPage: (page: ListedPage) => void;
+  pages: BotPageView[];
+  onOpenPage: (view: BotPageView) => void;
 }) {
-  const list = usePageList(pages, origins);
+  const list = usePageList(pages);
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -40,14 +36,8 @@ export function AllPagesDialog({
             <p className="py-6 text-center text-sm text-muted-foreground">No pages match.</p>
           ) : (
             <ul className="-mx-2 flex flex-col">
-              {list.shown.map((page) => (
-                <PageRow
-                  key={page.file}
-                  page={page}
-                  sessionId={sessionId}
-                  origin={origins.get(page.file)}
-                  onOpen={onOpenPage}
-                />
+              {list.shown.map((view) => (
+                <PageRow key={view.key} view={view} onOpen={onOpenPage} />
               ))}
             </ul>
           )}

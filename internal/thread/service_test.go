@@ -456,7 +456,7 @@ func TestTheThreadBlockTellsTheThreadToHandOffToItsMainChat(t *testing.T) {
 	if strings.Contains(fresh, "%!") {
 		t.Fatalf("unexpected first thread block %q", fresh)
 	}
-	for _, want := range []string{"Your main chat hears your status changes and cards", "handoff", "threads/t7/<file>", "update_task (review when done)", "never ask follow-up questions here", "Show pages as ::miko-page lines, never file paths."} {
+	for _, want := range []string{"Your main chat hears your status changes and cards", "handoff", "threads/t7/<file>", "update_task (review when done, with your findings as a one-line summary)", "never ask follow-up questions here", "Show pages as ::miko-page lines, never file paths."} {
 		if !strings.Contains(later, want) || strings.Contains(later, "%!") {
 			t.Fatalf("expected the later thread block to mention %q, got %q", want, later)
 		}

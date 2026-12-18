@@ -16,6 +16,15 @@ func (server *Server) listTasks(writer http.ResponseWriter, request *http.Reques
 	writeJSON(writer, http.StatusOK, tasks)
 }
 
+func (server *Server) listBotPages(writer http.ResponseWriter, request *http.Request) {
+	pages, err := server.threads.Pages(request.Context(), request.PathValue("id"))
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, pages)
+}
+
 func (server *Server) startTask(writer http.ResponseWriter, request *http.Request) {
 	ctx := request.Context()
 	var first api.SendMessageRequest

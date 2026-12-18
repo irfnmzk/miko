@@ -42,7 +42,7 @@ func TestCleanUpRemovesWorktreesAndOnlyBranchesWithNothingNew(t *testing.T) {
 	runIn(t, home, repository, "git", "worktree", "add", filepath.Join(folder, "work"), "-b", "miko/work", "origin/main")
 	runIn(t, home, filepath.Join(folder, "work"), "git", "commit", "--allow-empty", "-m", "unpushed work")
 
-	runIn(t, home, home, "bash", "-c", cleanUpLine(folder))
+	runIn(t, home, home, "bash", "-c", cleanUpLine(folder, nil))
 
 	if _, err := os.Stat(folder); !os.IsNotExist(err) {
 		t.Fatalf("expected the thread folder removed, got %v", err)
@@ -53,5 +53,26 @@ func TestCleanUpRemovesWorktreesAndOnlyBranchesWithNothingNew(t *testing.T) {
 	}
 	if worktrees := runIn(t, home, repository, "git", "worktree", "list"); strings.Count(worktrees, "\n") != 1 {
 		t.Fatalf("expected only the main worktree left, got %q", worktrees)
+	}
+}
+
+func TestCleanUpKeepsThePagesTheTaskShowed(t *testing.T) {
+	home := t.TempDir()
+	folder := filepath.Join(home, "threads", "t1")
+	os.MkdirAll(filepath.Join(folder, "charts"), 0o755)
+	os.WriteFile(filepath.Join(folder, "report.html"), []byte("<p>report</p>"), 0o644)
+	os.WriteFile(filepath.Join(folder, "charts", "sales.svg"), []byte("<svg/>"), 0o644)
+	os.WriteFile(filepath.Join(folder, "scratch.json"), []byte("{}"), 0o644)
+
+	runIn(t, home, home, "bash", "-c", cleanUpLine(folder, []string{"report.html", "charts/sales.svg", "gone.html"}))
+
+	if text, err := os.ReadFile(filepath.Join(folder, "report.html")); err != nil || string(text) != "<p>report</p>" {
+		t.Fatalf("expected the report kept, got %q, %v", text, err)
+	}
+	if _, err := os.Stat(filepath.Join(folder, "charts", "sales.svg")); err != nil {
+		t.Fatalf("expected the chart kept: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(folder, "scratch.json")); !os.IsNotExist(err) {
+		t.Fatalf("expected the scratch file removed, got %v", err)
 	}
 }

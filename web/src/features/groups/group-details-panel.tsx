@@ -1,5 +1,6 @@
 import { LogOutIcon } from "lucide-react";
 
+import { detailsPanelWidth } from "~/features/panel/details-panel-width";
 import type { Bot, Group } from "~/api/types";
 import { Button } from "~/components/ui/button";
 import { ResizeHandle } from "~/components/ui/resize-handle";
@@ -20,8 +21,6 @@ import { resizableWidthProperty } from "~/lib/use-resizable-width";
 import { cn } from "~/lib/utils";
 import { openLeaveGroupDialog } from "~/state/group-dialogs-store";
 import { useGroupsStore } from "~/state/groups-store";
-
-const detailsPanelWidth = { storageKey: "miko.botDetailsWidth", defaultWidth: 380 };
 
 export function GroupDetailsPanel({ group, members }: { group: Group; members: Bot[] }) {
   const panelWidth = useRightPanelWidth(detailsPanelWidth);

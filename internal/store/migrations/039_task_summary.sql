@@ -1,0 +1,1 @@
+ALTER TABLE bot_tasks ADD COLUMN summary TEXT NOT NULL DEFAULT '';

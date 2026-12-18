@@ -47,8 +47,10 @@ import {
   isSessionList,
   isSecret,
   isVault,
+  isBotPageList,
 } from "~/api/guards";
 import type {
+  BotPage,
   AboutResponse,
   AgentAccount,
   AuthSession,
@@ -347,6 +349,10 @@ export async function runRoutineNow(routineId: string): Promise<void> {
 
 export async function deleteRoutine(routineId: string): Promise<void> {
   await send(`/api/routines/${encodeURIComponent(routineId)}`, { method: "DELETE" });
+}
+
+export function listBotPages(botId: string): Promise<BotPage[]> {
+  return requestJson(`${botPath(botId)}/pages`, isBotPageList);
 }
 
 export function listTasks(botId: string): Promise<Task[]> {

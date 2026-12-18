@@ -16,6 +16,18 @@ export interface JoinComputerResponse {
 }
 
 //////////
+// source: page.go
+
+export interface BotPage {
+  file: string;
+  title: string;
+  sessionId: string;
+  taskId: string;
+  taskTitle: string;
+  shownAt: string;
+}
+
+//////////
 // source: push.go
 
 export interface PushKey {
@@ -69,6 +81,7 @@ export interface Task {
   groupName: string;
   title: string;
   notes: string;
+  summary: string;
   state: TaskState;
   thread?: TaskThread;
   createdAt: string;

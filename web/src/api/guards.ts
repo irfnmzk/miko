@@ -1,6 +1,7 @@
 import type {
   AboutResponse,
   AgentAccount,
+  BotPage,
   AuthSession,
   AuthStatus,
   PairingCode,
@@ -535,4 +536,15 @@ function isModelProvider(value: unknown): value is ModelProvider {
 
 export function isModelProviderList(value: unknown): value is ModelProvider[] {
   return Array.isArray(value) && value.every(isModelProvider);
+}
+
+export function isBotPageList(value: unknown): value is BotPage[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (page) =>
+        isRecord(page) &&
+        hasStrings(page, ["file", "title", "sessionId", "taskId", "taskTitle", "shownAt"]),
+    )
+  );
 }

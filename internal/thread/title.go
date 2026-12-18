@@ -30,6 +30,16 @@ func (service *Service) nameFromFirstMessage(ctx context.Context, thread *store.
 	service.options.Store.UpdateBotTask(ctx, task)
 }
 
+func (service *Service) Renamed(ctx context.Context, task store.BotTask) {
+	thread, err := service.options.Store.ThreadOfTask(ctx, task.ID)
+	if err != nil {
+		return
+	}
+	thread.Title = task.Title
+	service.options.Store.SetSessionTitle(ctx, thread.SessionID, task.Title)
+	service.save(ctx, thread)
+}
+
 func (service *Service) firstUserLine(ctx context.Context, sessionID string) string {
 	items, err := service.options.Sessions.Items(ctx, sessionID)
 	if err != nil {

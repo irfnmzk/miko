@@ -68,6 +68,9 @@ func (service *Service) TaskClosed(ctx context.Context, task store.BotTask, even
 		service.postToMainChat(ctx, thread, event)
 	}
 	service.PublishTask(ctx, task)
+	if err == nil && task.Status == store.TaskDone && service.options.TaskDone != nil {
+		service.options.TaskDone(ctx, task, thread)
+	}
 }
 
 func (service *Service) Stop(ctx context.Context, taskID string) error {
@@ -127,7 +130,11 @@ func (service *Service) CleanUp(ctx context.Context, botID string, taskID string
 	if !task.Status.Closed() {
 		return errCleanUnfinished
 	}
-	if _, err := service.options.RunInHome(ctx, botID, cleanUpLine(service.Folder(botID, thread.ID))); err != nil {
+	items, err := service.options.Sessions.Items(ctx, thread.SessionID)
+	if err != nil {
+		return err
+	}
+	if _, err := service.options.RunInHome(ctx, botID, cleanUpLine(service.Folder(botID, thread.ID), pagesOfFolder(items, thread.ID))); err != nil {
 		return err
 	}
 	thread.CleanedAt = service.options.Now()

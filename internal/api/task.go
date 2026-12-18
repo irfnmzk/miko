@@ -33,6 +33,7 @@ type Task struct {
 	GroupName string      `json:"groupName"`
 	Title     string      `json:"title"`
 	Notes     string      `json:"notes"`
+	Summary   string      `json:"summary"`
 	State     TaskState   `json:"state"`
 	Thread    *TaskThread `json:"thread,omitempty"`
 	CreatedAt string      `json:"createdAt"`

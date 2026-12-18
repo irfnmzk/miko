@@ -1,11 +1,21 @@
 import type { Task } from "~/api/types";
+import { TaskReview } from "~/api/types";
 import { cardButtonClassName } from "~/features/cards/card-button-classes";
 import { isSettledTask, isWaitingOnYou, waitingLabel } from "~/features/tasks/task-state";
 import { useTaskActions } from "~/features/tasks/use-task-actions";
 
-export function ThreadStatusBar({ task, running }: { task: Task; running: boolean }) {
+export function ThreadStatusBar({
+  task,
+  running,
+  onlyReady = false,
+}: {
+  task: Task;
+  running: boolean;
+  onlyReady?: boolean;
+}) {
   const actions = useTaskActions(task);
   const waiting = isWaitingOnYou(task, running);
+  if (onlyReady && !(waiting && task.state === TaskReview)) return null;
   if (!waiting && !isSettledTask(task)) return null;
 
   return (
@@ -25,7 +35,7 @@ export function ThreadStatusBar({ task, running }: { task: Task; running: boolea
           onClick={() => void actions.finish()}
           className={cardButtonClassName(true)}
         >
-          Finish
+          Mark as done
         </button>
       ) : null}
     </div>

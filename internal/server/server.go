@@ -147,6 +147,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("PATCH /api/watchers/{id}", server.guarded(server.ownWatcher, server.updateWatcher))
 	routes.HandleFunc("DELETE /api/watchers/{id}", server.guarded(server.ownWatcher, server.deleteWatcher))
 	routes.HandleFunc("GET /api/bots/{id}/tasks", server.guarded(server.ownBot, server.listTasks))
+	routes.HandleFunc("GET /api/bots/{id}/pages", server.guarded(server.ownBot, server.listBotPages))
 	routes.HandleFunc("POST /api/bots/{id}/tasks", server.guarded(server.ownBot, server.startTask))
 	routes.HandleFunc("POST /api/tasks/{id}/thread", server.guarded(server.ownTask, server.openTaskThread))
 	routes.HandleFunc("POST /api/tasks/{id}/finish", server.guarded(server.ownTask, server.finishTask))

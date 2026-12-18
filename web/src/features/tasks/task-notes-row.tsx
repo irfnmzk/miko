@@ -3,12 +3,24 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import type { Task } from "~/api/types";
 import { PopoverPopup } from "~/components/ui/popover-popup";
 import { TaskRowContent } from "~/features/tasks/task-row-content";
-import { taskRowClassName } from "~/features/tasks/task-row-classes";
+import { taskCardOpenClassName, taskRowClassName } from "~/features/tasks/task-row-classes";
 
-export function TaskNotesRow({ task, taker = "" }: { task: Task; taker?: string }) {
+export function TaskNotesRow({
+  task,
+  taker = "",
+  wholeCard = false,
+}: {
+  task: Task;
+  taker?: string;
+  wholeCard?: boolean;
+}) {
   return (
     <PopoverPrimitive.Root>
-      <PopoverPrimitive.Trigger render={<button type="button" className={taskRowClassName} />}>
+      <PopoverPrimitive.Trigger
+        render={
+          <button type="button" className={wholeCard ? taskCardOpenClassName : taskRowClassName} />
+        }
+      >
         <TaskRowContent task={task} taker={taker} />
       </PopoverPrimitive.Trigger>
       <PopoverPopup side="bottom" align="start" padding="compact" className="w-72">

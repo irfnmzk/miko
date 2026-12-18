@@ -85,7 +85,7 @@ func TestAGroupTaskThreadReportsItsStatusInTheGroup(t *testing.T) {
 	threads, _ := test.store.ThreadsOfBot(ctx, scout.ID)
 	waitIdle(t, test, threads[0].SessionID)
 
-	if _, err := callAs(t, test, toolOwner{botID: scout.ID, threadID: threads[0].ID}, "update_task", map[string]any{"status": "review"}); err != nil {
+	if _, err := callAs(t, test, toolOwner{botID: scout.ID, threadID: threads[0].ID}, "update_task", map[string]any{"status": "review", "summary": "Found three options."}); err != nil {
 		t.Fatalf("review: %v", err)
 	}
 
