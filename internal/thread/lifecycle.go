@@ -7,6 +7,7 @@ import (
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/worktree"
 )
 
 const maxSummaryCharacters = 4000
@@ -119,31 +120,28 @@ func (service *Service) publishBotOfSession(ctx context.Context, sessionID strin
 	service.Publish(ctx, record.BotID)
 }
 
-func (service *Service) CleanUp(ctx context.Context, botID string, taskID string) error {
+func (service *Service) CleanUp(ctx context.Context, botID string, taskID string) ([]worktree.Closed, error) {
 	task, thread, err := service.threadOfTask(ctx, botID, taskID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if thread.Cleaned() {
-		return errAlreadyCleanedUp
+		return nil, errAlreadyCleanedUp
 	}
 	if !task.Status.Closed() {
-		return errCleanUnfinished
+		return nil, errCleanUnfinished
 	}
-	items, err := service.options.Sessions.Items(ctx, thread.SessionID)
+	closed, err := service.options.Worktrees.CloseAll(ctx, botID, task.ID)
 	if err != nil {
-		return err
-	}
-	folder, pages := service.Folder(botID, thread.ID), pagesOfFolder(items, thread.ID)
-	if _, err := service.options.RunInHome(ctx, botID, cleanUpLine(folder, pages), cleanUpWindowsLine(folder, pages)); err != nil {
-		return err
+		service.Publish(ctx, botID)
+		return closed, err
 	}
 	thread.CleanedAt = service.options.Now()
 	if err := service.save(ctx, thread); err != nil {
-		return err
+		return closed, err
 	}
 	service.Publish(ctx, botID)
-	return nil
+	return closed, nil
 }
 
 func (service *Service) postToGroup(ctx context.Context, task store.BotTask, thread store.Thread) {

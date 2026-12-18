@@ -14,6 +14,7 @@ import (
 	"github.com/irfnmzk/miko/internal/inbox"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
+	"github.com/irfnmzk/miko/internal/worktree"
 )
 
 type fakeHarness struct {
@@ -109,11 +110,14 @@ func newFixture(t *testing.T) fixture {
 		Store:     database,
 		Sessions:  sessions,
 		Publisher: nopPublisher{},
-		Home:      func(botID string) string { return "/home/miko/bots/" + botID + "/home" },
-		RunInHome: func(ctx context.Context, botID string, line string, windowsLine string) (string, error) {
-			commands = append(commands, line)
-			return "", nil
-		},
+		Worktrees: worktree.NewService(worktree.Options{
+			Store: database,
+			Home:  func(botID string) string { return "/home/miko/bots/" + botID + "/home" },
+			Run: func(ctx context.Context, botID string, line string, windowsLine string) (string, error) {
+				commands = append(commands, line)
+				return fakeGitOutput(line), nil
+			},
+		}),
 		Inbox: inbox.ForBotChats(database, sessions, time.Millisecond),
 		Now:   func() time.Time { return now },
 	})
@@ -124,6 +128,13 @@ func newFixture(t *testing.T) fixture {
 		finished <- turn.Session.ID
 	})
 	return fixture{service: service, sessions: sessions, store: database, harness: fake, bot: bot, now: &now, commands: &commands, finished: finished}
+}
+
+func fakeGitOutput(line string) string {
+	if strings.Contains(line, "miko-close-worktree") {
+		return "deleted"
+	}
+	return "origin/main"
 }
 
 func (test fixture) start(t *testing.T, title string) store.Thread {
@@ -334,20 +345,55 @@ func TestOnlyThreadsOfFinishedTasksCanBeCleanedUp(t *testing.T) {
 	started := test.start(t, "Review PR #42")
 	ctx := context.Background()
 
-	if err := test.service.CleanUp(ctx, test.bot.ID, started.TaskID); err == nil {
+	if _, err := test.service.CleanUp(ctx, test.bot.ID, started.TaskID); err == nil {
 		t.Fatal("expected cleaning an open thread to be refused")
 	}
 	test.service.Finish(ctx, started.TaskID)
-	if err := test.service.CleanUp(ctx, test.bot.ID, started.TaskID); err != nil {
+	closed, err := test.service.CleanUp(ctx, test.bot.ID, started.TaskID)
+	if err != nil {
 		t.Fatalf("clean up: %v", err)
 	}
 
-	if !test.thread(t, started.ID).Cleaned() {
-		t.Fatal("expected the thread cleaned")
+	if !test.thread(t, started.ID).Cleaned() || len(closed) != 0 || len(*test.commands) != 0 {
+		t.Fatalf("expected the thread cleaned with nothing to run, got %v and %v", closed, *test.commands)
 	}
-	folder := "/home/miko/bots/dev/home/threads/" + started.ID
-	if len(*test.commands) != 1 || !strings.HasSuffix((*test.commands)[0], " miko-clean-up '"+folder+"'") {
-		t.Fatalf("expected the clean-up script for %s, got %v", folder, *test.commands)
+}
+
+func TestCleaningUpATaskClosesItsWorktreesAndForgetsThem(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Fix login")
+	ctx := context.Background()
+	if _, _, err := test.service.options.Worktrees.Open(ctx, test.bot.ID, started.TaskID, "irfnmzk/miko", "fix-login"); err != nil {
+		t.Fatalf("open worktree: %v", err)
+	}
+	test.service.Finish(ctx, started.TaskID)
+
+	closed, err := test.service.CleanUp(ctx, test.bot.ID, started.TaskID)
+
+	if err != nil || len(closed) != 1 || closed[0].Worktree.Branch != "miko/fix-login" || !closed[0].BranchDeleted {
+		t.Fatalf("expected the worktree closed, got %+v, %v", closed, err)
+	}
+	if left := test.service.options.Worktrees.Of(ctx, test.bot.ID, started.TaskID); len(left) != 0 {
+		t.Fatalf("expected no worktrees left, got %v", left)
+	}
+	if len(*test.commands) != 2 || !strings.Contains((*test.commands)[1], " miko-close-worktree 'repos/miko.git' 'worktrees/"+started.TaskID+"/miko' 'miko/fix-login'") {
+		t.Fatalf("expected the close script for the task's worktree, got %v", *test.commands)
+	}
+}
+
+func TestATaskShowsItsWorktreesBranches(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Fix login")
+	ctx := context.Background()
+	test.service.options.Worktrees.Open(ctx, test.bot.ID, started.TaskID, "irfnmzk/miko", "fix-login")
+
+	task, err := test.service.Task(ctx, started.TaskID)
+
+	if err != nil || task.Thread == nil || len(task.Thread.Worktrees) != 1 {
+		t.Fatalf("expected one worktree on the task, got %+v, %v", task.Thread, err)
+	}
+	if got := task.Thread.Worktrees[0]; got != (api.TaskWorktree{Repo: "miko", Branch: "miko/fix-login", Base: "origin/main"}) {
+		t.Fatalf("unexpected worktree %+v", got)
 	}
 }
 
@@ -448,15 +494,15 @@ func TestTheThreadBlockTellsTheThreadToHandOffToItsMainChat(t *testing.T) {
 	fresh := test.service.PromptBlock(context.Background(), thread, true)
 	later := test.service.PromptBlock(context.Background(), thread, false)
 
-	for _, want := range []string{"task a1b2c3d4", "Only your main chat or the user closes it", "ask_user", "Your main chat hears when you change your task's status or ask the user for something", "your handoff when the work is done, after setting review", "a blocker it can help with", "update_task", "/home/miko/bots/dev/home/threads/t7", `file="threads/t7/report.html"`, "~/repos/<name>", "-b miko/", "a change to your soul, job or skills you propose", "Show pages as ::miko-page lines, never file paths.", "copy it into this thread's folder first", "Never link this task from inside it", "Do not ask the user here whether it needs changes or whether to close it"} {
+	for _, want := range []string{"task a1b2c3d4", "Only your main chat or the user closes it", "ask_user", "Your main chat hears when you change your task's status or ask the user for something", "your handoff when the work is done, after setting review", "a blocker it can help with", "update_task", "open_worktree", "Never work in ~/repos", `file="pricing-report.html"`, "Name files you make after this task", "a change to your soul, job or skills you propose", "Show pages as ::miko-page lines, never file paths.", "Never link this task from inside it", "Do not ask the user here whether it needs changes or whether to close it"} {
 		if !strings.Contains(fresh, want) {
 			t.Fatalf("expected the first thread block to mention %q, got %q", want, fresh)
 		}
 	}
-	if strings.Contains(fresh, "%!") {
+	if strings.Contains(fresh, "%!") || strings.Contains(fresh, "threads/") {
 		t.Fatalf("unexpected first thread block %q", fresh)
 	}
-	for _, want := range []string{"Your main chat hears your status changes and cards", "handoff", "threads/t7/<file>", "update_task (review when done, with your findings as a one-line summary)", "never ask follow-up questions here", "copy files kept elsewhere", "never link this task from inside it"} {
+	for _, want := range []string{"Your main chat hears your status changes and cards", "handoff", "open_worktree", "name files after this task", "update_task (review when done, with your findings as a one-line summary)", "never ask follow-up questions here", "never link this task from inside it"} {
 		if !strings.Contains(later, want) || strings.Contains(later, "%!") {
 			t.Fatalf("expected the later thread block to mention %q, got %q", want, later)
 		}

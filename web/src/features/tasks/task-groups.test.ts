@@ -40,6 +40,7 @@ describe("taskDetailLine", () => {
         lastReply: "",
         startedBy: "",
         cleaned: false,
+        worktrees: [],
       },
     });
 
@@ -63,6 +64,7 @@ describe("taskDetailLine", () => {
         lastReply: "",
         startedBy: "",
         cleaned: false,
+        worktrees: [],
       },
     });
 

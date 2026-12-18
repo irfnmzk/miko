@@ -41,10 +41,17 @@ type Task struct {
 }
 
 type TaskThread struct {
-	ID        string `json:"id"`
-	SessionID string `json:"sessionId"`
-	Summary   string `json:"summary"`
-	LastReply string `json:"lastReply"`
-	StartedBy string `json:"startedBy"`
-	Cleaned   bool   `json:"cleaned"`
+	ID        string         `json:"id"`
+	SessionID string         `json:"sessionId"`
+	Summary   string         `json:"summary"`
+	LastReply string         `json:"lastReply"`
+	StartedBy string         `json:"startedBy"`
+	Cleaned   bool           `json:"cleaned"`
+	Worktrees []TaskWorktree `json:"worktrees"`
+}
+
+type TaskWorktree struct {
+	Repo   string `json:"repo"`
+	Branch string `json:"branch"`
+	Base   string `json:"base"`
 }

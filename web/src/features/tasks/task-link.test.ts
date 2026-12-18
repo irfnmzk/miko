@@ -29,6 +29,7 @@ describe("task links", () => {
         lastReply: "",
         startedBy: "",
         cleaned: false,
+        worktrees: [],
       },
     });
     expect(taskLinkTarget(threaded)).toEqual({ kind: "thread", botId: "writer", threadId: "th1" });

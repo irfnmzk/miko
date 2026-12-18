@@ -2,6 +2,7 @@ import { ArrowLeftIcon } from "lucide-react";
 
 import type { Bot, Task } from "~/api/types";
 import { Button } from "~/components/ui/button";
+import { TaskBranchList } from "~/features/tasks/task-branch-list";
 import { ThreadPaneMenu } from "~/features/threads/thread-pane-menu";
 import { ThreadPaneNotes } from "~/features/threads/thread-pane-notes";
 import { ThreadPaneSubtitle } from "~/features/threads/thread-pane-subtitle";
@@ -37,6 +38,7 @@ export function ThreadPaneHeader({
         <ThreadPaneMenu bot={bot} task={task} />
       </div>
       <ThreadPaneSubtitle bot={bot} task={task} />
+      <TaskBranchList task={task} />
       <ThreadPaneNotes notes={task.notes} />
     </header>
   );

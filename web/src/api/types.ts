@@ -94,6 +94,12 @@ export interface TaskThread {
   lastReply: string;
   startedBy: string;
   cleaned: boolean;
+  worktrees: TaskWorktree[];
+}
+export interface TaskWorktree {
+  repo: string;
+  branch: string;
+  base: string;
 }
 
 //////////
