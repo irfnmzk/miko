@@ -40,5 +40,10 @@ func (service *Service) workingHome(botID string) string {
 	if service.options.Machine == nil {
 		return service.homeOf(botID)
 	}
+	if service.options.Computers != nil {
+		if home, onPC := service.options.Computers.PCHome(context.Background(), botID); onPC {
+			return home
+		}
+	}
 	return computer.BotHome(botID)
 }

@@ -31,6 +31,10 @@ func (service *Service) ensureRestored(ctx context.Context, botID string, comput
 	if service.isRestored(botID, computerID) {
 		return nil
 	}
+	if target.IsPC() {
+		service.markRestored(botID, computerID)
+		return nil
+	}
 	lock := service.saveLock(botID)
 	lock.Lock()
 	defer lock.Unlock()

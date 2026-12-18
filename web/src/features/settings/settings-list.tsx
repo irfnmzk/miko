@@ -4,12 +4,12 @@ import { SettingsCloseButton } from "~/features/settings/settings-close-button";
 import { SettingsGroup } from "~/features/settings/settings-section";
 import { visibleSettingsSections } from "~/features/settings/settings-sections";
 import { attentionCount, useConnectionsStore } from "~/state/connections-store";
-import { useIsOwner } from "~/state/me-store";
+import { useHosting, useIsOwner } from "~/state/me-store";
 import { showSettingsSection } from "~/state/settings-store";
 
 export function SettingsList() {
   const attention = attentionCount(useConnectionsStore((state) => state.connections));
-  const sections = visibleSettingsSections(useIsOwner());
+  const sections = visibleSettingsSections(useIsOwner(), useHosting());
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 ps-5 pe-2">

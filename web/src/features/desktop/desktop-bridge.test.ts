@@ -8,6 +8,7 @@ import {
   targetedWindowActionMessage,
   windowActionMessage,
 } from "~/features/desktop/desktop-bridge";
+import { servesThisServer } from "~/state/device-store";
 
 describe("desktop bridge", () => {
   it("finds the desktop app's message handler in its webview", () => {
@@ -79,7 +80,7 @@ describe("device state", () => {
       server: "https://miko.example.ts.net",
       servers: ["https://miko.example.ts.net"],
     };
-    expect(readDeviceState(detail)).toEqual(detail);
+    expect(readDeviceState(detail)).toEqual({ ...detail, update: null, pcs: [] });
     expect(readDeviceState({ mode: "server" })).toBeNull();
     expect(readDeviceState(null)).toBeNull();
   });
@@ -89,6 +90,31 @@ describe("device state", () => {
       mode: "local",
       server: "",
       servers: [],
+      update: null,
+      pcs: [],
     });
+  });
+
+  it("knows this pc already serves the server the window is on", () => {
+    const detail = {
+      mode: "server",
+      server: "https://a.example.com",
+      servers: [],
+      pcs: ["https://a.example.com"],
+    };
+    expect(servesThisServer(readDeviceState(detail))).toBe(true);
+    expect(servesThisServer(readDeviceState({ ...detail, pcs: [] }))).toBe(false);
+  });
+
+  it("reads an available update only with a secure download page", () => {
+    const base = { mode: "local", server: "", servers: [] };
+    const update = {
+      version: "v0.2.0",
+      page: "https://github.com/irfnmzk/miko/releases/tag/v0.2.0",
+    };
+    expect(readDeviceState({ ...base, update })?.update).toEqual(update);
+    expect(
+      readDeviceState({ ...base, update: { ...update, page: "javascript:alert(1)" } })?.update,
+    ).toBeNull();
   });
 });

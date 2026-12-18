@@ -20,6 +20,7 @@ const (
 	actionLeaveServer    windowAction = "leave-server"
 	actionSwitch         windowAction = "switch"
 	actionForget         windowAction = "forget"
+	actionRegisterPC     windowAction = "register-pc"
 	actionAddServer      windowAction = "add-server"
 	localTarget                       = "local"
 	windowStateEvent                  = "miko:window-state"
@@ -54,7 +55,7 @@ func parseWindowMessage(message string, key string) (windowRequest, bool) {
 	switch action {
 	case actionMinimise, actionToggleMaximise, actionClose, actionReportState, actionLeaveServer, actionAddServer:
 		return windowRequest{action: action}, !hasTarget
-	case actionSwitch, actionForget:
+	case actionSwitch, actionForget, actionRegisterPC:
 		return windowRequest{action: action, target: target}, hasTarget && target != ""
 	}
 	return windowRequest{}, false
@@ -69,9 +70,11 @@ func windowStateScript(maximised bool) string {
 }
 
 type deviceState struct {
-	Mode    string   `json:"mode"`
-	Server  string   `json:"server"`
-	Servers []string `json:"servers"`
+	Mode    string           `json:"mode"`
+	Server  string           `json:"server"`
+	Servers []string         `json:"servers"`
+	Update  *availableUpdate `json:"update,omitempty"`
+	PCs     []string         `json:"pcs"`
 }
 
 func deviceStateScript(state deviceState) string {

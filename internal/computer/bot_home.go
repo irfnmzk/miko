@@ -17,6 +17,9 @@ const (
 )
 
 func (computer *Computer) ExportBotHome(ctx context.Context, botID string, archive io.Writer) error {
+	if computer.options.PC {
+		return ErrNotOnPC
+	}
 	if !botIDPattern.MatchString(botID) {
 		return errors.New("invalid bot id")
 	}
@@ -34,6 +37,9 @@ func (computer *Computer) ExportBotHome(ctx context.Context, botID string, archi
 }
 
 func (computer *Computer) ImportBotHome(ctx context.Context, botID string, archive io.Reader) error {
+	if computer.options.PC {
+		return ErrNotOnPC
+	}
 	if !botIDPattern.MatchString(botID) {
 		return errors.New("invalid bot id")
 	}
@@ -51,6 +57,9 @@ func (computer *Computer) ImportBotHome(ctx context.Context, botID string, archi
 }
 
 func (computer *Computer) Check(ctx context.Context) error {
+	if computer.options.PC {
+		return nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	if computer.options.Standalone {

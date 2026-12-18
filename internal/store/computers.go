@@ -8,12 +8,17 @@ import (
 	"time"
 )
 
-const BuiltInComputerID = "built-in"
+const (
+	BuiltInComputerID = "built-in"
+	ThisPCID          = "this-pc"
+	ComputerKindPC    = "pc"
+)
 
 type Computer struct {
 	ID            string
 	OwnerID       string
 	Name          string
+	Kind          string
 	MachineID     string
 	CPUs          float64
 	MemoryMB      int
@@ -29,7 +34,11 @@ type Computer struct {
 }
 
 func (computer Computer) Standalone() bool {
-	return computer.MachineID == ""
+	return computer.MachineID == "" && !computer.PC()
+}
+
+func (computer Computer) PC() bool {
+	return computer.Kind == ComputerKindPC
 }
 
 func (computer Computer) Released() bool {
@@ -40,7 +49,7 @@ func (computer Computer) Archived() bool {
 	return !computer.ArchivedAt.IsZero()
 }
 
-const computerColumns = `id, owner_id, name, machine_id, cpus, memory_mb, host_key, token_hash, join_hash, join_expires_at, agent_image, released_at, archived_at, created_at, updated_at`
+const computerColumns = `id, owner_id, name, kind, machine_id, cpus, memory_mb, host_key, token_hash, join_hash, join_expires_at, agent_image, released_at, archived_at, created_at, updated_at`
 
 func (store *Store) Computers(ctx context.Context) ([]Computer, error) {
 	return store.queryComputers(ctx, `SELECT `+computerColumns+` FROM computers ORDER BY created_at`)
@@ -102,8 +111,8 @@ func (store *Store) oneComputer(ctx context.Context, query string, argument stri
 
 func (store *Store) CreateComputer(ctx context.Context, computer Computer) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO computers (`+computerColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		computer.ID, computer.OwnerID, computer.Name, computer.MachineID, computer.CPUs, computer.MemoryMB, computer.HostKey, computer.TokenHash,
+		`INSERT INTO computers (`+computerColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		computer.ID, computer.OwnerID, computer.Name, computer.Kind, computer.MachineID, computer.CPUs, computer.MemoryMB, computer.HostKey, computer.TokenHash,
 		computer.JoinHash, optionalTime(computer.JoinExpiresAt), computer.AgentImage, optionalTime(computer.ReleasedAt), optionalTime(computer.ArchivedAt),
 		formatTime(computer.CreatedAt), formatTime(computer.UpdatedAt),
 	)
@@ -123,6 +132,18 @@ func (store *Store) UpdateComputer(ctx context.Context, computer Computer) error
 		return fmt.Errorf("update computer %s: %w", computer.ID, err)
 	}
 	return requireChange(result)
+}
+
+func (store *Store) EnsureThisPC(ctx context.Context, now time.Time) error {
+	_, err := store.database.ExecContext(ctx,
+		`INSERT INTO computers (id, owner_id, name, kind, created_at, updated_at) VALUES (?, '', 'This PC', ?, ?, ?)
+		 ON CONFLICT (id) DO UPDATE SET archived_at = ''`,
+		ThisPCID, ComputerKindPC, formatTime(now), formatTime(now),
+	)
+	if err != nil {
+		return fmt.Errorf("add this pc: %w", err)
+	}
+	return nil
 }
 
 func (store *Store) DeleteComputer(ctx context.Context, id string) error {
@@ -184,7 +205,7 @@ func (store *Store) SessionByHarnessSessionID(ctx context.Context, harnessSessio
 func scanComputer(row rowScanner) (Computer, error) {
 	var computer Computer
 	var joinExpiresAt, releasedAt, archivedAt, createdAt, updatedAt string
-	err := row.Scan(&computer.ID, &computer.OwnerID, &computer.Name, &computer.MachineID, &computer.CPUs, &computer.MemoryMB, &computer.HostKey, &computer.TokenHash,
+	err := row.Scan(&computer.ID, &computer.OwnerID, &computer.Name, &computer.Kind, &computer.MachineID, &computer.CPUs, &computer.MemoryMB, &computer.HostKey, &computer.TokenHash,
 		&computer.JoinHash, &joinExpiresAt, &computer.AgentImage, &releasedAt, &archivedAt, &createdAt, &updatedAt)
 	if err != nil {
 		return Computer{}, err

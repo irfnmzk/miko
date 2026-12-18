@@ -12,6 +12,7 @@ type Options struct {
 	Agent         func(ctx context.Context) harness.Readiness
 	BuiltIn       func(ctx context.Context) api.MachineCheck
 	BuiltInOn     bool
+	ThisPC        bool
 	OtherMachines func(ctx context.Context) int
 	Runtime       string
 	System        string
@@ -50,6 +51,10 @@ func (service *Service) Status(ctx context.Context) api.Setup {
 func (service *Service) computer(ctx context.Context) api.ComputerSetup {
 	others := service.options.OtherMachines(ctx)
 	setup := api.ComputerSetup{BuiltIn: service.options.BuiltInOn, Runtime: service.options.Runtime, OtherComputers: others}
+	if service.options.ThisPC {
+		setup.Ready = true
+		return setup
+	}
 	if !service.options.BuiltInOn {
 		setup.Ready = others > 0
 		return setup

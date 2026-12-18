@@ -49,6 +49,9 @@ func (service *Service) ReadMessageFile(ctx context.Context, sessionID string, i
 }
 
 func (service *Service) messageFilePath(ctx context.Context, sessionID string, botID string, filePath string) (string, error) {
+	if filepath.IsAbs(filePath) && service.botOnPC(ctx, sessionID, botID) {
+		return filepath.Clean(filePath), nil
+	}
 	if path.IsAbs(filePath) {
 		cleaned := path.Clean(filePath)
 		if !strings.HasPrefix(cleaned, computer.BoxHome+"/") {
@@ -65,6 +68,20 @@ func (service *Service) messageFilePath(ctx context.Context, sessionID string, b
 		return "", err
 	}
 	return filepath.Join(home, filepath.FromSlash(cleaned)), nil
+}
+
+func (service *Service) botOnPC(ctx context.Context, sessionID string, botID string) bool {
+	if service.options.OnPC == nil {
+		return false
+	}
+	if botID == "" {
+		record, err := service.options.Store.Session(ctx, sessionID)
+		if err != nil {
+			return false
+		}
+		botID = record.BotID
+	}
+	return botID != "" && service.options.OnPC(ctx, botID)
 }
 
 func (service *Service) botHome(ctx context.Context, sessionID string, botID string) (string, error) {

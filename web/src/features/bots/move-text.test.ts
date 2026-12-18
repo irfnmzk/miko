@@ -16,6 +16,7 @@ const bazzite: Computer = {
   name: "Bazzite",
   machineId: "m-bazzite",
   standalone: false,
+  pc: false,
   cpus: 2,
   memoryMb: 4096,
   status: "active",

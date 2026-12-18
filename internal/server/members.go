@@ -14,6 +14,7 @@ func (server *Server) me(writer http.ResponseWriter, request *http.Request) {
 		writeError(writer, err)
 		return
 	}
+	me.Hosting = server.hosting
 	writeJSON(writer, http.StatusOK, me)
 }
 

@@ -55,6 +55,9 @@ func (service *Service) beginMove(ctx context.Context, botID string, computerID 
 	if record.Released() {
 		return move{}, false, problem.New("That computer was released. Ask for it again to bring it back.")
 	}
+	if err := service.refuseMoveAcrossPC(ctx, currentID, record); err != nil {
+		return move{}, false, err
+	}
 	if !fromTurn && service.botBusy(ctx, botID) {
 		return move{}, false, problem.New("The bot is working. Move it when it's done.")
 	}

@@ -21,6 +21,14 @@ function meFixture(patch: Partial<Me> = {}): Me {
       creditsResets: "",
     },
     usage: { credits: 0, dollars: 0, bots: 0, cpus: 0, memoryMb: 0, computers: 0, storageBytes: 0 },
+    hosting: {
+      mode: "server",
+      members: true,
+      devices: true,
+      standaloneComputers: true,
+      localMachine: false,
+      registerPc: false,
+    },
     ...patch,
   };
 }

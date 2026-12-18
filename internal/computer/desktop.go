@@ -24,6 +24,9 @@ type gatewayAddress struct {
 }
 
 func (computer *Computer) Desktop(ctx context.Context, botID string, token string) (Desktop, error) {
+	if computer.options.PC {
+		return Desktop{}, ErrNotOnPC
+	}
 	if !botIDPattern.MatchString(botID) || !botIDPattern.MatchString(token) {
 		return Desktop{}, errors.New("invalid bot or screen token")
 	}
@@ -58,6 +61,9 @@ func parseDesktop(output string) (Desktop, error) {
 }
 
 func (computer *Computer) ScreenURL(ctx context.Context, botID string, token string) (string, error) {
+	if computer.options.PC {
+		return "", ErrNotOnPC
+	}
 	if err := computer.Attach(ctx, botID, token); err != nil {
 		return "", err
 	}
@@ -69,6 +75,9 @@ func (computer *Computer) ScreenURL(ctx context.Context, botID string, token str
 }
 
 func (computer *Computer) DialScreen(ctx context.Context, address string) (net.Conn, error) {
+	if computer.options.PC {
+		return nil, ErrNotOnPC
+	}
 	return computer.runner.dial(ctx, address)
 }
 

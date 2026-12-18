@@ -15,6 +15,7 @@ import {
   isRemovedImages,
   isScanMachineResponse,
   isStandaloneJoin,
+  isPCJoin,
   isSetup,
   isUsage,
   isDollarSpending,
@@ -69,6 +70,8 @@ import type {
   MachineAccess,
   MachineCheck,
   StandaloneJoin,
+  PCJoin,
+  RegisterPCRequest,
   UpdateComputerRequest,
   MoveBotRequest,
   ScanMachineRequest,
@@ -653,6 +656,11 @@ export function updateComputer(
 
 export async function removeComputer(computerId: string): Promise<void> {
   await send(computerPath(computerId), { method: "DELETE" });
+}
+
+export function registerPC(name: string): Promise<PCJoin> {
+  const body: RegisterPCRequest = { name };
+  return requestJson("/api/computers/pc", isPCJoin, jsonBody(body));
 }
 
 export function addStandalone(name: string): Promise<StandaloneJoin> {

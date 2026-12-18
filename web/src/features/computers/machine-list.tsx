@@ -4,12 +4,13 @@ import { Button } from "~/components/ui/button";
 import { MachineRow } from "~/features/computers/machine-row";
 import { SettingsGroup, SettingsSection } from "~/features/settings/settings-section";
 import { useComputersStore } from "~/state/computers-store";
-import { useIsOwner } from "~/state/me-store";
+import { useHosting, useIsOwner } from "~/state/me-store";
 import { showAddMachine } from "~/state/settings-store";
 
 export function MachineList() {
   const machines = useComputersStore((state) => state.machines);
   const owner = useIsOwner();
+  const standalone = useHosting().standaloneComputers;
 
   return (
     <SettingsSection
@@ -29,11 +30,7 @@ export function MachineList() {
           : "Hosts that run everyone's computers. The workspace owner manages them."}
       </p>
       {machines.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {owner
-            ? "No machines yet. Add one over SSH, or add a standalone computer below."
-            : "No machines yet. Add a standalone computer below."}
-        </p>
+        <p className="text-sm text-muted-foreground">{emptyMachinesText(owner, standalone)}</p>
       ) : (
         <SettingsGroup label="Machines">
           {machines.map((machine) => (
@@ -43,4 +40,12 @@ export function MachineList() {
       )}
     </SettingsSection>
   );
+}
+
+function emptyMachinesText(owner: boolean, standalone: boolean): string {
+  if (owner && standalone)
+    return "No machines yet. Add one over SSH, or add a standalone computer below.";
+  if (owner) return "No machines yet. Add one over SSH.";
+  if (standalone) return "No machines yet. Add a standalone computer below.";
+  return "No machines yet.";
 }

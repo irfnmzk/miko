@@ -1,0 +1,242 @@
+package fleet
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/computer"
+	"github.com/irfnmzk/miko/internal/member"
+	"github.com/irfnmzk/miko/internal/problem"
+	"github.com/irfnmzk/miko/internal/store"
+)
+
+const (
+	pcImagePrefix   = "pc-"
+	maxPCNameLength = 40
+	pcConnectLimit  = 30 * time.Second
+)
+
+var pcFolderName = regexp.MustCompile(`[^a-z0-9.-]+`)
+
+var (
+	errPCHasNoLimits = problem.New("A PC has no limits to change.")
+	errPCNotHere     = fmt.Errorf("%w: %w", computer.ErrOffline, problem.New("This PC is reachable only while miko runs in the desktop app on it."))
+	errMoveAcrossPC  = problem.New("A bot can't move between a PC and a container computer. Release its computer first, then pick the other one.")
+)
+
+func (service *Service) pcOptions(record store.Computer) (computer.Options, error) {
+	if record.ID == store.ThisPCID {
+		if !service.options.ThisPC {
+			return computer.Options{}, errPCNotHere
+		}
+		return computer.Options{PC: true, PCRoot: service.options.PCRoot, HostRoot: service.options.HostRoot, Now: service.options.Now}, nil
+	}
+	options, err := service.standaloneOptions(record)
+	if err != nil {
+		return computer.Options{}, err
+	}
+	options.Standalone = false
+	options.PC = true
+	options.PCSystem = pcSystemOf(record)
+	options.PCRoot = "miko/" + service.workspaceFolder() + "/bots"
+	return options, nil
+}
+
+func (service *Service) pcStatus(record store.Computer) api.ComputerStatus {
+	if record.ID == store.ThisPCID {
+		if service.options.ThisPC {
+			return api.ComputerOnline
+		}
+		return api.ComputerOffline
+	}
+	if record.HostKey == "" {
+		return api.ComputerWaiting
+	}
+	if service.isConnected(record.ID) {
+		return api.ComputerOnline
+	}
+	return api.ComputerOffline
+}
+
+func pcSystemOf(record store.Computer) string {
+	if system, found := strings.CutPrefix(record.AgentImage, pcImagePrefix); found {
+		return system
+	}
+	return "linux"
+}
+
+func (service *Service) workspaceFolder() string {
+	parsed, err := url.Parse(service.options.PublicURL)
+	if err != nil || parsed.Hostname() == "" {
+		return "remote"
+	}
+	return pcFolderName.ReplaceAllString(strings.ToLower(parsed.Hostname()), "-")
+}
+
+func (service *Service) hidden(record store.Computer, hiddenMachines map[string]bool) bool {
+	if record.ID == store.ThisPCID {
+		return !service.options.ThisPC
+	}
+	return hiddenMachines[record.MachineID]
+}
+
+func (service *Service) ownerOf(ctx context.Context, record store.Computer) string {
+	if !record.PC() || record.OwnerID != "" {
+		return record.OwnerID
+	}
+	owner, err := service.options.Store.WorkspaceOwner(ctx)
+	if err != nil {
+		return ""
+	}
+	return owner.ID
+}
+
+func (service *Service) refuseMoveAcrossPC(ctx context.Context, currentID string, destination store.Computer) error {
+	if currentID == "" {
+		return nil
+	}
+	current, err := service.options.Store.Computer(ctx, currentID)
+	if err != nil {
+		return nil
+	}
+	if current.PC() != destination.PC() {
+		return errMoveAcrossPC
+	}
+	return nil
+}
+
+func describePC(record store.Computer) string {
+	system := runtime.GOOS
+	if record.ID != store.ThisPCID {
+		system = pcSystemOf(record)
+	}
+	return fmt.Sprintf("%s, the user's own %s computer with no container. Commands run as the user in %s, with no limits. Risky commands (installs, deleting outside your home, git push, admin rights, system settings) wait for the user's approval. The browser command drives miko's own Chrome profile on this PC, in a window the user sees; sign in there once and it stays signed in. There is no screenshot tool here.", record.Name, systemName(system), ShellName(system))
+}
+
+func (service *Service) describePCWithHome(ctx context.Context, record store.Computer) string {
+	description := describePC(record)
+	opened, err := service.computer(ctx, record.ID)
+	if err != nil {
+		return description
+	}
+	home, err := opened.UserHomeOnPC(ctx)
+	if err != nil || home == "" {
+		return description
+	}
+	return description + fmt.Sprintf(" The user's own home folder is %s; when they say \"my home folder\" or \"my files\" they mean that, not your home.", home)
+}
+
+func systemName(system string) string {
+	switch system {
+	case "windows":
+		return "Windows"
+	case "darwin":
+		return "macOS"
+	}
+	return "Linux"
+}
+
+func ShellName(system string) string {
+	if system == "windows" {
+		return "PowerShell"
+	}
+	return "bash"
+}
+
+func (service *Service) OnPC(ctx context.Context, botID string) bool {
+	computerID, err := service.options.Store.BotComputer(ctx, botID)
+	if err != nil || computerID == "" {
+		return false
+	}
+	record, err := service.options.Store.Computer(ctx, computerID)
+	return err == nil && record.PC()
+}
+
+func (service *Service) PCGroupsFolder(ctx context.Context, botID string) (string, bool) {
+	if _, onPC := service.PCHome(ctx, botID); !onPC {
+		return "", false
+	}
+	return filepath.Join(filepath.Dir(service.options.PCRoot), "groups"), true
+}
+
+func (service *Service) PCHome(ctx context.Context, botID string) (string, bool) {
+	computerID, err := service.options.Store.BotComputer(ctx, botID)
+	if err != nil || computerID == "" {
+		return "", false
+	}
+	record, err := service.options.Store.Computer(ctx, computerID)
+	if err != nil || !record.PC() {
+		return "", false
+	}
+	opened, err := service.computer(ctx, computerID)
+	if err != nil {
+		return "", true
+	}
+	home, err := opened.BotHomeOnPC(ctx, botID)
+	if err != nil {
+		return "", true
+	}
+	return home, true
+}
+
+func (service *Service) RegisterPC(ctx context.Context, name string) (api.PCJoin, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > maxPCNameLength {
+		return api.PCJoin{}, problem.New("Name this PC in 1 to 40 characters.")
+	}
+	name, err := service.freeComputerName(ctx, name)
+	if err != nil {
+		return api.PCJoin{}, err
+	}
+	now := service.options.Now()
+	record := store.Computer{ID: newID(), OwnerID: member.CurrentID(ctx), Name: name, Kind: store.ComputerKindPC, CreatedAt: now, UpdatedAt: now}
+	token, err := randomToken()
+	if err != nil {
+		return api.PCJoin{}, err
+	}
+	record.JoinHash = hashToken(token)
+	record.JoinExpiresAt = now.Add(joinLifetime)
+	if err := service.options.Store.CreateComputer(ctx, record); err != nil {
+		return api.PCJoin{}, err
+	}
+	service.publishChanged()
+	summary, err := service.summary(ctx, record)
+	if err != nil {
+		return api.PCJoin{}, err
+	}
+	return api.PCJoin{Computer: summary, JoinToken: token}, nil
+}
+
+func (service *Service) freeComputerName(ctx context.Context, name string) (string, error) {
+	candidate := name
+	for number := 2; number < 100; number++ {
+		if _, err := service.options.Store.ComputerByName(ctx, candidate); errors.Is(err, store.ErrNotFound) {
+			return candidate, nil
+		}
+		candidate = fmt.Sprintf("%s %d", name, number)
+	}
+	return "", problem.New("Pick another name for this PC.")
+}
+
+func (service *Service) holdPCConnection(computerID string) {
+	record, err := service.options.Store.Computer(service.watching, computerID)
+	if err != nil || !record.PC() {
+		return
+	}
+	opened, err := service.computer(service.watching, computerID)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(service.watching, pcConnectLimit)
+	defer cancel()
+	opened.Ensure(ctx)
+}

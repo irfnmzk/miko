@@ -212,6 +212,7 @@ const (
 	ComputerSleeping ComputerState = "sleeping"
 	ComputerWaking   ComputerState = "waking"
 	ComputerAwake    ComputerState = "awake"
+	ComputerOnPC     ComputerState = "pc"
 )
 
 type Bot struct {
@@ -651,6 +652,7 @@ type Computer struct {
 	Name       string         `json:"name"`
 	MachineID  string         `json:"machineId"`
 	Standalone bool           `json:"standalone"`
+	PC         bool           `json:"pc"`
 	CPUs       float64        `json:"cpus"`
 	MemoryMB   int            `json:"memoryMb"`
 	Status     ComputerStatus `json:"status"`
@@ -683,6 +685,15 @@ type StandaloneJoin struct {
 	Docker     string   `json:"docker"`
 	Podman     string   `json:"podman"`
 	Kubernetes string   `json:"kubernetes"`
+}
+
+type RegisterPCRequest struct {
+	Name string `json:"name"`
+}
+
+type PCJoin struct {
+	Computer  Computer `json:"computer"`
+	JoinToken string   `json:"joinToken"`
 }
 
 type ComputerCardAction string
@@ -917,6 +928,23 @@ type Me struct {
 	WorkspaceName string       `json:"workspaceName"`
 	Limits        MemberLimits `json:"limits"`
 	Usage         MemberUsage  `json:"usage"`
+	Hosting       Hosting      `json:"hosting"`
+}
+
+type HostingMode string
+
+const (
+	HostingDesktop HostingMode = "desktop"
+	HostingServer  HostingMode = "server"
+)
+
+type Hosting struct {
+	Mode                HostingMode `json:"mode"`
+	Members             bool        `json:"members"`
+	Devices             bool        `json:"devices"`
+	StandaloneComputers bool        `json:"standaloneComputers"`
+	LocalMachine        bool        `json:"localMachine"`
+	RegisterPC          bool        `json:"registerPc"`
 }
 
 type MemberLimits struct {

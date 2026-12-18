@@ -16,11 +16,11 @@ import { SettingsPhoneHeader } from "~/features/settings/settings-phone-header";
 import { SettingsNav } from "~/features/settings/settings-nav";
 import { VaultPage } from "~/features/vault/vault-page";
 import { useIsMobile } from "~/lib/use-is-mobile";
-import { useIsOwner } from "~/state/me-store";
+import { useHosting, useIsOwner } from "~/state/me-store";
 import { closeSettings, type SettingsSection, useSettingsStore } from "~/state/settings-store";
 
 function SettingsPage({ section }: { section: SettingsSection }) {
-  const shown = shownSection(section, useIsOwner());
+  const shown = shownSection(section, useIsOwner(), useHosting());
   if (shown === "account") return <AccountPage />;
   if (shown === "members") return <MembersPage />;
   if (shown === "connections") return <ConnectionsPage />;

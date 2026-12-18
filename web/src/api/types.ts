@@ -293,6 +293,7 @@ export type ComputerState = string;
 export const ComputerSleeping: ComputerState = "sleeping";
 export const ComputerWaking: ComputerState = "waking";
 export const ComputerAwake: ComputerState = "awake";
+export const ComputerOnPC: ComputerState = "pc";
 export interface Bot {
   id: string;
   ownerId: string;
@@ -650,6 +651,7 @@ export interface Computer {
   name: string;
   machineId: string;
   standalone: boolean;
+  pc: boolean;
   cpus: number /* float64 */;
   memoryMb: number /* int */;
   status: ComputerStatus;
@@ -678,6 +680,13 @@ export interface StandaloneJoin {
   docker: string;
   podman: string;
   kubernetes: string;
+}
+export interface RegisterPCRequest {
+  name: string;
+}
+export interface PCJoin {
+  computer: Computer;
+  joinToken: string;
 }
 export type ComputerCardAction = string;
 export const ComputerCardCreate: ComputerCardAction = "create";
@@ -869,6 +878,18 @@ export interface Me {
   workspaceName: string;
   limits: MemberLimits;
   usage: MemberUsage;
+  hosting: Hosting;
+}
+export type HostingMode = string;
+export const HostingDesktop: HostingMode = "desktop";
+export const HostingServer: HostingMode = "server";
+export interface Hosting {
+  mode: HostingMode;
+  members: boolean;
+  devices: boolean;
+  standaloneComputers: boolean;
+  localMachine: boolean;
+  registerPc: boolean;
 }
 export interface MemberLimits {
   credits: number /* float64 */;

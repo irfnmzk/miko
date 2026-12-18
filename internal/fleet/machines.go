@@ -272,7 +272,7 @@ func (service *Service) prepareImages(ctx context.Context) {
 	}
 	pulled := map[string]bool{}
 	for _, record := range records {
-		if record.Standalone() || record.Released() || pulled[record.MachineID] {
+		if record.Standalone() || record.PC() || record.Released() || pulled[record.MachineID] {
 			continue
 		}
 		pulled[record.MachineID] = true

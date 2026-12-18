@@ -28,6 +28,9 @@ func SecretFilePath(botID string, name string) string {
 }
 
 func (computer *Computer) WriteSecretFiles(ctx context.Context, botID string, files []SecretFile) error {
+	if computer.options.PC {
+		return ErrNotOnPC
+	}
 	archive, err := secretArchive(files)
 	if err != nil {
 		return err
@@ -41,6 +44,9 @@ func (computer *Computer) WriteSecretFiles(ctx context.Context, botID string, fi
 }
 
 func (computer *Computer) ClearSecretFiles(ctx context.Context, botID string) error {
+	if computer.options.PC {
+		return nil
+	}
 	if _, err := computer.inside(ctx, nil, execution{}, "rm", "-rf", SecretFilesFolder(botID)); err != nil {
 		return fmt.Errorf("clear secret files: %w", err)
 	}
@@ -66,6 +72,9 @@ func secretArchive(files []SecretFile) ([]byte, error) {
 }
 
 func (computer *Computer) FillLogin(ctx context.Context, botID string, request []byte) (string, error) {
+	if computer.options.PC {
+		return "", ErrNotOnPC
+	}
 	ctx, cancel := context.WithTimeout(ctx, fillLoginLimit)
 	defer cancel()
 	output, err := computer.inside(ctx, nil, execution{input: bytes.NewReader(request)}, "miko-computer-agent", "fill-login", botID)

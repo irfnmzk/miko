@@ -38,6 +38,10 @@ function firstMatch(text: string, patterns: [RegExp, string][]): string | null {
   return patterns.find(([pattern]) => pattern.test(text))?.[1] ?? null;
 }
 
+export function systemOf(userAgent: string): string | null {
+  return firstMatch(userAgent, systems);
+}
+
 export function deviceName(userAgent: string, desktopApp: boolean): string {
   const system = firstMatch(userAgent, systems);
   const program = desktopApp ? "miko desktop" : (firstMatch(userAgent, browsers) ?? "Browser");

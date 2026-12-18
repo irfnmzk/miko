@@ -11,21 +11,23 @@ const device = {
   mode: "server",
   server: "https://miko.example.ts.net",
   servers: ["https://miko.example.ts.net", "http://192.168.1.4:7420"],
+  update: null,
+  pcs: [],
 };
 
 describe("workspace switcher", () => {
   it("lists this computer first, then every saved server by its host", () => {
     expect(switcherRows(device)).toEqual([
-      { target: "local", title: "This computer", subtitle: "kiro runs here" },
+      { target: "local", title: "This computer", subtitle: "Runs here" },
       {
         target: "https://miko.example.ts.net",
         title: "miko.example.ts.net",
-        subtitle: "kiro runs on miko.example.ts.net",
+        subtitle: "Runs on miko.example.ts.net",
       },
       {
         target: "http://192.168.1.4:7420",
         title: "192.168.1.4:7420",
-        subtitle: "kiro runs on 192.168.1.4:7420",
+        subtitle: "Runs on 192.168.1.4:7420",
       },
     ]);
   });

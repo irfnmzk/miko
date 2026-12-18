@@ -182,6 +182,9 @@ func (service *Service) postToolApproval(ctx context.Context, botID string, text
 }
 
 func (service *Service) RunApprovedToolCall(ctx context.Context, botID string, call session.HeldToolCall) string {
+	if call.Tool == pcCommandTool && service.options.Computers != nil {
+		return service.runApprovedPCCommand(ctx, botID, call.Arguments)
+	}
 	if service.options.Connections == nil {
 		return "It did not run: connections are not available."
 	}

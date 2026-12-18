@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/irfnmzk/miko/internal/agent"
 	"github.com/irfnmzk/miko/internal/workspace"
 	"github.com/irfnmzk/miko/web"
 )
@@ -28,10 +29,14 @@ type shell struct {
 	running  *workspace.Workspace
 	chooser  *http.Server
 	address  string
+	update   *availableUpdate
+	pcs      *pcAgents
 }
 
 func newShell(settings workspace.Settings) *shell {
-	return &shell{settings: settings, file: &savedFile{home: settings.Home}, failed: make(chan error, 1), navigate: func(string) {}, announce: func(deviceState) {}}
+	opened := &shell{settings: settings, file: &savedFile{home: settings.Home}, failed: make(chan error, 1), navigate: func(string) {}, announce: func(deviceState) {}, pcs: newPCAgents(settings.Home, agent.Start)}
+	opened.pcs.changed = func() { go opened.announceState() }
+	return opened
 }
 
 func (opened *shell) begin() (string, error) {
@@ -141,12 +146,15 @@ func (opened *shell) leaveChooser(address string) {
 }
 
 func (opened *shell) leaveServer() {
-	saved, err := opened.file.read()
-	if err != nil {
-		log.Printf("read the saved servers: %v", err)
+	if hasLocalWorkspace(opened.settings.Home) {
+		opened.switchToLocal()
 		return
 	}
-	opened.forget(saved.Server)
+	if err := opened.file.update(func(saved *savedSettings) { saved.Mode, saved.Server = "", "" }); err != nil {
+		log.Printf("leave the server: %v", err)
+		return
+	}
+	opened.openStartPage()
 }
 
 func (opened *shell) startHere() (string, error) {
@@ -155,7 +163,7 @@ func (opened *shell) startHere() (string, error) {
 	if opened.running == nil {
 		settings := opened.settings
 		if settings.Listen == nil {
-			settings.Listen = ListenOnSavedPort(settings.Home)
+			settings.Listen = listenOnSavedPort(opened.file)
 		}
 		running, err := workspace.Start(settings)
 		if err != nil {
@@ -239,14 +247,34 @@ func (opened *shell) workspace() *workspace.Workspace {
 
 func (opened *shell) state() deviceState {
 	saved, _ := opened.file.read()
-	return deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server, Servers: saved.serverList()}
+	opened.mutex.Lock()
+	update := opened.update
+	opened.mutex.Unlock()
+	return deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server, Servers: saved.serverList(), Update: update, PCs: opened.pcs.servers()}
+}
+
+func (opened *shell) offerUpdate(update availableUpdate) {
+	opened.mutex.Lock()
+	opened.update = &update
+	opened.mutex.Unlock()
+	opened.announceState()
 }
 
 func (opened *shell) announceState() {
 	opened.announce(opened.state())
 }
 
+func (opened *shell) registerPC(joinToken string) {
+	saved, err := opened.file.read()
+	if err != nil || saved.Mode != modeServer || saved.Server == "" {
+		log.Printf("register this pc: the window isn't on a server")
+		return
+	}
+	opened.pcs.register(saved.Server, joinToken)
+}
+
 func (opened *shell) shutdown() {
+	opened.pcs.stopAll()
 	opened.closeChooser()
 	running := opened.workspace()
 	if running == nil {

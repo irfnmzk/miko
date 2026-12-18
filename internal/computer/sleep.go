@@ -60,6 +60,9 @@ func (computer *Computer) SetDesktopListener(listener DesktopListener) {
 }
 
 func (computer *Computer) IsAwake(botID string) bool {
+	if computer.options.PC {
+		return false
+	}
 	computer.desktops.mutex.Lock()
 	defer computer.desktops.mutex.Unlock()
 	_, awake := computer.desktops.awake[botID]
@@ -67,6 +70,9 @@ func (computer *Computer) IsAwake(botID string) bool {
 }
 
 func (computer *Computer) Attach(ctx context.Context, botID string, token string) error {
+	if computer.options.PC {
+		return ErrNotOnPC
+	}
 	if !botIDPattern.MatchString(botID) || !botIDPattern.MatchString(token) {
 		return errors.New("invalid bot or screen token")
 	}
@@ -97,6 +103,9 @@ func isSleepingAnswer(err error) bool {
 }
 
 func (computer *Computer) WatchDesktops(ctx context.Context) {
+	if computer.options.PC {
+		return
+	}
 	ticker := time.NewTicker(desktopTickInterval)
 	defer ticker.Stop()
 	for {

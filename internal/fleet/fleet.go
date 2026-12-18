@@ -30,6 +30,8 @@ type Options struct {
 	LocalCommand string
 	BuiltInName  string
 	LocalOff     bool
+	ThisPC       bool
+	PCRoot       string
 	Image        string
 	LocalImage   bool
 	PublicURL    string
@@ -96,6 +98,11 @@ func (service *Service) SetBotHooks(busy func(ctx context.Context, botID string)
 }
 
 func (service *Service) Open(ctx context.Context) error {
+	if service.options.ThisPC {
+		if err := service.options.Store.EnsureThisPC(ctx, service.options.Now()); err != nil {
+			return err
+		}
+	}
 	if service.options.LocalOff {
 		return nil
 	}
@@ -163,6 +170,9 @@ func (service *Service) computer(ctx context.Context, computerID string) (*compu
 }
 
 func (service *Service) computerOptions(ctx context.Context, record store.Computer) (computer.Options, error) {
+	if record.PC() {
+		return service.pcOptions(record)
+	}
 	if record.Standalone() {
 		return service.standaloneOptions(record)
 	}

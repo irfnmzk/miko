@@ -14,6 +14,9 @@ func (service *Service) computerState(botID string) api.ComputerState {
 	if waking {
 		return api.ComputerWaking
 	}
+	if service.options.Computers != nil && service.options.Computers.OnPC(context.Background(), botID) {
+		return api.ComputerOnPC
+	}
 	if service.options.Screen.Awake != nil && service.options.Screen.Awake(botID) {
 		return api.ComputerAwake
 	}
