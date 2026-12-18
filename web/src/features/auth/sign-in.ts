@@ -1,7 +1,7 @@
 import { describeError, pairThisDevice, readAuthStatus } from "~/api/client";
 import { deviceName, pairingCodeFrom } from "~/features/auth/pairing-text";
 import { isDesktopWindow } from "~/features/desktop/desktop-bridge";
-import { askWhereMikoRuns, markSignedIn, markSignedOut } from "~/state/auth-store";
+import { askWhereMikoRuns, markSignedIn, markSignedOut, showUnreachable } from "~/state/auth-store";
 
 function takeCodeFromAddress(): string | null {
   const code = pairingCodeFrom(location.hash);
@@ -22,6 +22,10 @@ export async function signInOnOpen(): Promise<void> {
   const code = takeCodeFromAddress();
   try {
     const status = await readAuthStatus();
+    if (status.desktopSetup && status.unreachable) {
+      showUnreachable(status.unreachable);
+      return;
+    }
     if (status.desktopSetup) {
       askWhereMikoRuns();
       return;

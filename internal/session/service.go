@@ -37,10 +37,12 @@ type Options struct {
 	Store           *store.Store
 	Harnesses       []harness.Harness
 	BotMachine      func(botID string) harness.Machine
+	OnPC            func(ctx context.Context, botID string) bool
 	CheckSpend      func(ctx context.Context, memberID string, unit string) error
 	Charged         func(memberID string)
 	Hooks           Hooks
 	AttachmentsRoot string
+	PagesRoot       string
 	Publisher       Publisher
 	Now             func() time.Time
 }
@@ -132,9 +134,9 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 		service.endTurn(ctx, sessionID)
 		return api.Item{}, err
 	}
-	service.skipPendingQuestions(ctx, sessionID)
+	skipped := service.skipCardsAnsweredByWriting(ctx, sessionID)
 	service.publishSession(ctx, sessionID)
-	go service.runTurn(record, current, turnMessage{Text: text, Attachments: attachments}, TriggerUser, userMessage.ID)
+	go service.runTurn(record, current, turnMessage{Text: withSkippedCards(text, skipped), Attachments: attachments}, TriggerUser, userMessage.ID)
 	return toAPIItem(userMessage), nil
 }
 

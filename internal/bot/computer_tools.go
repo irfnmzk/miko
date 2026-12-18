@@ -95,7 +95,7 @@ func (service *Service) computersOverview(ctx context.Context, botID string) (st
 		builder.WriteString("- " + machineLine(machine) + "\n")
 	}
 	if len(machines) == 0 {
-		builder.WriteString("- none: the user must add a machine in Settings → Computers before you can get a computer\n")
+		builder.WriteString("- none: only a new container computer needs one, which the user adds in Settings → Computers\n")
 	}
 	builder.WriteString("\nComputers:\n")
 	for _, each := range computers {
@@ -117,6 +117,9 @@ func machineLine(machine api.Machine) string {
 }
 
 func (service *Service) computerLine(ctx context.Context, each api.Computer, machineNames map[string]string, botID string) string {
+	if each.PC {
+		return fmt.Sprintf("%s (the user's own PC, %s) · bots: %s", each.Name, each.Status, service.botNames(ctx, each.BotIDs, botID))
+	}
 	place := "standalone, " + string(each.Status)
 	if !each.Standalone {
 		place = "on " + machineNames[each.MachineID]

@@ -32,7 +32,7 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | Transport | `net/http`, WebSocket through `github.com/coder/websocket` |
 | Agent CLIs | Our own ACP client (JSON-RPC over stdio) in `internal/acp` |
 | Bot tools | MCP server through `github.com/modelcontextprotocol/go-sdk` |
-| Bots' computers | Containers on machines, driven only through the `docker` command (`--container podman` allowed) locally or over SSH, or standalone containers that dial in; one image, pulled from `ghcr.io/irfnmzk/miko-computer`, never built by miko |
+| Bots' computers | Containers on machines, driven only through the `docker` command (`--container podman` allowed) locally or over SSH, or standalone containers that dial in; one image, pulled from `ghcr.io/irfnmzk/miko-computer`, never built by miko. On the desktop, the user's own PC with no container |
 | Browser | Headed Chromium per bot inside the computer (own Xvnc display, fluxbox with a taskbar, own profile, CDP on container loopback), driven by `agent-browser` through the `browser` command; live view through websockify in the computer and noVNC (`@novnc/novnc`) in the web UI |
 | Web UI | The T3 Code stack: React 19, Vite (Vite+ `vp` for lint, format and tests), TypeScript, Tailwind 4, Base UI, TanStack Router, Zustand, `@pierre/diffs`, lucide-react |
 | Wire types | Go structs in `internal/api`, generated to TypeScript with `tygo` |
@@ -102,7 +102,7 @@ miko may be running while you work on it: the developer's live miko, and agents 
 - **Go:** no package-level mutable state; dependencies are passed in. Errors are wrapped with what failed: `fmt.Errorf("start xvnc: %w", err)`. Every spawned process gets a context, a timeout and its whole process tree killed on stop.
 - **Web:** components only render, one per file; logic lives in hooks and plain functions next to them. No `any`. No barrel files. Type uses the scale only: `text-title` for page and dialog titles, `text-heading` for panel and section headings, `text-subheading` for small headings, `text-label` for field and group labels, `text-chat` for chat text, `text-sm` for body and row names, `text-xs` for secondary lines. Server data goes through `src/api/client.ts`, the generated types and the Zustand store, which WebSocket events keep current.
 - **Kiro stays in `internal/harness/kiro/`.** Other packages ask the harness for capabilities, never for a CLI by name.
-- **Bots reach only their own things.** A bot reads and writes its own chat, the groups it belongs to and its own folder on the computer, and nothing else. It works only in its own clones there.
+- **Bots reach only their own things.** A bot reads and writes its own chat, the groups it belongs to and its own folder on the computer, and nothing else. It works only in its own clones there. The exception is a PC computer, which is the user's own machine: a bot there can reach what the user can, so only that user's bots may use it and risky commands wait for their approval.
 - **Safe by default.** Listen on loopback only. Tokens never go in URLs or logs. Approvals are on.
 - **Tests follow behavior,** sit next to the code, are named as sentences, and fake only what is outside the process: a fake harness or a recorded ACP transcript instead of a real CLI.
 

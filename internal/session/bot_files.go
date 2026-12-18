@@ -26,6 +26,17 @@ func (service *Service) SetWorkFolder(folder WorkFolder) {
 }
 
 func (service *Service) ReadBotFile(ctx context.Context, sessionID string, relativePath string) (BotFile, bool, error) {
+	page, isBot, err := service.readLiveBotFile(ctx, sessionID, relativePath)
+	if err == nil || !isBot {
+		return page, isBot, err
+	}
+	if kept, found := service.pageCopy(sessionID, cleanPagePath(relativePath)); found {
+		return kept, true, nil
+	}
+	return page, isBot, err
+}
+
+func (service *Service) readLiveBotFile(ctx context.Context, sessionID string, relativePath string) (BotFile, bool, error) {
 	record, err := service.options.Store.Session(ctx, sessionID)
 	if err != nil {
 		return BotFile{}, false, err

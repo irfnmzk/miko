@@ -97,6 +97,10 @@ func (hooks contextHooks) ToolServers(context.Context, store.Session) []harness.
 func (hooks contextHooks) BeforeTurn(context.Context, store.Session) {}
 func (hooks contextHooks) AfterTurn(context.Context, store.Session)  {}
 func (hooks contextHooks) ChatIdle(context.Context, store.Session)   {}
+
+func (hooks contextHooks) ShowPath(_ context.Context, _ string, path string) string {
+	return path
+}
 func (hooks contextHooks) PreparePrompt(ctx context.Context, turn session.Turn, prompt harness.Prompt) harness.Prompt {
 	if turn.Origin.IsGroup() {
 		prompt.Text = hooks.groups.Context(ctx, turn.Session.BotID) + prompt.Text

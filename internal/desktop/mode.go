@@ -19,10 +19,15 @@ func chosenMode(saved savedSettings, home string) string {
 	if saved.Mode == modeLocal || (saved.Mode == modeServer && saved.Server != "") {
 		return saved.Mode
 	}
-	if _, err := os.Stat(filepath.Join(home, "miko.db")); err == nil {
+	if hasLocalWorkspace(home) {
 		return modeLocal
 	}
 	return ""
+}
+
+func hasLocalWorkspace(home string) bool {
+	_, err := os.Stat(filepath.Join(home, "miko.db"))
+	return err == nil
 }
 
 func serverOfLink(link string) (string, error) {

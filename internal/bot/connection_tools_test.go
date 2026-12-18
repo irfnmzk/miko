@@ -162,7 +162,7 @@ func TestASignInLinkBecomesACardAndDoneWakesTheBot(t *testing.T) {
 		t.Fatalf("request_sign_in = %q, %v", reply, err)
 	}
 	card := lastItemOfKind(t, test.fixture, ada.SessionID, api.ItemSignIn)
-	if card.Text != "Please sign in to Gmail" || card.Card.SignIn.Domain != "backend.example.com" {
+	if card.Text != "Please sign in to Gmail to read unread mail" || card.Card.SignIn.Domain != "backend.example.com" {
 		t.Fatalf("card = %+v %+v", card, card.Card.SignIn)
 	}
 	if _, err := test.sessions.AnswerCard(context.Background(), ada.SessionID, card.ID, "done"); err != nil {

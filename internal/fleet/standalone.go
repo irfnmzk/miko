@@ -207,7 +207,7 @@ func (service *Service) ComputerOfToken(ctx context.Context, token string, repor
 	if report.Protocol != agent.Protocol {
 		return "", ErrOldAgent
 	}
-	if report.CPUs <= 0 || report.MemoryMB <= 0 {
+	if !record.PC() && (report.CPUs <= 0 || report.MemoryMB <= 0) {
 		service.refuse(record.ID, ErrNoLimits.Error())
 		return "", ErrNoLimits
 	}
@@ -251,6 +251,7 @@ func (service *Service) ServeComputer(ctx context.Context, computerID string, co
 	}
 	service.forget(computerID)
 	service.publishChanged()
+	go service.holdPCConnection(computerID)
 	select {
 	case <-arrived.closed:
 	case <-ctx.Done():

@@ -26,6 +26,19 @@ func (server *Server) addStandalone(writer http.ResponseWriter, request *http.Re
 	writeJSON(writer, http.StatusCreated, created)
 }
 
+func (server *Server) registerPC(writer http.ResponseWriter, request *http.Request) {
+	var body api.RegisterPCRequest
+	if !readJSON(writer, request, &body) {
+		return
+	}
+	joined, err := server.fleet.RegisterPC(request.Context(), body.Name)
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, joined)
+}
+
 func (server *Server) newJoinToken(writer http.ResponseWriter, request *http.Request) {
 	join, err := server.fleet.NewJoinToken(request.Context(), request.PathValue("id"), request.Header.Get("Origin"))
 	if err != nil {

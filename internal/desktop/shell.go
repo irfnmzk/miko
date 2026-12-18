@@ -6,32 +6,43 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"path/filepath"
 	"sync"
 	"time"
 
+	"github.com/irfnmzk/miko/internal/agent"
+	"github.com/irfnmzk/miko/internal/computer"
 	"github.com/irfnmzk/miko/internal/workspace"
 	"github.com/irfnmzk/miko/web"
 )
 
 const (
-	shutdownTimeout = 15 * time.Second
-	chooserGrace    = time.Second
+	browserCloseLimit = 5 * time.Second
+	shutdownTimeout   = 15 * time.Second
+	chooserGrace      = time.Second
 )
 
 type shell struct {
-	settings workspace.Settings
-	file     *savedFile
-	navigate func(url string)
-	announce func(state deviceState)
-	failed   chan error
-	mutex    sync.Mutex
-	running  *workspace.Workspace
-	chooser  *http.Server
-	address  string
+	settings    workspace.Settings
+	file        *savedFile
+	navigate    func(url string)
+	announce    func(state deviceState)
+	failed      chan error
+	mutex       sync.Mutex
+	running     *workspace.Workspace
+	chooser     *http.Server
+	address     string
+	update      *availableUpdate
+	pcs         *pcAgents
+	mikoFolder  string
+	unreachable string
+	answers     func(server string) bool
 }
 
 func newShell(settings workspace.Settings) *shell {
-	return &shell{settings: settings, file: &savedFile{home: settings.Home}, failed: make(chan error, 1), navigate: func(string) {}, announce: func(deviceState) {}}
+	opened := &shell{settings: settings, file: &savedFile{home: settings.Home}, failed: make(chan error, 1), navigate: func(string) {}, announce: func(deviceState) {}, pcs: newPCAgents(settings.Home, agent.Start), mikoFolder: mikoFolderOnThisPC(), answers: serverAnswers}
+	opened.pcs.changed = func() { go opened.announceState() }
+	return opened
 }
 
 func (opened *shell) begin() (string, error) {
@@ -43,7 +54,7 @@ func (opened *shell) begin() (string, error) {
 	case modeLocal:
 		return opened.startHere()
 	case modeServer:
-		return saved.Server, nil
+		return opened.openServer(saved.Server), nil
 	}
 	return opened.openChooser()
 }
@@ -90,10 +101,11 @@ func (opened *shell) switchTo(target string) {
 		log.Printf("switch to %s: %v", target, err)
 		return
 	}
-	opened.navigate(target + "/")
+	opened.navigate(opened.openServer(target))
 }
 
 func (opened *shell) switchToLocal() {
+	opened.setUnreachable("")
 	if err := opened.file.update(func(saved *savedSettings) { saved.Mode = modeLocal }); err != nil {
 		log.Printf("switch to this computer: %v", err)
 		return
@@ -124,6 +136,7 @@ func (opened *shell) forget(server string) {
 }
 
 func (opened *shell) openStartPage() {
+	opened.setUnreachable("")
 	address, err := opened.openChooser()
 	if err != nil {
 		log.Printf("open the start page: %v", err)
@@ -141,12 +154,15 @@ func (opened *shell) leaveChooser(address string) {
 }
 
 func (opened *shell) leaveServer() {
-	saved, err := opened.file.read()
-	if err != nil {
-		log.Printf("read the saved servers: %v", err)
+	if hasLocalWorkspace(opened.settings.Home) {
+		opened.switchToLocal()
 		return
 	}
-	opened.forget(saved.Server)
+	if err := opened.file.update(func(saved *savedSettings) { saved.Mode, saved.Server = "", "" }); err != nil {
+		log.Printf("leave the server: %v", err)
+		return
+	}
+	opened.openStartPage()
 }
 
 func (opened *shell) startHere() (string, error) {
@@ -155,7 +171,7 @@ func (opened *shell) startHere() (string, error) {
 	if opened.running == nil {
 		settings := opened.settings
 		if settings.Listen == nil {
-			settings.Listen = ListenOnSavedPort(settings.Home)
+			settings.Listen = listenOnSavedPort(opened.file)
 		}
 		running, err := workspace.Start(settings)
 		if err != nil {
@@ -191,7 +207,7 @@ func (opened *shell) openChooser() (string, error) {
 		return "", fmt.Errorf("open the start page: %w", err)
 	}
 	opened.address = listener.Addr().String()
-	opened.chooser = &http.Server{Handler: chooserHandler(web.Files(), chooserActions{runHere: opened.runHere, connect: opened.connect})}
+	opened.chooser = &http.Server{Handler: chooserHandler(web.Files(), chooserActions{runHere: opened.runHere, connect: opened.connect, retry: opened.retryServer, unreachable: opened.unreachableServer})}
 	go opened.chooser.Serve(listener)
 	return "http://" + opened.address + "/", nil
 }
@@ -239,14 +255,52 @@ func (opened *shell) workspace() *workspace.Workspace {
 
 func (opened *shell) state() deviceState {
 	saved, _ := opened.file.read()
-	return deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server, Servers: saved.serverList()}
+	opened.mutex.Lock()
+	update := opened.update
+	opened.mutex.Unlock()
+	return deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server, Servers: saved.serverList(), Update: update, PCs: opened.pcs.servers()}
+}
+
+func (opened *shell) offerUpdate(update availableUpdate) {
+	opened.mutex.Lock()
+	opened.update = &update
+	opened.mutex.Unlock()
+	opened.announceState()
 }
 
 func (opened *shell) announceState() {
 	opened.announce(opened.state())
 }
 
+func mikoFolderOnThisPC() string {
+	base, err := computer.PCBaseFolder()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(base, "miko")
+}
+
+func (opened *shell) closeBrowsersOnThisPC() {
+	if opened.mikoFolder == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), browserCloseLimit)
+	defer cancel()
+	computer.ClosePCBrowsers(ctx, opened.mikoFolder)
+}
+
+func (opened *shell) registerPC(joinToken string) {
+	saved, err := opened.file.read()
+	if err != nil || saved.Mode != modeServer || saved.Server == "" {
+		log.Printf("register this pc: the window isn't on a server")
+		return
+	}
+	opened.pcs.register(saved.Server, joinToken)
+}
+
 func (opened *shell) shutdown() {
+	opened.pcs.stopAll()
+	opened.closeBrowsersOnThisPC()
 	opened.closeChooser()
 	running := opened.workspace()
 	if running == nil {

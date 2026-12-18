@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net"
 	"os"
 	"path/filepath"
@@ -14,10 +15,11 @@ import (
 const settingsFile = "desktop.json"
 
 type savedSettings struct {
-	Port    int      `json:"port"`
-	Mode    string   `json:"mode,omitempty"`
-	Server  string   `json:"server,omitempty"`
-	Servers []string `json:"servers,omitempty"`
+	Port    int              `json:"port"`
+	Mode    string           `json:"mode,omitempty"`
+	Server  string           `json:"server,omitempty"`
+	Servers []string         `json:"servers,omitempty"`
+	Updates savedUpdateCheck `json:"updates,omitzero"`
 }
 
 func (saved *savedSettings) remember(server string) {
@@ -59,9 +61,9 @@ func (saved savedSettings) serverList() []string {
 	return servers
 }
 
-func ListenOnSavedPort(home string) func() (net.Listener, error) {
+func listenOnSavedPort(file *savedFile) func() (net.Listener, error) {
 	return func() (net.Listener, error) {
-		saved, err := readSettings(home)
+		saved, err := file.read()
 		if err != nil {
 			return nil, err
 		}
@@ -74,8 +76,8 @@ func ListenOnSavedPort(home string) func() (net.Listener, error) {
 		if err != nil {
 			return nil, fmt.Errorf("listen on a free port: %w", err)
 		}
-		saved.Port = listener.Addr().(*net.TCPAddr).Port
-		if err := writeSettings(home, saved); err != nil {
+		port := listener.Addr().(*net.TCPAddr).Port
+		if err := file.update(func(saved *savedSettings) { saved.Port = port }); err != nil {
 			listener.Close()
 			return nil, err
 		}
@@ -97,6 +99,7 @@ func readSettings(home string) (savedSettings, error) {
 	}
 	var saved savedSettings
 	if err := json.Unmarshal(content, &saved); err != nil {
+		log.Printf("desktop settings are unreadable, starting fresh: %v", err)
 		return savedSettings{}, nil
 	}
 	return saved, nil
@@ -107,7 +110,11 @@ func writeSettings(home string, saved savedSettings) error {
 	if err != nil {
 		return fmt.Errorf("encode desktop settings: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(home, settingsFile), content, 0o600); err != nil {
+	path := filepath.Join(home, settingsFile)
+	if err := os.WriteFile(path+".new", content, 0o600); err != nil {
+		return fmt.Errorf("save desktop settings: %w", err)
+	}
+	if err := os.Rename(path+".new", path); err != nil {
 		return fmt.Errorf("save desktop settings: %w", err)
 	}
 	return nil

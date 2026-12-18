@@ -14,6 +14,9 @@ func (service *Service) computerState(botID string) api.ComputerState {
 	if waking {
 		return api.ComputerWaking
 	}
+	if service.options.Computers != nil && service.options.Computers.OnPC(context.Background(), botID) {
+		return api.ComputerOnPC
+	}
 	if service.options.Screen.Awake != nil && service.options.Screen.Awake(botID) {
 		return api.ComputerAwake
 	}
@@ -63,8 +66,27 @@ func (service *Service) ComputerChanged(ctx context.Context, botID string) {
 }
 
 func (service *Service) wakeForTakeover(ctx context.Context, botID string) {
-	if service.options.Screen.Wake == nil || service.computerState(botID) == api.ComputerAwake {
+	state := service.computerState(botID)
+	if state == api.ComputerOnPC {
+		go service.options.Computers.StartPCBrowser(context.WithoutCancel(ctx), botID)
+		return
+	}
+	if service.options.Screen.Wake == nil || state == api.ComputerAwake {
 		return
 	}
 	service.WakeComputer(ctx, botID)
+}
+
+func (service *Service) cameBackOnline(botID string, offlineNow bool) bool {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	if offlineNow {
+		service.toldOffline[botID] = true
+		return false
+	}
+	if !service.toldOffline[botID] {
+		return false
+	}
+	delete(service.toldOffline, botID)
+	return true
 }

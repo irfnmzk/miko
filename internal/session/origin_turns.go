@@ -119,6 +119,7 @@ func (service *Service) PostBotMessage(ctx context.Context, sessionID string, bo
 	if err := service.addItem(ctx, message); err != nil {
 		return store.Item{}, err
 	}
+	service.keepPagesOf(sessionID, []store.Item{message})
 	service.publishSession(ctx, sessionID)
 	return message, nil
 }

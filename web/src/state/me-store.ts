@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import type { Me } from "~/api/types";
+import type { Hosting, Me } from "~/api/types";
 import { MemberRoleOwner } from "~/api/types";
 
 export type MeStatus = "loading" | "loaded" | "failed";
@@ -29,4 +29,17 @@ export function useMyId(): string {
 
 export function useIsOwner(): boolean {
   return useMeStore((state) => state.me?.role === MemberRoleOwner);
+}
+
+const unknownHosting: Hosting = {
+  mode: "",
+  members: false,
+  devices: false,
+  standaloneComputers: false,
+  localMachine: false,
+  registerPc: false,
+};
+
+export function useHosting(): Hosting {
+  return useMeStore((state) => state.me?.hosting ?? unknownHosting);
 }

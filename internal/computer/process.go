@@ -34,6 +34,9 @@ type process struct {
 }
 
 func (computer *Computer) Start(ctx context.Context, request harness.MachineCommand) (harness.MachineProcess, error) {
+	if computer.options.PC {
+		return computer.startOnPC(ctx, request)
+	}
 	directory, err := computer.BoxPath(request.Directory)
 	if err != nil {
 		return nil, err

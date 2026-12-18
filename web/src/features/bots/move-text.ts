@@ -11,6 +11,10 @@ export function choosableComputers(computers: Computer[], ownerId: string): Comp
   );
 }
 
+export function computerName(computers: Computer[], computerId: string | null): string {
+  return computers.find((computer) => computer.id === computerId)?.name ?? "another computer";
+}
+
 export function isOnThisMachine(computer: Computer | undefined): boolean {
   return computer?.machineId === "local";
 }

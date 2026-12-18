@@ -41,6 +41,9 @@ func pullProblem(image string, err error) string {
 }
 
 func (computer *Computer) PullImage(ctx context.Context) error {
+	if computer.options.PC {
+		return nil
+	}
 	if computer.options.Standalone {
 		return nil
 	}

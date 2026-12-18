@@ -256,6 +256,7 @@ func (pool *Pool) accountOptions(credential harness.Credential) Options {
 	options := pool.agentOptions(credential.Key, folder)
 	options.Listener = prefixedListener(credential.AccountID, pool.options.Agent.Listener)
 	options.Machines = prefixedMachines(credential.AccountID, pool.options.Agent.Machines)
+	options.Shells = pool.options.Agent.Shells
 	return options
 }
 
@@ -264,6 +265,7 @@ func (pool *Pool) agentOptions(key string, dataFolder string) Options {
 	options.Environment = append(append([]string{}, options.Environment...), "KIRO_API_KEY="+key, "XDG_DATA_HOME="+dataFolder)
 	options.Listener = nil
 	options.Machines = nil
+	options.Shells = nil
 	return options
 }
 

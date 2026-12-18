@@ -7,6 +7,7 @@ import {
   readDeviceState,
   readWindowKey,
   rememberWindowKey,
+  sendTargetedWindowAction,
   sendToDesktop,
   sendWindowAction,
   windowKeyEvent,
@@ -20,6 +21,7 @@ import {
   type Point,
   type PressOnPage,
 } from "~/features/desktop/window-drag";
+import { externalLinkAddress } from "~/features/desktop/external-link";
 import { replaceDeviceState } from "~/state/device-store";
 
 const fallbackTopbarHeight = 52;
@@ -55,6 +57,20 @@ function handleDeviceState(event: Event): void {
   if (!(event instanceof CustomEvent)) return;
   const state = readDeviceState(event.detail);
   if (state !== null) replaceDeviceState(state);
+}
+
+function handleLinkClick(event: MouseEvent): void {
+  if (event.defaultPrevented || event.button !== 0) return;
+  const anchor = event.target instanceof Element ? event.target.closest("a") : null;
+  if (anchor === null) return;
+  const address = externalLinkAddress(
+    anchor.getAttribute("href") ?? "",
+    anchor.target,
+    window.location.origin,
+  );
+  if (address === null) return;
+  event.preventDefault();
+  sendTargetedWindowAction("open-url", address);
 }
 
 function handleDoubleClick(event: MouseEvent): void {
@@ -100,11 +116,13 @@ function attachToDesktopWindow(): () => void {
   window.addEventListener(windowKeyEvent, handleWindowKey);
   window.addEventListener(deviceStateEvent, handleDeviceState);
   const stopWatchingDrag = watchTitlebarDrag();
+  document.addEventListener("click", handleLinkClick, true);
   sendToDesktop(desktopMessages.runtimeReady);
   return () => {
     window.removeEventListener(windowKeyEvent, handleWindowKey);
     window.removeEventListener(deviceStateEvent, handleDeviceState);
     stopWatchingDrag();
+    document.removeEventListener("click", handleLinkClick, true);
     delete root.dataset.desktopWindow;
   };
 }

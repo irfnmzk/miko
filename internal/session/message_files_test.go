@@ -118,7 +118,7 @@ func TestAMissingOrTooLargeFileIsRefusedWithAReason(t *testing.T) {
 	for _, check := range []struct {
 		err  error
 		says string
-	}{{missingErr, "was not found"}, {largeErr, "larger than 25 MB"}, {outsideErr, "outside /home/miko"}} {
+	}{{missingErr, "was not found"}, {largeErr, "larger than 25 MB"}, {outsideErr, "outside your computer's home"}} {
 		if message, isProblem := problem.Message(check.err); !isProblem || !strings.Contains(message, check.says) {
 			t.Fatalf("expected %q, got %v", check.says, check.err)
 		}

@@ -1,14 +1,17 @@
 package bot
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/irfnmzk/miko/internal/api"
 )
 
 func readSkill(t *testing.T, name string) string {
 	t.Helper()
-	content, err := readMikoSkill(name)
+	content, err := readMikoSkill(name, false)
 	if err != nil {
 		t.Fatalf("read %s: %v", name, err)
 	}
@@ -54,7 +57,7 @@ func TestEveryBuiltInSkillIsListedWithItsDescription(t *testing.T) {
 }
 
 func TestAnUnknownBuiltInSkillIsRefused(t *testing.T) {
-	if _, err := readMikoSkill("miko-nothing"); err == nil {
+	if _, err := readMikoSkill("miko-nothing", false); err == nil {
 		t.Fatal("expected an error for an unknown skill")
 	}
 }
@@ -87,5 +90,113 @@ func TestTheBotIsToldTheFullPathOfItsHome(t *testing.T) {
 
 	if !strings.Contains(block, "Your home folder is /home/miko/bots/abc/home. It is ~ in your shell") {
 		t.Fatalf("expected the home path in the block, got %q", block)
+	}
+}
+
+func TestABotOnAPCIsToldTheUserMayBeElsewhereAndToSharePagesHere(t *testing.T) {
+	onPC := sessionBlock(promptInput{Name: "Scout", OnPC: true})
+	inContainer := sessionBlock(promptInput{Name: "Scout"})
+	if !strings.Contains(onPC, "the user's own PC") || !strings.Contains(onPC, "from another device") || strings.Contains(onPC, "It is a container") {
+		t.Fatalf("pc rules wrong: %s", onPC)
+	}
+	if !strings.Contains(inContainer, "It is a container") || strings.Contains(inContainer, "the user's own PC") {
+		t.Fatalf("container rules wrong: %s", inContainer)
+	}
+}
+
+func TestBotsSignInWithTheVaultThenALinkThenAFormAndTakeOverLast(t *testing.T) {
+	rules := rulesFor(false)
+	vault := strings.Index(rules, "First use what your vault already has")
+	link := strings.Index(rules, "give the user its link with request_sign_in")
+	form := strings.Index(rules, "ask with request_login")
+	takeover := strings.Index(rules, "request_takeover is the last resort")
+	if vault < 0 || link < vault || form < link || takeover < form {
+		t.Fatalf("sign-in order wrong: vault %d, link %d, form %d, takeover %d", vault, link, form, takeover)
+	}
+}
+
+func TestASignInCardShowsTheOneTimeCode(t *testing.T) {
+	text := signInCardText(api.SignInLink{Service: "GitHub", Reason: "with code ABCD-1234"})
+	if text != "Please sign in to GitHub with code ABCD-1234" {
+		t.Fatalf("text = %q", text)
+	}
+}
+
+func TestBotsWorkWithGitHubThroughTheGhCLIFirst(t *testing.T) {
+	rules := rulesFor(false)
+	if !strings.Contains(rules, "GitHub: use the gh CLI on your computer by default") || strings.Contains(rules, "Outside services (GitHub") {
+		t.Fatalf("rules don't prefer gh: %s", rules)
+	}
+}
+
+func TestAContainerBotKnowsItCannotRunContainers(t *testing.T) {
+	if !strings.Contains(rulesFor(false), "Docker, Podman, docker compose, Kubernetes and other containers can't run there") {
+		t.Fatal("container rules don't say containers can't run inside")
+	}
+	if strings.Contains(rulesFor(true), "other containers can't run there") {
+		t.Fatal("pc rules say containers can't run")
+	}
+}
+
+func TestABotHearsOnceThatItsComputerIsBackOnline(t *testing.T) {
+	service := &Service{toldOffline: map[string]bool{}}
+	if service.cameBackOnline("bot1", true) {
+		t.Fatal("back online while still offline")
+	}
+	if !service.cameBackOnline("bot1", false) {
+		t.Fatal("not told the computer came back")
+	}
+	if service.cameBackOnline("bot1", false) {
+		t.Fatal("told twice")
+	}
+	if !strings.Contains(turnBlock(promptInput{BackOnline: true}, false), "back online") {
+		t.Fatal("the turn block doesn't say it")
+	}
+}
+
+func TestABotOnAPCReadsSkillsAboutItsPCInsteadOfAContainer(t *testing.T) {
+	computer, _ := readMikoSkill("miko-computer", true)
+	browser, _ := readMikoSkill("miko-browser", true)
+	if strings.Contains(computer, "Linux container") || !strings.Contains(computer, "Your commands already run there") {
+		t.Fatalf("computer skill on a pc: %q", computer)
+	}
+	if strings.Contains(browser, "taskbar at the bottom") || !strings.Contains(browser, "no desktop, taskbar or terminal") || !strings.Contains(browser, "request_takeover") {
+		t.Fatalf("browser skill on a pc: %q", browser)
+	}
+}
+
+func TestABotOnAPCReadsTheOtherSkillsUnchanged(t *testing.T) {
+	onPC, _ := readMikoSkill("miko-pages", true)
+	if onPC != readSkill(t, "miko-pages") {
+		t.Fatal("the pages skill changed on a pc")
+	}
+}
+
+func TestTheRulesKeepToolTalkAwayFromTheUserAndChecksFreeOfApprovals(t *testing.T) {
+	block := sessionBlock(promptInput{Name: "Miko", Now: time.Now(), Trigger: "user"})
+	for _, rule := range []string{"never say you lack one", "Open the miko app on your PC", "never needs approval", "its steps do not ask again", "never repeat them"} {
+		if !strings.Contains(block, rule) {
+			t.Fatalf("expected the rules to mention %q", rule)
+		}
+	}
+}
+
+func TestAnOnlineComputerIsCalledWorkingSoTheBotTriesBeforeGivingUp(t *testing.T) {
+	line := offlineLine("", false)
+	if !strings.Contains(line, "Your computer works this turn") || !strings.Contains(line, "try first") {
+		t.Fatalf("line = %q", line)
+	}
+	if strings.Contains(offlineLine("the app is closed", false), "works this turn") || strings.Contains(offlineLine("", true), "works this turn") {
+		t.Fatal("an offline or missing computer was called working")
+	}
+}
+
+func TestAPCIsListedAsTheUsersOwnPCWithoutAMachineOrSize(t *testing.T) {
+	test := newFixture(t)
+	created := createBot(t, test)
+	pc := api.Computer{Name: "Windows PC", PC: true, Status: api.ComputerActive, BotIDs: []string{created.ID}}
+	line := test.bots.computerLine(context.Background(), pc, map[string]string{}, created.ID)
+	if line != "Windows PC (the user's own PC, active) · bots: you" {
+		t.Fatalf("line = %q", line)
 	}
 }

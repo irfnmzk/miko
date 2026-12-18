@@ -22,7 +22,7 @@ type Options struct {
 	Sessions  *session.Service
 	Publisher Publisher
 	Home      func(botID string) string
-	RunInHome func(ctx context.Context, botID string, line string) (string, error)
+	RunInHome func(ctx context.Context, botID string, line string, windowsLine string) (string, error)
 	Inbox     *inbox.Service
 	Now       func() time.Time
 	TaskDone  func(ctx context.Context, task store.BotTask, thread store.Thread)

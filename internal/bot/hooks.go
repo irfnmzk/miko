@@ -59,11 +59,13 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Tasks:       service.tasksText(ctx, botID),
 		Connections: service.connectionsText(ctx, botID),
 		Computer:    service.computerText(ctx, botID),
+		OnPC:        service.options.Computers != nil && service.options.Computers.OnPC(ctx, botID),
 	}
 	if turn.Session.ID == record.SessionID {
 		input.Notes = append(input.Notes, service.options.Inbox.TakeNotes(botID)...)
 	}
 	input.Offline, input.NoComputer = service.computerProblem(ctx, botID)
+	input.BackOnline = service.cameBackOnline(botID, input.Offline != "" || input.NoComputer)
 	if !input.NoComputer {
 		input.Storage, input.StorageWarning = service.storageText(ctx, record)
 	}
@@ -153,4 +155,18 @@ func (service *Service) skillsSection(ctx context.Context, botID string, offline
 		return builtinSkillsIndex() + "\nYour skills: unavailable this turn, because your computer is offline.\n"
 	}
 	return builtinSkillsIndex() + skillsIndex(service.skills(ctx, botID))
+}
+
+func (service *Service) ShowPath(ctx context.Context, sessionID string, path string) string {
+	if service.options.Computers == nil {
+		return path
+	}
+	record, err := service.options.Store.Session(ctx, sessionID)
+	if err != nil || record.BotID == "" {
+		return path
+	}
+	if shown, onPC := service.options.Computers.PathOnPC(ctx, record.BotID, path); onPC {
+		return shown
+	}
+	return path
 }

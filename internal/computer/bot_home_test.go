@@ -21,6 +21,7 @@ func homeArchive(t *testing.T) *bytes.Buffer {
 }
 
 func TestAnImportedHomeLeavesTheBotsFoldersOwnedByMiko(t *testing.T) {
+	needsPOSIXShell(t)
 	root := t.TempDir()
 	tools := t.TempDir()
 	chownLog := filepath.Join(root, "chown.log")

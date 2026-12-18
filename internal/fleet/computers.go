@@ -33,7 +33,7 @@ func (service *Service) Computers(ctx context.Context) ([]api.Computer, error) {
 	hidden := service.hiddenMachines()
 	computers := make([]api.Computer, 0, len(records))
 	for _, record := range records {
-		if hidden[record.MachineID] || !service.visibleTo(ctx, record) {
+		if service.hidden(record, hidden) || !service.visibleTo(ctx, record) {
 			continue
 		}
 		summary, err := service.summary(ctx, record)
@@ -55,7 +55,7 @@ func (service *Service) summary(ctx context.Context, record store.Computer) (api
 		return api.Computer{}, err
 	}
 	return api.Computer{
-		ID: record.ID, OwnerID: record.OwnerID, Name: record.Name, MachineID: record.MachineID, Standalone: record.Standalone(),
+		ID: record.ID, OwnerID: record.OwnerID, Name: record.Name, MachineID: record.MachineID, Standalone: record.Standalone(), PC: record.PC(),
 		CPUs: record.CPUs, MemoryMB: record.MemoryMB, Status: service.status(record),
 		Outdated: record.Standalone() && record.AgentImage != "" && record.AgentImage != service.imageTag(),
 		Problem:  service.refusal(record.ID),
@@ -66,6 +66,9 @@ func (service *Service) summary(ctx context.Context, record store.Computer) (api
 func (service *Service) status(record store.Computer) api.ComputerStatus {
 	if record.Archived() {
 		return api.ComputerArchived
+	}
+	if record.PC() {
+		return service.pcStatus(record)
 	}
 	if !record.Standalone() {
 		if record.Released() {
@@ -161,6 +164,9 @@ func (service *Service) Resize(ctx context.Context, computerID string, cpus floa
 	if record.Standalone() {
 		return api.Computer{}, problem.New("A standalone computer's limits are set where it runs.")
 	}
+	if record.PC() {
+		return api.Computer{}, errPCHasNoLimits
+	}
 	if err := checkLimits(cpus, memoryMB); err != nil {
 		return api.Computer{}, err
 	}
@@ -206,10 +212,13 @@ func (service *Service) DeleteComputer(ctx context.Context, computerID string) e
 	if err != nil {
 		return err
 	}
+	if record.ID == store.ThisPCID {
+		return problem.New("This PC stays while miko runs in the desktop app.")
+	}
 	if err := service.clearForDelete(ctx, record, botIDs); err != nil {
 		return err
 	}
-	if !record.Standalone() {
+	if !record.Standalone() && !record.PC() {
 		if err := service.removeContainerAndVolume(ctx, record); err != nil {
 			return err
 		}
@@ -288,7 +297,7 @@ func (service *Service) retireIfEmpty(ctx context.Context, computerID string) er
 		return err
 	}
 	remaining, err := service.options.Store.BotsOnComputer(ctx, computerID)
-	if err != nil || len(remaining) > 0 || record.Standalone() {
+	if err != nil || len(remaining) > 0 || record.Standalone() || record.PC() {
 		return err
 	}
 	if err := service.removeContainer(ctx, computerID); err != nil {
@@ -332,6 +341,9 @@ func (service *Service) Describe(ctx context.Context, computerID string) (string
 	record, err := service.options.Store.Computer(ctx, computerID)
 	if err != nil {
 		return "", err
+	}
+	if record.PC() {
+		return service.describePCWithHome(ctx, record), nil
 	}
 	place := "standalone"
 	if !record.Standalone() {

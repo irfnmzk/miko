@@ -21,12 +21,12 @@ func main() {
 }
 
 func readSettings() workspace.Settings {
-	settings := workspace.Settings{BuiltInComputer: true}
+	settings := workspace.Settings{Desktop: true}
 	var listen string
 	flag.StringVar(&settings.Home, "home", defaultHome(), "folder where miko keeps its state")
 	flag.StringVar(&listen, "listen", "", "address to listen on; empty keeps the port saved in the home, or picks a free one")
 	flag.StringVar(&settings.KiroCommand, "kiro", "kiro-cli", "kiro-cli executable")
-	flag.StringVar(&settings.ContainerCommand, "container", "docker", "container command that runs the bots' computer (docker or podman)")
+	flag.StringVar(&settings.ContainerCommand, "container", "docker", "container command for the local machine (docker or podman); the other one is tried when this one isn't installed")
 	flag.Parse()
 	if listen != "" {
 		settings.Listen = listenOn(listen)

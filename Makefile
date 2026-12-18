@@ -6,6 +6,8 @@ COMPUTER_IMAGE := ghcr.io/irfnmzk/miko-computer
 
 RELEASE_TARGETS := linux/amd64
 
+DESKTOP_RELEASE_TARGETS := linux/amd64 windows/amd64
+
 .PHONY: dev check test gen build desktop desktop-dev web-install computer-image computer-image-publish release miko-image
 
 web-install:
@@ -14,7 +16,7 @@ web-install:
 dev:
 	@mkdir -p $(DEV_HOME)
 	@trap 'kill 0' EXIT; \
-	MIKO_HOME=$(DEV_HOME) go run ./cmd/miko --built-in-computer --allow-host "$(MIKO_ALLOW_HOST)" --computer-image "$(MIKO_COMPUTER_IMAGE)" --allow-local-connections & \
+	MIKO_HOME=$(DEV_HOME) go run ./cmd/miko --local-machine --allow-host "$(MIKO_ALLOW_HOST)" --computer-image "$(MIKO_COMPUTER_IMAGE)" --allow-local-connections & \
 	cd web && pnpm run dev
 
 check:
@@ -78,7 +80,18 @@ release:
 		CGO_ENABLED=0 GOOS=$${target%/*} GOARCH=$${target#*/} go build -trimpath -o $$folder/miko ./cmd/miko || exit 1; \
 		tar -C $$folder -czf $$folder.tar.gz miko || exit 1; \
 	done
-	cd bin/release && sha256sum *.tar.gz > checksums.txt
+	for target in $(DESKTOP_RELEASE_TARGETS); do \
+		os=$${target%/*}; arch=$${target#*/}; \
+		name=miko-desktop-$$os-$$arch; \
+		if [ $$os = windows ]; then \
+			CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -tags $(DESKTOP_TAGS) -ldflags -H=windowsgui -o bin/release/$$name.exe ./cmd/miko-desktop || exit 1; \
+		else \
+			mkdir -p bin/release/$$name || exit 1; \
+			CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -tags $(DESKTOP_TAGS) -o bin/release/$$name/miko-desktop ./cmd/miko-desktop || exit 1; \
+			tar -C bin/release/$$name -czf bin/release/$$name.tar.gz miko-desktop || exit 1; \
+		fi; \
+	done
+	cd bin/release && sha256sum *.tar.gz *.exe > checksums.txt
 
 miko-image: release
 	docker build --file deploy/Dockerfile --tag miko:dev bin/release

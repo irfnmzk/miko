@@ -15,17 +15,22 @@ type connectRequest struct {
 }
 
 type chooserActions struct {
-	runHere func() error
-	connect func(link string) error
+	runHere     func() error
+	connect     func(link string) error
+	retry       func() error
+	unreachable func() string
 }
 
 func chooserHandler(files fs.FS, actions chooserActions) http.Handler {
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/auth/status", func(writer http.ResponseWriter, _ *http.Request) {
-		answer(writer, http.StatusOK, api.AuthStatus{DesktopSetup: true})
+		answer(writer, http.StatusOK, api.AuthStatus{DesktopSetup: true, Unreachable: actions.unreachableServer()})
 	})
 	routes.HandleFunc("POST /api/desktop/run-here", func(writer http.ResponseWriter, request *http.Request) {
 		finish(writer, actions.runHere())
+	})
+	routes.HandleFunc("POST /api/desktop/retry", func(writer http.ResponseWriter, request *http.Request) {
+		finish(writer, actions.retryServer())
 	})
 	routes.HandleFunc("POST /api/desktop/connect", func(writer http.ResponseWriter, request *http.Request) {
 		var body connectRequest
@@ -42,6 +47,20 @@ func chooserHandler(files fs.FS, actions chooserActions) http.Handler {
 		serveApp(writer, request, files)
 	})
 	return sameOriginOnly(routes)
+}
+
+func (actions chooserActions) unreachableServer() string {
+	if actions.unreachable == nil {
+		return ""
+	}
+	return actions.unreachable()
+}
+
+func (actions chooserActions) retryServer() error {
+	if actions.retry == nil {
+		return errStillUnreachable
+	}
+	return actions.retry()
 }
 
 func sameOriginOnly(next http.Handler) http.Handler {

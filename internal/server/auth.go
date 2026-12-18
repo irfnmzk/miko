@@ -12,8 +12,6 @@ import (
 	"github.com/irfnmzk/miko/internal/store"
 )
 
-const sessionCookie = "miko_session"
-
 var openPaths = map[string]bool{
 	"/api/auth/status":       true,
 	"/api/auth/pair":         true,
@@ -26,6 +24,7 @@ type sessionKey struct{}
 type gate struct {
 	auth    *auth.Service
 	members *member.Service
+	cookie  sessionCookie
 	next    http.Handler
 }
 
@@ -34,7 +33,7 @@ func (gate *gate) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 		gate.next.ServeHTTP(writer, request)
 		return
 	}
-	session, signedIn := gate.sessionOf(request)
+	session, signedIn := gate.sessionOf(writer, request)
 	if !signedIn {
 		writeJSON(writer, http.StatusUnauthorized, api.ErrorResponse{Error: "Sign in to use miko."})
 		return
@@ -52,12 +51,16 @@ func (gate *gate) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	gate.next.ServeHTTP(writer, request.WithContext(ctx))
 }
 
-func (gate *gate) sessionOf(request *http.Request) (store.AuthSession, bool) {
-	cookie, err := request.Cookie(sessionCookie)
-	if err != nil {
+func (gate *gate) sessionOf(writer http.ResponseWriter, request *http.Request) (store.AuthSession, bool) {
+	token, legacy := gate.cookie.read(request)
+	if token == "" {
 		return store.AuthSession{}, false
 	}
-	return gate.auth.SessionOf(request.Context(), cookie.Value)
+	session, signedIn := gate.auth.SessionOf(request.Context(), token)
+	if signedIn && legacy {
+		gate.cookie.set(writer, request, token)
+	}
+	return session, signedIn
 }
 
 func needsSession(path string) bool {
@@ -78,22 +81,22 @@ func (server *Server) addAuthRoutes(routes *http.ServeMux) {
 	routes.HandleFunc("POST /api/auth/sign-out", server.signOut)
 	routes.HandleFunc("GET /api/auth/sessions", server.listAuthSessions)
 	routes.HandleFunc("DELETE /api/auth/sessions/{id}", server.revokeAuthSession)
-	routes.HandleFunc("POST /api/auth/pairing-codes", server.newPairingCode)
+	routes.HandleFunc("POST /api/auth/pairing-codes", allowedWhen(server.hosting.Devices, server.newPairingCode))
 	routes.HandleFunc("GET /api/me", server.me)
 	routes.HandleFunc("PATCH /api/me", server.updateMe)
 	routes.HandleFunc("PATCH /api/workspace", server.updateWorkspace)
 	routes.HandleFunc("GET /api/members", server.listMembers)
-	routes.HandleFunc("POST /api/members/invites", server.newInvite)
+	routes.HandleFunc("POST /api/members/invites", allowedWhen(server.hosting.Members, server.newInvite))
 	routes.HandleFunc("PUT /api/members/{id}/limits", server.setMemberLimits)
-	routes.HandleFunc("POST /api/members/{id}/sign-in-link", server.newSignInLink)
+	routes.HandleFunc("POST /api/members/{id}/sign-in-link", allowedWhen(server.hosting.Members, server.newSignInLink))
 	routes.HandleFunc("GET /api/members/{id}/devices", server.listMemberDevices)
 	routes.HandleFunc("DELETE /api/members/{id}", server.removeMember)
 }
 
 func (server *Server) authStatus(writer http.ResponseWriter, request *http.Request) {
 	signedIn := false
-	if cookie, err := request.Cookie(sessionCookie); err == nil {
-		_, signedIn = server.auth.SessionOf(request.Context(), cookie.Value)
+	if token, _ := server.cookie.read(request); token != "" {
+		_, signedIn = server.auth.SessionOf(request.Context(), token)
 	}
 	writeJSON(writer, http.StatusOK, api.AuthStatus{SignedIn: signedIn})
 }
@@ -109,21 +112,13 @@ func (server *Server) pair(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 	server.members.PublishChanged()
-	http.SetCookie(writer, &http.Cookie{
-		Name:     sessionCookie,
-		Value:    token,
-		Path:     "/",
-		MaxAge:   int((400 * 24 * time.Hour).Seconds()),
-		HttpOnly: true,
-		Secure:   isHTTPS(request),
-		SameSite: http.SameSiteLaxMode,
-	})
+	server.cookie.set(writer, request, token)
 	writeJSON(writer, http.StatusOK, api.AuthStatus{SignedIn: true})
 }
 
 func (server *Server) signOut(writer http.ResponseWriter, request *http.Request) {
 	server.auth.Revoke(context.WithoutCancel(request.Context()), currentSession(request))
-	http.SetCookie(writer, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: isHTTPS(request), SameSite: http.SameSiteLaxMode})
+	server.cookie.clear(writer, request)
 	writer.WriteHeader(http.StatusNoContent)
 }
 

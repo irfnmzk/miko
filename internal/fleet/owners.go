@@ -113,7 +113,7 @@ func (service *Service) computerForBot(ctx context.Context, botID string, comput
 	if err != nil {
 		return store.Computer{}, err
 	}
-	if record.OwnerID != ownerID || record.Archived() {
+	if service.ownerOf(ctx, record) != ownerID || record.Archived() {
 		return store.Computer{}, errNotYourComputer
 	}
 	return record, nil
@@ -175,7 +175,7 @@ func (service *Service) ArchiveAllOf(ctx context.Context, ownerID string) error 
 }
 
 func (service *Service) archive(ctx context.Context, record store.Computer) error {
-	if !record.Standalone() && !record.Released() {
+	if !record.Standalone() && !record.PC() && !record.Released() {
 		if err := service.removeContainer(ctx, record.ID); err != nil {
 			return err
 		}
@@ -184,7 +184,7 @@ func (service *Service) archive(ctx context.Context, record store.Computer) erro
 	service.dropTunnel(record.ID)
 	now := service.options.Now()
 	record.ArchivedAt, record.UpdatedAt = now, now
-	if record.ReleasedAt.IsZero() && !record.Standalone() {
+	if record.ReleasedAt.IsZero() && !record.Standalone() && !record.PC() {
 		record.ReleasedAt = now
 	}
 	record.TokenHash, record.JoinHash = "", ""

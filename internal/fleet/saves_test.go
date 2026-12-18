@@ -256,7 +256,7 @@ func TestMovingSavesOnTheOldComputerAndRestoresOnTheNewOne(t *testing.T) {
 	}
 }
 
-func TestAForcedMoveRestoresTheLastSaveWhenTheOldComputerIsGone(t *testing.T) {
+func TestAMoveRestoresTheLastSaveWhenTheOldComputerIsGone(t *testing.T) {
 	test := newSavingFixture(t)
 	laptop := test.addUnreachableComputer(t)
 	test.addLocalComputer(t, "second", "irfan")
@@ -265,7 +265,7 @@ func TestAForcedMoveRestoresTheLastSaveWhenTheOldComputerIsGone(t *testing.T) {
 	test.service.SaveBot(context.Background(), "bot1")
 	test.store.SetBotComputer(context.Background(), "bot1", laptop)
 
-	test.service.Move(context.Background(), "bot1", "second", true)
+	test.service.Move(context.Background(), "bot1", "second")
 	finished := waitForMove(t, test.service, "bot1")
 
 	if finished != nil || test.readHome("second", "bot1", "work.txt") != "saved before" {

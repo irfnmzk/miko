@@ -15,6 +15,7 @@ import {
   isRemovedImages,
   isScanMachineResponse,
   isStandaloneJoin,
+  isPCJoin,
   isSetup,
   isUsage,
   isDollarSpending,
@@ -69,6 +70,8 @@ import type {
   MachineAccess,
   MachineCheck,
   StandaloneJoin,
+  PCJoin,
+  RegisterPCRequest,
   UpdateComputerRequest,
   MoveBotRequest,
   ScanMachineRequest,
@@ -102,6 +105,7 @@ import type {
   Group,
   HarnessCatalog,
   HoldScreenRequest,
+  BrowserWindowRequest,
   Item,
   Me,
   Member,
@@ -328,6 +332,20 @@ function botPath(botId: string): string {
 export function botScreenUrl(botId: string): string {
   const protocol = location.protocol === "https:" ? "wss" : "ws";
   return `${protocol}://${location.host}${botPath(botId)}/screen`;
+}
+
+export function botBrowserUrl(botId: string): string {
+  const protocol = location.protocol === "https:" ? "wss" : "ws";
+  return `${protocol}://${location.host}${botPath(botId)}/browser`;
+}
+
+export async function startBotBrowser(botId: string): Promise<void> {
+  await send(`${botPath(botId)}/browser/start`, { method: "POST" });
+}
+
+export async function setBotBrowserWindow(botId: string, visible: boolean): Promise<void> {
+  const body: BrowserWindowRequest = { visible };
+  await send(`${botPath(botId)}/browser/window`, jsonBody(body));
 }
 
 export function listRoutines(botId: string): Promise<Routine[]> {
@@ -655,6 +673,11 @@ export async function removeComputer(computerId: string): Promise<void> {
   await send(computerPath(computerId), { method: "DELETE" });
 }
 
+export function registerPC(name: string): Promise<PCJoin> {
+  const body: RegisterPCRequest = { name };
+  return requestJson("/api/computers/pc", isPCJoin, jsonBody(body));
+}
+
 export function addStandalone(name: string): Promise<StandaloneJoin> {
   const body: CreateStandaloneRequest = { name };
   return requestJson("/api/computers/standalone", isStandaloneJoin, jsonBody(body));
@@ -682,8 +705,8 @@ export async function rejectComputerRequest(requestId: string): Promise<void> {
   await send(`/api/computer-requests/${encodeURIComponent(requestId)}/reject`, { method: "POST" });
 }
 
-export async function moveBot(botId: string, computerId: string, force: boolean): Promise<void> {
-  const body: MoveBotRequest = { computerId, force };
+export async function moveBot(botId: string, computerId: string): Promise<void> {
+  const body: MoveBotRequest = { computerId };
   await send(`/api/bots/${encodeURIComponent(botId)}/computer`, {
     ...jsonBody(body),
     method: "PUT",
@@ -817,6 +840,10 @@ export function sendTestPush(): Promise<PushTestResult> {
 
 export async function runMikoHere(): Promise<void> {
   await send("/api/desktop/run-here", { method: "POST" });
+}
+
+export async function retryDesktopServer(): Promise<void> {
+  await send("/api/desktop/retry", { method: "POST" });
 }
 
 export async function connectToServer(link: string): Promise<void> {

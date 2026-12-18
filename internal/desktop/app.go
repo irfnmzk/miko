@@ -33,11 +33,14 @@ func Run(settings workspace.Settings) error {
 		return err
 	}
 	defer stopLogging()
+	loadShellEnvironment()
 	windowKey, err := newWindowKey()
 	if err != nil {
 		return err
 	}
 	opened := newShell(settings)
+	updateChecks, stopUpdateChecks := context.WithCancel(context.Background())
+	defer stopUpdateChecks()
 	icon := appIcon()
 	var window *application.WebviewWindow
 	app := application.New(application.Options{
@@ -50,15 +53,22 @@ func Run(settings workspace.Settings) error {
 			UniqueID:               instanceID(home),
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) { bringToFront(window) },
 		},
-		OnShutdown: opened.shutdown,
+		OnShutdown: func() {
+			stopUpdateChecks()
+			opened.shutdown()
+		},
 		RawMessageHandler: func(_ application.Window, message string, origin *application.OriginInfo) {
 			handleWindowMessage(window, opened, windowKey, message, origin)
 		},
 	})
+	if err := keepCookies(home); err != nil {
+		log.Printf("sign-ins won't survive a restart: %v", err)
+	}
 	startAddress, err := opened.begin()
 	if err != nil {
 		return err
 	}
+	opened.pcs.resumeAll()
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "miko",
 		Width:     1280,
@@ -78,6 +88,8 @@ func Run(settings workspace.Settings) error {
 	})
 	reportMaximisedChanges(window)
 	go quitWhenTheWorkspaceFails(app, opened)
+	go opened.watchServer(serverCheckEvery)
+	go newUpdateChecker(opened).watch(updateChecks)
 	go quitOnSignal(app)
 	return app.Run()
 }
@@ -133,6 +145,12 @@ func handleWindowMessage(window *application.WebviewWindow, opened *shell, windo
 		go opened.forget(request.target)
 	case actionAddServer:
 		go opened.openStartPage()
+	case actionRegisterPC:
+		go opened.registerPC(request.target)
+	case actionOpenURL:
+		if err := application.Get().Browser.OpenURL(request.target); err != nil {
+			log.Printf("open %s in the browser: %v", request.target, err)
+		}
 	}
 }
 

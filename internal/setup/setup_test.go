@@ -51,3 +51,14 @@ func TestWithoutTheBuiltInTheComputerIsReadyOnceAnotherIsAdded(t *testing.T) {
 		t.Fatalf("expected the added computer to count, got %+v", status.Computer)
 	}
 }
+
+func TestTheDesktopIsReadyWithThisPCAlone(t *testing.T) {
+	service := New(Options{
+		Agent:         func(context.Context) harness.Readiness { return harness.Readiness{} },
+		ThisPC:        true,
+		OtherMachines: func(context.Context) int { return 0 },
+	})
+	if !service.Status(context.Background()).Computer.Ready {
+		t.Fatal("the desktop wasn't ready with this pc")
+	}
+}

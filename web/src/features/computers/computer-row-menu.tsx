@@ -16,8 +16,9 @@ export function ComputerRowMenu({
   busy: boolean;
   onResize: (() => void) | null;
   onJoinAgain: (() => void) | null;
-  onDelete: () => void;
+  onDelete: (() => void) | null;
 }) {
+  if (!onResize && !onJoinAgain && !onDelete) return null;
   return (
     <Menu.Root>
       <Menu.Trigger
@@ -40,10 +41,12 @@ export function ComputerRowMenu({
             Join command
           </MenuItem>
         ) : null}
-        <MenuItem variant="destructive" onClick={onDelete}>
-          <Trash2Icon />
-          Delete
-        </MenuItem>
+        {onDelete ? (
+          <MenuItem variant="destructive" onClick={onDelete}>
+            <Trash2Icon />
+            Delete
+          </MenuItem>
+        ) : null}
       </MenuPopup>
     </Menu.Root>
   );

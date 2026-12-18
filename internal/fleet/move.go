@@ -10,20 +10,17 @@ import (
 	"github.com/irfnmzk/miko/internal/problem"
 )
 
-var errOldComputerUnreachable = errors.New("old computer unreachable")
-
 type move struct {
 	botID      string
 	fromID     string
 	computerID string
-	force      bool
 }
 
-func (service *Service) Move(ctx context.Context, botID string, computerID string, force bool) error {
+func (service *Service) Move(ctx context.Context, botID string, computerID string) error {
 	if _, err := service.computerForBot(ctx, botID, computerID); err != nil {
 		return err
 	}
-	job, done, err := service.beginMove(ctx, botID, computerID, force, false)
+	job, done, err := service.beginMove(ctx, botID, computerID, false)
 	if err != nil || done {
 		return err
 	}
@@ -32,14 +29,14 @@ func (service *Service) Move(ctx context.Context, botID string, computerID strin
 }
 
 func (service *Service) MoveAndWait(ctx context.Context, botID string, computerID string, progress computer.Progress) error {
-	job, done, err := service.beginMove(ctx, botID, computerID, false, true)
+	job, done, err := service.beginMove(ctx, botID, computerID, true)
 	if err != nil || done {
 		return err
 	}
 	return service.runMove(job, progress)
 }
 
-func (service *Service) beginMove(ctx context.Context, botID string, computerID string, force bool, fromTurn bool) (move, bool, error) {
+func (service *Service) beginMove(ctx context.Context, botID string, computerID string, fromTurn bool) (move, bool, error) {
 	currentID, err := service.options.Store.BotComputer(ctx, botID)
 	if err != nil {
 		return move{}, false, err
@@ -62,7 +59,7 @@ func (service *Service) beginMove(ctx context.Context, botID string, computerID 
 		return move{}, false, problem.New("The bot is already moving.")
 	}
 	service.botChanged(ctx, botID)
-	return move{botID: botID, fromID: currentID, computerID: computerID, force: force}, false, nil
+	return move{botID: botID, fromID: currentID, computerID: computerID}, false, nil
 }
 
 func (service *Service) MoveState(botID string) *api.BotMove {
@@ -125,7 +122,6 @@ func (service *Service) runMove(job move, progress computer.Progress) error {
 			ComputerID: job.computerID,
 			Step:       api.MoveFailed,
 			Error:      describe(err),
-			CanForce:   errors.Is(err, errOldComputerUnreachable),
 		}
 	}
 	service.mutex.Unlock()
@@ -175,18 +171,12 @@ func (service *Service) saveBeforeLeaving(ctx context.Context, job move, progres
 	if err != nil {
 		return err
 	}
-	if err := source.Ensure(ctx); err != nil {
-		if job.force {
-			return nil
-		}
-		message := fmt.Sprintf("The bot's current computer can't be reached (%s). Move anyway to restore its last saved files; its soul, memory and job come along.", describe(err))
-		return fmt.Errorf("%w: %w", errOldComputerUnreachable, problem.New(message))
+	if source.Ensure(ctx) != nil {
+		return nil
 	}
 	service.setMoveStep(ctx, job.botID, api.MoveCopying)
 	progress("Saving the bot's files…")
-	if err := service.saveOn(ctx, job.botID, job.fromID, source); err != nil {
-		return fmt.Errorf("save the bot's files before moving: %w", err)
-	}
+	service.saveOn(ctx, job.botID, job.fromID, source)
 	return nil
 }
 

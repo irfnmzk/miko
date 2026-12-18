@@ -164,6 +164,9 @@ func (service *Service) checkResize(ctx context.Context, input ComputerRequestIn
 	if current.Standalone() {
 		return store.ComputerRequest{}, "", errors.New("your computer is standalone; its limits are set where it runs")
 	}
+	if current.PC() {
+		return store.ComputerRequest{}, "", errors.New("your computer is a pc; it has no limits to resize")
+	}
 	cpus := orDefault(input.CPUs, current.CPUs)
 	memory := current.MemoryMB
 	if input.MemoryGB > 0 {

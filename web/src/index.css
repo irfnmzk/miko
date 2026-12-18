@@ -116,6 +116,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(miko-mob
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
   --window-controls-width: 0px;
+  --titlebar-toggle-width: 2.25rem;
   --workspace-controls-top: 0px;
   --workspace-titlebar-control-size: 2rem;
   --workspace-titlebar-control-gap: 0.75rem;

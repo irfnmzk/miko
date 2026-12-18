@@ -1,3 +1,3 @@
 package computer
 
-const ImageTag = "541b3e7de349"
+const ImageTag = "2b21a0428438"

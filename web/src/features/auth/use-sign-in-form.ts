@@ -3,7 +3,10 @@ import { type FormEvent, useState } from "react";
 import { connectToServer, describeError, runMikoHere } from "~/api/client";
 import { pairingCodeFrom } from "~/features/auth/pairing-text";
 import { pairWithCode } from "~/features/auth/sign-in";
+import { sendTargetedWindowAction } from "~/features/desktop/desktop-bridge";
+import { currentTarget } from "~/features/sidebar/workspace-switcher-rows";
 import { showAuthProblem, useAuthStore } from "~/state/auth-store";
+import { useDeviceStore } from "~/state/device-store";
 
 async function settle(choice: Promise<void>, fallback: string) {
   try {
@@ -16,6 +19,8 @@ async function settle(choice: Promise<void>, fallback: string) {
 export function useSignInForm() {
   const problem = useAuthStore((store) => store.problem);
   const desktopSetup = useAuthStore((store) => store.desktopSetup);
+  const device = useDeviceStore((store) => store.device);
+  const backTarget = desktopSetup ? currentTarget(device) : "";
   const [link, setLink] = useState("");
   const [signingIn, setSigningIn] = useState(false);
 
@@ -47,7 +52,9 @@ export function useSignInForm() {
     signingIn,
     problem,
     desktopSetup,
+    adding: backTarget !== "",
     submit,
     runHere: () => void runHere(),
+    back: () => sendTargetedWindowAction("switch", backTarget),
   };
 }

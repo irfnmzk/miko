@@ -16,10 +16,10 @@ export function serverHost(origin: string): string {
 }
 
 export function switcherRows(device: DeviceState | null): SwitcherRow[] {
-  const here = { target: thisComputerTarget, title: "This computer", subtitle: "kiro runs here" };
+  const here = { target: thisComputerTarget, title: "This computer", subtitle: "Runs here" };
   const servers = (device?.servers ?? []).map((origin) => {
     const host = serverHost(origin);
-    return { target: origin, title: host, subtitle: `kiro runs on ${host}` };
+    return { target: origin, title: host, subtitle: `Runs on ${host}` };
   });
   return [here, ...servers];
 }

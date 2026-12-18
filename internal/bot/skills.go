@@ -87,13 +87,16 @@ func skillsIndex(entries []skillEntry) string {
 	return builder.String()
 }
 
+const windowsSkillsTemplate = `Get-ChildItem -LiteralPath %s -Directory -ErrorAction SilentlyContinue | ForEach-Object { $file = Join-Path $_.FullName '%s'; if (Test-Path -LiteralPath $file -PathType Leaf) { Write-Output ('%s%s/' + $_.Name + '/%s%s' + (Get-Item -LiteralPath $file).Length); Get-Content -LiteralPath $file -TotalCount %d -Encoding UTF8; Write-Output '' } }`
+
 func (service *Service) skills(ctx context.Context, botID string) []skillEntry {
 	if service.options.Machine == nil {
 		return hostSkills(filepath.Join(service.homeOf(botID), skillsFolder))
 	}
 	line := fmt.Sprintf(`for f in %s/*/%s; do [ -f "$f" ] || continue; printf '%s%%s%s%%s\n' "$f" "$(wc -c < "$f")"; head -n %d "$f"; echo; done`,
 		skillsFolder, skillFileName, skillRecordSeparator, skillRecordSeparator, skillHeaderLines)
-	output, err := service.runInHome(ctx, botID, line)
+	windowsLine := fmt.Sprintf(windowsSkillsTemplate, skillsFolder, skillFileName, skillRecordSeparator, skillsFolder, skillFileName, skillRecordSeparator, skillHeaderLines)
+	output, err := service.runInHome(ctx, botID, line, windowsLine)
 	if err != nil {
 		return nil
 	}

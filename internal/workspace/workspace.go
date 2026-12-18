@@ -49,7 +49,8 @@ type Settings struct {
 	AllowedHosts          []string
 	KiroCommand           string
 	ContainerCommand      string
-	BuiltInComputer       bool
+	Desktop               bool
+	LocalMachine          bool
 	ComputerImage         string
 	PublicURL             string
 	AllowLocalConnections bool
@@ -192,6 +193,8 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		return nil, nil, err
 	}
 	hub.OnPublish(notices.OnPublished)
+	containerCommand, localMachine := localMachineOf(settings, onPath)
+	hosting := hostingRules(settings.Desktop, localMachine)
 	var sessions *session.Service
 	listener := func(event harness.Event) { sessions.HandleHarnessEvent(event) }
 	computers := fleet.New(fleet.Options{
@@ -199,9 +202,11 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Publisher:    hub,
 		Home:         home,
 		HostRoot:     filepath.Join(home, "bots"),
-		LocalCommand: settings.ContainerCommand,
+		LocalCommand: containerCommand,
 		BuiltInName:  computerName(home),
-		LocalOff:     !settings.BuiltInComputer,
+		LocalOff:     !localMachine,
+		ThisPC:       settings.Desktop,
+		PCRoot:       pcRoot(),
 		Image:        settings.ComputerImage,
 		LocalImage:   settings.ComputerImage != "",
 		PublicURL:    settings.PublicURL,
@@ -209,20 +214,30 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	workspace.fleet = computers
 	sealer := secret.ForHome(home)
 	var secrets *vault.Service
+	var bots *bot.Service
 	machines := func(ctx context.Context, agentSessionID string) (harness.Machine, error) {
-		return secrets.Machines(computers.ForAgentSession)(ctx, agentSessionID)
+		machine, err := secrets.Machines(computers.ForAgentSession)(ctx, agentSessionID)
+		if err != nil {
+			return nil, err
+		}
+		return bots.GuardPCCommands(ctx, agentSessionID, machine), nil
 	}
-	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: machines}
+	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: machines, Shells: computers.ShellForFolder}
 	botAgent, accounts := startAgents(home, database, sealer, agentOptions)
 	workspace.agents = []*kiro.Pool{botAgent}
 	endpoints := endpoint.NewService(endpoint.Options{Store: database, Sealer: sealer, Publisher: hub})
 	mikoAgent := miko.New(miko.Options{Store: database, Endpoint: endpoints.Access, Machines: machines, Listener: listener})
 	workspace.onRelease(func() { mikoAgent.Close(context.Background()) })
 	sessions = session.NewService(session.Options{
-		Store:           database,
-		Harnesses:       []harness.Harness{mikoAgent, botAgent},
-		BotMachine:      computers.ForBot,
+		Store:      database,
+		Harnesses:  []harness.Harness{mikoAgent, botAgent},
+		BotMachine: computers.ForBot,
+		OnPC: func(ctx context.Context, botID string) bool {
+			_, onPC := computers.PCHome(ctx, botID)
+			return onPC
+		},
 		AttachmentsRoot: filepath.Join(home, "attachments"),
+		PagesRoot:       filepath.Join(home, "pages"),
 		Publisher:       hub,
 		CheckSpend:      members.CheckSpend,
 		Charged: func(memberID string) {
@@ -248,7 +263,6 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	})
 	computers.SetSessions(sessions)
 	routines := routine.NewService(routine.Options{Store: database, Sessions: sessions, Publisher: hub})
-	var bots *bot.Service
 	updates := inbox.ForBotChats(database, sessions, inbox.DefaultDelay)
 	threads := thread.NewService(thread.Options{
 		Store:     database,
@@ -256,8 +270,8 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Publisher: hub,
 		Inbox:     updates,
 		Home:      func(botID string) string { return bots.WorkingHome(botID) },
-		RunInHome: func(ctx context.Context, botID string, line string) (string, error) {
-			return bots.RunInHome(ctx, botID, line)
+		RunInHome: func(ctx context.Context, botID string, line string, windowsLine string) (string, error) {
+			return bots.RunInHome(ctx, botID, line, windowsLine)
 		},
 		TaskDone: func(ctx context.Context, task store.BotTask, finished store.Thread) {
 			bots.ReviewTask(ctx, task, finished)
@@ -281,6 +295,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Publisher:  hub,
 		Root:       filepath.Join(home, "groups"),
 		BotChanged: func(ctx context.Context, sessionID string) { bots.PublishBotOfSession(ctx, sessionID) },
+		PCFolder:   computers.PCGroupsFolder,
 	})
 	sessions.SetTurnListener(func(ctx context.Context, finished session.FinishedTurn) {
 		groups.OnTurnFinished(ctx, finished)
@@ -359,9 +374,12 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 			Agent:         accounts.Readiness(botAgent.Readiness),
 			BuiltIn:       computers.CheckLocal,
 			BuiltInOn:     computers.LocalOn(),
+			ThisPC:        settings.Desktop,
 			OtherMachines: computers.OtherMachines,
-			Runtime:       settings.ContainerCommand,
+			Runtime:       containerCommand,
 		}),
+		Hosting:       hosting,
+		SessionCookie: server.SessionCookieName(home),
 		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Read: botAgent.Usage, Accounts: accountsForUsage(accounts), Store: database}),
 		Accounts:      accounts,
 		Endpoints:     endpoints,
