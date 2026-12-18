@@ -14,5 +14,6 @@ A skill is your playbook for one kind of repeatable work: skills/<name>/SKILL.md
 ## Rules
 - Write rules, not stories: no dates, ids or one-off details.
 - A lesson about one kind of task goes in its skill, not in memory.
-- Prefer improving an existing skill over adding a near copy; delete one that is wrong or replaced.
+- Prefer improving an existing skill over adding a near copy; delete one that is wrong or replaced. Before adding one, check your skills list for one that already covers the work, and merge two that overlap.
+- When a skill says how to report the result, it tells the user in plain words what came out of it: no folders, file paths, commands or other technical detail they did not ask for.
 - Every change is kept in history (git --git-dir=.miko-history --work-tree=. log), so a mistake can be undone.
