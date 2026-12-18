@@ -3,7 +3,6 @@ import { MentionedText } from "~/features/chat/mentioned-text";
 import { UserMessageFiles } from "~/features/chat/user-message-files";
 import { UserMessageImages } from "~/features/chat/user-message-images";
 import { isPreviewableImage } from "~/features/composer/composer-attachments";
-import { useMentionTargets } from "~/features/groups/use-mention-targets";
 import { useSenderLabel } from "~/features/members/use-sender-label";
 import { useState } from "react";
 
@@ -26,7 +25,6 @@ export function UserMessageRow({
   sentAt: string;
 }) {
   const [fresh] = useState(() => isFreshMessage(sentAt, Date.now()));
-  const mentionTargets = useMentionTargets(sessionId);
   const sender = useSenderLabel(memberId);
   const images = attachments.filter((attachment) => isPreviewableImage(attachment.mimeType));
   const files = attachments.filter((attachment) => !isPreviewableImage(attachment.mimeType));
@@ -63,7 +61,7 @@ export function UserMessageRow({
           {mediaAboveText ? null : <h3 className="sr-only select-none">{sender ?? "You"}</h3>}
           <div dir="auto" className="relative" data-user-message-body="true">
             <div className="chat-markdown user-message-markdown w-full min-w-0 text-chat whitespace-pre-wrap text-message-foreground [overflow-wrap:anywhere] [word-break:break-word]">
-              <MentionedText text={text} members={mentionTargets} />
+              <MentionedText text={text} />
             </div>
           </div>
         </div>

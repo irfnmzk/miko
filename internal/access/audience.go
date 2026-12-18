@@ -24,23 +24,17 @@ func (audience *Audience) Of(event api.Event) (everyone bool, memberIDs []string
 	case api.EventSessionChanged, api.EventItemAdded, api.EventItemUpdated, api.EventItemDelta:
 		return false, audience.ofSession(ctx, event.SessionID)
 	case api.EventRoutinesChanged, api.EventWatchersChanged, api.EventTasksChanged:
-		return false, audience.ownerOf(ctx, botOf(event))
+		return false, audience.ofBot(ctx, botOf(event))
 	case api.EventBotChanged:
 		audience.forget()
-		return false, audience.ownerOf(ctx, botOf(event))
-	case api.EventGroupChanged:
-		audience.forget()
-		return false, audience.ofGroup(ctx, groupOf(event))
-	case api.EventGroupTasksChanged:
-		return false, audience.ofGroup(ctx, groupOf(event))
+		return false, audience.ofBot(ctx, botOf(event))
 	}
 	audience.forget()
 	return true, nil
 }
 
 func (audience *Audience) Saw(event api.Event) {
-	switch event.Type {
-	case api.EventGroupChanged, api.EventGroupRemoved, api.EventBotChanged, api.EventBotRemoved:
+	if event.Type == api.EventBotChanged || event.Type == api.EventBotRemoved {
 		audience.forget()
 	}
 }
@@ -62,16 +56,8 @@ func (audience *Audience) ofSession(ctx context.Context, sessionID string) []str
 	return memberIDs
 }
 
-func (audience *Audience) ownerOf(ctx context.Context, botID string) []string {
-	bot, err := audience.store.Bot(ctx, botID)
-	if err != nil {
-		return nil
-	}
-	return []string{bot.OwnerID}
-}
-
-func (audience *Audience) ofGroup(ctx context.Context, groupID string) []string {
-	memberIDs, err := audience.store.GroupAudience(ctx, groupID)
+func (audience *Audience) ofBot(ctx context.Context, botID string) []string {
+	memberIDs, err := audience.store.BotAudience(ctx, botID)
 	if err != nil {
 		return nil
 	}
@@ -89,11 +75,4 @@ func botOf(event api.Event) string {
 		return event.Bot.ID
 	}
 	return event.BotID
-}
-
-func groupOf(event api.Event) string {
-	if event.Group != nil {
-		return event.Group.ID
-	}
-	return event.GroupID
 }

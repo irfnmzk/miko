@@ -80,11 +80,7 @@ func (store *Store) BotsVisibleTo(ctx context.Context, memberID string) ([]Bot, 
 		`SELECT `+botColumns+` FROM bots WHERE archived_at = '' AND (owner_id = ? OR id IN (
 			SELECT bot_shares.bot_id FROM bot_shares
 			WHERE bot_shares.member_id = ? OR bot_shares.member_id = ?
-			UNION
-			SELECT group_members.bot_id FROM group_members
-			JOIN group_people ON group_people.group_id = group_members.group_id
-			WHERE group_people.member_id = ?
-		)) ORDER BY created_at`, memberID, memberID, ShareEveryone, memberID)
+		)) ORDER BY created_at`, memberID, memberID, ShareEveryone)
 }
 
 func (store *Store) EverHadBotsOf(ctx context.Context, ownerID string) (bool, error) {

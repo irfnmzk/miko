@@ -9,27 +9,10 @@ import (
 	"github.com/irfnmzk/miko/internal/store"
 )
 
-const (
-	TriggerGroup      = "group message"
-	originLabelLength = 160
-)
-
-type Origin struct {
-	GroupID   string
-	GroupName string
-	Request   string
-	StartedBy string
-}
-
-func (origin Origin) IsGroup() bool {
-	return origin.GroupID != ""
-}
-
 type FinishedTurn struct {
 	Session   store.Session
 	StartedBy string
 	Trigger   string
-	Origin    Origin
 	LastReply *store.Item
 	Replies   []store.Item
 	Stopped   bool
@@ -51,40 +34,6 @@ func (service *Service) notifyTurnFinished(ctx context.Context, finished Finishe
 	if listener != nil {
 		listener(ctx, finished)
 	}
-}
-
-func (service *Service) StartOriginTurn(ctx context.Context, sessionID string, origin Origin, attachments []api.Attachment) error {
-	record, err := service.options.Store.Session(ctx, sessionID)
-	if err != nil {
-		return err
-	}
-	current, err := service.beginTurn(ctx, sessionID, origin.StartedBy)
-	if err != nil {
-		return err
-	}
-	marker := service.newItem(sessionID, store.ItemOrigin)
-	current.origin = origin
-	marker.Text = shorten(origin.Request, originLabelLength)
-	marker.Payload = encode(api.TurnOrigin{GroupID: origin.GroupID, GroupName: origin.GroupName})
-	if err := service.addItem(ctx, marker); err != nil {
-		service.endTurn(ctx, sessionID)
-		return err
-	}
-	service.publishSession(ctx, sessionID)
-	go service.runTurn(record, current, turnMessage{Attachments: attachments}, TriggerGroup, "")
-	return nil
-}
-
-func (service *Service) RunningOrigin(sessionID string) Origin {
-	service.turns.Lock()
-	current := service.running[sessionID]
-	service.turns.Unlock()
-	if current == nil {
-		return Origin{}
-	}
-	current.mutex.Lock()
-	defer current.mutex.Unlock()
-	return current.origin
 }
 
 func (service *Service) AddUserMessage(ctx context.Context, sessionID string, request api.SendMessageRequest) (store.Item, error) {

@@ -215,62 +215,6 @@ describe("buildTimelineRows with bot activity shown", () => {
   });
 });
 
-describe("buildTimelineRows for group work", () => {
-  it("starts a bot's group turn with its origin line", () => {
-    const items = [
-      item("origin", { text: "summarize the table" }),
-      item("tool_call", { toolCall: toolCall("completed") }),
-      item("message", { role: "assistant", text: "Done" }),
-    ];
-    expect(rowKinds(items)).toEqual(["origin", "turn-fold", "assistant"]);
-  });
-
-  it("leaves the origin line out of a bot chat with activity hidden", () => {
-    const items = [
-      item("message", { role: "user", text: "hi" }),
-      item("message", { role: "assistant", text: "hello" }),
-      item("origin", { text: "summarize the table" }),
-      item("notice", { text: "Replied in Team." }),
-    ];
-    expect(botRowKinds(items, false, false)).toEqual(["user", "assistant"]);
-  });
-
-  it("says where the bot is working while a group turn runs", () => {
-    const items = [
-      item("origin", { text: "summarize the table", origin: { groupId: "g", groupName: "Team" } }),
-    ];
-    const rows = buildTimelineRows({
-      items,
-      running: true,
-      error: null,
-      expandedIds: new Set(),
-      showActivity: false,
-    });
-    expect(rows).toEqual([
-      {
-        kind: "replying",
-        id: "replying-indicator-row",
-        activity: "Working",
-        step: "",
-        place: "Team",
-      },
-    ]);
-  });
-
-  it("shows hand-offs between the bots' messages in a group", () => {
-    const items = [
-      item("message", { role: "user", text: "@researcher compare" }),
-      item("message", { role: "assistant", text: "Table ready", botId: "researcher" }),
-      item("handoff", {
-        text: "write it up",
-        handoff: { fromBotId: "researcher", toBotId: "writer" },
-      }),
-      item("message", { role: "assistant", text: "Summary", botId: "writer" }),
-    ];
-    expect(botRowKinds(items, false, false)).toEqual(["user", "assistant", "handoff", "assistant"]);
-  });
-});
-
 function botConversation(): Item[] {
   return [
     item("message", { role: "user", text: "ask the tester" }),

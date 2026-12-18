@@ -144,22 +144,7 @@ func (service *Service) CleanUp(ctx context.Context, botID string, taskID string
 	return closed, nil
 }
 
-func (service *Service) postToGroup(ctx context.Context, task store.BotTask, thread store.Thread) {
-	if task.GroupID == "" {
-		return
-	}
-	group, err := service.options.Store.Group(ctx, task.GroupID)
-	if err != nil {
-		return
-	}
-	mention := api.ThreadMention{ID: thread.ID, TaskID: thread.TaskID, BotID: thread.BotID, Title: task.Title, Event: api.ThreadEventStarted}
-	service.options.Sessions.PostThreadUpdate(ctx, group.SessionID, mention)
-}
-
 func (service *Service) postToMainChat(ctx context.Context, thread store.Thread, event api.ThreadEvent) {
-	if task, err := service.options.Store.BotTask(ctx, thread.TaskID); err == nil && task.GroupID != "" {
-		return
-	}
 	bot, err := service.options.Store.Bot(ctx, thread.BotID)
 	if err != nil {
 		return

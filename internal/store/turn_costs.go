@@ -9,7 +9,6 @@ import (
 type TurnCost struct {
 	SessionID string
 	BotID     string
-	GroupID   string
 	MemberID  string
 	HarnessID string
 	Unit      string
@@ -30,8 +29,8 @@ type NamedSpend struct {
 
 func (store *Store) AddTurnCost(ctx context.Context, cost TurnCost) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO turn_costs (session_id, bot_id, group_id, member_id, harness_id, unit, amount, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		cost.SessionID, cost.BotID, cost.GroupID, cost.MemberID, cost.HarnessID, cost.Unit, cost.Amount, formatTime(cost.CreatedAt),
+		`INSERT INTO turn_costs (session_id, bot_id, member_id, harness_id, unit, amount, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		cost.SessionID, cost.BotID, cost.MemberID, cost.HarnessID, cost.Unit, cost.Amount, formatTime(cost.CreatedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("save turn cost: %w", err)
@@ -45,14 +44,6 @@ func (store *Store) SpendByBot(ctx context.Context, unit string, memberID string
 		 LEFT JOIN bots ON bots.id = turn_costs.bot_id
 		 WHERE turn_costs.unit = ? AND turn_costs.bot_id != '' AND turn_costs.member_id = ? AND turn_costs.created_at >= ?
 		 GROUP BY turn_costs.bot_id ORDER BY SUM(turn_costs.amount) DESC`, unit, memberID, since)
-}
-
-func (store *Store) SpendByGroup(ctx context.Context, unit string, memberID string, since time.Time) ([]NamedSpend, error) {
-	return store.namedSpend(ctx,
-		`SELECT turn_costs.group_id, COALESCE(groups.name, ''), SUM(turn_costs.amount) FROM turn_costs
-		 LEFT JOIN groups ON groups.id = turn_costs.group_id
-		 WHERE turn_costs.unit = ? AND turn_costs.group_id != '' AND turn_costs.member_id = ? AND turn_costs.created_at >= ?
-		 GROUP BY turn_costs.group_id ORDER BY SUM(turn_costs.amount) DESC`, unit, memberID, since)
 }
 
 func (store *Store) SpendByMember(ctx context.Context, unit string, since time.Time) ([]NamedSpend, error) {

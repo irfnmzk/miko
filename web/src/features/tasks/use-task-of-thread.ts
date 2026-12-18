@@ -10,7 +10,5 @@ function findInLists(lists: Record<string, Task[]>, threadId: string): Task | nu
 }
 
 export function useTaskOfThread(threadId: string): Task | null {
-  return useTasksStore(
-    (state) => findInLists(state.tasksByBot, threadId) ?? findInLists(state.tasksByGroup, threadId),
-  );
+  return useTasksStore((state) => findInLists(state.tasksByBot, threadId));
 }

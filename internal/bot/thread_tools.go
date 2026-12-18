@@ -13,12 +13,11 @@ import (
 )
 
 const (
-	threadStartedReply  = "Started %s in its own thread. The chat already shows the user a line for it; tell them in one short sentence what it will do and that you will report back, naming it by its task, not as a thread."
-	groupTaskTakenReply = "Took %s from the group's list into a thread. The group already shows a line for it; post there only if the work will take a while. The thread posts the result in the group."
-	threadMessageSent   = "Sent. The thread reads it after its current turn."
-	threadStopped       = "Stopped the thread's current turn. Its task stays open; the user can reply in it or finish it."
-	threadCleanedUp     = "Cleaned up the task: it had no worktrees left."
-	threadNoteSent      = "Sent to your main chat. It reads it right away; an answer, if any, comes back here as a message."
+	threadStartedReply = "Started %s in its own thread. The chat already shows the user a line for it; tell them in one short sentence what it will do and that you will report back, naming it by its task, not as a thread."
+	threadMessageSent  = "Sent. The thread reads it after its current turn."
+	threadStopped      = "Stopped the thread's current turn. Its task stays open; the user can reply in it or finish it."
+	threadCleanedUp    = "Cleaned up the task: it had no worktrees left."
+	threadNoteSent     = "Sent to your main chat. It reads it right away; an answer, if any, comes back here as a message."
 )
 
 var (
@@ -166,12 +165,6 @@ func (box toolbox) messageMainChat(ctx context.Context, arguments json.RawMessag
 }
 
 func (service *Service) startThread(ctx context.Context, botID string, taskID string, title string, request string) (string, error) {
-	if group, found := service.untakenGroupTask(ctx, taskID); found {
-		return service.takeGroupTask(ctx, botID, group, request)
-	}
-	if taker, found := service.otherTaker(ctx, botID, taskID); found {
-		return "", fmt.Errorf("%s already has that task", taker)
-	}
 	task, err := service.taskToStart(ctx, botID, taskID, title)
 	if err != nil {
 		return "", err

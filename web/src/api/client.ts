@@ -31,8 +31,6 @@ import {
   isAttachment,
   isBot,
   isBotList,
-  isGroup,
-  isGroupList,
   isHarnessCatalogList,
   isItem,
   isItemList,
@@ -99,10 +97,8 @@ import type {
   Attachment,
   Bot,
   CreateBotRequest,
-  CreateGroupRequest,
   CreateSectionRequest,
   ErrorResponse,
-  Group,
   HarnessCatalog,
   HoldScreenRequest,
   BrowserWindowRequest,
@@ -112,12 +108,9 @@ import type {
   RunCommandRequest,
   SelectionRequest,
   SendMessageRequest,
-  GiveTaskRequest,
-  NewGroupTaskRequest,
   Session,
   TakeoverState,
   UpdateBotRequest,
-  UpdateGroupRequest,
   UpdateMeRequest,
   UpdateMemberLimitsRequest,
   UpdateWorkspaceRequest,
@@ -412,19 +405,6 @@ export async function giveTask(taskId: string, botId: string): Promise<void> {
   await send(`${taskPath(taskId)}/give`, jsonBody(body));
 }
 
-function groupTasksPath(groupId: string): string {
-  return `/api/groups/${encodeURIComponent(groupId)}/tasks`;
-}
-
-export function listGroupTasks(groupId: string): Promise<Task[]> {
-  return requestJson(groupTasksPath(groupId), isTaskList);
-}
-
-export function addGroupTask(groupId: string, title: string, notes: string): Promise<Task> {
-  const body: NewGroupTaskRequest = { title, notes };
-  return requestJson(groupTasksPath(groupId), isTask, jsonBody(body));
-}
-
 export function listWatchers(botId: string): Promise<Watcher[]> {
   return requestJson(`/api/bots/${encodeURIComponent(botId)}/watchers`, isWatcherList);
 }
@@ -464,40 +444,6 @@ export function updateBot(botId: string, request: UpdateBotRequest): Promise<Bot
 
 export async function deleteBot(botId: string): Promise<void> {
   await send(botPath(botId), { method: "DELETE" });
-}
-
-function groupPath(groupId: string): string {
-  return `/api/groups/${encodeURIComponent(groupId)}`;
-}
-
-export function listGroups(): Promise<Group[]> {
-  return requestJson("/api/groups", isGroupList);
-}
-
-export function createGroup(request: CreateGroupRequest): Promise<Group> {
-  return requestJson("/api/groups", isGroup, jsonBody(request));
-}
-
-export function updateGroup(groupId: string, request: UpdateGroupRequest): Promise<Group> {
-  return requestJson(groupPath(groupId), isGroup, { ...jsonBody(request), method: "PATCH" });
-}
-
-export async function leaveGroup(groupId: string, peopleIds: string[]): Promise<void> {
-  const body: UpdateGroupRequest = { peopleIds };
-  await send(groupPath(groupId), { ...jsonBody(body), method: "PATCH" });
-}
-
-export async function deleteGroup(groupId: string): Promise<void> {
-  await send(groupPath(groupId), { method: "DELETE" });
-}
-
-export function sendGroupMessage(
-  groupId: string,
-  text: string,
-  attachmentIds: string[] = [],
-): Promise<Item> {
-  const body: SendMessageRequest = { text, attachmentIds };
-  return requestJson(`${groupPath(groupId)}/messages`, isItem, jsonBody(body));
 }
 
 function sectionPath(sectionId: string): string {

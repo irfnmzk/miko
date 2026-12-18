@@ -24,7 +24,6 @@ const (
 	ItemNotice     ItemKind = "notice"
 	ItemError      ItemKind = "error"
 	ItemTakeover   ItemKind = "takeover"
-	ItemOrigin     ItemKind = "origin"
 	ItemHandoff    ItemKind = "handoff"
 	ItemBotMessage ItemKind = "bot_message"
 	ItemApproval   ItemKind = "approval"
@@ -50,7 +49,6 @@ type Item struct {
 	BotID       string          `json:"botId,omitempty"`
 	MemberID    string          `json:"memberId,omitempty"`
 	Files       []string        `json:"files,omitempty"`
-	Origin      *TurnOrigin     `json:"origin,omitempty"`
 	Handoff     *Handoff        `json:"handoff,omitempty"`
 	BotMessage  *BotMessage     `json:"botMessage,omitempty"`
 	Card        *Card           `json:"card,omitempty"`
@@ -63,11 +61,6 @@ type Item struct {
 	UpdatedAt   string          `json:"updatedAt"`
 }
 
-type TurnOrigin struct {
-	GroupID   string `json:"groupId"`
-	GroupName string `json:"groupName"`
-}
-
 type Handoff struct {
 	FromBotID string `json:"fromBotId"`
 	ToBotID   string `json:"toBotId"`
@@ -76,8 +69,6 @@ type Handoff struct {
 type WaitingItem struct {
 	ItemID    string   `json:"itemId"`
 	SessionID string   `json:"sessionId"`
-	GroupID   string   `json:"groupId"`
-	GroupName string   `json:"groupName"`
 	ThreadID  string   `json:"threadId"`
 	TaskID    string   `json:"taskId"`
 	TaskTitle string   `json:"taskTitle"`
@@ -357,40 +348,6 @@ type SendMessageRequest struct {
 	AttachmentIDs []string `json:"attachmentIds"`
 }
 
-type Group struct {
-	ID            string        `json:"id"`
-	OwnerID       string        `json:"ownerId"`
-	Name          string        `json:"name"`
-	SessionID     string        `json:"sessionId"`
-	SectionID     string        `json:"sectionId"`
-	Pinned        bool          `json:"pinned"`
-	BotIDs        []string      `json:"botIds"`
-	PeopleIDs     []string      `json:"peopleIds"`
-	WaitingBotIDs []string      `json:"waitingBotIds"`
-	LastMessage   string        `json:"lastMessage"`
-	LastSpeakerID string        `json:"lastSpeakerId"`
-	LastPersonID  string        `json:"lastPersonId"`
-	LastMessageAt string        `json:"lastMessageAt"`
-	NeedsYou      bool          `json:"needsYou"`
-	Waiting       []WaitingItem `json:"waiting"`
-	CreatedAt     string        `json:"createdAt"`
-	UpdatedAt     string        `json:"updatedAt"`
-}
-
-type CreateGroupRequest struct {
-	Name      string   `json:"name"`
-	BotIDs    []string `json:"botIds"`
-	PeopleIDs []string `json:"peopleIds"`
-}
-
-type UpdateGroupRequest struct {
-	Name      *string  `json:"name,omitempty"`
-	BotIDs    []string `json:"botIds,omitempty"`
-	PeopleIDs []string `json:"peopleIds,omitempty"`
-	SectionID *string  `json:"sectionId,omitempty"`
-	Pinned    *bool    `json:"pinned,omitempty"`
-}
-
 type Section struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
@@ -420,8 +377,6 @@ const (
 	EventBotRemoved         EventType = "bot.removed"
 	EventRoutinesChanged    EventType = "routines.changed"
 	EventWatchersChanged    EventType = "watchers.changed"
-	EventGroupChanged       EventType = "group.changed"
-	EventGroupRemoved       EventType = "group.removed"
 	EventSectionsChanged    EventType = "sections.changed"
 	EventConnectionsChanged EventType = "connections.changed"
 	EventComputersChanged   EventType = "computers.changed"
@@ -441,8 +396,6 @@ type Event struct {
 	Watchers  []Watcher `json:"watchers,omitempty"`
 	Tasks     []Task    `json:"tasks,omitempty"`
 	Sections  []Section `json:"sections,omitempty"`
-	Group     *Group    `json:"group,omitempty"`
-	GroupID   string    `json:"groupId,omitempty"`
 	ItemID    string    `json:"itemId,omitempty"`
 	Text      string    `json:"text,omitempty"`
 }
@@ -850,7 +803,6 @@ type Usage struct {
 	Since     string         `json:"since"`
 	Counting  string         `json:"counting"`
 	Bots      []Spend        `json:"bots"`
-	Groups    []Spend        `json:"groups"`
 	People    []Spend        `json:"people"`
 	Accounts  []AgentAccount `json:"accounts"`
 }
@@ -953,7 +905,6 @@ type DollarSpending struct {
 	Since  string  `json:"since"`
 	Total  float64 `json:"total"`
 	Bots   []Spend `json:"bots"`
-	Groups []Spend `json:"groups"`
 	People []Spend `json:"people"`
 }
 

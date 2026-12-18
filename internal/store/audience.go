@@ -14,10 +14,8 @@ func (store *Store) SessionAudience(ctx context.Context, sessionID string) ([]st
 		 UNION
 		 SELECT members.id FROM members JOIN bot_shares ON bot_shares.member_id = ?
 		 JOIN sessions ON sessions.bot_id = bot_shares.bot_id
-		 WHERE sessions.id = ? AND members.removed_at = ''
-		 UNION
-		 SELECT group_people.member_id FROM group_people JOIN groups ON groups.id = group_people.group_id WHERE groups.session_id = ?`,
-		sessionID, sessionID, ShareEveryone, ShareEveryone, sessionID, sessionID)
+		 WHERE sessions.id = ? AND members.removed_at = ''`,
+		sessionID, sessionID, ShareEveryone, ShareEveryone, sessionID)
 }
 
 func (store *Store) BotAudience(ctx context.Context, botID string) ([]string, error) {
@@ -27,15 +25,8 @@ func (store *Store) BotAudience(ctx context.Context, botID string) ([]string, er
 		 SELECT member_id FROM bot_shares WHERE bot_id = ? AND member_id != ?
 		 UNION
 		 SELECT members.id FROM members JOIN bot_shares ON bot_shares.member_id = ?
-		 WHERE bot_shares.bot_id = ? AND members.removed_at = ''
-		 UNION
-		 SELECT group_people.member_id FROM group_people JOIN group_members ON group_members.group_id = group_people.group_id
-		 WHERE group_members.bot_id = ?`,
-		botID, botID, ShareEveryone, ShareEveryone, botID, botID)
-}
-
-func (store *Store) GroupAudience(ctx context.Context, groupID string) ([]string, error) {
-	return store.memberIDs(ctx, `SELECT member_id FROM group_people WHERE group_id = ?`, groupID)
+		 WHERE bot_shares.bot_id = ? AND members.removed_at = ''`,
+		botID, botID, ShareEveryone, ShareEveryone, botID)
 }
 
 func (store *Store) memberIDs(ctx context.Context, query string, arguments ...any) ([]string, error) {

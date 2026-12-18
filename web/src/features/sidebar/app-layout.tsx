@@ -4,9 +4,6 @@ import { SidebarProvider } from "~/components/ui/sidebar-provider";
 import { DeleteBotDialog } from "~/features/bots/delete-bot-dialog";
 import { BotSettingsDialog } from "~/features/bots/bot-settings-dialog";
 import { RenameBotDialog } from "~/features/bots/rename-bot-dialog";
-import { DeleteGroupDialog } from "~/features/groups/delete-group-dialog";
-import { LeaveGroupDialog } from "~/features/groups/leave-group-dialog";
-import { RenameGroupDialog } from "~/features/groups/rename-group-dialog";
 import { useFirstBot } from "~/features/bots/use-first-bot";
 import { useNewBotShortcut } from "~/features/bots/use-new-bot-shortcut";
 import { useNewBotStarter } from "~/features/bots/use-new-bot-starter";
@@ -29,9 +26,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <AppSidebar />
       {children}
       <SidebarControl />
-      <RenameGroupDialog />
-      <DeleteGroupDialog />
-      <LeaveGroupDialog />
       <RenameBotDialog />
       <DeleteBotDialog />
       <BotSettingsDialog />

@@ -8,35 +8,6 @@ import (
 	"github.com/irfnmzk/miko/internal/api"
 )
 
-func TestACardInAGroupWakesTheBotWithAPointerBackToTheGroup(t *testing.T) {
-	fake := &fakeHarness{reply: []string{"ok"}}
-	test := newFixture(t, fake)
-	bot := botChat(t, test)
-	group, _ := test.service.CreateGroupChat(context.Background(), t.TempDir(), "Launch")
-	card, err := test.service.AskUser(context.Background(), CardRequest{ChatSessionID: group.ID, BotSessionID: bot.ID, BotID: "writer", Text: "Which plan?"})
-	if err != nil {
-		t.Fatalf("ask: %v", err)
-	}
-	if len(test.service.WaitingItems(context.Background(), group.ID, "")) != 1 {
-		t.Fatal("the group should need the user")
-	}
-
-	if _, err := test.service.AnswerCard(context.Background(), group.ID, card.ID, "Pro"); err != nil {
-		t.Fatalf("answer: %v", err)
-	}
-	turnFinishes(t, test, bot.ID)
-
-	fake.mutex.Lock()
-	prompt := fake.prompts[len(fake.prompts)-1].Text
-	fake.mutex.Unlock()
-	if !strings.Contains(prompt, "They answered: Pro") || !strings.Contains(prompt, "in the group Launch") {
-		t.Fatalf("expected the answer and the group in the prompt:\n%s", prompt)
-	}
-	if len(test.service.WaitingItems(context.Background(), group.ID, "")) != 0 {
-		t.Fatal("an answered card should not need the user")
-	}
-}
-
 func TestAnApprovalOnlyTakesAllowOrDeny(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
 	bot := botChat(t, test)

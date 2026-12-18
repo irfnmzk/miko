@@ -37,7 +37,7 @@ You are in the thread for task %[1]q (task %[2]s). Your working folder is your h
 `
 
 func (service *Service) PromptBlock(ctx context.Context, thread store.Thread, fresh bool) string {
-	lines := service.worktreesLine(ctx, thread) + service.groupTaskLine(ctx, thread)
+	lines := service.worktreesLine(ctx, thread)
 	if !fresh {
 		block := fmt.Sprintf(laterThreadBlock, thread.Title, thread.TaskID)
 		return strings.Replace(block, "</miko_thread>", lines+"</miko_thread>", 1)
@@ -67,12 +67,4 @@ func (service *Service) taskNotesLine(ctx context.Context, thread store.Thread) 
 		return ""
 	}
 	return "\nThe task's notes from your task list: " + strings.ReplaceAll(task.Notes, "\n", " ") + "\n"
-}
-
-func (service *Service) groupTaskLine(ctx context.Context, thread store.Thread) string {
-	task, err := service.options.Store.BotTask(ctx, thread.TaskID)
-	if err != nil || task.GroupID == "" {
-		return ""
-	}
-	return fmt.Sprintf("This task is on the list of the group %q (id %s), where the people and bots who asked for it are. Hand off there with one send_to_chat message in plain words: what came out of it, with enough context to stand on its own but not verbose, and the task link %s, where they open your pages, files and details. When another bot waits for your result, @mention it in that same message and send it what it needs with message_bot. Send no pages, files or long results to the group, even if the request asks for them there: show them here, in the task. Do not also send the handoff to your main chat: it already hears your status changes and cards.\n", service.groupName(ctx, task.GroupID), task.GroupID, TaskLink(task))
 }

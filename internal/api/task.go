@@ -13,24 +13,12 @@ const (
 )
 
 const (
-	EventTasksChanged      EventType = "tasks.changed"
-	EventGroupTasksChanged EventType = "group.tasks.changed"
+	EventTasksChanged EventType = "tasks.changed"
 )
-
-type NewGroupTaskRequest struct {
-	Title string `json:"title"`
-	Notes string `json:"notes"`
-}
-
-type GiveTaskRequest struct {
-	BotID string `json:"botId"`
-}
 
 type Task struct {
 	ID        string      `json:"id"`
 	BotID     string      `json:"botId"`
-	GroupID   string      `json:"groupId"`
-	GroupName string      `json:"groupName"`
 	Title     string      `json:"title"`
 	Notes     string      `json:"notes"`
 	Summary   string      `json:"summary"`

@@ -86,9 +86,6 @@ func toAPIItem(record store.Item) api.Item {
 		}
 	case store.ItemTakeover:
 		item.Takeover = toAPITakeover(record.Payload)
-	case store.ItemOrigin:
-		item.Origin = &api.TurnOrigin{}
-		json.Unmarshal([]byte(record.Payload), item.Origin)
 	case store.ItemHandoff:
 		item.Handoff = &api.Handoff{}
 		json.Unmarshal([]byte(record.Payload), item.Handoff)

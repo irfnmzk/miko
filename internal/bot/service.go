@@ -14,7 +14,6 @@ import (
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/fleet"
-	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/inbox"
 	"github.com/irfnmzk/miko/internal/member"
@@ -54,7 +53,6 @@ type Options struct {
 	Screen      ScreenControl
 	Routines    *routine.Service
 	Watchers    *watcher.Service
-	Groups      *group.Service
 	Connections *connection.Service
 	Vault       *vault.Service
 	Threads     *thread.Service
@@ -410,10 +408,7 @@ func (service *Service) IsBusy(ctx context.Context, botID string) bool {
 }
 
 func (service *Service) workingIn(botID string) string {
-	if service.options.Groups == nil {
-		return ""
-	}
-	return service.options.Groups.WorkingIn(botID)
+	return ""
 }
 
 type reply struct {

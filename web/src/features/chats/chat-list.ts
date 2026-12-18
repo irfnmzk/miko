@@ -1,6 +1,6 @@
-import type { Bot, Group, Section } from "~/api/types";
+import type { Bot, Section } from "~/api/types";
 
-export type ChatEntry = { kind: "bot"; bot: Bot } | { kind: "group"; group: Group };
+export type ChatEntry = { kind: "bot"; bot: Bot };
 
 export interface SectionPart {
   section: Section;
@@ -21,12 +21,11 @@ export interface ChatFilter {
 export const allTags = "";
 
 export function entryId(entry: ChatEntry): string {
-  return entry.kind === "bot" ? `bot:${entry.bot.id}` : `group:${entry.group.id}`;
+  return `bot:${entry.bot.id}`;
 }
 
 function entryActivity(entry: ChatEntry): number {
-  if (entry.kind === "bot") return Date.parse(entry.bot.lastReplyAt || entry.bot.createdAt);
-  return Date.parse(entry.group.lastMessageAt || entry.group.createdAt);
+  return Date.parse(entry.bot.lastReplyAt || entry.bot.createdAt);
 }
 
 function newestFirst(left: ChatEntry, right: ChatEntry): number {
@@ -34,48 +33,36 @@ function newestFirst(left: ChatEntry, right: ChatEntry): number {
 }
 
 function isPinned(entry: ChatEntry): boolean {
-  return entry.kind === "bot" ? entry.bot.pinned : entry.group.pinned;
+  return entry.bot.pinned;
 }
 
 function sectionIdOf(entry: ChatEntry): string {
-  return entry.kind === "bot" ? entry.bot.sectionId : entry.group.sectionId;
+  return entry.bot.sectionId;
 }
 
 function sameTag(label: string, tag: string): boolean {
   return label.trim().toLowerCase() === tag.trim().toLowerCase();
 }
 
-function membersOf(group: Group, bots: readonly Bot[]): Bot[] {
-  return bots.filter((bot) => group.botIds.includes(bot.id));
+function searchableText(entry: ChatEntry): string {
+  return `${entry.bot.name} ${entry.bot.label}`;
 }
 
-function searchableText(entry: ChatEntry, bots: readonly Bot[]): string {
-  if (entry.kind === "bot") return `${entry.bot.name} ${entry.bot.label}`;
-  const members = membersOf(entry.group, bots).map((bot) => `${bot.name} ${bot.label}`);
-  return [entry.group.name, ...members].join(" ");
-}
-
-function matchesQuery(entry: ChatEntry, query: string, bots: readonly Bot[]): boolean {
+function matchesQuery(entry: ChatEntry, query: string): boolean {
   const wanted = query.trim().toLowerCase();
-  return wanted === "" || searchableText(entry, bots).toLowerCase().includes(wanted);
+  return wanted === "" || searchableText(entry).toLowerCase().includes(wanted);
 }
 
-function hasTag(entry: ChatEntry, tag: string, bots: readonly Bot[]): boolean {
-  if (tag === allTags) return true;
-  if (entry.kind === "bot") return sameTag(entry.bot.label, tag);
-  return membersOf(entry.group, bots).some((bot) => sameTag(bot.label, tag));
+function hasTag(entry: ChatEntry, tag: string): boolean {
+  return tag === allTags || sameTag(entry.bot.label, tag);
 }
 
 export function isFiltering(filter: ChatFilter): boolean {
   return filter.query.trim() !== "" || filter.tag !== allTags;
 }
 
-export function chatEntries(bots: readonly Bot[], groups: readonly Group[]): ChatEntry[] {
-  const botEntries: ChatEntry[] = bots
-    .filter((bot) => !bot.hidden)
-    .map((bot) => ({ kind: "bot", bot }));
-  const groupEntries: ChatEntry[] = groups.map((group) => ({ kind: "group", group }));
-  return [...botEntries, ...groupEntries];
+export function chatEntries(bots: readonly Bot[]): ChatEntry[] {
+  return bots.filter((bot) => !bot.hidden).map((bot) => ({ kind: "bot", bot }));
 }
 
 export function tagsInUse(bots: readonly Bot[]): string[] {
@@ -90,11 +77,11 @@ export function tagsInUse(bots: readonly Bot[]): string[] {
 export function buildChatList(
   entries: readonly ChatEntry[],
   sections: readonly Section[],
-  bots: readonly Bot[],
+  _bots: readonly Bot[],
   filter: ChatFilter,
 ): ChatList {
   const shown = entries
-    .filter((entry) => matchesQuery(entry, filter.query, bots) && hasTag(entry, filter.tag, bots))
+    .filter((entry) => matchesQuery(entry, filter.query) && hasTag(entry, filter.tag))
     .toSorted(newestFirst);
   const pinned = shown.filter(isPinned);
   const rest = shown.filter((entry) => !isPinned(entry));

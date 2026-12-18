@@ -282,9 +282,6 @@ func (service *Service) cardContinuation(ctx context.Context, card store.Item, p
 }
 
 func (service *Service) continuationWithNote(ctx context.Context, chatSessionID string, botSessionID string, note string) continuation {
-	if chatSessionID != botSessionID {
-		note += service.groupNote(ctx, chatSessionID, "card")
-	}
 	return continuation{trigger: TriggerCardAnswered, text: note}
 }
 
@@ -300,14 +297,6 @@ func cardAnswerNote(text string, payload cardPayload) string {
 		return fmt.Sprintf("The user skipped: %s\nContinue without it, or tell the user what you need it for.", text)
 	}
 	return fmt.Sprintf("You asked the user: %s\nThey answered: %s", text, payload.Answer)
-}
-
-func (service *Service) groupNote(ctx context.Context, chatSessionID string, thing string) string {
-	chat, err := service.options.Store.Session(ctx, chatSessionID)
-	if err != nil {
-		return ""
-	}
-	return fmt.Sprintf("\nThe %s was in the group %s; post your reply there with send_to_chat.", thing, chat.Title)
 }
 
 func isPendingCard(item store.Item) bool {

@@ -88,9 +88,6 @@ func (service *Service) AnswerTakeover(ctx context.Context, sessionID string, it
 	service.publishSession(ctx, sessionID)
 	next := takeoverContinuation(request.Text, answer)
 	botSessionID := takeoverBotSession(request)
-	if botSessionID != sessionID {
-		next.text += service.groupNote(ctx, sessionID, "request")
-	}
 	service.continueWith(ctx, botSessionID, next)
 	return nil
 }

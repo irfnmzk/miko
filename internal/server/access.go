@@ -69,19 +69,6 @@ func (server *Server) visibleSession(ctx context.Context, sessionID string) erro
 	return store.ErrNotFound
 }
 
-func (server *Server) visibleGroup(ctx context.Context, groupID string) error {
-	audience, err := server.store.GroupAudience(ctx, groupID)
-	if err != nil {
-		return err
-	}
-	for _, memberID := range audience {
-		if memberID == member.CurrentID(ctx) {
-			return nil
-		}
-	}
-	return store.ErrNotFound
-}
-
 func (server *Server) ownRoutine(ctx context.Context, routineID string) error {
 	routine, err := server.store.Routine(ctx, routineID)
 	if err != nil {
@@ -102,9 +89,6 @@ func (server *Server) ownTask(ctx context.Context, taskID string) error {
 	task, err := server.store.BotTask(ctx, taskID)
 	if err != nil {
 		return err
-	}
-	if task.GroupID != "" {
-		return server.visibleGroup(ctx, task.GroupID)
 	}
 	return server.visibleBot(ctx, task.BotID)
 }

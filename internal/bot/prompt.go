@@ -28,7 +28,6 @@ type promptInput struct {
 	Routines       string
 	Watchers       string
 	Notes          []string
-	Groups         string
 	Tasks          string
 	Connections    string
 	Offline        string
@@ -64,9 +63,6 @@ func sessionBlock(input promptInput) string {
 	builder.WriteString("\nYour routines:\n" + listOrNone(input.Routines))
 	builder.WriteString("\nYour watchers:\n" + listOrNone(input.Watchers))
 	builder.WriteString("\nYour open tasks:\n" + listOrNone(input.Tasks))
-	if input.Groups != "" {
-		builder.WriteString("\n" + input.Groups)
-	}
 	if input.Handoff != "" {
 		builder.WriteString("\nRecent conversation (your earlier session ended; continue from here):\n")
 		builder.WriteString(input.Handoff + "\n")

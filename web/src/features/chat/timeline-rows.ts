@@ -8,7 +8,6 @@ import {
   ItemError,
   ItemHandoff,
   ItemMessage,
-  ItemOrigin,
   ItemNotice,
   ItemPlan,
   ItemQuestion,
@@ -42,7 +41,6 @@ export type TimelineRow =
   | { kind: "plan"; id: string; item: Item }
   | { kind: "notice"; id: string; item: Item }
   | { kind: "takeover"; id: string; item: Item }
-  | { kind: "origin"; id: string; item: Item }
   | { kind: "handoff"; id: string; item: Item }
   | { kind: "bot-message"; id: string; item: Item }
   | { kind: "card"; id: string; item: Item }
@@ -75,7 +73,7 @@ function isUserMessage(item: Item): boolean {
 }
 
 function startsTurn(item: Item): boolean {
-  return isUserMessage(item) || item.kind === ItemOrigin;
+  return isUserMessage(item);
 }
 
 function isAssistantMessage(item: Item): boolean {
@@ -239,7 +237,6 @@ function settledTurnRows(turn: Turn, prompt: Item, context: TurnContext): Timeli
 }
 
 function promptRow(prompt: Item): TimelineRow {
-  if (prompt.kind === ItemOrigin) return { kind: "origin", id: prompt.id, item: prompt };
   return { kind: "user", id: prompt.id, item: prompt };
 }
 
@@ -282,13 +279,8 @@ function latestPlanStep(items: Item[]): string {
   return currentStepLabel(plan);
 }
 
-function workPlace(prompt: Item | null): string {
-  if (prompt?.kind !== ItemOrigin) return "";
-  return prompt.origin?.groupName ?? "a group";
-}
-
 function messageTurnRows(turn: Turn, context: TurnContext): TimelineRow[] {
-  const showsPrompt = turn.prompt !== null && turn.prompt.kind !== ItemOrigin;
+  const showsPrompt = turn.prompt !== null;
   const rows: TimelineRow[] = showsPrompt && turn.prompt ? [promptRow(turn.prompt)] : [];
   for (const item of turn.items.filter(isShownWithoutActivity)) {
     const row = itemRow(item, context);
@@ -300,7 +292,7 @@ function messageTurnRows(turn: Turn, context: TurnContext): TimelineRow[] {
       id: "replying-indicator-row",
       activity: workingStep(turn.items),
       step: latestPlanStep(turn.items),
-      place: workPlace(turn.prompt),
+      place: "",
     });
   }
   return rows;
