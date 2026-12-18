@@ -12,17 +12,27 @@ import (
 	"github.com/irfnmzk/miko/internal/mcp"
 	"github.com/irfnmzk/miko/internal/store"
 	"github.com/irfnmzk/miko/internal/thread"
+	"github.com/irfnmzk/miko/internal/worktree"
 )
 
 func newThreadFixture(t *testing.T) fixture {
 	t.Helper()
 	test := newFixture(t)
+	test.bots.options.Worktrees = worktree.NewService(worktree.Options{
+		Store: test.store,
+		Home:  test.bots.WorkingHome,
+		Run: func(_ context.Context, _ string, line string, _ string) (string, error) {
+			if strings.Contains(line, "miko-close-worktree") {
+				return "deleted", nil
+			}
+			return "origin/main", nil
+		},
+	})
 	test.bots.options.Threads = thread.NewService(thread.Options{
 		Store:     test.store,
 		Sessions:  test.sessions,
 		Publisher: nopPublisher{},
-		Home:      test.bots.WorkingHome,
-		RunInHome: func(context.Context, string, string, string) (string, error) { return "", nil },
+		Worktrees: test.bots.options.Worktrees,
 		TaskDone:  test.bots.ReviewTask,
 	})
 	return test
@@ -179,7 +189,7 @@ func TestAThreadTurnGetsItsThreadBlock(t *testing.T) {
 	started := startedThread(t, test, created.ID)
 
 	prompts := test.harness.promptsContaining("<miko_thread>")
-	if len(prompts) == 0 || !strings.Contains(prompts[0], "/threads/"+started.ID) || !strings.Contains(prompts[0], "Review PR #42 in miko.") {
+	if len(prompts) == 0 || !strings.Contains(prompts[0], "task "+started.TaskID) || !strings.Contains(prompts[0], "Review PR #42 in miko.") {
 		t.Fatalf("expected the thread block and request, got %v", prompts)
 	}
 }

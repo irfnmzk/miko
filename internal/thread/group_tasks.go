@@ -44,9 +44,9 @@ func (service *Service) GroupTasks(ctx context.Context, groupID string) ([]api.T
 func (service *Service) groupTaskToAPI(ctx context.Context, task store.BotTask) api.Task {
 	thread, err := service.options.Store.ThreadOfTask(ctx, task.ID)
 	if err != nil {
-		return service.withGroupName(ctx, service.taskToAPI(task, store.Thread{}, false, api.TaskState(task.Status)))
+		return service.withGroupName(ctx, service.taskToAPI(ctx, task, store.Thread{}, false, api.TaskState(task.Status)))
 	}
-	return service.withGroupName(ctx, service.taskToAPI(task, thread, true, service.stateIn(task, thread.SessionID, true)))
+	return service.withGroupName(ctx, service.taskToAPI(ctx, task, thread, true, service.stateIn(task, thread.SessionID, true)))
 }
 
 func (service *Service) AddGroupTask(ctx context.Context, groupID string, title string, notes string) (store.BotTask, error) {

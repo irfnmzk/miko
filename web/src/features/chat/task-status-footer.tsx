@@ -1,5 +1,6 @@
 import type { ThreadMention } from "~/api/types";
 import { useTaskStatusFooter } from "~/features/chat/use-task-status-footer";
+import { StatusSlime } from "~/features/tasks/status-slime";
 import { ThreadLink } from "~/features/threads/thread-link";
 import { cn } from "~/lib/utils";
 
@@ -19,7 +20,7 @@ export function TaskStatusFooter({ thread }: { thread: ThreadMention }) {
         fromMain
         className="inline-flex min-w-0 items-center gap-1.5 rounded-sm pt-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", footer.dotClassName)} />
+        <StatusSlime look={footer.look} className="h-3.5 w-[1.17rem]" />
         <span className={cn("shrink-0", footer.stateClassName)}>{footer.label}</span>
         {footer.detail === "" ? null : (
           <span className="min-w-0 truncate" dir="auto">

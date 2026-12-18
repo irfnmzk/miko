@@ -58,3 +58,11 @@ func (machine guardedMachine) Start(ctx context.Context, command harness.Machine
 func (process scrubbedProcess) Output() []byte {
 	return []byte(process.service.scrub(process.botID, string(process.MachineProcess.Output())))
 }
+
+func (service *Service) ArmedEnvironment(botID string) []string {
+	return service.environment(botID)
+}
+
+func (service *Service) Scrub(botID string, text string) string {
+	return service.scrub(botID, text)
+}

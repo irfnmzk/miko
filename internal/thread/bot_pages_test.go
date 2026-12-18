@@ -21,8 +21,8 @@ func TestABotsPagesComeFromEveryChatNewestFirstAndOnce(t *testing.T) {
 	started := test.start(t, "Competitor pricing")
 	base := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
 	test.say(t, test.bot.SessionID, `::miko-page{file="sales.html" title="Sales"}`, base)
-	test.say(t, started.SessionID, `::miko-page{file="threads/`+started.ID+`/pricing.html" title="Pricing"}`, base.Add(time.Minute))
-	test.say(t, started.SessionID, `::miko-page{file="pricing.html" title="Pricing v2"}`, base.Add(2*time.Minute))
+	test.say(t, started.SessionID, `::miko-page{file="pricing.html" title="Pricing"}`, base.Add(time.Minute))
+	test.say(t, started.SessionID, `::miko-page{file="./pricing.html" title="Pricing v2"}`, base.Add(2*time.Minute))
 
 	pages, err := test.service.Pages(context.Background(), test.bot.ID)
 	if err != nil {

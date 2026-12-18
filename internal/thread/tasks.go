@@ -31,7 +31,7 @@ func (service *Service) Tasks(ctx context.Context, botID string) ([]api.Task, er
 		if task.GroupID != "" && state != api.TaskWorking {
 			continue
 		}
-		listed = append(listed, service.withGroupName(ctx, service.taskToAPI(task, thread, found, state)))
+		listed = append(listed, service.withGroupName(ctx, service.taskToAPI(ctx, task, thread, found, state)))
 	}
 	return listed, nil
 }
@@ -50,7 +50,7 @@ func (service *Service) Task(ctx context.Context, taskID string) (api.Task, erro
 		return api.Task{}, err
 	}
 	thread, err := service.options.Store.ThreadOfTask(ctx, taskID)
-	return service.withGroupName(ctx, service.taskToAPI(task, thread, err == nil, service.StateOf(ctx, task))), nil
+	return service.withGroupName(ctx, service.taskToAPI(ctx, task, thread, err == nil, service.StateOf(ctx, task))), nil
 }
 
 func (service *Service) threadsByTask(ctx context.Context, botID string) map[string]store.Thread {
@@ -65,7 +65,7 @@ func (service *Service) threadsByTask(ctx context.Context, botID string) map[str
 	return byTask
 }
 
-func (service *Service) taskToAPI(task store.BotTask, thread store.Thread, hasThread bool, state api.TaskState) api.Task {
+func (service *Service) taskToAPI(ctx context.Context, task store.BotTask, thread store.Thread, hasThread bool, state api.TaskState) api.Task {
 	listed := api.Task{
 		ID:        task.ID,
 		BotID:     task.BotID,
@@ -73,6 +73,7 @@ func (service *Service) taskToAPI(task store.BotTask, thread store.Thread, hasTh
 		Title:     task.Title,
 		Notes:     task.Notes,
 		Summary:   task.Summary,
+		Branch:    task.Branch,
 		State:     state,
 		CreatedAt: formatTime(task.CreatedAt),
 		UpdatedAt: formatTime(task.UpdatedAt),
@@ -84,7 +85,19 @@ func (service *Service) taskToAPI(task store.BotTask, thread store.Thread, hasTh
 			Summary:   thread.Summary,
 			StartedBy: thread.StartedBy,
 			Cleaned:   thread.Cleaned(),
+			Worktrees: service.taskWorktrees(ctx, task),
 		}
+	}
+	return listed
+}
+
+func (service *Service) taskWorktrees(ctx context.Context, task store.BotTask) []api.TaskWorktree {
+	listed := []api.TaskWorktree{}
+	if service.options.Worktrees == nil {
+		return listed
+	}
+	for _, open := range service.options.Worktrees.Of(ctx, task.BotID, task.ID) {
+		listed = append(listed, api.TaskWorktree{Repo: open.Repo, Branch: open.Branch, Base: open.Base})
 	}
 	return listed
 }

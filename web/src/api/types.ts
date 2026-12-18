@@ -82,6 +82,7 @@ export interface Task {
   title: string;
   notes: string;
   summary: string;
+  branch: string;
   state: TaskState;
   thread?: TaskThread;
   createdAt: string;
@@ -94,6 +95,12 @@ export interface TaskThread {
   lastReply: string;
   startedBy: string;
   cleaned: boolean;
+  worktrees: TaskWorktree[];
+}
+export interface TaskWorktree {
+  repo: string;
+  branch: string;
+  base: string;
 }
 
 //////////

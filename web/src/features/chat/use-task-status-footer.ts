@@ -1,7 +1,7 @@
 import type { ThreadMention } from "~/api/types";
 import { TaskBlocked } from "~/api/types";
 import { taskLineState } from "~/features/tasks/task-line-state";
-import { taskStateDotClassName } from "~/features/tasks/task-state-dot-classes";
+import { statusLookOf } from "~/features/tasks/status-look";
 import { useTaskOfThread } from "~/features/tasks/use-task-of-thread";
 import { useTaskSeenStore } from "~/state/task-seen-store";
 
@@ -22,7 +22,7 @@ export function useTaskStatusFooter(thread: ThreadMention) {
   return {
     label: state.label,
     stateClassName: state.className,
-    dotClassName: taskStateDotClassName(task),
+    look: statusLookOf(task),
     detail: firstLine(task.state === TaskBlocked ? task.notes : task.summary),
   };
 }

@@ -30,18 +30,19 @@ type BotTask struct {
 	Title     string
 	Notes     string
 	Summary   string
+	Branch    string
 	Status    TaskStatus
 	WakeAt    time.Time
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-const botTaskColumns = `id, COALESCE(bot_id, ''), COALESCE(group_id, ''), title, notes, summary, status, wake_at, created_at, updated_at`
+const botTaskColumns = `id, COALESCE(bot_id, ''), COALESCE(group_id, ''), title, notes, summary, branch, status, wake_at, created_at, updated_at`
 
 func (store *Store) CreateBotTask(ctx context.Context, task BotTask) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO bot_tasks (id, bot_id, group_id, title, notes, summary, status, wake_at, created_at, updated_at) VALUES (?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?)`,
-		task.ID, task.BotID, task.GroupID, task.Title, task.Notes, task.Summary, string(task.Status), optionalTime(task.WakeAt),
+		`INSERT INTO bot_tasks (id, bot_id, group_id, title, notes, summary, branch, status, wake_at, created_at, updated_at) VALUES (?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?)`,
+		task.ID, task.BotID, task.GroupID, task.Title, task.Notes, task.Summary, task.Branch, string(task.Status), optionalTime(task.WakeAt),
 		formatTime(task.CreatedAt), formatTime(task.UpdatedAt),
 	)
 	if err != nil {
@@ -63,8 +64,8 @@ func (store *Store) BotTask(ctx context.Context, id string) (BotTask, error) {
 
 func (store *Store) UpdateBotTask(ctx context.Context, task BotTask) error {
 	result, err := store.database.ExecContext(ctx,
-		`UPDATE bot_tasks SET bot_id = NULLIF(?, ''), title = ?, notes = ?, summary = ?, status = ?, wake_at = ?, updated_at = ? WHERE id = ?`,
-		task.BotID, task.Title, task.Notes, task.Summary, string(task.Status), optionalTime(task.WakeAt), formatTime(task.UpdatedAt), task.ID,
+		`UPDATE bot_tasks SET bot_id = NULLIF(?, ''), title = ?, notes = ?, summary = ?, branch = ?, status = ?, wake_at = ?, updated_at = ? WHERE id = ?`,
+		task.BotID, task.Title, task.Notes, task.Summary, task.Branch, string(task.Status), optionalTime(task.WakeAt), formatTime(task.UpdatedAt), task.ID,
 	)
 	if err != nil {
 		return fmt.Errorf("update bot task %s: %w", task.ID, err)
@@ -133,7 +134,7 @@ func (store *Store) queryBotTasks(ctx context.Context, query string, arguments .
 func scanBotTask(row rowScanner) (BotTask, error) {
 	var task BotTask
 	var status, wakeAt, createdAt, updatedAt string
-	if err := row.Scan(&task.ID, &task.BotID, &task.GroupID, &task.Title, &task.Notes, &task.Summary, &status, &wakeAt, &createdAt, &updatedAt); err != nil {
+	if err := row.Scan(&task.ID, &task.BotID, &task.GroupID, &task.Title, &task.Notes, &task.Summary, &task.Branch, &status, &wakeAt, &createdAt, &updatedAt); err != nil {
 		return BotTask{}, err
 	}
 	task.Status = TaskStatus(status)

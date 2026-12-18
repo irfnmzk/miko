@@ -29,7 +29,7 @@ func (service *Service) Pages(ctx context.Context, botID string) ([]api.BotPage,
 			return nil, err
 		}
 		for _, page := range pagesShownIn(items, source) {
-			key := homePath(page.File, source.threadID)
+			key := path.Clean(strings.TrimPrefix(page.File, "./"))
 			if earlier, found := byFile[key]; !found || shownBefore(earlier, page) {
 				byFile[key] = page
 			}
@@ -76,14 +76,6 @@ func pagesShownIn(items []api.Item, source pageSource) []api.BotPage {
 		}
 	}
 	return pages
-}
-
-func homePath(file string, threadID string) string {
-	cleaned := path.Clean(strings.TrimPrefix(file, "./"))
-	if threadID == "" || strings.HasPrefix(cleaned, "threads/") {
-		return cleaned
-	}
-	return "threads/" + threadID + "/" + cleaned
 }
 
 func newestFirst(byFile map[string]api.BotPage) []api.BotPage {
