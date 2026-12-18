@@ -3,6 +3,7 @@ package bot
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +22,7 @@ func newThreadFixture(t *testing.T) fixture {
 		Sessions:  test.sessions,
 		Publisher: nopPublisher{},
 		Home:      test.bots.WorkingHome,
-		RunInHome: func(context.Context, string, string) (string, error) { return "", nil },
+		RunInHome: func(context.Context, string, string, string) (string, error) { return "", nil },
 		TaskDone:  test.bots.ReviewTask,
 	})
 	return test
@@ -280,7 +281,7 @@ func waitUntil(t *testing.T, done func() bool) {
 	}
 }
 
-func TestAThreadMarkingItsTaskReadyTellsTheMainChat(t *testing.T) {
+func TestAThreadMarkingItsTaskReadyTellsTheMainChatQuietlyOnItsNextTurn(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
@@ -291,11 +292,17 @@ func TestAThreadMarkingItsTaskReadyTellsTheMainChat(t *testing.T) {
 	}
 
 	want := "[" + task.Title + "](task:" + task.ID + ") is now Ready for the user to review."
-	waitUntil(t, func() bool { return len(test.harness.promptsContaining(want)) == 1 })
-	waitIdle(t, test, created.SessionID)
+	time.Sleep(50 * time.Millisecond)
+	if woke := test.harness.promptsContaining(want); len(woke) != 0 {
+		t.Fatalf("the main chat was woken for a status change: %q", woke)
+	}
+	sendMessage(t, test, created.SessionID, "how is it going?")
+	if prompt := test.harness.lastPrompt(); !strings.Contains(prompt, want) {
+		t.Fatalf("expected the status change in the next turn, got %q", prompt)
+	}
 }
 
-func TestAQuestionInAThreadStaysThereWakesTheMainChatAndShowsAsWaiting(t *testing.T) {
+func TestAQuestionInAThreadStaysThereWithoutWakingTheMainChatAndShowsAsWaiting(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
@@ -310,8 +317,10 @@ func TestAQuestionInAThreadStaysThereWakesTheMainChatAndShowsAsWaiting(t *testin
 		t.Fatal("expected the card in the thread only")
 	}
 	want := "[" + task.Title + "](task:" + task.ID + ") needs the user: Which repo holds the deploy config?"
-	waitUntil(t, func() bool { return len(test.harness.promptsContaining(want)) == 1 })
-	waitIdle(t, test, created.SessionID)
+	time.Sleep(50 * time.Millisecond)
+	if woke := test.harness.promptsContaining(want); len(woke) != 0 {
+		t.Fatalf("the main chat was woken for a question: %q", woke)
+	}
 	record, _ := test.store.Bot(ctx, created.ID)
 	waiting := test.bots.waitingFor(ctx, record)
 	if len(waiting) != 1 || waiting[0].ThreadID != started.ID || waiting[0].TaskTitle != task.Title {
@@ -400,5 +409,23 @@ func TestAThreadMarksItsTaskReadyOnlyWithASummaryOfItsFindings(t *testing.T) {
 	}
 	if task, _ := test.store.BotTask(context.Background(), started.TaskID); task.Status == store.TaskReview {
 		t.Fatal("expected the task not marked ready")
+	}
+}
+
+func TestABackgroundRunCannotCloseATaskButCanStillUpdateIt(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+	run := toolOwner{botID: created.ID, runSessionID: "learning-review"}
+
+	_, refused := callAs(t, test, run, "update_task", map[string]any{"id": started.TaskID, "status": "done"})
+	_, renamed := callAs(t, test, run, "update_task", map[string]any{"id": started.TaskID, "summary": "Three options found."})
+	task, _ := test.store.BotTask(context.Background(), started.TaskID)
+
+	if !errors.Is(refused, errCloseFromRun) || renamed != nil {
+		t.Fatalf("refused %v, renamed %v", refused, renamed)
+	}
+	if task.Status.Closed() {
+		t.Fatalf("a background run closed the task: %s", task.Status)
 	}
 }

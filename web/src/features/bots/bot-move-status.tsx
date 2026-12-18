@@ -7,12 +7,10 @@ import { moveProgressText } from "~/features/bots/move-text";
 export function BotMoveStatus({
   move,
   computers,
-  onForce,
   onDismiss,
 }: {
   move: BotMove;
   computers: Computer[];
-  onForce: () => void;
   onDismiss: () => void;
 }) {
   if (move.step !== MoveFailed) {
@@ -26,16 +24,9 @@ export function BotMoveStatus({
   return (
     <div role="alert" className="flex flex-col items-start gap-2">
       <p className="text-xs text-destructive-foreground">{move.error}</p>
-      <div className="flex gap-2">
-        {move.canForce ? (
-          <Button type="button" size="xs" variant="outline" onClick={onForce}>
-            Move anyway
-          </Button>
-        ) : null}
-        <Button type="button" size="xs" variant="ghost" onClick={onDismiss}>
-          Dismiss
-        </Button>
-      </div>
+      <Button type="button" size="xs" variant="ghost" onClick={onDismiss}>
+        Dismiss
+      </Button>
     </div>
   );
 }

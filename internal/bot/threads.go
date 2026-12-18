@@ -34,8 +34,8 @@ func (service *Service) publishTasks(ctx context.Context, botID string) {
 	}
 }
 
-func (service *Service) RunInHome(ctx context.Context, botID string, line string) (string, error) {
-	return service.runInHome(ctx, botID, line)
+func (service *Service) RunInHome(ctx context.Context, botID string, line string, windowsLine string) (string, error) {
+	return service.runInHome(ctx, botID, line, windowsLine)
 }
 
 func (service *Service) WorkingHome(botID string) string {

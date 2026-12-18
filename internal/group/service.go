@@ -37,6 +37,7 @@ type Options struct {
 	Publisher  Publisher
 	Root       string
 	BotChanged func(ctx context.Context, sessionID string)
+	PCFolder   func(ctx context.Context, botID string) (string, bool)
 	Now        func() time.Time
 }
 

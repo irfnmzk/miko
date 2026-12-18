@@ -22,6 +22,7 @@ type Options struct {
 	Logs        io.Writer
 	Listener    harness.Listener
 	Machines    harness.MachineFinder
+	Shells      harness.ShellFinder
 }
 
 type Kiro struct {
@@ -33,10 +34,12 @@ type Kiro struct {
 	replaying    map[string]bool
 	configs      map[string]*sessionConfig
 	steers       map[string]map[string]string
+	shells       map[string]string
 	catalogMutex sync.Mutex
 	catalog      *harness.Catalog
 	catalogAt    time.Time
 	terminals    *terminals
+	marks        *steeringMarks
 	activity     activity
 }
 
@@ -53,10 +56,12 @@ func New(options Options) *Kiro {
 	return &Kiro{
 		options:   options,
 		resumed:   map[string]bool{},
+		shells:    map[string]string{},
 		replaying: map[string]bool{},
 		configs:   map[string]*sessionConfig{},
 		steers:    map[string]map[string]string{},
 		terminals: newTerminals(),
+		marks:     newSteeringMarks(),
 	}
 }
 
@@ -66,9 +71,12 @@ func (kiro *Kiro) NewSession(ctx context.Context, setup harness.Setup) (string, 
 		return "", err
 	}
 	var result acp.NewSessionResult
-	if err := connection.Call(ctx, acp.MethodSessionNew, acp.NewSessionParams{Cwd: setup.Cwd, MCPServers: mcpServers(setup.ToolServers)}, &result); err != nil {
+	shell := kiro.shellFor(ctx, setup.Cwd)
+	params := acp.NewSessionParams{Cwd: setup.Cwd, MCPServers: mcpServers(setup.ToolServers), Meta: shellMeta(shell)}
+	if err := connection.Call(ctx, acp.MethodSessionNew, params, &result); err != nil {
 		return "", fmt.Errorf("kiro new session: %w", err)
 	}
+	kiro.rememberShell(result.SessionID, shell)
 	kiro.configFor(result.SessionID).replace(result.ConfigOptions)
 	kiro.markResumed(result.SessionID)
 	return result.SessionID, nil
@@ -84,11 +92,13 @@ func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, se
 	}
 	kiro.setReplaying(harnessSessionID, true)
 	defer kiro.setReplaying(harnessSessionID, false)
-	params := acp.LoadSessionParams{SessionID: harnessSessionID, Cwd: setup.Cwd, MCPServers: mcpServers(setup.ToolServers)}
+	shell := kiro.shellFor(ctx, setup.Cwd)
+	params := acp.LoadSessionParams{SessionID: harnessSessionID, Cwd: setup.Cwd, MCPServers: mcpServers(setup.ToolServers), Meta: shellMeta(shell)}
 	var result acp.LoadSessionResult
 	if err := connection.Call(ctx, acp.MethodSessionLoad, params, &result); err != nil {
 		return fmt.Errorf("kiro load session %s: %w", harnessSessionID, err)
 	}
+	kiro.rememberShell(harnessSessionID, shell)
 	kiro.configFor(harnessSessionID).replace(result.ConfigOptions)
 	kiro.markResumed(harnessSessionID)
 	return nil
@@ -107,10 +117,18 @@ func (kiro *Kiro) Prompt(ctx context.Context, harnessSessionID string, prompt ha
 	}
 	params := acp.PromptParams{SessionID: harnessSessionID, Prompt: blocks}
 	var result acp.PromptResult
-	if err := connection.Call(ctx, acp.MethodSessionPrompt, params, &result); err != nil {
+	err = connection.Call(ctx, acp.MethodSessionPrompt, params, &result)
+	kiro.releaseHeldText(harnessSessionID)
+	if err != nil {
 		return "", promptError(err)
 	}
 	return harness.StopReason(result.StopReason), nil
+}
+
+func (kiro *Kiro) releaseHeldText(harnessSessionID string) {
+	if held := kiro.marks.release(harnessSessionID); held != "" {
+		kiro.options.Listener(harness.Event{HarnessSessionID: harnessSessionID, Kind: harness.EventTextDelta, Text: held})
+	}
 }
 
 func (kiro *Kiro) Cancel(harnessSessionID string) error {
@@ -161,9 +179,17 @@ func (kiro *Kiro) HandleNotification(method string, params json.RawMessage) {
 		kiro.options.Listener(event)
 		return
 	}
-	if event, known := translateUpdate(notification.SessionID, notification.Update); known {
-		kiro.options.Listener(event)
+	event, known := translateUpdate(notification.SessionID, notification.Update)
+	if !known {
+		return
 	}
+	if event.Kind == harness.EventTextDelta {
+		event.Text = kiro.marks.clean(notification.SessionID, event.Text)
+		if event.Text == "" {
+			return
+		}
+	}
+	kiro.options.Listener(event)
 }
 
 func (kiro *Kiro) HandleRequest(ctx context.Context, method string, params json.RawMessage) (any, error) {

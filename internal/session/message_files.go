@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -49,6 +50,9 @@ func (service *Service) ReadMessageFile(ctx context.Context, sessionID string, i
 }
 
 func (service *Service) messageFilePath(ctx context.Context, sessionID string, botID string, filePath string) (string, error) {
+	if filepath.IsAbs(filePath) && service.botOnPC(ctx, sessionID, botID) {
+		return filepath.Clean(filePath), nil
+	}
 	if path.IsAbs(filePath) {
 		cleaned := path.Clean(filePath)
 		if !strings.HasPrefix(cleaned, computer.BoxHome+"/") {
@@ -65,6 +69,20 @@ func (service *Service) messageFilePath(ctx context.Context, sessionID string, b
 		return "", err
 	}
 	return filepath.Join(home, filepath.FromSlash(cleaned)), nil
+}
+
+func (service *Service) botOnPC(ctx context.Context, sessionID string, botID string) bool {
+	if service.options.OnPC == nil {
+		return false
+	}
+	if botID == "" {
+		record, err := service.options.Store.Session(ctx, sessionID)
+		if err != nil {
+			return false
+		}
+		botID = record.BotID
+	}
+	return botID != "" && service.options.OnPC(ctx, botID)
 }
 
 func (service *Service) botHome(ctx context.Context, sessionID string, botID string) (string, error) {
@@ -103,6 +121,9 @@ func (service *Service) messageFileMachine(ctx context.Context, sessionID string
 
 func readSmallFile(ctx context.Context, machine harness.Machine, location string) (BotFile, error) {
 	size, err := fileSize(ctx, machine, location)
+	if errors.Is(err, files.ErrNotFound) {
+		return readWithoutStat(ctx, machine, location)
+	}
 	if err != nil {
 		return BotFile{}, err
 	}
@@ -116,12 +137,26 @@ func readSmallFile(ctx context.Context, machine harness.Machine, location string
 	return BotFile{Name: path.Base(filepath.ToSlash(location)), Content: content}, nil
 }
 
+func readWithoutStat(ctx context.Context, machine harness.Machine, location string) (BotFile, error) {
+	content, err := machine.ReadFile(ctx, location)
+	if errors.Is(err, harness.ErrFileNotFound) {
+		return BotFile{}, files.ErrNotFound
+	}
+	if err != nil {
+		return BotFile{}, err
+	}
+	if len(content) > MaxMessageFileBytes {
+		return BotFile{}, ErrMessageFileTooLarge
+	}
+	return BotFile{Name: path.Base(filepath.ToSlash(location)), Content: content}, nil
+}
+
 func fileSize(ctx context.Context, machine harness.Machine, location string) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, fileSizeTimeout)
 	defer cancel()
 	process, err := machine.Start(ctx, harness.MachineCommand{
-		Line:      "stat -c %s -- " + shellQuote(filepath.Base(location)),
-		Directory: filepath.Dir(location),
+		Line:      "stat -c %s -- " + shellQuote(baseName(location)),
+		Directory: folderOf(location),
 	})
 	if err != nil {
 		return 0, fmt.Errorf("check file size: %w", err)
@@ -144,4 +179,18 @@ func fileSize(ctx context.Context, machine harness.Machine, location string) (in
 
 func shellQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
+}
+
+func folderOf(location string) string {
+	if strings.HasPrefix(location, "/") {
+		return path.Dir(location)
+	}
+	return filepath.Dir(location)
+}
+
+func baseName(location string) string {
+	if strings.HasPrefix(location, "/") {
+		return path.Base(location)
+	}
+	return filepath.Base(location)
 }

@@ -6,13 +6,14 @@ import { isMoving, noComputerValue } from "~/features/bots/move-text";
 
 export function useMoveBot(bot: Bot) {
   const [error, setError] = useState<string | null>(null);
+  const [chosenComputerId, setChosenComputerId] = useState<string | null>(null);
   const move = bot.move;
   const moving = isMoving(bot);
 
-  async function start(computerId: string, force: boolean) {
+  async function start(computerId: string) {
     setError(null);
     try {
-      await moveBot(bot.id, computerId, force);
+      await moveBot(bot.id, computerId);
     } catch (caught) {
       setError(describeError(caught, "Could not move the bot."));
     }
@@ -31,14 +32,17 @@ export function useMoveBot(bot: Bot) {
     move,
     moving,
     error,
+    chosenComputerId,
     choose: (computerId: string) => {
       if (computerId === bot.computerId) return;
       if (computerId === noComputerValue) void release();
-      else void start(computerId, false);
+      else setChosenComputerId(computerId);
     },
-    forceMove: () => {
-      if (move !== undefined) void start(move.computerId, true);
+    confirmMove: () => {
+      if (chosenComputerId !== null) void start(chosenComputerId);
+      setChosenComputerId(null);
     },
+    cancelMove: () => setChosenComputerId(null),
     dismiss: () => {
       void dismissMove(bot.id).catch((caught: unknown) => {
         setError(describeError(caught, "Could not dismiss."));

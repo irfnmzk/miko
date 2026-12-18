@@ -12,6 +12,9 @@ import (
 const writeFileScript = `mkdir -p "$(dirname "$1")" && cat > "$1"`
 
 func (computer *Computer) ReadFile(ctx context.Context, hostPath string) ([]byte, error) {
+	if computer.options.PC {
+		return computer.readFileOnPC(ctx, hostPath)
+	}
 	boxPath, err := computer.BoxPath(hostPath)
 	if err != nil {
 		return nil, err
@@ -32,6 +35,9 @@ func (computer *Computer) ReadFile(ctx context.Context, hostPath string) ([]byte
 }
 
 func (computer *Computer) WriteFile(ctx context.Context, hostPath string, content io.Reader) error {
+	if computer.options.PC {
+		return computer.writeFileOnPC(ctx, hostPath, content)
+	}
 	boxPath, err := computer.BoxPath(hostPath)
 	if err != nil {
 		return err

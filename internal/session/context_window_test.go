@@ -24,6 +24,10 @@ func (hooks *recordingHooks) ChatIdle(_ context.Context, record store.Session) {
 	hooks.idleChats = append(hooks.idleChats, record.ID)
 }
 
+func (hooks *recordingHooks) ShowPath(_ context.Context, _ string, path string) string {
+	return path
+}
+
 func (hooks *recordingHooks) PreparePrompt(_ context.Context, turn Turn, prompt harness.Prompt) harness.Prompt {
 	hooks.mutex.Lock()
 	defer hooks.mutex.Unlock()

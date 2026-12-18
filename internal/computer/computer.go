@@ -26,6 +26,11 @@ const (
 type Options struct {
 	SSH          *SSHTarget
 	Standalone   bool
+	PC           bool
+	PCRoot       string
+	PCBase       string
+	PCSystem     string
+	PCShell      string
 	Command      string
 	Image        string
 	LocalImage   bool
@@ -45,19 +50,23 @@ type Options struct {
 type Progress func(step string)
 
 type Computer struct {
-	options  Options
-	runner   runner
-	ensuring sync.Mutex
-	ready    bool
-	runs     sync.Mutex
-	running  map[string]*process
-	gateway  gatewayAddress
-	desktops desktopStates
-	use      usage
+	options    Options
+	runner     runner
+	ensuring   sync.Mutex
+	ready      bool
+	runs       sync.Mutex
+	running    map[string]*process
+	gateway    gatewayAddress
+	desktops   desktopStates
+	use        usage
+	pcHost     pcHost
+	userHome   string
+	pcBots     pcBotFolders
+	mikoFolder string
 }
 
 func New(options Options) *Computer {
-	if options.Command == "" && !options.Standalone {
+	if options.Command == "" && !options.Standalone && !options.PC {
 		options.Command = "docker"
 	}
 	if options.Image == "" {
@@ -76,6 +85,7 @@ func New(options Options) *Computer {
 		options.Now = time.Now
 	}
 	computer := &Computer{options: options, runner: runnerFor(options), running: map[string]*process{}, desktops: desktopStates{awake: map[string]time.Time{}}}
+	computer.pcHost = pcHostFor(computer)
 	computer.use.lastUsed = options.Now()
 	return computer
 }
@@ -100,6 +110,9 @@ func (computer *Computer) Ensure(ctx context.Context) error {
 }
 
 func (computer *Computer) EnsureWithProgress(ctx context.Context, progress Progress) error {
+	if computer.options.PC {
+		return computer.ensurePC(ctx)
+	}
 	computer.ensuring.Lock()
 	defer computer.ensuring.Unlock()
 	if computer.ready {

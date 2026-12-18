@@ -40,6 +40,13 @@ func newFixture(t *testing.T, localCommand string) fixture {
 	return fixture{service: service, store: database, home: home}
 }
 
+func needsUnixTrue(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake container command is the Unix program true")
+	}
+}
+
 func loggingRuntime(t *testing.T) (string, string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -133,6 +140,7 @@ func TestThisMachineAndMachinesWithComputersCannotBeRemoved(t *testing.T) {
 }
 
 func TestAComputerWithBotsCannotBeDeleted(t *testing.T) {
+	needsUnixTrue(t)
 	test := newFixture(t, "true")
 	laptop := test.addUnreachableComputer(t)
 	test.addBot(t, "bot1")
@@ -160,7 +168,7 @@ func TestMikoMakesItsOwnSSHKeyOnceAndShowsHowToTrustIt(t *testing.T) {
 	if firstErr != nil || statErr != nil || first.PublicKey != second.PublicKey || !strings.HasPrefix(first.PublicKey, "ssh-ed25519 ") {
 		t.Fatalf("expected one stable key, got %q and %q (%v, %v)", first.PublicKey, second.PublicKey, firstErr, statErr)
 	}
-	if info.Mode().Perm() != 0o600 || !strings.Contains(first.Command, first.PublicKey) || !strings.Contains(first.Command, "authorized_keys") {
+	if (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) || !strings.Contains(first.Command, first.PublicKey) || !strings.Contains(first.Command, "authorized_keys") {
 		t.Fatalf("unexpected key file mode %v or command %q", info.Mode().Perm(), first.Command)
 	}
 }
@@ -309,7 +317,7 @@ func TestABotCannotMoveWhileItWorks(t *testing.T) {
 	test.addBot(t, "bot1")
 	test.service.SetBotHooks(func(context.Context, string) bool { return true }, nil)
 
-	err := test.service.Move(context.Background(), "bot1", laptop, false)
+	err := test.service.Move(context.Background(), "bot1", laptop)
 
 	if _, isProblem := problem.Message(err); !isProblem {
 		t.Fatalf("expected the move refused, got %v", err)
@@ -330,24 +338,19 @@ func waitForMove(t *testing.T, service *Service, botID string) *api.BotMove {
 	return nil
 }
 
-func TestMovingAwayFromAnUnreachableComputerOffersForce(t *testing.T) {
+func TestABotMovesAwayFromAnUnreachableComputerWithoutAsking(t *testing.T) {
+	needsUnixTrue(t)
 	test := newFixture(t, "true")
 	laptop := test.addUnreachableComputer(t)
 	test.addBot(t, "bot1")
 	test.store.SetBotComputer(context.Background(), "bot1", laptop)
 
-	started := test.service.Move(context.Background(), "bot1", store.BuiltInComputerID, false)
-	failed := waitForMove(t, test.service, "bot1")
-	stillOn, _ := test.store.BotComputer(context.Background(), "bot1")
-	forced := test.service.Move(context.Background(), "bot1", store.BuiltInComputerID, true)
+	started := test.service.Move(context.Background(), "bot1", store.BuiltInComputerID)
 	finished := waitForMove(t, test.service, "bot1")
 	nowOn, _ := test.store.BotComputer(context.Background(), "bot1")
 
-	if started != nil || failed == nil || !failed.CanForce || !strings.Contains(failed.Error, "Move anyway") || stillOn != laptop {
-		t.Fatalf("expected the move to fail with a force offer, got %v, %+v on %s", started, failed, stillOn)
-	}
-	if forced != nil || finished != nil || nowOn != store.BuiltInComputerID {
-		t.Fatalf("expected the forced move done, got %v, %+v on %s", forced, finished, nowOn)
+	if started != nil || finished != nil || nowOn != store.BuiltInComputerID {
+		t.Fatalf("expected the move done, got %v, %+v on %s", started, finished, nowOn)
 	}
 }
 
@@ -358,7 +361,7 @@ func TestAMovingBotIsFrozenForTheUserAndWorksAsIfOffline(t *testing.T) {
 	test.service.startMove("bot1", laptop)
 
 	err := test.service.Reach(context.Background(), "bot1")
-	second := test.service.Move(context.Background(), "bot1", laptop, false)
+	second := test.service.Move(context.Background(), "bot1", laptop)
 	message := test.service.RefuseWhileMoving(context.Background(), "chat-bot1")
 
 	if !computer.IsOffline(err) {
@@ -376,11 +379,10 @@ func TestAFailedMoveCanBeDismissed(t *testing.T) {
 	test := newFixture(t, "true")
 	laptop := test.addUnreachableComputer(t)
 	test.addBot(t, "bot1")
-	test.store.SetBotComputer(context.Background(), "bot1", laptop)
 	var changes atomic.Int32
 	test.service.SetBotHooks(nil, func(context.Context, string) { changes.Add(1) })
 
-	test.service.Move(context.Background(), "bot1", store.BuiltInComputerID, false)
+	test.service.Move(context.Background(), "bot1", laptop)
 	waitForMove(t, test.service, "bot1")
 	test.service.DismissMove(context.Background(), "bot1")
 
@@ -436,6 +438,7 @@ func TestComputersOnAMachineCanUseAtMostEightyPercentOfIt(t *testing.T) {
 }
 
 func TestAComputerCanGrowOnlyIntoTheRoomLeftOnItsMachine(t *testing.T) {
+	needsUnixTrue(t)
 	test := newFixture(t, "true")
 	test.sizeLocal(t, 10, 10240)
 

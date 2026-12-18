@@ -28,6 +28,7 @@ type Hooks interface {
 	PreparePrompt(ctx context.Context, turn Turn, prompt harness.Prompt) harness.Prompt
 	AfterTurn(ctx context.Context, record store.Session)
 	ChatIdle(ctx context.Context, record store.Session)
+	ShowPath(ctx context.Context, sessionID string, path string) string
 }
 
 type noHooks struct{}
@@ -39,6 +40,9 @@ func (noHooks) PreparePrompt(_ context.Context, _ Turn, prompt harness.Prompt) h
 }
 func (noHooks) AfterTurn(context.Context, store.Session) {}
 func (noHooks) ChatIdle(context.Context, store.Session)  {}
+func (noHooks) ShowPath(_ context.Context, _ string, path string) string {
+	return path
+}
 
 func (service *Service) hooks() Hooks {
 	if service.options.Hooks == nil {

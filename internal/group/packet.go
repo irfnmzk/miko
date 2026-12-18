@@ -3,6 +3,7 @@ package group
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/store"
@@ -26,9 +27,18 @@ func (service *Service) Context(ctx context.Context, botID string) string {
 	fmt.Fprintf(&builder, "<miko_chat id=%q name=%q kind=\"group\">\n", record.ID, record.Name)
 	builder.WriteString("Members:\n" + service.memberLines(ctx, record, botID))
 	builder.WriteString(service.taskLine(ctx, current, botID))
-	fmt.Fprintf(&builder, "Answer in the group with send_to_chat; nothing you write here reaches it. Read the conversation with read_chat. Its shared folder is %s/%s/.\n", computerGroupsRoot, record.ID)
+	fmt.Fprintf(&builder, "Answer in the group with send_to_chat; nothing you write here reaches it. Read the conversation with read_chat. Its shared folder is %s.\n", service.sharedFolder(ctx, botID, record.ID))
 	builder.WriteString("</miko_chat>\n\n")
 	return builder.String()
+}
+
+func (service *Service) sharedFolder(ctx context.Context, botID string, groupID string) string {
+	if service.options.PCFolder != nil {
+		if groups, onPC := service.options.PCFolder(ctx, botID); onPC {
+			return filepath.Join(groups, groupID) + string(filepath.Separator)
+		}
+	}
+	return computerGroupsRoot + "/" + groupID + "/"
 }
 
 func conversation(items []store.Item) []store.Item {

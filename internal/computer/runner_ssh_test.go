@@ -13,6 +13,7 @@ import (
 
 func newRemoteFakeDocker(t *testing.T, server sshServer) *fakeDocker {
 	t.Helper()
+	needsPOSIXShell(t)
 	state := t.TempDir()
 	t.Setenv(fakeDockerVariable, state)
 	options := testOptions()

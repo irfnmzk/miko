@@ -23,6 +23,7 @@ type sshServer struct {
 
 func newSSHServer(t *testing.T) sshServer {
 	t.Helper()
+	needsPOSIXShell(t)
 	hostSigner := newSigner(t)
 	userSigner := newSigner(t)
 	config := &ssh.ServerConfig{

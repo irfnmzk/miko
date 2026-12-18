@@ -4,6 +4,7 @@ import { MikoLogo } from "~/components/icons/miko-logo";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
 import { Spinner } from "~/components/ui/spinner";
+import { AddWorkspaceScreen } from "~/features/auth/add-workspace-screen";
 import { LeaveServerSection } from "~/features/auth/leave-server-section";
 import { PairingHelp } from "~/features/auth/pairing-help";
 import { SavedServersSection } from "~/features/auth/saved-servers-section";
@@ -13,6 +14,21 @@ import { useVisualViewport } from "~/lib/use-visual-viewport";
 export function SignInScreen() {
   const form = useSignInForm();
   useVisualViewport();
+
+  if (form.adding) {
+    return (
+      <div className="fixed inset-0 max-md:bottom-auto max-md:h-[var(--visual-viewport-height,100dvh)] z-40 overflow-y-auto bg-background text-foreground [-webkit-app-region:no-drag]">
+        <AddWorkspaceScreen
+          link={form.link}
+          setLink={form.setLink}
+          signingIn={form.signingIn}
+          problem={form.problem}
+          submit={form.submit}
+          back={form.back}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 max-md:bottom-auto max-md:h-[var(--visual-viewport-height,100dvh)] z-40 overflow-y-auto bg-background text-foreground [-webkit-app-region:no-drag]">

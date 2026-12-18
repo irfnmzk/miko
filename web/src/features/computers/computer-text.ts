@@ -31,6 +31,7 @@ export function computerStatusText(computer: Computer): string {
 }
 
 export function computerSize(computer: Computer): string {
+  if (computer.pc) return "No container, no limits";
   return limitsText(computer.cpus, computer.memoryMb);
 }
 
@@ -50,9 +51,16 @@ export function computerDetails(computer: Computer, myId: string, ownerName: str
 export function canResize(computer: Computer): boolean {
   return (
     !computer.standalone &&
+    !computer.pc &&
     computer.status !== ComputerReleased &&
     computer.status !== ComputerArchived
   );
+}
+
+export const thisPCId = "this-pc";
+
+export function canDelete(computer: Computer): boolean {
+  return computer.id !== thisPCId;
 }
 
 export function canJoinAgain(computer: Computer): boolean {
@@ -66,14 +74,14 @@ export interface ComputerGroup {
 }
 
 export function groupByMachine(machines: Machine[], computers: Computer[]): ComputerGroup[] {
-  const groups: ComputerGroup[] = machines.map((machine) => ({
+  const pcs = computers.filter((computer) => computer.pc);
+  const onMachines: ComputerGroup[] = machines.map((machine) => ({
     id: machine.id,
     label: `On ${machine.name}`,
     computers: computers.filter((computer) => computer.machineId === machine.id),
   }));
+  const groups = [{ id: "pcs", label: "PCs", computers: pcs }, ...onMachines];
   const standalone = computers.filter((computer) => computer.standalone);
-  if (standalone.length > 0) {
-    groups.push({ id: "standalone", label: "Standalone", computers: standalone });
-  }
+  groups.push({ id: "standalone", label: "Standalone", computers: standalone });
   return groups.filter((group) => group.computers.length > 0);
 }

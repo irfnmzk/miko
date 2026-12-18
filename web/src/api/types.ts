@@ -293,6 +293,7 @@ export type ComputerState = string;
 export const ComputerSleeping: ComputerState = "sleeping";
 export const ComputerWaking: ComputerState = "waking";
 export const ComputerAwake: ComputerState = "awake";
+export const ComputerOnPC: ComputerState = "pc";
 export interface Bot {
   id: string;
   ownerId: string;
@@ -650,6 +651,7 @@ export interface Computer {
   name: string;
   machineId: string;
   standalone: boolean;
+  pc: boolean;
   cpus: number /* float64 */;
   memoryMb: number /* int */;
   status: ComputerStatus;
@@ -678,6 +680,64 @@ export interface StandaloneJoin {
   docker: string;
   podman: string;
   kubernetes: string;
+}
+export interface RegisterPCRequest {
+  name: string;
+}
+export interface PCJoin {
+  computer: Computer;
+  joinToken: string;
+}
+export type BrowserViewKind = string;
+export const BrowserViewFrame: BrowserViewKind = "frame";
+export const BrowserViewTabs: BrowserViewKind = "tabs";
+export const BrowserViewClosed: BrowserViewKind = "closed";
+export const BrowserViewError: BrowserViewKind = "error";
+export interface BrowserView {
+  type: BrowserViewKind;
+  frame?: string;
+  width?: number /* int */;
+  height?: number /* int */;
+  tabs?: BrowserTab[];
+  visible: boolean;
+  error?: string;
+}
+export interface BrowserTab {
+  id: string;
+  title: string;
+  url: string;
+  active: boolean;
+}
+export type BrowserInputKind = string;
+export const BrowserInputMouse: BrowserInputKind = "mouse";
+export const BrowserInputWheel: BrowserInputKind = "wheel";
+export const BrowserInputKey: BrowserInputKind = "key";
+export const BrowserInputText: BrowserInputKind = "text";
+export const BrowserInputNavigate: BrowserInputKind = "navigate";
+export const BrowserInputBack: BrowserInputKind = "back";
+export const BrowserInputForward: BrowserInputKind = "forward";
+export const BrowserInputReload: BrowserInputKind = "reload";
+export const BrowserInputSelectTab: BrowserInputKind = "select-tab";
+export const BrowserInputNewTab: BrowserInputKind = "new-tab";
+export const BrowserInputCloseTab: BrowserInputKind = "close-tab";
+export interface BrowserInput {
+  type: BrowserInputKind;
+  event?: string;
+  x?: number /* float64 */;
+  y?: number /* float64 */;
+  button?: string;
+  clickCount?: number /* int */;
+  deltaX?: number /* float64 */;
+  deltaY?: number /* float64 */;
+  key?: string;
+  code?: string;
+  text?: string;
+  modifiers?: number /* int */;
+  url?: string;
+  tabId?: string;
+}
+export interface BrowserWindowRequest {
+  visible: boolean;
 }
 export type ComputerCardAction = string;
 export const ComputerCardCreate: ComputerCardAction = "create";
@@ -709,11 +769,9 @@ export interface BotMove {
   computerId: string;
   step: MoveStep;
   error: string;
-  canForce: boolean;
 }
 export interface MoveBotRequest {
   computerId: string;
-  force: boolean;
 }
 export interface Setup {
   system: string;
@@ -843,6 +901,7 @@ export interface DollarSpending {
 export interface AuthStatus {
   signedIn: boolean;
   desktopSetup: boolean;
+  unreachable?: string;
 }
 export interface PairRequest {
   code: string;
@@ -869,6 +928,18 @@ export interface Me {
   workspaceName: string;
   limits: MemberLimits;
   usage: MemberUsage;
+  hosting: Hosting;
+}
+export type HostingMode = string;
+export const HostingDesktop: HostingMode = "desktop";
+export const HostingServer: HostingMode = "server";
+export interface Hosting {
+  mode: HostingMode;
+  members: boolean;
+  devices: boolean;
+  standaloneComputers: boolean;
+  localMachine: boolean;
+  registerPc: boolean;
 }
 export interface MemberLimits {
   credits: number /* float64 */;

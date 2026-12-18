@@ -49,6 +49,8 @@ type Server struct {
 	members       *member.Service
 	store         *store.Store
 	push          *push.Service
+	hosting       api.Hosting
+	cookie        sessionCookie
 	userInterface fs.FS
 }
 
@@ -75,11 +77,13 @@ type Dependencies struct {
 	Hub           *Hub
 	Push          *push.Service
 	Screens       ScreenFinder
+	Hosting       api.Hosting
+	SessionCookie string
 	UserInterface fs.FS
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, threads: dependencies.Threads, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, endpoints: dependencies.Endpoints, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, push: dependencies.Push, userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, threads: dependencies.Threads, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, endpoints: dependencies.Endpoints, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, push: dependencies.Push, hosting: dependencies.Hosting, cookie: newSessionCookie(dependencies.SessionCookie), userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -102,6 +106,9 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("DELETE /api/sections/{id}", server.deleteSection)
 	routes.HandleFunc("GET /api/bots", server.listBots)
 	routes.HandleFunc("GET /api/bots/{id}/screen", server.guarded(server.ownBot, server.streamScreen))
+	routes.HandleFunc("GET /api/bots/{id}/browser", server.guarded(server.ownBot, server.streamPCBrowser))
+	routes.HandleFunc("POST /api/bots/{id}/browser/start", server.guarded(server.ownBot, server.startPCBrowser))
+	routes.HandleFunc("POST /api/bots/{id}/browser/window", server.guarded(server.ownBot, server.showPCBrowser))
 	routes.HandleFunc("PUT /api/bots/{id}/screen-control", server.guarded(server.ownBot, server.holdScreen))
 	routes.HandleFunc("POST /api/bots/{id}/computer/wake", server.guarded(server.ownBot, server.wakeComputer))
 	routes.HandleFunc("PUT /api/bots/{id}/computer", server.guarded(server.ownBot, server.moveBot))
@@ -130,7 +137,8 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/machines/{id}/remove-unused-images", ownerOnly(server.removeUnusedImages))
 	routes.HandleFunc("GET /api/computers", server.listComputers)
 	routes.HandleFunc("POST /api/computers", server.addComputer)
-	routes.HandleFunc("POST /api/computers/standalone", server.addStandalone)
+	routes.HandleFunc("POST /api/computers/standalone", allowedWhen(server.hosting.StandaloneComputers, server.addStandalone))
+	routes.HandleFunc("POST /api/computers/pc", allowedWhen(server.hosting.RegisterPC, server.registerPC))
 	routes.HandleFunc("POST /api/computers/join", server.joinComputer)
 	routes.HandleFunc("GET /api/computers/connect", server.connectComputer)
 	routes.HandleFunc("PATCH /api/computers/{id}", server.updateComputer)
@@ -198,7 +206,7 @@ func New(dependencies Dependencies) http.Handler {
 	var handler http.Handler = routes
 	if dependencies.Auth != nil {
 		server.addAuthRoutes(routes)
-		handler = &gate{auth: dependencies.Auth, members: dependencies.Members, next: routes}
+		handler = &gate{auth: dependencies.Auth, members: dependencies.Members, cookie: server.cookie, next: routes}
 	}
 	return newGuard(dependencies.ListenAddress, dependencies.AllowedHosts, handler)
 }

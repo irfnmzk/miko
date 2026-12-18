@@ -212,6 +212,7 @@ const (
 	ComputerSleeping ComputerState = "sleeping"
 	ComputerWaking   ComputerState = "waking"
 	ComputerAwake    ComputerState = "awake"
+	ComputerOnPC     ComputerState = "pc"
 )
 
 type Bot struct {
@@ -651,6 +652,7 @@ type Computer struct {
 	Name       string         `json:"name"`
 	MachineID  string         `json:"machineId"`
 	Standalone bool           `json:"standalone"`
+	PC         bool           `json:"pc"`
 	CPUs       float64        `json:"cpus"`
 	MemoryMB   int            `json:"memoryMb"`
 	Status     ComputerStatus `json:"status"`
@@ -683,6 +685,78 @@ type StandaloneJoin struct {
 	Docker     string   `json:"docker"`
 	Podman     string   `json:"podman"`
 	Kubernetes string   `json:"kubernetes"`
+}
+
+type RegisterPCRequest struct {
+	Name string `json:"name"`
+}
+
+type PCJoin struct {
+	Computer  Computer `json:"computer"`
+	JoinToken string   `json:"joinToken"`
+}
+
+type BrowserViewKind string
+
+const (
+	BrowserViewFrame  BrowserViewKind = "frame"
+	BrowserViewTabs   BrowserViewKind = "tabs"
+	BrowserViewClosed BrowserViewKind = "closed"
+	BrowserViewError  BrowserViewKind = "error"
+)
+
+type BrowserView struct {
+	Type    BrowserViewKind `json:"type"`
+	Frame   string          `json:"frame,omitempty"`
+	Width   int             `json:"width,omitempty"`
+	Height  int             `json:"height,omitempty"`
+	Tabs    []BrowserTab    `json:"tabs,omitempty"`
+	Visible bool            `json:"visible"`
+	Error   string          `json:"error,omitempty"`
+}
+
+type BrowserTab struct {
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	URL    string `json:"url"`
+	Active bool   `json:"active"`
+}
+
+type BrowserInputKind string
+
+const (
+	BrowserInputMouse     BrowserInputKind = "mouse"
+	BrowserInputWheel     BrowserInputKind = "wheel"
+	BrowserInputKey       BrowserInputKind = "key"
+	BrowserInputText      BrowserInputKind = "text"
+	BrowserInputNavigate  BrowserInputKind = "navigate"
+	BrowserInputBack      BrowserInputKind = "back"
+	BrowserInputForward   BrowserInputKind = "forward"
+	BrowserInputReload    BrowserInputKind = "reload"
+	BrowserInputSelectTab BrowserInputKind = "select-tab"
+	BrowserInputNewTab    BrowserInputKind = "new-tab"
+	BrowserInputCloseTab  BrowserInputKind = "close-tab"
+)
+
+type BrowserInput struct {
+	Type       BrowserInputKind `json:"type"`
+	Event      string           `json:"event,omitempty"`
+	X          float64          `json:"x,omitempty"`
+	Y          float64          `json:"y,omitempty"`
+	Button     string           `json:"button,omitempty"`
+	ClickCount int              `json:"clickCount,omitempty"`
+	DeltaX     float64          `json:"deltaX,omitempty"`
+	DeltaY     float64          `json:"deltaY,omitempty"`
+	Key        string           `json:"key,omitempty"`
+	Code       string           `json:"code,omitempty"`
+	Text       string           `json:"text,omitempty"`
+	Modifiers  int              `json:"modifiers,omitempty"`
+	URL        string           `json:"url,omitempty"`
+	TabID      string           `json:"tabId,omitempty"`
+}
+
+type BrowserWindowRequest struct {
+	Visible bool `json:"visible"`
 }
 
 type ComputerCardAction string
@@ -728,12 +802,10 @@ type BotMove struct {
 	ComputerID string   `json:"computerId"`
 	Step       MoveStep `json:"step"`
 	Error      string   `json:"error"`
-	CanForce   bool     `json:"canForce"`
 }
 
 type MoveBotRequest struct {
 	ComputerID string `json:"computerId"`
-	Force      bool   `json:"force"`
 }
 
 type Setup struct {
@@ -881,8 +953,9 @@ type DollarSpending struct {
 }
 
 type AuthStatus struct {
-	SignedIn     bool `json:"signedIn"`
-	DesktopSetup bool `json:"desktopSetup"`
+	SignedIn     bool   `json:"signedIn"`
+	DesktopSetup bool   `json:"desktopSetup"`
+	Unreachable  string `json:"unreachable,omitempty"`
 }
 
 type PairRequest struct {
@@ -917,6 +990,23 @@ type Me struct {
 	WorkspaceName string       `json:"workspaceName"`
 	Limits        MemberLimits `json:"limits"`
 	Usage         MemberUsage  `json:"usage"`
+	Hosting       Hosting      `json:"hosting"`
+}
+
+type HostingMode string
+
+const (
+	HostingDesktop HostingMode = "desktop"
+	HostingServer  HostingMode = "server"
+)
+
+type Hosting struct {
+	Mode                HostingMode `json:"mode"`
+	Members             bool        `json:"members"`
+	Devices             bool        `json:"devices"`
+	StandaloneComputers bool        `json:"standaloneComputers"`
+	LocalMachine        bool        `json:"localMachine"`
+	RegisterPC          bool        `json:"registerPc"`
 }
 
 type MemberLimits struct {

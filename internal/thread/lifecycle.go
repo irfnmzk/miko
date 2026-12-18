@@ -134,7 +134,8 @@ func (service *Service) CleanUp(ctx context.Context, botID string, taskID string
 	if err != nil {
 		return err
 	}
-	if _, err := service.options.RunInHome(ctx, botID, cleanUpLine(service.Folder(botID, thread.ID), pagesOfFolder(items, thread.ID))); err != nil {
+	folder, pages := service.Folder(botID, thread.ID), pagesOfFolder(items, thread.ID)
+	if _, err := service.options.RunInHome(ctx, botID, cleanUpLine(folder, pages), cleanUpWindowsLine(folder, pages)); err != nil {
 		return err
 	}
 	thread.CleanedAt = service.options.Now()

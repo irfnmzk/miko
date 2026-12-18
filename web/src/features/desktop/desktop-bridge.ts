@@ -1,4 +1,4 @@
-import type { DeviceState } from "~/state/device-store";
+import type { AvailableUpdate, DeviceState } from "~/state/device-store";
 
 type MessageHandler = { send: (message: string) => void };
 
@@ -10,7 +10,7 @@ export type WindowAction =
   | "leave-server"
   | "add-server";
 
-export type TargetedWindowAction = "switch" | "forget";
+export type TargetedWindowAction = "switch" | "forget" | "register-pc" | "open-url";
 
 export const thisComputerTarget = "local";
 
@@ -102,9 +102,23 @@ function stringsOf(value: unknown, name: string): string[] {
   return property.filter((entry): entry is string => typeof entry === "string");
 }
 
+function updateOf(detail: unknown): AvailableUpdate | null {
+  const update = propertyOf(detail, "update");
+  const version = textOf(update, "version");
+  const page = textOf(update, "page");
+  if (version === null || page === null || !page.startsWith("https://")) return null;
+  return { version, page };
+}
+
 export function readDeviceState(detail: unknown): DeviceState | null {
   const mode = textOf(detail, "mode");
   const server = textOf(detail, "server");
   if (mode === null || server === null) return null;
-  return { mode, server, servers: stringsOf(detail, "servers") };
+  return {
+    mode,
+    server,
+    servers: stringsOf(detail, "servers"),
+    update: updateOf(detail),
+    pcs: stringsOf(detail, "pcs"),
+  };
 }

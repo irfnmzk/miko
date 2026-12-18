@@ -13,6 +13,7 @@ type MachineCommand struct {
 	Directory   string
 	Environment []string
 	Secrets     []string
+	WindowsLine string
 }
 
 type MachineProcess interface {
@@ -29,3 +30,10 @@ type Machine interface {
 }
 
 type MachineFinder func(ctx context.Context, agentSessionID string) (Machine, error)
+
+const (
+	ShellBash       = "bash"
+	ShellPowerShell = "powershell"
+)
+
+type ShellFinder func(ctx context.Context, folder string) string

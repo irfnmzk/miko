@@ -1,5 +1,5 @@
 import type { Item } from "~/api/types";
-import { ComputerAwake, TakeoverDone, TakeoverSkipped } from "~/api/types";
+import { ComputerAwake, ComputerOnPC, TakeoverDone, TakeoverSkipped } from "~/api/types";
 import { CardActions } from "~/features/cards/card-actions";
 import { CardButton } from "~/features/cards/card-button";
 import { CardShell } from "~/features/cards/card-shell";
@@ -40,7 +40,7 @@ export function TakeoverCard({ item }: { item: Item }) {
       ) : null}
       {answerable ? (
         <CardActions>
-          {bot?.computer === ComputerAwake ? (
+          {bot?.computer === ComputerAwake || bot?.computer === ComputerOnPC ? (
             <CardButton primary disabled={false} onClick={() => openBotComputer(bot.id, true)}>
               Take control
             </CardButton>

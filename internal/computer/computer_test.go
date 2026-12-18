@@ -143,6 +143,7 @@ type fakeDocker struct {
 }
 
 func newFakeDocker(t *testing.T) *fakeDocker {
+	needsPOSIXShell(t)
 	t.Helper()
 	state := t.TempDir()
 	t.Setenv(fakeDockerVariable, state)

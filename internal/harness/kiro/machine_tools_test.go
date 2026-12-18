@@ -183,13 +183,20 @@ func TestStoppingATurnKillsOnlyThatSessionsCommands(t *testing.T) {
 	}
 }
 
-func TestTheMachineAnswersThatItsShellIsBash(t *testing.T) {
+func TestTheMachineAnswersThatItsShellIsBashWhenNothingSaysOtherwise(t *testing.T) {
 	kiro := New(Options{Machines: machineFinder(newFakeMachine())})
 
 	reply := request(t, kiro, methodShellType, map[string]string{"sessionId": "s1"})
 
 	if string(reply) != `{"shellType":"bash"}` {
 		t.Fatalf("unexpected reply %s", reply)
+	}
+}
+
+func TestAPowerShellCommandWrappedByKiroRunsItsScriptAsIs(t *testing.T) {
+	line := commandLine("powershell.exe", []string{"-NoProfile", "-Command", "$c = 1; if ($c) { 'yes' }"})
+	if line != "$c = 1; if ($c) { 'yes' }" {
+		t.Fatalf("line = %q", line)
 	}
 }
 

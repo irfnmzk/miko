@@ -11,6 +11,8 @@ import (
 
 var errAskAfterHandoff = errors.New("your task is ready for review: your main chat asks the user what is next, so end your turn; if you need something to go on with the work, set your task working first")
 
+var errCloseFromRun = errors.New("only your main chat or the user closes a task; if you think it is finished, tell your main chat with message_main_chat")
+
 func (service *Service) tellMainChatAboutCard(ctx context.Context, botID string, card string) {
 	task, found := service.taskOfThreadContext(ctx)
 	if !found {
@@ -28,11 +30,7 @@ func (service *Service) tellMainChatAboutStatus(task store.BotTask) {
 }
 
 func (service *Service) tellMainChat(task store.BotTask, line string) {
-	if task.GroupID != "" {
-		service.options.Inbox.Note(task.BotID, line)
-		return
-	}
-	service.options.Inbox.Wake(task.BotID, line)
+	service.options.Inbox.Note(task.BotID, line)
 }
 
 func statusWord(status store.TaskStatus) string {

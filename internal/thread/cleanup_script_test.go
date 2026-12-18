@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +25,15 @@ func runIn(t *testing.T, home string, directory string, arguments ...string) str
 	return string(output)
 }
 
+func needsBash(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("this is the bash script; Windows runs the PowerShell one")
+	}
+}
+
 func TestCleanUpRemovesWorktreesAndOnlyBranchesWithNothingNew(t *testing.T) {
+	needsBash(t)
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
@@ -57,6 +66,7 @@ func TestCleanUpRemovesWorktreesAndOnlyBranchesWithNothingNew(t *testing.T) {
 }
 
 func TestCleanUpKeepsThePagesTheTaskShowed(t *testing.T) {
+	needsBash(t)
 	home := t.TempDir()
 	folder := filepath.Join(home, "threads", "t1")
 	os.MkdirAll(filepath.Join(folder, "charts"), 0o755)

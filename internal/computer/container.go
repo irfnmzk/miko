@@ -41,6 +41,9 @@ func (computer *Computer) containerState(ctx context.Context) (containerState, e
 }
 
 func (computer *Computer) Reachable(ctx context.Context) error {
+	if computer.options.PC {
+		return nil
+	}
 	if computer.options.Standalone {
 		return computer.Check(ctx)
 	}
@@ -124,6 +127,9 @@ func (computer *Computer) applyLimits(ctx context.Context) error {
 }
 
 func (computer *Computer) Resize(ctx context.Context, cpus float64, memoryMB int) error {
+	if computer.options.PC {
+		return ErrNotOnPC
+	}
 	if computer.options.Standalone {
 		return fmt.Errorf("a standalone computer's limits are set where it runs")
 	}
@@ -158,6 +164,9 @@ func (computer *Computer) ensureNetwork(ctx context.Context) error {
 }
 
 func (computer *Computer) Stop(ctx context.Context) error {
+	if computer.options.PC {
+		return nil
+	}
 	computer.Close()
 	computer.ensuring.Lock()
 	defer computer.ensuring.Unlock()
@@ -184,6 +193,9 @@ func (computer *Computer) stopContainer(ctx context.Context) error {
 }
 
 func (computer *Computer) Remove(ctx context.Context) error {
+	if computer.options.PC {
+		return nil
+	}
 	computer.Close()
 	computer.ensuring.Lock()
 	defer computer.ensuring.Unlock()

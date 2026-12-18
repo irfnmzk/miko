@@ -1,4 +1,4 @@
-import { XIcon } from "lucide-react";
+import { ArrowLeftIcon } from "lucide-react";
 
 import type { Bot, Task } from "~/api/types";
 import { Button } from "~/components/ui/button";
@@ -21,20 +21,20 @@ export function ThreadPaneHeader({
       className="flex shrink-0 flex-col gap-1 border-b border-border bg-background pt-[var(--workspace-controls-top)] pr-3 pb-3 pl-4"
     >
       <div className="flex min-h-[calc(var(--workspace-topbar-height)-var(--workspace-controls-top))] items-center gap-2">
-        <h2 className="min-w-0 flex-1 truncate text-heading text-foreground" dir="auto">
-          {task.title}
-        </h2>
-        <ThreadPaneMenu bot={bot} task={task} />
         <Button
           size="icon-sm"
           variant="ghost"
           aria-label="Close task"
           title="Close task"
-          className="shrink-0 [-webkit-app-region:no-drag]"
+          className="-ml-2 shrink-0 [-webkit-app-region:no-drag]"
           onClick={onClose}
         >
-          <XIcon />
+          <ArrowLeftIcon />
         </Button>
+        <h2 className="min-w-0 flex-1 truncate text-heading text-foreground" dir="auto">
+          {task.title}
+        </h2>
+        <ThreadPaneMenu bot={bot} task={task} />
       </div>
       <ThreadPaneSubtitle bot={bot} task={task} />
       <ThreadPaneNotes notes={task.notes} />

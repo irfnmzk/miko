@@ -25,6 +25,8 @@ const (
 	firstRetry = time.Second
 	lastRetry  = 30 * time.Second
 	dialLimit  = 15 * time.Second
+
+	leftoverOutputWait = 2 * time.Second
 )
 
 var (

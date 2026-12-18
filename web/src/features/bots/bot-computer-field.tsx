@@ -7,7 +7,8 @@ import { MenuPopup } from "~/components/ui/menu-popup";
 import { MenuRadioItem } from "~/components/ui/menu-radio-item";
 import { BotField } from "~/features/bots/bot-field";
 import { BotMoveStatus } from "~/features/bots/bot-move-status";
-import { choosableComputers, noComputerValue } from "~/features/bots/move-text";
+import { MoveBotDialog } from "~/features/bots/move-bot-dialog";
+import { choosableComputers, computerName, noComputerValue } from "~/features/bots/move-text";
 import { useMoveBot } from "~/features/bots/use-move-bot";
 import { useComputersStore } from "~/state/computers-store";
 
@@ -45,17 +46,19 @@ export function BotComputerField({ bot }: { bot: Bot }) {
         </MenuPopup>
       </MenuPrimitive.Root>
       {moving.move ? (
-        <BotMoveStatus
-          move={moving.move}
-          computers={computers}
-          onForce={moving.forceMove}
-          onDismiss={moving.dismiss}
-        />
+        <BotMoveStatus move={moving.move} computers={computers} onDismiss={moving.dismiss} />
       ) : (
         <p className="text-xs text-muted-foreground">
           Moving saves the bot's home folder and restores it there. Browser logins stay behind.
         </p>
       )}
+      <MoveBotDialog
+        botName={bot.name}
+        computerName={computerName(computers, moving.chosenComputerId)}
+        open={moving.chosenComputerId !== null}
+        onConfirm={moving.confirmMove}
+        onCancel={moving.cancelMove}
+      />
       {moving.error ? (
         <p role="alert" className="text-xs text-destructive-foreground">
           {moving.error}

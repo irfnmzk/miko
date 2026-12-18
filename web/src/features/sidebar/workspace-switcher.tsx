@@ -47,13 +47,13 @@ export function WorkspaceSwitcher({ className }: { className: string }) {
         <MenuSeparator />
         <MenuItem onClick={switcher.addServer}>
           <PlusIcon />
-          Connect to a server…
+          Connect to a workspace…
         </MenuItem>
         {switcher.servers.length > 0 ? (
           <Menu.SubmenuRoot>
             <MenuSubmenuTrigger>
               <Trash2Icon />
-              Forget a server
+              Forget a workspace
             </MenuSubmenuTrigger>
             <MenuPopup side="inline-end" align="start" sideOffset={0}>
               {switcher.servers.map((origin) => (

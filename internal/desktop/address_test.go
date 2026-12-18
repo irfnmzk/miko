@@ -13,7 +13,7 @@ func portOf(listener net.Listener) int {
 
 func listenOnce(t *testing.T, home string) net.Listener {
 	t.Helper()
-	listener, err := ListenOnSavedPort(home)()
+	listener, err := listenOnSavedPort(&savedFile{home: home})()
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
@@ -73,5 +73,24 @@ func TestUnreadableSettingsStartOverWithAFreePort(t *testing.T) {
 	saved, _ := readSettings(home)
 	if saved.Port != portOf(listener) {
 		t.Fatalf("expected the new port saved, got %d", saved.Port)
+	}
+}
+
+func TestSavingThePortKeepsTheSavedServers(t *testing.T) {
+	home := t.TempDir()
+	file := &savedFile{home: home}
+	file.update(func(saved *savedSettings) {
+		saved.Mode, saved.Server, saved.Servers = modeServer, "https://a.example.com", []string{"https://a.example.com"}
+	})
+
+	listener := listenOnce(t, home)
+	defer listener.Close()
+
+	saved, _ := file.read()
+	if saved.Server != "https://a.example.com" || len(saved.Servers) != 1 || saved.Port == 0 {
+		t.Fatalf("saved = %+v", saved)
+	}
+	if _, err := os.Stat(filepath.Join(home, settingsFile+".new")); err == nil {
+		t.Fatal("a half-written settings file was left behind")
 	}
 }

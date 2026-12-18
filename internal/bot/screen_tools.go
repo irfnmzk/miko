@@ -25,11 +25,16 @@ type ScreenControl struct {
 	Awake func(botID string) bool
 }
 
-const computerObserveDescription = "Take a screenshot of your computer screen (1280x800) to see what is actually on it, including the mouse pointer. Use it when the browser command cannot tell you enough: to check how a page looks, to find a dialog, popup or banner outside the page, or when a page has no usable elements. Prefer browser snapshot for normal page work; it is cheaper and more exact."
+const computerObserveDescription = "Take a screenshot of your computer screen (1280x800) to see what is actually on it, including the mouse pointer. Use it when the browser command cannot tell you enough: to check how a page looks, to find a dialog, popup or banner outside the page, or when a page has no usable elements. Prefer browser snapshot for normal page work; it is cheaper and more exact. Only you see it, unless you set share to true: then it is also posted in the chat for the user. Use share whenever the user asks to see your screen or a screenshot."
 
 const computerActDescription = "Use the mouse and keyboard on your computer screen, by pixel coordinates from a computer_observe screenshot (x right, y down, top left is 0,0). Returns a new screenshot. Only use it when the browser command cannot do the step, such as Chrome dialogs, permission bubbles or canvas apps. Actions: click, double_click, right_click, move (x, y); drag (x, y, to_x, to_y); type (text, typed at the focused place); key (keys, such as Return, Escape, ctrl+l, ctrl+shift+t); scroll (x, y, direction up/down/left/right, amount in notches); wait (seconds, up to 10). Never type passwords or codes; use request_takeover for those."
 
-var computerObserveSchema = json.RawMessage(`{"type": "object", "properties": {}}`)
+var computerObserveSchema = json.RawMessage(`{
+  "type": "object",
+  "properties": {
+    "share": {"type": "boolean", "description": "Also post this screenshot in the chat for the user to see."}
+  }
+}`)
 
 var computerActSchema = json.RawMessage(`{
   "type": "object",
@@ -55,12 +60,22 @@ func screenTools() []mcp.Tool {
 	}
 }
 
-func (box toolbox) observeScreen(ctx context.Context) (mcp.Result, error) {
+func (box toolbox) observeScreen(ctx context.Context, arguments json.RawMessage) (mcp.Result, error) {
+	var input struct {
+		Share bool `json:"share"`
+	}
+	if len(arguments) > 0 {
+		json.Unmarshal(arguments, &input)
+	}
 	image, err := box.service.lookAtScreen(ctx, box.botID)
 	if err != nil {
 		return mcp.Result{}, err
 	}
-	return mcp.Result{Text: "Your screen (1280x800).", Image: image, ImageType: screenImageType}, nil
+	text := "Your screen (1280x800)."
+	if input.Share {
+		text = box.service.shareScreenshot(ctx, box.botID, image)
+	}
+	return mcp.Result{Text: text, Image: image, ImageType: screenImageType}, nil
 }
 
 func (box toolbox) actOnScreen(ctx context.Context, arguments json.RawMessage) (mcp.Result, error) {

@@ -20,6 +20,9 @@ const (
 )
 
 func (computer *Computer) SaveHome(ctx context.Context, botID string, previousList []byte, stream io.Writer) error {
+	if computer.options.PC {
+		return ErrNotOnPC
+	}
 	if !botIDPattern.MatchString(botID) {
 		return errors.New("invalid bot id")
 	}
@@ -37,6 +40,9 @@ func (computer *Computer) SaveHome(ctx context.Context, botID string, previousLi
 }
 
 func (computer *Computer) SavedNumber(ctx context.Context, botID string) (int, error) {
+	if computer.options.PC {
+		return 0, ErrNotOnPC
+	}
 	if !botIDPattern.MatchString(botID) {
 		return 0, errors.New("invalid bot id")
 	}
@@ -55,6 +61,9 @@ func (computer *Computer) SavedNumber(ctx context.Context, botID string) (int, e
 }
 
 func (computer *Computer) WriteSavedNumber(ctx context.Context, botID string, number int) error {
+	if computer.options.PC {
+		return ErrNotOnPC
+	}
 	if !botIDPattern.MatchString(botID) {
 		return errors.New("invalid bot id")
 	}
@@ -65,6 +74,9 @@ func (computer *Computer) WriteSavedNumber(ctx context.Context, botID string, nu
 }
 
 func (computer *Computer) RemoveVolume(ctx context.Context) error {
+	if computer.options.PC {
+		return nil
+	}
 	if computer.options.Standalone || computer.options.Volume == "" {
 		return nil
 	}

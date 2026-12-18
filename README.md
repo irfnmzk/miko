@@ -82,17 +82,34 @@ You need:
 
 ### On your own computer
 
-1. Download the latest `miko` from the [releases page](https://github.com/irfnmzk/miko/releases) and unpack it.
-2. Install Kiro's command line tool and sign in:
+1. Install Kiro's command line tool and sign in:
    ```sh
    curl -fsSL https://cli.kiro.dev/install | bash
    kiro-cli login
    ```
-3. Start miko. Add `--built-in-computer` to let this machine run your bots' computers.
+2. Install miko. It goes into `~/.local/bin` and runs as a systemd user service. If Docker or Podman is installed, this machine also runs your bots' computers.
    ```sh
-   ./miko --built-in-computer
+   curl -fsSL https://raw.githubusercontent.com/irfnmzk/miko/main/deploy/install.sh | bash
    ```
-4. Open the link it prints. It signs you in as the owner of your new workspace.
+3. Get your sign-in link and open it. It signs you in as the owner of your new workspace.
+   ```sh
+   ~/.local/bin/miko pair
+   ```
+4. To keep miko running after you log out, run `loginctl enable-linger $USER`.
+
+Run the same install command again to update. Set `MIKO_VERSION=v1.2.3` before `bash` to install a specific release.
+
+### The desktop app
+
+The desktop app runs miko in a window, only while it's open.
+
+- **Windows:** run this in PowerShell. It installs miko for your user and adds it to the Start menu. Run it again to update. The app isn't signed yet, so Windows may warn the first time you open it.
+  ```powershell
+  irm https://raw.githubusercontent.com/irfnmzk/miko/main/deploy/install.ps1 | iex
+  ```
+- **Linux:** download `miko-desktop-linux-amd64.tar.gz` from the [releases page](https://github.com/irfnmzk/miko/releases), unpack it and run `miko-desktop`. It needs GTK 4 and WebKitGTK 6.0 from your distribution.
+
+The app tells you when a newer release is out.
 
 miko only listens on your own computer. Nobody else on your network can reach it unless you set that up.
 

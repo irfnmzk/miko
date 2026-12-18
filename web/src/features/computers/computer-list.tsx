@@ -6,22 +6,33 @@ import { botsOn, groupByMachine } from "~/features/computers/computer-text";
 import { SettingsGroup, SettingsSection } from "~/features/settings/settings-section";
 import { showAddStandalone, showNewComputer } from "~/state/computer-dialogs-store";
 import { useBotsStore } from "~/state/bots-store";
+import { useRegisterPC } from "~/features/computers/use-register-pc";
 import { useComputersStore } from "~/state/computers-store";
+import { useHosting } from "~/state/me-store";
 
 export function ComputerList() {
   const machines = useComputersStore((state) => state.machines);
   const computers = useComputersStore((state) => state.computers);
   const bots = useBotsStore((state) => state.bots);
   const groups = groupByMachine(machines, computers);
+  const standalone = useHosting().standaloneComputers;
+  const thisPC = useRegisterPC();
 
   return (
     <SettingsSection
       title="Computers"
       action={
         <div className="flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => showAddStandalone(true)}>
-            Add standalone
-          </Button>
+          {thisPC.allowed ? (
+            <Button size="sm" variant="outline" disabled={thisPC.busy} onClick={thisPC.register}>
+              Register this PC
+            </Button>
+          ) : null}
+          {standalone ? (
+            <Button size="sm" variant="outline" onClick={() => showAddStandalone(true)}>
+              Add standalone
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant="outline"
@@ -35,8 +46,13 @@ export function ComputerList() {
       }
     >
       <p className="text-sm text-muted-foreground">
-        Containers your bots work in, each with its own CPU and memory.
+        Where your bots work: containers with their own CPU and memory, or your own PC.
       </p>
+      {thisPC.error ? (
+        <p role="alert" className="text-xs text-destructive-foreground">
+          {thisPC.error}
+        </p>
+      ) : null}
       {groups.length === 0 ? (
         <p className="text-sm text-muted-foreground">No computers yet.</p>
       ) : (

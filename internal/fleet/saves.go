@@ -178,6 +178,10 @@ func (service *Service) SaveBot(ctx context.Context, botID string) error {
 }
 
 func (service *Service) saveOn(ctx context.Context, botID string, computerID string, target *computer.Computer) error {
+	if target.IsPC() {
+		service.takeDirty(botID)
+		return nil
+	}
 	if err := service.ensureRestored(ctx, botID, computerID, target); err != nil {
 		return err
 	}

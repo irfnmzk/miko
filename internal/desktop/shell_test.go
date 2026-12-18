@@ -27,6 +27,12 @@ func (seen *recorder) announce(state deviceState) {
 	seen.states = append(seen.states, state)
 }
 
+func (seen *recorder) addressesSince(index int) []string {
+	seen.mutex.Lock()
+	defer seen.mutex.Unlock()
+	return append([]string{}, seen.addresses[index:]...)
+}
+
 func (seen *recorder) lastState() deviceState {
 	seen.mutex.Lock()
 	defer seen.mutex.Unlock()
@@ -50,6 +56,8 @@ func newTestShellWith(t *testing.T, containerCommand string) (*shell, *recorder)
 		KiroCommand:      "miko-test-missing-kiro",
 		ContainerCommand: containerCommand,
 	})
+	opened.mikoFolder = t.TempDir()
+	opened.answers = func(string) bool { return true }
 	seen := &recorder{}
 	opened.navigate = seen.navigate
 	opened.announce = seen.announce
@@ -115,7 +123,7 @@ func TestThePageHearsWhichServerTheAppUses(t *testing.T) {
 	}
 }
 
-func TestLeavingTheServerGoesBackToTheStartPage(t *testing.T) {
+func TestLeavingASignedOutServerKeepsItSavedAndOpensTheStartPage(t *testing.T) {
 	opened, seen := newTestShell(t)
 	opened.begin()
 	opened.connect("https://miko.example.ts.net/pair#code=abcdefghijklmnopqrstuv")
@@ -124,12 +132,28 @@ func TestLeavingTheServerGoesBackToTheStartPage(t *testing.T) {
 	opened.leaveServer()
 
 	saved, _ := opened.file.read()
-	if saved.Mode != "" || saved.Server != "" {
-		t.Fatalf("expected the server to be forgotten, got %+v", saved)
+	if saved.Mode != "" || saved.Server != "" || !saved.knows("https://miko.example.ts.net") {
+		t.Fatalf("expected the server kept but not current, got %+v", saved)
 	}
 	last := seen.addresses[len(seen.addresses)-1]
 	if !strings.HasPrefix(last, "http://127.0.0.1:") {
 		t.Fatalf("expected the start page, got %q", last)
+	}
+}
+
+func TestLeavingASignedOutServerGoesToThisComputerWhenItHasAWorkspace(t *testing.T) {
+	opened, _ := newTestShell(t)
+	opened.begin()
+	if err := opened.runHere(); err != nil {
+		t.Fatalf("run here: %v", err)
+	}
+	opened.connect("https://miko.example.ts.net/pair#code=abcdefghijklmnopqrstuv")
+
+	opened.leaveServer()
+
+	saved, _ := opened.file.read()
+	if saved.Mode != modeLocal || !saved.knows("https://miko.example.ts.net") {
+		t.Fatalf("expected this computer with the server kept, got %+v", saved)
 	}
 }
 
@@ -197,5 +221,18 @@ func TestForgettingAnotherServerKeepsTheCurrentWorkspace(t *testing.T) {
 	}
 	if state := seen.lastState(); len(state.Servers) != 1 {
 		t.Fatalf("expected the page told about one server, got %+v", state)
+	}
+}
+
+func TestAnAvailableUpdateReachesThePageAndStaysInItsState(t *testing.T) {
+	opened, seen := newTestShell(t)
+
+	opened.offerUpdate(availableUpdate{Version: "v1.4.0", Page: releasePagePrefix + "v1.4.0"})
+
+	if state := seen.lastState(); state.Update == nil || state.Update.Version != "v1.4.0" {
+		t.Fatalf("expected the page to hear about v1.4.0, got %+v", state)
+	}
+	if state := opened.state(); state.Update == nil {
+		t.Fatal("expected a later page load to hear about the update too")
 	}
 }

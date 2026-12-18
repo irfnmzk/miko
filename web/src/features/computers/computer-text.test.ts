@@ -6,6 +6,7 @@ import { botFixture } from "~/features/bots/bot-fixture";
 import {
   botsOn,
   canJoinAgain,
+  canDelete,
   canResize,
   computerDetails,
   computerSize,
@@ -51,6 +52,7 @@ function computerFixture(patch: Partial<Computer> = {}): Computer {
     name: "builds",
     machineId: "vps",
     standalone: false,
+    pc: false,
     cpus: 2,
     memoryMb: 4096,
     status: "active",
@@ -142,6 +144,21 @@ describe("computer text", () => {
     );
     expect(groups.map((group) => group.label)).toEqual(["On vps-1", "Standalone"]);
     expect(groups[0]?.computers.map((computer) => computer.id)).toEqual(["builds"]);
+  });
+
+  it("lists this pc first, with no limits and nothing to resize or delete", () => {
+    const pc = computerFixture({ id: "this-pc", name: "This PC", pc: true, machineId: "" });
+    const groups = groupByMachine([machineFixture()], [computerFixture(), pc]);
+    expect(groups.map((group) => group.label)).toEqual(["PCs", "On vps-1"]);
+    expect(computerSize(pc)).toBe("No container, no limits");
+    expect(canResize(pc)).toBe(false);
+    expect(canDelete(pc)).toBe(false);
+  });
+
+  it("lets a pc registered from a desktop be deleted", () => {
+    const registered = computerFixture({ id: "a1b2", name: "Linux PC", pc: true, machineId: "" });
+    expect(canDelete(registered)).toBe(true);
+    expect(canResize(registered)).toBe(false);
   });
 });
 

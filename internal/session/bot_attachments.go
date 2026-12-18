@@ -32,7 +32,7 @@ func (service *Service) attachBotFile(ctx context.Context, sessionID string, bot
 	}
 	location, err := service.messageFilePath(ctx, sessionID, botID, filePath)
 	if errors.Is(err, files.ErrOutsideRoot) {
-		return api.Attachment{}, problem.New(fmt.Sprintf("%s is outside /home/miko on your computer; copy it into your home first.", filePath))
+		return api.Attachment{}, problem.New(fmt.Sprintf("%s is outside your computer's home; copy it into your home first.", filePath))
 	}
 	if err != nil {
 		return api.Attachment{}, err

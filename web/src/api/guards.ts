@@ -15,6 +15,7 @@ import type {
   RemovedImages,
   ScanMachineResponse,
   StandaloneJoin,
+  PCJoin,
   Setup,
   Usage,
   Connection,
@@ -30,11 +31,14 @@ import type {
   Section,
   Attachment,
   Bot,
+  BrowserTab,
+  BrowserView,
   Event,
   HarnessCatalog,
   HarnessChoice,
   HarnessModel,
   HarnessOption,
+  Hosting,
   Item,
   Job,
   Me,
@@ -262,9 +266,13 @@ export function isComputer(value: unknown): value is Computer {
   return (
     hasStrings(value, ["id", "name", "machineId", "status", "createdAt"]) &&
     hasNumbers(value, ["cpus", "memoryMb"]) &&
-    hasBooleans(value, ["standalone", "outdated"]) &&
+    hasBooleans(value, ["standalone", "pc", "outdated"]) &&
     isStringList(value.botIds)
   );
+}
+
+export function isPCJoin(value: unknown): value is PCJoin {
+  return isRecord(value) && isComputer(value.computer) && hasStrings(value, ["joinToken"]);
 }
 
 export function isStandaloneJoin(value: unknown): value is StandaloneJoin {
@@ -428,12 +436,21 @@ function isMemberUsage(value: unknown): value is MemberUsage {
   return isRecord(value) && hasNumbers(value, ["credits", "bots", "cpus", "memoryMb", "computers"]);
 }
 
+function isHosting(value: unknown): value is Hosting {
+  return (
+    isRecord(value) &&
+    hasStrings(value, ["mode"]) &&
+    hasBooleans(value, ["members", "devices", "standaloneComputers", "localMachine", "registerPc"])
+  );
+}
+
 export function isMe(value: unknown): value is Me {
   if (!isRecord(value)) return false;
   return (
     hasStrings(value, ["id", "name", "role", "workspaceName"]) &&
     isMemberLimits(value.limits) &&
-    isMemberUsage(value.usage)
+    isMemberUsage(value.usage) &&
+    isHosting(value.hosting)
   );
 }
 
@@ -547,4 +564,20 @@ export function isBotPageList(value: unknown): value is BotPage[] {
         hasStrings(page, ["file", "title", "sessionId", "taskId", "taskTitle", "shownAt"]),
     )
   );
+}
+
+function isBrowserTab(value: unknown): value is BrowserTab {
+  if (!isRecord(value)) return false;
+  return hasStrings(value, ["id", "title", "url"]) && hasBooleans(value, ["active"]);
+}
+
+function hasOptionalTabs(record: UnknownRecord): boolean {
+  const tabs = record.tabs;
+  return tabs === undefined || tabs === null || (Array.isArray(tabs) && tabs.every(isBrowserTab));
+}
+
+export function isBrowserView(value: unknown): value is BrowserView {
+  if (!isRecord(value) || typeof value.type !== "string") return false;
+  const visibleIsValid = value.visible === undefined || typeof value.visible === "boolean";
+  return visibleIsValid && hasOptionalTabs(value);
 }

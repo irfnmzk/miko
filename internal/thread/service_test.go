@@ -110,7 +110,7 @@ func newFixture(t *testing.T) fixture {
 		Sessions:  sessions,
 		Publisher: nopPublisher{},
 		Home:      func(botID string) string { return "/home/miko/bots/" + botID + "/home" },
-		RunInHome: func(ctx context.Context, botID string, line string) (string, error) {
+		RunInHome: func(ctx context.Context, botID string, line string, windowsLine string) (string, error) {
 			commands = append(commands, line)
 			return "", nil
 		},

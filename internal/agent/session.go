@@ -97,6 +97,7 @@ func (running *session) start(ctx context.Context, payload []byte, finished chan
 	}
 	command.Stdout = running.channel
 	command.Stderr = running.channel.Stderr()
+	command.WaitDelay = leftoverOutputWait
 	if err := command.Start(); err != nil {
 		running.channel.Stderr().Write([]byte(err.Error() + "\n"))
 		go running.finish(commandNotFoundExitCode, finished)
@@ -112,7 +113,7 @@ func (running *session) start(ctx context.Context, payload []byte, finished chan
 }
 
 func (running *session) wait(command *exec.Cmd, finished chan struct{}) {
-	running.finish(exitCodeOf(command.Wait()), finished)
+	running.finish(exitCodeOf(withoutLeftoverOutput(command.Wait())), finished)
 }
 
 func (running *session) finish(status uint32, finished chan struct{}) {
@@ -127,6 +128,13 @@ func (running *session) kill() {
 	if running.command != nil {
 		killProcessGroup(running.command)
 	}
+}
+
+func withoutLeftoverOutput(err error) error {
+	if errors.Is(err, exec.ErrWaitDelay) {
+		return nil
+	}
+	return err
 }
 
 func exitCodeOf(err error) uint32 {

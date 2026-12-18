@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/store"
 )
 
 func pendingTakeover(t *testing.T, test fixture, sessionID string) api.Item {
@@ -109,9 +110,13 @@ func TestAnAnswerWhileTheBotIsStillWorkingContinuesAfterThatTurnEnds(t *testing.
 	test := newFixture(t, &fakeHarness{release: release})
 	ctx := context.Background()
 	created := newChat(t, test, api.SelectionRequest{})
-	request := pendingTakeover(t, test, created.ID)
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "still going"})
 	waitUntil(t, func() bool { return promptCount(test.harness) == 1 })
+	if _, err := test.service.RequestTakeover(ctx, soloTakeover(created.ID, "Sign in to GitHub")); err != nil {
+		t.Fatalf("request takeover: %v", err)
+	}
+	stored, _ := test.store.ItemsOfKind(ctx, store.ItemTakeover)
+	request := stored[len(stored)-1]
 
 	if err := test.service.AnswerTakeover(ctx, created.ID, request.ID, api.TakeoverDone); err != nil {
 		t.Fatalf("answer: %v", err)
