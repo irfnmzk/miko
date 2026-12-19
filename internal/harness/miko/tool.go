@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/irfnmzk/miko/internal/harness"
 )
@@ -28,8 +29,11 @@ func failedOutcome(text string) toolOutcome {
 }
 
 type workspace struct {
-	machine harness.Machine
-	cwd     string
+	machine    harness.Machine
+	cwd        string
+	steered    func() <-chan struct{}
+	background func(line string, process harness.MachineProcess) (string, error)
+	foreground time.Duration
 }
 
 func (place workspace) resolve(target string) string {

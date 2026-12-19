@@ -46,7 +46,7 @@ func (computer *Computer) Start(ctx context.Context, request harness.MachineComm
 	}
 	computer.markUsed()
 	run := &process{computer: computer, id: newRunID(), output: newTailBuffer(outputLimit), done: make(chan struct{})}
-	runCtx, stop := context.WithTimeout(context.Background(), commandTimeout)
+	runCtx, stop := context.WithTimeout(context.Background(), timeoutOf(request))
 	run.stop = stop
 	input := secretsInput(request.Secrets)
 	wait, err := computer.runner.start(runCtx, input, computer.execArguments(request, directory, run.id, input), run.output, func() { computer.killRun(run.id) })
@@ -58,6 +58,13 @@ func (computer *Computer) Start(ctx context.Context, request harness.MachineComm
 	computer.track(run)
 	go run.wait()
 	return run, nil
+}
+
+func timeoutOf(request harness.MachineCommand) time.Duration {
+	if request.Timeout > 0 {
+		return request.Timeout
+	}
+	return commandTimeout
 }
 
 func (computer *Computer) execArguments(request harness.MachineCommand, directory string, runID string, input io.Reader) []string {

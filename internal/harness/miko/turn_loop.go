@@ -59,7 +59,8 @@ func (agent *Agent) newTurn(ctx context.Context, state *sessionState, model turn
 	report := func(call harness.ToolCall) {
 		agent.emit(state.id, harness.Event{Kind: harness.EventToolCall, ToolCall: &call})
 	}
-	runner := newToolRunner(workspace{machine: machine, cwd: setup.Cwd}, tools, report)
+	place := workspace{machine: machine, cwd: setup.Cwd, steered: state.steeredSignal, background: agent.backgroundFor(ctx, state.id), foreground: agent.foregroundLimit()}
+	runner := newToolRunner(place, tools, report)
 	return &turn{agent: agent, state: state, model: model, runner: runner}, nil
 }
 

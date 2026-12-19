@@ -46,6 +46,7 @@ func (kiro *Kiro) Steer(ctx context.Context, harnessSessionID string, text strin
 		return errSteerNotQueued
 	}
 	kiro.rememberSteer(harnessSessionID, result.MessageID, text)
+	kiro.moveCommandsToBackground(ctx, harnessSessionID)
 	return nil
 }
 

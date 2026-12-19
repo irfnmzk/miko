@@ -1,6 +1,7 @@
 import { memo } from "react";
 
 import type { Bot, Item, Session } from "~/api/types";
+import { BackgroundDrawer } from "~/features/background/background-drawer";
 import { ComposerComputerPicker } from "~/features/bots/composer-computer-picker";
 import { movingPlaceholder } from "~/features/bots/move-text";
 import { ComposerForm } from "~/features/chat/composer-form";
@@ -24,6 +25,7 @@ function ChatComposerBody({
   const placeholder = bot ? movingPlaceholder(bot) : null;
   const composer = useChatComposer(session, sessionId, items, placeholder !== null);
   const stopTurn = useStopTurn(sessionId, running);
+  const background = session?.background ?? [];
 
   return (
     <ComposerForm
@@ -32,6 +34,11 @@ function ChatComposerBody({
       picker={composer.picker}
       controls={bot ? <ComposerComputerPicker bot={bot} /> : undefined}
       placeholder={placeholder ?? undefined}
+      drawer={
+        background.length > 0 ? (
+          <BackgroundDrawer sessionId={sessionId} commands={background} />
+        ) : undefined
+      }
       primaryAction={
         running && !composer.input.canSend ? (
           <StopButton stopping={stopTurn.stopping} onStop={() => void stopTurn.stop()} />

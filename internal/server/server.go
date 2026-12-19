@@ -90,6 +90,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/sessions/{id}/items", server.guarded(server.visibleSession, server.listItems))
 	routes.HandleFunc("POST /api/sessions/{id}/messages", server.guarded(server.visibleSession, server.sendMessage))
 	routes.HandleFunc("POST /api/sessions/{id}/cancel", server.guarded(server.visibleSession, server.cancelTurn))
+	routes.HandleFunc("POST /api/sessions/{id}/background/{jobId}/stop", server.guarded(server.visibleSession, server.stopBackground))
 	routes.HandleFunc("POST /api/sessions/{id}/takeovers/{itemId}", server.guarded(server.visibleSession, server.answerTakeover))
 	routes.HandleFunc("POST /api/sessions/{id}/cards/{itemId}", server.guarded(server.visibleSession, server.answerCard))
 	routes.HandleFunc("GET /api/sessions/{id}/raw/{path...}", server.guarded(server.visibleSession, server.rawFile))
@@ -231,6 +232,14 @@ func (server *Server) listItems(writer http.ResponseWriter, request *http.Reques
 
 func (server *Server) cancelTurn(writer http.ResponseWriter, request *http.Request) {
 	if err := server.sessions.Cancel(request.Context(), request.PathValue("id")); err != nil {
+		writeError(writer, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}
+
+func (server *Server) stopBackground(writer http.ResponseWriter, request *http.Request) {
+	if err := server.bots.StopBackground(request.PathValue("id"), request.PathValue("jobId")); err != nil {
 		writeError(writer, err)
 		return
 	}
