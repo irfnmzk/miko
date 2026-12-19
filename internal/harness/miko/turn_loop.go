@@ -128,13 +128,14 @@ func (current *turn) ask(ctx context.Context, history []chatMessage) (streamResu
 		Tools:    current.runner.declarations(),
 	}
 	applyReasoning(&request, current.model.access.Thinking, chosenLevel(model, current.state.chosenReasoning()))
+	thoughts := newReasoningGate(func(text string) {
+		current.agent.emit(current.state.id, harness.Event{Kind: harness.EventThoughtDelta, Text: text})
+	})
 	handlers := streamHandlers{
 		onText: func(text string) {
 			current.agent.emit(current.state.id, harness.Event{Kind: harness.EventTextDelta, Text: text})
 		},
-		onReasoning: func(text string) {
-			current.agent.emit(current.state.id, harness.Event{Kind: harness.EventThoughtDelta, Text: text})
-		},
+		onReasoning: thoughts.add,
 	}
 	return current.model.client.stream(ctx, request, handlers)
 }
