@@ -231,7 +231,10 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Changed: func(sessionID string) { sessions.PublishSession(context.Background(), sessionID) },
 	})
 	moveToBackground := backgroundMover(database, commands)
-	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: machines, Shells: computers.ShellForFolder, Background: moveToBackground}
+	toolServerVisits := func(server harness.ToolServer) int {
+		return bots.ToolServerVisits(server)
+	}
+	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: machines, Shells: computers.ShellForFolder, Background: moveToBackground, ToolServerVisits: toolServerVisits}
 	botAgent, accounts := startAgents(home, database, sealer, agentOptions)
 	workspace.agents = []*kiro.Pool{botAgent}
 	endpoints := endpoint.NewService(endpoint.Options{Store: database, Sealer: sealer, Publisher: hub})

@@ -23,11 +23,13 @@ type AudienceFinder interface {
 type PublishListener func(event api.Event, memberIDs []string)
 
 type Hub struct {
-	mutex     sync.Mutex
-	clients   map[chan []byte]string
-	visible   map[chan []byte]bool
-	audience  AudienceFinder
-	listeners []PublishListener
+	mutex            sync.Mutex
+	clients          map[chan []byte]string
+	visible          map[chan []byte]bool
+	audience         AudienceFinder
+	listeners        []PublishListener
+	keepAliveEvery   time.Duration
+	keepAliveTimeout time.Duration
 }
 
 type presenceMessage struct {
@@ -38,7 +40,12 @@ type presenceMessage struct {
 var allowedOrigins = []string{"localhost:*", "127.0.0.1:*"}
 
 func NewHub() *Hub {
-	return &Hub{clients: map[chan []byte]string{}, visible: map[chan []byte]bool{}}
+	return &Hub{
+		clients:          map[chan []byte]string{},
+		visible:          map[chan []byte]bool{},
+		keepAliveEvery:   defaultKeepAliveEvery,
+		keepAliveTimeout: defaultKeepAliveTimeout,
+	}
 }
 
 func (hub *Hub) OnPublish(listener PublishListener) {
@@ -144,6 +151,7 @@ func (hub *Hub) ServeWebSocket(writer http.ResponseWriter, request *http.Request
 	ctx, cancel := context.WithCancel(request.Context())
 	defer cancel()
 	go hub.readPresence(ctx, cancel, socket, outbox)
+	go hub.keepAlive(ctx, cancel, socket)
 	for {
 		select {
 		case encoded := <-outbox:

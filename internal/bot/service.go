@@ -71,6 +71,7 @@ type Service struct {
 	options      Options
 	mutex        sync.Mutex
 	tokens       map[toolOwner]string
+	toolVisits   map[string]int
 	screenTokens map[string]string
 	screenHolds  map[string]time.Time
 	waking       map[string]bool
@@ -87,7 +88,7 @@ func NewService(options Options) *Service {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &Service{options: options, tokens: map[toolOwner]string{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, toldOffline: map[string]bool{}, injected: map[string]int{}, reviewing: map[string]bool{}, letters: map[string][]letter{}}
+	return &Service{options: options, tokens: map[toolOwner]string{}, toolVisits: map[string]int{}, screenTokens: map[string]string{}, screenHolds: map[string]time.Time{}, waking: map[string]bool{}, toldOffline: map[string]bool{}, injected: map[string]int{}, reviewing: map[string]bool{}, letters: map[string][]letter{}}
 }
 
 func (service *Service) Create(ctx context.Context, request api.CreateBotRequest) (api.Bot, error) {
