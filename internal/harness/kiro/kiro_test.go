@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ import (
 
 const (
 	fakeAgentVariable = "MIKO_FAKE_ACP_AGENT"
+	skipToolsVariable = "MIKO_FAKE_SKIPS_TOOLS"
 	spentKey          = "spent-key"
 )
 
@@ -56,12 +58,13 @@ func runFakeAgent() {
 			Method string          `json:"method"`
 			Result json.RawMessage `json:"result"`
 			Params struct {
-				Capabilities json.RawMessage `json:"clientCapabilities"`
-				SessionID    string          `json:"sessionId"`
-				ConfigID     string          `json:"configId"`
-				Value        string          `json:"value"`
-				Message      string          `json:"message"`
-				Meta         json.RawMessage `json:"_meta"`
+				Capabilities json.RawMessage  `json:"clientCapabilities"`
+				SessionID    string           `json:"sessionId"`
+				ConfigID     string           `json:"configId"`
+				Value        string           `json:"value"`
+				Message      string           `json:"message"`
+				Meta         json.RawMessage  `json:"_meta"`
+				MCPServers   []fakeToolServer `json:"mcpServers"`
 				Prompt       []struct {
 					Type     string `json:"type"`
 					MimeType string `json:"mimeType"`
@@ -103,6 +106,9 @@ func runFakeAgent() {
 			fmt.Fprintf(os.Stderr, "compact %s\n", message.Params.SessionID)
 			reply(map[string]any{"success": true})
 		case "session/load":
+			if os.Getenv(skipToolsVariable) != "1" {
+				visitToolServers(message.Params.MCPServers)
+			}
 			chunk(message.Params.SessionID, "replayed history")
 			reply(map[string]any{})
 		case "session/prompt":
@@ -140,6 +146,29 @@ func runFakeAgent() {
 			reply(map[string]any{"stopReason": "end_turn"})
 		case "":
 			fmt.Fprintf(os.Stderr, "permission answer %s\n", message.Result)
+		}
+	}
+}
+
+type fakeToolServer struct {
+	URL     string `json:"url"`
+	Headers []struct {
+		Name  string `json:"name"`
+		Value string `json:"value"`
+	} `json:"headers"`
+}
+
+func visitToolServers(servers []fakeToolServer) {
+	for _, server := range servers {
+		request, err := http.NewRequest(http.MethodPost, server.URL, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+		if err != nil {
+			continue
+		}
+		for _, header := range server.Headers {
+			request.Header.Set(header.Name, header.Value)
+		}
+		if response, err := http.DefaultClient.Do(request); err == nil {
+			response.Body.Close()
 		}
 	}
 }
@@ -256,9 +285,7 @@ func TestASessionInAWindowsBotsFolderIsCreatedWithPowerShell(t *testing.T) {
 	}
 	probe := request(t, kiro, methodShellType, map[string]string{"sessionId": sessionID})
 
-	if !strings.Contains(logs.String(), `new session meta {"kiro":{"shellType":"powershell"}}`) {
-		t.Fatalf("logs = %s", logs.String())
-	}
+	waitForLog(t, logs, `new session meta {"kiro":{"shellType":"powershell"}}`)
 	if string(probe) != `{"shellType":"powershell"}` {
 		t.Fatalf("probe = %s", probe)
 	}
