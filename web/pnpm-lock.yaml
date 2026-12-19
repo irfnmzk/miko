@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@novnc/novnc@1.7.0': ef695fe8cf712f95504def373eb73ad706c54887f5b3cfc6877020c3dc353665
+
 importers:
 
   .:
@@ -16,7 +19,7 @@ importers:
         version: 5.3.1
       '@novnc/novnc':
         specifier: 1.7.0
-        version: 1.7.0
+        version: 1.7.0(patch_hash=ef695fe8cf712f95504def373eb73ad706c54887f5b3cfc6877020c3dc353665)
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
         version: 1.7.0-beta.4(@shikijs/themes@4.6.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -2414,7 +2417,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@novnc/novnc@1.7.0': {}
+  '@novnc/novnc@1.7.0(patch_hash=ef695fe8cf712f95504def373eb73ad706c54887f5b3cfc6877020c3dc353665)': {}
 
   '@oxc-project/runtime@0.161.0': {}
 
