@@ -44,6 +44,7 @@ type Options struct {
 	AttachmentsRoot string
 	PagesRoot       string
 	Publisher       Publisher
+	Background      func(sessionID string) []api.BackgroundCommand
 	Now             func() time.Time
 }
 
@@ -272,6 +273,10 @@ func (service *Service) updateItem(ctx context.Context, record store.Item) error
 	return nil
 }
 
+func (service *Service) PublishSession(ctx context.Context, sessionID string) {
+	service.publishSession(ctx, sessionID)
+}
+
 func (service *Service) publishSession(ctx context.Context, sessionID string) {
 	record, err := service.options.Store.Session(ctx, sessionID)
 	if err != nil {
@@ -375,9 +380,17 @@ func (service *Service) toAPISession(record store.Session) api.Session {
 		ModelOptions: decodeOptions(record.ModelOptions),
 		Running:      service.isRunning(record.ID),
 		CanSteer:     service.CanSteer(record),
+		Background:   service.backgroundOf(record.ID),
 		CreatedAt:    record.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:    record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
+}
+
+func (service *Service) backgroundOf(sessionID string) []api.BackgroundCommand {
+	if service.options.Background == nil {
+		return []api.BackgroundCommand{}
+	}
+	return service.options.Background(sessionID)
 }
 
 func newID() string {

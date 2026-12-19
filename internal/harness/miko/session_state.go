@@ -20,6 +20,7 @@ type sessionState struct {
 	usage     contextUsage
 	reasoning string
 	steers    []string
+	steered   chan struct{}
 }
 
 type contextUsage struct {
@@ -28,7 +29,7 @@ type contextUsage struct {
 }
 
 func newSessionState(id string, setup harness.Setup) *sessionState {
-	return &sessionState{id: id, setup: setup}
+	return &sessionState{id: id, setup: setup, steered: make(chan struct{})}
 }
 
 func (state *sessionState) run(ctx context.Context, work func(ctx context.Context) (harness.StopReason, error)) (harness.StopReason, error) {

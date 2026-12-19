@@ -3,10 +3,14 @@ package harness
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"time"
 )
 
 var ErrFileNotFound = errors.New("file not found")
+
+const ForegroundLimit = time.Minute
 
 type MachineCommand struct {
 	Line        string
@@ -14,6 +18,7 @@ type MachineCommand struct {
 	Environment []string
 	Secrets     []string
 	WindowsLine string
+	Timeout     time.Duration
 }
 
 type MachineProcess interface {
@@ -30,6 +35,16 @@ type Machine interface {
 }
 
 type MachineFinder func(ctx context.Context, agentSessionID string) (Machine, error)
+
+type Backgrounder func(ctx context.Context, agentSessionID string, line string, process MachineProcess) (string, error)
+
+func MovedNote(jobID string, steered bool) string {
+	reason := "The command ran longer than a minute"
+	if steered {
+		reason = "The user sent a message"
+	}
+	return fmt.Sprintf("[%s, so miko moved it to the background as %s. It keeps running, and you get a message when it ends; end your turn unless other work does not need its result. Read its output with read_background or stop it with kill_background.]", reason, jobID)
+}
 
 const (
 	ShellBash       = "bash"
