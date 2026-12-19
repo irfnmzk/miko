@@ -1,5 +1,5 @@
 FROM debian:trixie-slim AS kiro
-ARG KIRO_CLI_VERSION=3.11.0
+ARG KIRO_CLI_VERSION=3.13.0
 RUN apt-get update \
     && apt-get install -y --no-install-recommends bash ca-certificates curl unzip \
     && rm -rf /var/lib/apt/lists/*

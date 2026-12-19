@@ -16,8 +16,8 @@ import (
 const (
 	hostAccountID    = ""
 	sessionSeparator = "/"
-	idleLimit        = 30 * time.Minute
-	idleCheckEvery   = 5 * time.Minute
+	idleLimit        = 10 * time.Minute
+	idleCheckEvery   = time.Minute
 	checkKeyTimeout  = 20 * time.Second
 )
 
@@ -30,9 +30,10 @@ type Accounts struct {
 }
 
 type PoolOptions struct {
-	Agent    Options
-	DataRoot string
-	Accounts Accounts
+	Agent      Options
+	DataRoot   string
+	Accounts   Accounts
+	MemoryRoot string
 }
 
 type Pool struct {
@@ -42,7 +43,12 @@ type Pool struct {
 }
 
 func NewPool(options PoolOptions) *Pool {
-	return &Pool{options: options, agents: map[string]*Kiro{}}
+	if options.MemoryRoot == "" {
+		options.MemoryRoot = defaultMemoryRoot
+	}
+	pool := &Pool{options: options, agents: map[string]*Kiro{}}
+	pool.options.Agent.BeforeStart = pool.makeRoom
+	return pool
 }
 
 func (pool *Pool) ID() string {

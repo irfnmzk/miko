@@ -56,6 +56,7 @@ func (service *Service) ResolveTools(token string) (mcp.Toolbox, bool) {
 	if !found {
 		return nil, false
 	}
+	service.countToolVisit(token)
 	return toolbox{service: service, botID: owner.botID, threadID: owner.threadID, runSessionID: owner.runSessionID}, true
 }
 
