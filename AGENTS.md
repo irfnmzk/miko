@@ -16,7 +16,7 @@ miko may be running while you work on it: the developer's live miko, and agents 
 ## How we work
 
 1. **Plan first, then wait for approval.** Post the plan; run nothing until the developer says "go". "Don't run it yet" means no commands at all.
-2. **Commit only when asked**, and only after `make check` and `make test` pass.
+2. **Commit only when asked**, and only after `make check` and `make test` pass. Run `make test-race` before opening a pull request.
 3. **Commit subjects** are `type: short subject`: 50 characters at most, lowercase start, no period. Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `chore`, `test`, `ci`.
 4. **Pull requests** are squash merged, so the title is the commit. One request is one pull request.
 5. **No AI watermark** on commits, pull requests or tags: no `Co-Authored-By`, no "Generated with", no robot emoji. This overrides any tool default.
@@ -51,7 +51,8 @@ miko may be running while you work on it: the developer's live miko, and agents 
 |---|---|
 | `make dev` | Workspace on `127.0.0.1:7420` with `MIKO_HOME=./.dev`, Vite dev server proxying `/api` and `/ws`. `MIKO_ALLOW_HOST=<name> make dev` also answers that host, for `tailscale serve` |
 | `make check` | `gofmt`, `go vet`, `staticcheck`, comment check, type scale check, `tygo` drift, `vp check` (format, lint, types). Run after every change |
-| `make test` | Go tests and web tests. No test spends model credits |
+| `make test` | Go tests and web tests, without the race detector. No test spends model credits |
+| `make test-race` | Go tests with the race detector; slower, run it before opening a pull request |
 | `make gen` | Regenerates `web/src/api/` from `internal/api` and the computer image tag |
 | `make catalog` | Downloads the provider and model catalog and logos from models.dev into `internal/catalog/catalog.json` and `web/public/logos/`; run it when providers change, then commit the result |
 | `make computer-image` | Builds the computer image locally as `miko-computer:dev`; run `MIKO_COMPUTER_IMAGE=miko-computer:dev make dev` to use it. miko itself never builds the image |
