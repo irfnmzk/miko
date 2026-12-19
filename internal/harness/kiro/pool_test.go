@@ -166,3 +166,26 @@ func TestOnlyTheMonthlyLimitCountsAsOutOfCredits(t *testing.T) {
 		t.Fatal("expected the original message to be kept")
 	}
 }
+
+func TestACommandMovedToTheBackgroundOnAnAccountIsNamedByItsFullSessionID(t *testing.T) {
+	credential := harness.Credential{AccountID: "team-01", Key: "key-01"}
+	accounts := &fakeAccounts{placed: credential, usable: map[string]harness.Credential{"team-01": credential}}
+	var movedFrom string
+	pool := NewPool(PoolOptions{
+		Agent: Options{Background: func(_ context.Context, agentSessionID string, _ string, _ harness.MachineProcess) (string, error) {
+			movedFrom = agentSessionID
+			return "job-1", nil
+		}},
+		DataRoot: t.TempDir(),
+		Accounts: accounts.accounts(),
+	})
+
+	pool.accountOptions(credential).Background(context.Background(), "fake-session", "sleep 90", nil)
+
+	if movedFrom != "team-01/fake-session" {
+		t.Fatalf("expected the account in the session id, got %q", movedFrom)
+	}
+	if pool.agentOptions("key-01", t.TempDir()).Background != nil {
+		t.Fatal("expected the key checker to move nothing")
+	}
+}
