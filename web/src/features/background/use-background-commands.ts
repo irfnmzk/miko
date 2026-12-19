@@ -4,7 +4,7 @@ import { describeError, stopBackgroundCommand } from "~/api/client";
 import { setSessionError } from "~/state/sessions-store";
 
 export function useBackgroundCommands(sessionId: string) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [stopping, setStopping] = useState<ReadonlySet<string>>(() => new Set());
 
   async function stop(commandId: string) {

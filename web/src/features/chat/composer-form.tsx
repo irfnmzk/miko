@@ -61,6 +61,7 @@ export function ComposerForm({
         <div
           className="pointer-events-auto absolute inset-x-(--chat-composer-drawer-inset) bottom-[calc(100%-1rem-1px)] z-0 flex flex-col"
           data-composer-drawer-layer="true"
+          data-composer-reserves-space="true"
         >
           {drawer}
         </div>
