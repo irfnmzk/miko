@@ -18,8 +18,12 @@ const methodShellType = "_kiro/terminal/shell_type"
 
 type terminal struct {
 	sessionID string
+	line      string
 	process   harness.MachineProcess
 	limit     int
+	moving    sync.Mutex
+	moved     chan struct{}
+	movedNote string
 }
 
 type terminals struct {
@@ -65,21 +69,31 @@ func (registry *terminals) killAll() {
 	registry.byID = map[string]*terminal{}
 	registry.mutex.Unlock()
 	for _, each := range all {
-		each.process.Kill()
+		each.killUnlessMoved()
 	}
 }
 
 func (registry *terminals) killSession(sessionID string) {
+	for _, each := range registry.ofSession(sessionID) {
+		each.killUnlessMoved()
+	}
+}
+
+func (registry *terminals) ofSession(sessionID string) []*terminal {
 	registry.mutex.Lock()
-	var running []*terminal
+	defer registry.mutex.Unlock()
+	var found []*terminal
 	for _, each := range registry.byID {
 		if each.sessionID == sessionID {
-			running = append(running, each)
+			found = append(found, each)
 		}
 	}
-	registry.mutex.Unlock()
-	for _, each := range running {
-		each.process.Kill()
+	return found
+}
+
+func (running *terminal) killUnlessMoved() {
+	if !running.isMoved() {
+		running.process.Kill()
 	}
 }
 
@@ -199,8 +213,10 @@ func (kiro *Kiro) createTerminal(ctx context.Context, params json.RawMessage) (a
 	if err != nil {
 		return nil, err
 	}
-	created := &terminal{sessionID: request.SessionID, process: process, limit: request.OutputByteLimit}
-	return acp.CreateTerminalResult{TerminalID: kiro.terminals.add(created)}, nil
+	created := &terminal{sessionID: request.SessionID, line: commandLine(request.Command, request.Args), process: process, limit: request.OutputByteLimit, moved: make(chan struct{})}
+	terminalID := kiro.terminals.add(created)
+	go kiro.moveWhenSlow(request.SessionID, created)
+	return acp.CreateTerminalResult{TerminalID: terminalID}, nil
 }
 
 func commandLine(command string, arguments []string) string {
@@ -245,6 +261,11 @@ func (kiro *Kiro) terminalOutput(params json.RawMessage) (any, error) {
 	}
 	output, truncated := tail(found.process.Output(), found.limit)
 	result := acp.TerminalOutputResult{Output: string(output), Truncated: truncated}
+	if found.isMoved() {
+		result.Output += "\n\n" + found.movedNote
+		result.ExitStatus = movedStatus()
+		return result, nil
+	}
 	select {
 	case <-found.process.Done():
 		result.ExitStatus = exitStatus(found.process)
@@ -277,6 +298,8 @@ func (kiro *Kiro) waitForTerminal(ctx context.Context, params json.RawMessage) (
 	select {
 	case <-found.process.Done():
 		return exitStatus(found.process), nil
+	case <-found.moved:
+		return movedStatus(), nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -287,7 +310,7 @@ func (kiro *Kiro) killTerminal(params json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	found.process.Kill()
+	found.killUnlessMoved()
 	return struct{}{}, nil
 }
 
@@ -297,7 +320,7 @@ func (kiro *Kiro) releaseTerminal(params json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("decode terminal request: %w", err)
 	}
 	if found := kiro.terminals.remove(request.TerminalID); found != nil {
-		found.process.Kill()
+		found.killUnlessMoved()
 	}
 	return struct{}{}, nil
 }

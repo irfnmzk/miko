@@ -14,6 +14,7 @@ function sessionFromTask(task: Task, thread: TaskThread): Session {
     modelOptions: {},
     running: task.state === TaskWorking,
     canSteer: false,
+    background: [],
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   };

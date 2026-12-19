@@ -35,6 +35,8 @@ const (
 	bashExited bashEnding = iota
 	bashAborted
 	bashTimedOut
+	bashMoved
+	bashMovedWhenSlow
 )
 
 func bashTool() builtInTool {
@@ -59,9 +61,11 @@ func runBash(ctx context.Context, place workspace, raw json.RawMessage) toolOutc
 	if err != nil {
 		return failedOutcome(err.Error())
 	}
-	ending := waitForBash(ctx, process, timeout)
+	ending, jobID := waitForBash(ctx, place, arguments.Command, process, timeout)
 	output := formatBashOutput(string(process.Output()))
 	switch ending {
+	case bashMoved, bashMovedWhenSlow:
+		return toolOutcome{text: appendStatus(output, harness.MovedNote(jobID, ending == bashMoved))}
 	case bashAborted:
 		return failedOutcome(appendStatus(output, "Command aborted"))
 	case bashTimedOut:
@@ -90,20 +94,36 @@ func bashTimeout(seconds float64) (time.Duration, string) {
 	return timeout, ""
 }
 
-func waitForBash(ctx context.Context, process harness.MachineProcess, timeout time.Duration) bashEnding {
+func waitForBash(ctx context.Context, place workspace, line string, process harness.MachineProcess, timeout time.Duration) (bashEnding, string) {
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
-	select {
-	case <-process.Done():
-		return bashExited
-	case <-ctx.Done():
-		process.Kill()
-		<-process.Done()
-		return bashAborted
-	case <-timer.C:
-		process.Kill()
-		<-process.Done()
-		return bashTimedOut
+	steered := place.steeredSignal()
+	slow := place.slowSignal()
+	for {
+		select {
+		case <-process.Done():
+			return bashExited, ""
+		case <-ctx.Done():
+			process.Kill()
+			<-process.Done()
+			return bashAborted, ""
+		case <-timer.C:
+			process.Kill()
+			<-process.Done()
+			return bashTimedOut, ""
+		case <-steered:
+			jobID, err := place.background(line, process)
+			if err == nil {
+				return bashMoved, jobID
+			}
+			steered = nil
+		case <-slow:
+			jobID, err := place.background(line, process)
+			if err == nil {
+				return bashMovedWhenSlow, jobID
+			}
+			slow = nil
+		}
 	}
 }
 

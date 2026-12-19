@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/background"
 	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/fleet"
 	"github.com/irfnmzk/miko/internal/group"
@@ -60,6 +61,8 @@ type Options struct {
 	Threads     *thread.Service
 	Worktrees   *worktree.Service
 	Inbox       *inbox.Service
+	Background  *background.Service
+	Machines    harness.MachineFinder
 	CheckNewBot func(ctx context.Context, memberID string) error
 	Now         func() time.Time
 }
@@ -233,6 +236,9 @@ func (service *Service) archive(ctx context.Context, record store.Bot) error {
 	record.UpdatedAt = record.ArchivedAt
 	if err := service.options.Store.UpdateBot(ctx, record); err != nil {
 		return err
+	}
+	if service.options.Background != nil {
+		service.options.Background.KillAllOf(record.ID)
 	}
 	removed := service.publicView(service.toAPI(ctx, record))
 	service.options.Publisher.Publish(api.Event{Type: api.EventBotRemoved, Bot: &removed})

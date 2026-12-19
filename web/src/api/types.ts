@@ -134,8 +134,15 @@ export interface Session {
   modelOptions: { [key: string]: string};
   running: boolean;
   canSteer: boolean;
+  background: BackgroundCommand[];
   createdAt: string;
   updatedAt: string;
+}
+export interface BackgroundCommand {
+  id: string;
+  label: string;
+  line: string;
+  startedAt: string;
 }
 export type ItemKind = string;
 export const ItemMessage: ItemKind = "message";

@@ -224,7 +224,7 @@ func (computer *Computer) startOnPC(ctx context.Context, request harness.Machine
 		return nil, err
 	}
 	run := &process{computer: computer, id: newRunID(), output: newTailBuffer(outputLimit), done: make(chan struct{})}
-	runCtx, stop := context.WithTimeout(context.Background(), commandTimeout)
+	runCtx, stop := context.WithTimeout(context.Background(), timeoutOf(request))
 	run.stop = stop
 	environment := append(append([]string{}, request.Environment...), request.Secrets...)
 	if botID, found := computer.botOfPCPath(directory); found {

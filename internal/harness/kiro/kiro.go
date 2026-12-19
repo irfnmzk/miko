@@ -23,6 +23,8 @@ type Options struct {
 	Listener    harness.Listener
 	Machines    harness.MachineFinder
 	Shells      harness.ShellFinder
+	Background  harness.Backgrounder
+	Foreground  time.Duration
 }
 
 type Kiro struct {
