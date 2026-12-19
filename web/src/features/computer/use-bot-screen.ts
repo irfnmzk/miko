@@ -1,7 +1,8 @@
-import RFB from "@novnc/novnc";
+import type RFB from "@novnc/novnc";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { botScreenUrl } from "~/api/client";
+import { loadScreenViewer, type ScreenViewer } from "~/features/computer/load-screen-viewer";
 import { copiedText } from "~/features/computer/remote-clipboard";
 import { nextRetryDelay, type ScreenStatus } from "~/features/computer/screen-status";
 import { useScreenClipboard } from "~/features/computer/use-screen-clipboard";
@@ -30,9 +31,12 @@ export function useBotScreen(botId: string, control: boolean, zoomed = false) {
     let retryDelay = firstRetryDelayMs;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
+    let viewer: ScreenViewer | null = null;
+
     const connect = () => {
+      if (viewer === null) return;
       setStatus("connecting");
-      const screen = new RFB(container, botScreenUrl(botId), { wsProtocols: ["binary"] });
+      const screen = new viewer(container, botScreenUrl(botId), { wsProtocols: ["binary"] });
       applyZoom(screen, zoomedRef.current);
       screen.resizeSession = false;
       screen.background = "transparent";
@@ -55,7 +59,15 @@ export function useBotScreen(botId: string, control: boolean, zoomed = false) {
       screenRef.current = screen;
     };
 
-    connect();
+    loadScreenViewer().then(
+      (loaded) => {
+        viewer = loaded;
+        if (!stopped) connect();
+      },
+      () => {
+        if (!stopped) setStatus("unavailable");
+      },
+    );
     return () => {
       stopped = true;
       clearTimeout(retryTimer);

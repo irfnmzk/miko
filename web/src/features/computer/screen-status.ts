@@ -1,9 +1,10 @@
-export type ScreenStatus = "connecting" | "connected" | "disconnected";
+export type ScreenStatus = "connecting" | "connected" | "disconnected" | "unavailable";
 
 const statusLabels: Record<ScreenStatus, string> = {
   connecting: "Starting the bot's screen…",
   connected: "",
   disconnected: "Screen disconnected. Reconnecting…",
+  unavailable: "The screen can't load on this device.",
 };
 
 export function screenStatusLabel(status: ScreenStatus): string {
