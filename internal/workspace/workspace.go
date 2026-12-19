@@ -250,10 +250,11 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Sealer:    sealer,
 		Publisher: hub,
 		Cards: vault.Cards{
-			Add:         sessions.AddSecretCard,
-			Find:        sessions.SecretCard,
-			Settle:      sessions.SettleSecretCard,
-			IsGuestTurn: sessions.IsGuestTurn,
+			Add:          sessions.AddSecretCard,
+			Find:         sessions.SecretCard,
+			Settle:       sessions.SettleSecretCard,
+			RequireActor: sessions.RequireCardActor,
+			IsGuestTurn:  sessions.IsGuestTurn,
 		},
 		Computers: vault.Computers{
 			WriteFiles: computers.WriteSecretFiles,

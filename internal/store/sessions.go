@@ -62,7 +62,10 @@ func (store *Store) SessionsVisibleTo(ctx context.Context, memberID string) ([]S
 			UNION
 			SELECT sessions.id FROM sessions JOIN bots ON bots.id = sessions.bot_id
 			JOIN bot_shares ON bot_shares.bot_id = bots.id
-			WHERE bot_shares.member_id = ? OR bot_shares.member_id = ?
+			WHERE (bot_shares.member_id = ? OR bot_shares.member_id = ?)
+			AND (sessions.id = bots.session_id OR EXISTS (
+				SELECT 1 FROM threads WHERE threads.session_id = sessions.id
+			))
 		) ORDER BY updated_at DESC`, memberID, memberID, ShareEveryone)
 }
 

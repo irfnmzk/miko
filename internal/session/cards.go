@@ -31,6 +31,7 @@ type CardRequest struct {
 	ChatSessionID string
 	BotSessionID  string
 	BotID         string
+	InitiatorID   string
 	Text          string
 	Choices       []string
 	ToolCall      *HeldToolCall
@@ -54,6 +55,7 @@ type cardPayload struct {
 	ToolCall     *HeldToolCall   `json:"toolCall,omitempty"`
 	SignIn       *api.SignInLink `json:"signIn,omitempty"`
 	Proposal     bool            `json:"proposal,omitempty"`
+	InitiatorID  string          `json:"initiatorId,omitempty"`
 }
 
 func (service *Service) RequestApproval(ctx context.Context, request CardRequest) (store.Item, error) {
@@ -78,6 +80,13 @@ func (service *Service) addCard(ctx context.Context, kind store.ItemKind, reques
 	card := service.newItem(request.ChatSessionID, kind)
 	card.Role = store.RoleAssistant
 	card.Text = strings.TrimSpace(request.Text)
+	initiator := request.InitiatorID
+	if initiator == "" {
+		initiator = service.StartedBy(request.BotSessionID)
+	}
+	if initiator == "" {
+		initiator = service.botOwner(ctx, request.BotID)
+	}
 	card.Payload = encode(cardPayload{
 		State:        api.CardPending,
 		Choices:      request.Choices,
@@ -85,6 +94,7 @@ func (service *Service) addCard(ctx context.Context, kind store.ItemKind, reques
 		BotSessionID: request.BotSessionID,
 		ToolCall:     request.ToolCall,
 		SignIn:       request.SignIn,
+		InitiatorID:  initiator,
 	})
 	if err := service.addItem(ctx, card); err != nil {
 		return store.Item{}, err
@@ -136,7 +146,7 @@ func (service *Service) runHeldToolCall(card store.Item, payload cardPayload) {
 		result = service.toolCallRunner(ctx, payload.BotID, *payload.ToolCall)
 	}
 	note := fmt.Sprintf("The user allowed: %s\nmiko ran it for you. The result:\n%s", card.Text, result)
-	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, note))
+	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(payload.InitiatorID, note))
 }
 
 func (service *Service) skipCardsAnsweredByWriting(ctx context.Context, chatSessionID string) []string {
@@ -278,11 +288,11 @@ func settleSignIn(payload *cardPayload, answer string) error {
 }
 
 func (service *Service) cardContinuation(ctx context.Context, card store.Item, payload cardPayload) continuation {
-	return service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, cardAnswerNote(card.Text, payload))
+	return service.continuationWithNote(payload.InitiatorID, cardAnswerNote(card.Text, payload))
 }
 
-func (service *Service) continuationWithNote(ctx context.Context, chatSessionID string, botSessionID string, note string) continuation {
-	return continuation{trigger: TriggerCardAnswered, text: note}
+func (service *Service) continuationWithNote(startedBy string, note string) continuation {
+	return continuation{trigger: TriggerCardAnswered, text: note, startedBy: startedBy}
 }
 
 func cardAnswerNote(text string, payload cardPayload) string {

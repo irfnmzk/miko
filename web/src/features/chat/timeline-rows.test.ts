@@ -365,11 +365,11 @@ describe("buildTimelineRows with thread lines", () => {
 });
 
 describe("buildTimelineRows with aside replies", () => {
-  it("hides what the bot wrote after group or bot work unless bot activity is shown", () => {
+  it("hides what the bot wrote after bot work unless bot activity is shown", () => {
     const items = [
       item("message", { role: "user", text: "hi" }),
       item("message", { role: "assistant", text: "Hello" }),
-      item("message", { role: "assistant", text: "(Posted in the group.)", aside: true }),
+      item("message", { role: "assistant", text: "(Posted an update.)", aside: true }),
     ];
     const rows = (showActivity: boolean) =>
       buildTimelineRows({
@@ -383,6 +383,6 @@ describe("buildTimelineRows with aside replies", () => {
         .map((row) => (row.kind === "assistant" ? row.item.text : ""));
 
     expect(rows(false)).toEqual(["Hello"]);
-    expect(rows(true)).toContain("(Posted in the group.)");
+    expect(rows(true)).toContain("(Posted an update.)");
   });
 });

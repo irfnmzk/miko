@@ -1,6 +1,19 @@
-DELETE FROM items WHERE session_id IN (SELECT session_id FROM groups);
+DELETE FROM items WHERE session_id IN (
+    SELECT session_id FROM groups
+    UNION
+    SELECT threads.session_id FROM threads JOIN bot_tasks ON bot_tasks.id = threads.task_id WHERE bot_tasks.group_id IS NOT NULL
+);
+DELETE FROM turn_costs WHERE session_id IN (
+    SELECT session_id FROM groups
+    UNION
+    SELECT threads.session_id FROM threads JOIN bot_tasks ON bot_tasks.id = threads.task_id WHERE bot_tasks.group_id IS NOT NULL
+);
+DELETE FROM sessions WHERE id IN (
+    SELECT session_id FROM groups
+    UNION
+    SELECT threads.session_id FROM threads JOIN bot_tasks ON bot_tasks.id = threads.task_id WHERE bot_tasks.group_id IS NOT NULL
+);
 DELETE FROM threads WHERE task_id IN (SELECT id FROM bot_tasks WHERE group_id IS NOT NULL);
-DELETE FROM sessions WHERE id IN (SELECT session_id FROM groups);
 DELETE FROM bot_tasks WHERE group_id IS NOT NULL;
 
 DROP TABLE IF EXISTS group_people;

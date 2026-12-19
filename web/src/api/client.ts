@@ -400,11 +400,6 @@ export async function stopTask(taskId: string): Promise<void> {
   await send(`${taskPath(taskId)}/stop`, { method: "POST" });
 }
 
-export async function giveTask(taskId: string, botId: string): Promise<void> {
-  const body: GiveTaskRequest = { botId };
-  await send(`${taskPath(taskId)}/give`, jsonBody(body));
-}
-
 export function listWatchers(botId: string): Promise<Watcher[]> {
   return requestJson(`/api/bots/${encodeURIComponent(botId)}/watchers`, isWatcherList);
 }

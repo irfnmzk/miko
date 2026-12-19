@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/files"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/session"
 )
 
@@ -32,7 +33,25 @@ var extraContentTypes = map[string]string{
 }
 
 func (server *Server) rawFile(writer http.ResponseWriter, request *http.Request) {
-	botFile, isBot, err := server.sessions.ReadBotFile(request.Context(), request.PathValue("id"), request.PathValue("path"))
+	sessionID := request.PathValue("id")
+	var botFile session.BotFile
+	var isBot bool
+	var err error
+	if record, readErr := server.store.Session(request.Context(), sessionID); readErr == nil && record.BotID != "" {
+		bot, botErr := server.store.Bot(request.Context(), record.BotID)
+		if botErr != nil {
+			writeError(writer, botErr)
+			return
+		}
+		_, signedIn := member.Current(request.Context())
+		if signedIn && bot.OwnerID != member.CurrentID(request.Context()) {
+			botFile, isBot, err = server.sessions.ReadPublishedBotFile(sessionID, request.PathValue("path"))
+		} else {
+			botFile, isBot, err = server.sessions.ReadBotFile(request.Context(), sessionID, request.PathValue("path"))
+		}
+	} else {
+		botFile, isBot, err = server.sessions.ReadBotFile(request.Context(), sessionID, request.PathValue("path"))
+	}
 	if err != nil && isBot {
 		writeError(writer, session.FileProblem(err))
 		return

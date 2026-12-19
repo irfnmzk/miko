@@ -25,10 +25,11 @@ type Computers struct {
 }
 
 type Cards struct {
-	Add         func(ctx context.Context, request session.SecretCardRequest) (store.Item, error)
-	Find        func(ctx context.Context, itemID string) (store.Item, api.SecretCard, error)
-	Settle      func(ctx context.Context, itemID string, state api.SecretCardState, note string) (store.Item, error)
-	IsGuestTurn func(ctx context.Context, botSessionID string) bool
+	Add          func(ctx context.Context, request session.SecretCardRequest) (store.Item, error)
+	Find         func(ctx context.Context, itemID string) (store.Item, api.SecretCard, error)
+	Settle       func(ctx context.Context, itemID string, state api.SecretCardState, note string) (store.Item, error)
+	RequireActor func(ctx context.Context, item store.Item) error
+	IsGuestTurn  func(ctx context.Context, botSessionID string) bool
 }
 
 type Options struct {

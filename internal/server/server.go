@@ -149,7 +149,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/bots/{id}/tasks", server.guarded(server.visibleBot, server.listTasks))
 	routes.HandleFunc("GET /api/bots/{id}/pages", server.guarded(server.visibleBot, server.listBotPages))
 	routes.HandleFunc("POST /api/bots/{id}/tasks", server.guarded(server.visibleBot, server.startTask))
-	routes.HandleFunc("POST /api/tasks/{id}/thread", server.guarded(server.ownTask, server.openTaskThread))
+	routes.HandleFunc("POST /api/tasks/{id}/thread", server.guarded(server.visibleTask, server.openTaskThread))
 	routes.HandleFunc("POST /api/tasks/{id}/finish", server.guarded(server.ownTask, server.finishTask))
 	routes.HandleFunc("POST /api/tasks/{id}/reopen", server.guarded(server.ownTask, server.reopenTask))
 	routes.HandleFunc("POST /api/tasks/{id}/stop", server.guarded(server.ownTask, server.stopTask))

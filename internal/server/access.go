@@ -85,10 +85,18 @@ func (server *Server) ownWatcher(ctx context.Context, watcherID string) error {
 	return server.ownBot(ctx, watcher.BotID)
 }
 
-func (server *Server) ownTask(ctx context.Context, taskID string) error {
+func (server *Server) visibleTask(ctx context.Context, taskID string) error {
 	task, err := server.store.BotTask(ctx, taskID)
 	if err != nil {
 		return err
 	}
 	return server.visibleBot(ctx, task.BotID)
+}
+
+func (server *Server) ownTask(ctx context.Context, taskID string) error {
+	task, err := server.store.BotTask(ctx, taskID)
+	if err != nil {
+		return err
+	}
+	return server.ownBot(ctx, task.BotID)
 }

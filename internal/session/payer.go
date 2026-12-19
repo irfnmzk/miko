@@ -82,13 +82,29 @@ func (service *Service) AddNotice(ctx context.Context, sessionID string, text st
 
 var errNotBotOwner = problem.New("Only the bot's owner can answer this.")
 
+func (service *Service) RequireCardActor(ctx context.Context, card store.Item) error {
+	return service.requireCardOwner(ctx, card)
+}
+
 func (service *Service) requireCardOwner(ctx context.Context, card store.Item) error {
-	if card.Kind == store.ItemQuestion {
-		return nil
-	}
 	current, found := member.Current(ctx)
-	if !found || current.ID == service.botOwner(ctx, cardBotID(card)) {
+	if !found || current.ID == service.botOwner(ctx, cardBotID(card)) || current.ID == cardInitiator(card) {
 		return nil
 	}
 	return errNotBotOwner
+}
+
+func cardInitiator(item store.Item) string {
+	switch item.Kind {
+	case store.ItemTakeover:
+		return decodeTakeover(item.Payload).InitiatorID
+	case store.ItemConnection:
+		return decodeConnectionCard(item.Payload).InitiatorID
+	case store.ItemComputer:
+		return decodeComputerCard(item.Payload).InitiatorID
+	case store.ItemSecret:
+		return decodeSecretCard(item.Payload).InitiatorID
+	default:
+		return decodeCard(item.Payload).InitiatorID
+	}
 }

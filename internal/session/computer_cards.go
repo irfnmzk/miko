@@ -18,6 +18,7 @@ type ComputerCardRequest struct {
 type computerCardPayload struct {
 	api.ComputerCard
 	BotSessionID string `json:"botSessionId"`
+	InitiatorID  string `json:"initiatorId,omitempty"`
 }
 
 func (service *Service) AddComputerCard(ctx context.Context, request ComputerCardRequest) (store.Item, error) {
@@ -28,7 +29,7 @@ func (service *Service) AddComputerCard(ctx context.Context, request ComputerCar
 	card.Role = store.RoleAssistant
 	card.Text = request.Text
 	request.Card.State = api.ComputerCardPending
-	card.Payload = encode(computerCardPayload{ComputerCard: request.Card, BotSessionID: request.BotSessionID})
+	card.Payload = encode(computerCardPayload{ComputerCard: request.Card, BotSessionID: request.BotSessionID, InitiatorID: service.StartedBy(request.BotSessionID)})
 	if err := service.addItem(ctx, card); err != nil {
 		return store.Item{}, err
 	}
@@ -66,7 +67,7 @@ func (service *Service) SettleComputerCard(ctx context.Context, itemID string, s
 		return card, nil
 	}
 	payload := decodeComputerCard(card.Payload)
-	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, note))
+	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(payload.InitiatorID, note))
 	return card, nil
 }
 

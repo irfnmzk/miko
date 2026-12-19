@@ -81,12 +81,3 @@ func (service *Service) ReplaceWithNotice(ctx context.Context, record store.Item
 	record.UpdatedAt = service.options.Now()
 	return service.updateItem(ctx, record)
 }
-
-func shorten(text string, limit int) string {
-	text = strings.Join(strings.Fields(text), " ")
-	runes := []rune(text)
-	if len(runes) <= limit {
-		return text
-	}
-	return string(runes[:limit-1]) + "…"
-}

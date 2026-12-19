@@ -6,8 +6,9 @@ import (
 )
 
 type continuation struct {
-	trigger string
-	text    string
+	trigger   string
+	text      string
+	startedBy string
 }
 
 func (service *Service) ContinueLater(ctx context.Context, sessionID string, trigger string, text string) {
@@ -52,7 +53,7 @@ func (service *Service) startQueuedContinuation(ctx context.Context, sessionID s
 	if !found {
 		return
 	}
-	if err := service.StartHiddenTurn(ctx, sessionID, next.trigger, next.text); errors.Is(err, ErrTurnRunning) {
+	if err := service.startHiddenTurn(ctx, sessionID, next.trigger, next.text, next.startedBy); errors.Is(err, ErrTurnRunning) {
 		service.putBackContinuation(sessionID, next)
 	}
 }

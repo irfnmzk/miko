@@ -7,6 +7,14 @@ import (
 
 const ShareEveryone = "*"
 
+func (store *Store) BotHasShares(ctx context.Context, botID string) (bool, error) {
+	var count int
+	if err := store.database.QueryRowContext(ctx, `SELECT COUNT(*) FROM bot_shares WHERE bot_id = ?`, botID).Scan(&count); err != nil {
+		return false, fmt.Errorf("check shares for bot %s: %w", botID, err)
+	}
+	return count > 0, nil
+}
+
 func (store *Store) BotShares(ctx context.Context, botID string) ([]string, error) {
 	rows, err := store.database.QueryContext(ctx, `SELECT member_id FROM bot_shares WHERE bot_id = ? ORDER BY member_id`, botID)
 	if err != nil {

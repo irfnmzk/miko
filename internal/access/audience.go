@@ -24,8 +24,8 @@ func (audience *Audience) Of(event api.Event) (everyone bool, memberIDs []string
 	case api.EventSessionChanged, api.EventItemAdded, api.EventItemUpdated, api.EventItemDelta:
 		return false, audience.ofSession(ctx, event.SessionID)
 	case api.EventRoutinesChanged, api.EventWatchersChanged, api.EventTasksChanged:
-		return false, audience.ofBot(ctx, botOf(event))
-	case api.EventBotChanged:
+		return false, audience.ownerOf(ctx, botOf(event))
+	case api.EventBotChanged, api.EventBotRemoved:
 		audience.forget()
 		return false, audience.ofBot(ctx, botOf(event))
 	}
@@ -53,6 +53,14 @@ func (audience *Audience) ofSession(ctx context.Context, sessionID string) []str
 	audience.mutex.Lock()
 	audience.sessions[sessionID] = memberIDs
 	audience.mutex.Unlock()
+	return memberIDs
+}
+
+func (audience *Audience) ownerOf(ctx context.Context, botID string) []string {
+	memberIDs, err := audience.store.BotOwnerAudience(ctx, botID)
+	if err != nil {
+		return nil
+	}
 	return memberIDs
 }
 
