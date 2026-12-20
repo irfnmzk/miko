@@ -16,8 +16,8 @@ import (
 const (
 	hostAccountID    = ""
 	sessionSeparator = "/"
-	idleLimit        = 30 * time.Minute
-	idleCheckEvery   = 5 * time.Minute
+	idleLimit        = 10 * time.Minute
+	idleCheckEvery   = time.Minute
 	checkKeyTimeout  = 20 * time.Second
 )
 
@@ -30,9 +30,10 @@ type Accounts struct {
 }
 
 type PoolOptions struct {
-	Agent    Options
-	DataRoot string
-	Accounts Accounts
+	Agent      Options
+	DataRoot   string
+	Accounts   Accounts
+	MemoryRoot string
 }
 
 type Pool struct {
@@ -42,7 +43,12 @@ type Pool struct {
 }
 
 func NewPool(options PoolOptions) *Pool {
-	return &Pool{options: options, agents: map[string]*Kiro{}}
+	if options.MemoryRoot == "" {
+		options.MemoryRoot = defaultMemoryRoot
+	}
+	pool := &Pool{options: options, agents: map[string]*Kiro{}}
+	pool.options.Agent.BeforeStart = pool.makeRoom
+	return pool
 }
 
 func (pool *Pool) ID() string {
@@ -256,6 +262,7 @@ func (pool *Pool) accountOptions(credential harness.Credential) Options {
 	options := pool.agentOptions(credential.Key, folder)
 	options.Listener = prefixedListener(credential.AccountID, pool.options.Agent.Listener)
 	options.Machines = prefixedMachines(credential.AccountID, pool.options.Agent.Machines)
+	options.Background = prefixedBackground(credential.AccountID, pool.options.Agent.Background)
 	options.Shells = pool.options.Agent.Shells
 	return options
 }
@@ -265,6 +272,7 @@ func (pool *Pool) agentOptions(key string, dataFolder string) Options {
 	options.Environment = append(append([]string{}, options.Environment...), "KIRO_API_KEY="+key, "XDG_DATA_HOME="+dataFolder)
 	options.Listener = nil
 	options.Machines = nil
+	options.Background = nil
 	options.Shells = nil
 	return options
 }
@@ -289,6 +297,15 @@ func prefixedMachines(accountID string, machines harness.MachineFinder) harness.
 	}
 	return func(ctx context.Context, agentSessionID string) (harness.Machine, error) {
 		return machines(ctx, joinSessionID(accountID, agentSessionID))
+	}
+}
+
+func prefixedBackground(accountID string, background harness.Backgrounder) harness.Backgrounder {
+	if background == nil {
+		return nil
+	}
+	return func(ctx context.Context, agentSessionID string, line string, process harness.MachineProcess) (string, error) {
+		return background(ctx, joinSessionID(accountID, agentSessionID), line, process)
 	}
 }
 

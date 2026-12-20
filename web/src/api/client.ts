@@ -318,6 +318,12 @@ export async function cancelTurn(sessionId: string): Promise<void> {
   await send(`${sessionPath(sessionId)}/cancel`, { method: "POST" });
 }
 
+export async function stopBackgroundCommand(sessionId: string, commandId: string): Promise<void> {
+  await send(`${sessionPath(sessionId)}/background/${encodeURIComponent(commandId)}/stop`, {
+    method: "POST",
+  });
+}
+
 function botPath(botId: string): string {
   return `/api/bots/${encodeURIComponent(botId)}`;
 }

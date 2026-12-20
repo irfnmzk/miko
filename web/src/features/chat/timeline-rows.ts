@@ -132,7 +132,8 @@ export function splitTurns(items: Item[]): Turn[] {
 const unfoldedKinds = new Set([ItemError, ItemNotice, ItemTakeover, ...cardKinds]);
 
 function staysOutsideFold(item: Item): boolean {
-  if (unfoldedKinds.has(item.kind) || isRoutineOrWatcherResult(item)) return true;
+  if (unfoldedKinds.has(item.kind) || isAssistantMessage(item)) return true;
+  if (isRoutineOrWatcherResult(item)) return true;
   return item.kind === ItemToolCall && toolCallFailed(item.toolCall);
 }
 

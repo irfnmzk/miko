@@ -11,6 +11,7 @@ function sessionFromBot(bot: Bot): Session {
     modelOptions: {},
     running: bot.running,
     canSteer: false,
+    background: [],
     createdAt: bot.createdAt,
     updatedAt: bot.updatedAt,
   };

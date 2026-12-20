@@ -59,7 +59,8 @@ func (agent *Agent) newTurn(ctx context.Context, state *sessionState, model turn
 	report := func(call harness.ToolCall) {
 		agent.emit(state.id, harness.Event{Kind: harness.EventToolCall, ToolCall: &call})
 	}
-	runner := newToolRunner(workspace{machine: machine, cwd: setup.Cwd}, tools, report)
+	place := workspace{machine: machine, cwd: setup.Cwd, steered: state.steeredSignal, background: agent.backgroundFor(ctx, state.id), foreground: agent.foregroundLimit()}
+	runner := newToolRunner(place, tools, report)
 	return &turn{agent: agent, state: state, model: model, runner: runner}, nil
 }
 
@@ -127,13 +128,14 @@ func (current *turn) ask(ctx context.Context, history []chatMessage) (streamResu
 		Tools:    current.runner.declarations(),
 	}
 	applyReasoning(&request, current.model.access.Thinking, chosenLevel(model, current.state.chosenReasoning()))
+	thoughts := newReasoningGate(func(text string) {
+		current.agent.emit(current.state.id, harness.Event{Kind: harness.EventThoughtDelta, Text: text})
+	})
 	handlers := streamHandlers{
 		onText: func(text string) {
 			current.agent.emit(current.state.id, harness.Event{Kind: harness.EventTextDelta, Text: text})
 		},
-		onReasoning: func(text string) {
-			current.agent.emit(current.state.id, harness.Event{Kind: harness.EventThoughtDelta, Text: text})
-		},
+		onReasoning: thoughts.add,
 	}
 	return current.model.client.stream(ctx, request, handlers)
 }

@@ -8,7 +8,7 @@ RELEASE_TARGETS := linux/amd64
 
 DESKTOP_RELEASE_TARGETS := linux/amd64 windows/amd64
 
-.PHONY: dev check test gen build desktop desktop-dev web-install computer-image computer-image-publish release miko-image
+.PHONY: dev check test test-race gen build desktop desktop-dev web-install computer-image computer-image-publish release miko-image
 
 web-install:
 	cd web && pnpm install --frozen-lockfile
@@ -33,8 +33,11 @@ check:
 	cd web && pnpm run check
 
 test:
-	go test -race ./...
+	go test ./...
 	cd web && pnpm run test
+
+test-race:
+	go test -race ./...
 
 gen:
 	go tool tygo generate

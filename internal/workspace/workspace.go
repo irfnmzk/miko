@@ -16,6 +16,7 @@ import (
 	"github.com/irfnmzk/miko/internal/account"
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/auth"
+	"github.com/irfnmzk/miko/internal/background"
 	"github.com/irfnmzk/miko/internal/bot"
 	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/endpoint"
@@ -222,11 +223,21 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		}
 		return bots.GuardPCCommands(ctx, agentSessionID, machine), nil
 	}
-	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: machines, Shells: computers.ShellForFolder}
+	commands := background.NewService(background.Options{
+		Wake: func(ctx context.Context, sessionID string, trigger string, text string) {
+			sessions.ContinueLater(ctx, sessionID, trigger, text)
+		},
+		Changed: func(sessionID string) { sessions.PublishSession(context.Background(), sessionID) },
+	})
+	moveToBackground := backgroundMover(database, commands)
+	toolServerVisits := func(server harness.ToolServer) int {
+		return bots.ToolServerVisits(server)
+	}
+	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: machines, Shells: computers.ShellForFolder, Background: moveToBackground, ToolServerVisits: toolServerVisits}
 	botAgent, accounts := startAgents(home, database, sealer, agentOptions)
 	workspace.agents = []*kiro.Pool{botAgent}
 	endpoints := endpoint.NewService(endpoint.Options{Store: database, Sealer: sealer, Publisher: hub})
-	mikoAgent := miko.New(miko.Options{Store: database, Endpoint: endpoints.Access, Machines: machines, Listener: listener})
+	mikoAgent := miko.New(miko.Options{Store: database, Endpoint: endpoints.Access, Machines: machines, Background: moveToBackground, Listener: listener})
 	workspace.onRelease(func() { mikoAgent.Close(context.Background()) })
 	sessions = session.NewService(session.Options{
 		Store:      database,
@@ -239,6 +250,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		AttachmentsRoot: filepath.Join(home, "attachments"),
 		PagesRoot:       filepath.Join(home, "pages"),
 		Publisher:       hub,
+		Background:      runningCommands(commands),
 		CheckSpend:      members.CheckSpend,
 		Charged: func(memberID string) {
 			hub.PublishTo(memberID, api.Event{Type: api.EventUsageChanged})
@@ -317,6 +329,8 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Threads:     threads,
 		Worktrees:   worktrees,
 		Inbox:       updates,
+		Background:  commands,
+		Machines:    machines,
 		CheckNewBot: members.CheckNewBot,
 		Screen: bot.ScreenControl{
 			Look:  computers.LookAtScreen,

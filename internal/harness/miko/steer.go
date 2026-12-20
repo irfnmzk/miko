@@ -33,6 +33,8 @@ func (state *sessionState) addSteer(text string) {
 	state.mutex.Lock()
 	defer state.mutex.Unlock()
 	state.steers = append(state.steers, text)
+	close(state.steered)
+	state.steered = make(chan struct{})
 }
 
 func (state *sessionState) takeSteers() []string {
@@ -41,6 +43,12 @@ func (state *sessionState) takeSteers() []string {
 	taken := state.steers
 	state.steers = nil
 	return taken
+}
+
+func (state *sessionState) steeredSignal() <-chan struct{} {
+	state.mutex.Lock()
+	defer state.mutex.Unlock()
+	return state.steered
 }
 
 func (current *turn) takeInSteers(ctx context.Context) error {

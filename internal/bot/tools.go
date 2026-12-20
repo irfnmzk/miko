@@ -55,6 +55,7 @@ func (service *Service) ResolveTools(token string) (mcp.Toolbox, bool) {
 	if !found {
 		return nil, false
 	}
+	service.countToolVisit(token)
 	return toolbox{service: service, botID: owner.botID, threadID: owner.threadID, runSessionID: owner.runSessionID}, true
 }
 
@@ -90,6 +91,7 @@ func (box toolbox) ownTools() []mcp.Tool {
 	tools = append(tools, routineTools()...)
 	tools = append(tools, watcherTools()...)
 	tools = append(tools, computerTools()...)
+	tools = append(tools, backgroundTools()...)
 	tools = append(tools, worktreeTools()...)
 	tools = append(tools, box.taskTools()...)
 	tools = append(tools, connectionTools()...)
@@ -133,6 +135,8 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 		return textOrError(box.readHistory(ctx, arguments))
 	case "create_routine", "update_routine", "delete_routine", "list_routines":
 		return textOrError(box.callRoutineTool(ctx, name, arguments))
+	case "run_in_background", "list_background", "read_background", "kill_background":
+		return textOrError(box.callBackgroundTool(ctx, name, arguments))
 	case "list_computers", "request_computer":
 		return textOrError(box.callComputerTool(ctx, name, arguments))
 	case "create_watcher", "update_watcher", "delete_watcher", "list_watchers":

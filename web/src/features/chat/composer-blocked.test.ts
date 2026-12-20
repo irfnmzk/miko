@@ -14,6 +14,7 @@ function session(change: Partial<Session>): Session {
     modelOptions: {},
     running: false,
     canSteer: false,
+    background: [],
     createdAt: "2026-12-17T09:00:00Z",
     updatedAt: "2026-12-17T09:00:00Z",
     ...change,

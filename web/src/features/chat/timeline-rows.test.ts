@@ -60,6 +60,18 @@ describe("buildTimelineRows", () => {
     expect(rowKinds(items)).toEqual(["user", "turn-fold", "assistant"]);
   });
 
+  it("keeps the bot's earlier messages visible when the turn folds", () => {
+    const items = [
+      item("message", { role: "user", text: "run the long test" }),
+      item("message", { role: "assistant", text: "starting it in the background" }),
+      item("tool_call", { toolCall: toolCall("completed") }),
+      item("message", { role: "assistant", text: "it is running" }),
+      item("thought", { text: "the command ended" }),
+      item("message", { role: "assistant", text: "it finished" }),
+    ];
+    expect(rowKinds(items)).toEqual(["user", "turn-fold", "assistant", "assistant", "assistant"]);
+  });
+
   it("shows the folded work once the fold is expanded", () => {
     const prompt = item("message", { role: "user", text: "hi" });
     const items = [
@@ -157,10 +169,11 @@ describe("buildTimelineRows with bot activity hidden", () => {
 });
 
 describe("buildTimelineRows with bot activity shown", () => {
-  it("folds each turn's work like a regular session", () => {
+  it("folds each turn's work like a regular session, keeping the bot's messages", () => {
     expect(botRowKinds(botTurn(), false, true)).toEqual([
       "user",
       "turn-fold",
+      "assistant",
       "work",
       "notice",
       "assistant",

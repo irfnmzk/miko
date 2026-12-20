@@ -1,17 +1,25 @@
 package api
 
 type Session struct {
-	ID           string            `json:"id"`
-	Title        string            `json:"title"`
-	Location     string            `json:"location"`
-	Cwd          string            `json:"cwd"`
-	Harness      string            `json:"harness"`
-	Model        string            `json:"model"`
-	ModelOptions map[string]string `json:"modelOptions"`
-	Running      bool              `json:"running"`
-	CanSteer     bool              `json:"canSteer"`
-	CreatedAt    string            `json:"createdAt"`
-	UpdatedAt    string            `json:"updatedAt"`
+	ID           string              `json:"id"`
+	Title        string              `json:"title"`
+	Location     string              `json:"location"`
+	Cwd          string              `json:"cwd"`
+	Harness      string              `json:"harness"`
+	Model        string              `json:"model"`
+	ModelOptions map[string]string   `json:"modelOptions"`
+	Running      bool                `json:"running"`
+	CanSteer     bool                `json:"canSteer"`
+	Background   []BackgroundCommand `json:"background"`
+	CreatedAt    string              `json:"createdAt"`
+	UpdatedAt    string              `json:"updatedAt"`
+}
+
+type BackgroundCommand struct {
+	ID        string `json:"id"`
+	Label     string `json:"label"`
+	Line      string `json:"line"`
+	StartedAt string `json:"startedAt"`
 }
 
 type ItemKind string

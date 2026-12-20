@@ -1,0 +1,20 @@
+diff --git a/core/util/browser.js b/core/util/browser.js
+index 63596d211bc3f2ac0c1853d58488dcbb18bd8949..694374e1258816b059d2017a72c8bd99fc207af6 100644
+--- a/core/util/browser.js
++++ b/core/util/browser.js
+@@ -149,7 +149,14 @@ async function _checkWebCodecsH264DecodeSupport() {
+ 
+     return true;
+ }
+-supportsWebCodecsH264Decode = await _checkWebCodecsH264DecodeSupport();
++function _settleWithin(promise, milliseconds, fallback) {
++    return Promise.race([
++        promise.catch(() => fallback),
++        new Promise(resolve => setTimeout(() => resolve(fallback), milliseconds)),
++    ]);
++}
++
++supportsWebCodecsH264Decode = await _settleWithin(_checkWebCodecsH264DecodeSupport(), 2000, false);
+ 
+ /*
+  * The functions for detection of platforms and browsers below are exported

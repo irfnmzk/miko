@@ -28,11 +28,13 @@ type Access struct {
 }
 
 type Options struct {
-	Store    *store.Store
-	Endpoint func(ctx context.Context, endpointID string) (Access, error)
-	Machines harness.MachineFinder
-	Listener harness.Listener
-	Now      func() time.Time
+	Store      *store.Store
+	Endpoint   func(ctx context.Context, endpointID string) (Access, error)
+	Machines   harness.MachineFinder
+	Background harness.Backgrounder
+	Foreground time.Duration
+	Listener   harness.Listener
+	Now        func() time.Time
 }
 
 type Agent struct {

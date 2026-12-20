@@ -15,14 +15,19 @@ import (
 )
 
 type Options struct {
-	Command     string
-	Arguments   []string
-	Directory   string
-	Environment []string
-	Logs        io.Writer
-	Listener    harness.Listener
-	Machines    harness.MachineFinder
-	Shells      harness.ShellFinder
+	Command          string
+	Arguments        []string
+	Directory        string
+	Environment      []string
+	Logs             io.Writer
+	Listener         harness.Listener
+	Machines         harness.MachineFinder
+	Shells           harness.ShellFinder
+	Background       harness.Backgrounder
+	Foreground       time.Duration
+	ToolServerVisits func(server harness.ToolServer) int
+	ToolsWait        time.Duration
+	BeforeStart      func(ctx context.Context)
 }
 
 type Kiro struct {
@@ -31,6 +36,7 @@ type Kiro struct {
 	process      *acp.Process
 	state        sync.Mutex
 	resumed      map[string]bool
+	toolServers  map[string]bool
 	replaying    map[string]bool
 	configs      map[string]*sessionConfig
 	steers       map[string]map[string]string
@@ -54,14 +60,15 @@ func New(options Options) *Kiro {
 		options.Logs = io.Discard
 	}
 	return &Kiro{
-		options:   options,
-		resumed:   map[string]bool{},
-		shells:    map[string]string{},
-		replaying: map[string]bool{},
-		configs:   map[string]*sessionConfig{},
-		steers:    map[string]map[string]string{},
-		terminals: newTerminals(),
-		marks:     newSteeringMarks(),
+		options:     options,
+		resumed:     map[string]bool{},
+		toolServers: map[string]bool{},
+		shells:      map[string]string{},
+		replaying:   map[string]bool{},
+		configs:     map[string]*sessionConfig{},
+		steers:      map[string]map[string]string{},
+		terminals:   newTerminals(),
+		marks:       newSteeringMarks(),
 	}
 }
 
@@ -78,24 +85,29 @@ func (kiro *Kiro) NewSession(ctx context.Context, setup harness.Setup) (string, 
 	}
 	kiro.rememberShell(result.SessionID, shell)
 	kiro.configFor(result.SessionID).replace(result.ConfigOptions)
+	kiro.rememberToolServers(setup.ToolServers)
 	kiro.markResumed(result.SessionID)
 	return result.SessionID, nil
 }
 
 func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, setup harness.Setup) error {
-	if kiro.isResumed(harnessSessionID) {
-		return nil
-	}
 	connection, err := kiro.connection(ctx)
 	if err != nil {
 		return err
+	}
+	if kiro.isResumed(harnessSessionID) {
+		return nil
 	}
 	kiro.setReplaying(harnessSessionID, true)
 	defer kiro.setReplaying(harnessSessionID, false)
 	shell := kiro.shellFor(ctx, setup.Cwd)
 	params := acp.LoadSessionParams{SessionID: harnessSessionID, Cwd: setup.Cwd, MCPServers: mcpServers(setup.ToolServers), Meta: shellMeta(shell)}
 	var result acp.LoadSessionResult
+	visitsBefore := kiro.visitsOf(setup.ToolServers)
 	if err := connection.Call(ctx, acp.MethodSessionLoad, params, &result); err != nil {
+		return fmt.Errorf("kiro load session %s: %w", harnessSessionID, err)
+	}
+	if err := kiro.confirmToolServers(ctx, setup.ToolServers, visitsBefore); err != nil {
 		return fmt.Errorf("kiro load session %s: %w", harnessSessionID, err)
 	}
 	kiro.rememberShell(harnessSessionID, shell)
@@ -225,6 +237,9 @@ func (kiro *Kiro) connection(ctx context.Context) (*acp.Connection, error) {
 		return kiro.process.Connection, nil
 	}
 	kiro.forgetResumedSessions()
+	if kiro.options.BeforeStart != nil {
+		kiro.options.BeforeStart(ctx)
+	}
 	command, _ := kiro.command()
 	process, err := acp.StartProcess(command, kiro.options.Arguments, kiro.options.Directory, kiro.options.Environment, kiro, kiro.options.Logs)
 	if err != nil {
@@ -284,6 +299,7 @@ func (kiro *Kiro) forgetResumedSessions() {
 	kiro.state.Lock()
 	defer kiro.state.Unlock()
 	kiro.resumed = map[string]bool{}
+	kiro.toolServers = map[string]bool{}
 	kiro.configs = map[string]*sessionConfig{}
 }
 

@@ -123,7 +123,7 @@ export function BotSharingField({ bot }: { bot: Bot }) {
                   aria-label={`Remove ${name}`}
                   onClick={() => remove(member.id)}
                 >
-                  <PersonAvatar name={name} className="size-4 text-[9px]" />
+                  <PersonAvatar name={name} className="size-4 text-2xs" />
                   <span className="max-w-36 truncate">{name}</span>
                   <XIcon aria-hidden />
                 </Button>
