@@ -35,7 +35,7 @@ func agentEndpoints(service *Service) http.Handler {
 	routes.HandleFunc("GET "+agent.ConnectPath, func(writer http.ResponseWriter, request *http.Request) {
 		token, _ := strings.CutPrefix(request.Header.Get("Authorization"), "Bearer ")
 		protocol, _ := strconv.Atoi(request.Header.Get(agent.ProtocolHeader))
-		report := AgentReport{Protocol: protocol, Image: request.Header.Get(agent.ImageHeader), CPUs: 2, MemoryMB: 4096}
+		report := AgentReport{Protocol: protocol, Image: request.Header.Get(agent.ImageHeader), HostKey: request.Header.Get(agent.HostKeyHeader), CPUs: 2, MemoryMB: 4096}
 		computerID, err := service.ComputerOfToken(request.Context(), token, report)
 		if errors.Is(err, ErrOldAgent) {
 			writer.WriteHeader(http.StatusUpgradeRequired)
@@ -124,6 +124,28 @@ func TestAStandaloneComputerJoinsAndRunsCommandsInsideItself(t *testing.T) {
 	if computers[len(computers)-1].Status != api.ComputerOnline {
 		t.Fatalf("expected the computer online, got %+v", computers)
 	}
+}
+
+func TestAComputerThatMadeANewHostKeyStillConnects(t *testing.T) {
+	test, endpoint, join := newStandalone(t)
+	state := t.TempDir()
+	first := startAgent(t, endpoint.URL, join.JoinToken, state)
+	waitUntil(t, "the computer is connected", func() bool { return test.service.isConnected(join.Computer.ID) })
+	joined, _ := test.service.options.Store.Computer(context.Background(), join.Computer.ID)
+	first.stop()
+	<-first.finished
+	os.Remove(filepath.Join(state, "host.key"))
+
+	startAgent(t, endpoint.URL, "", state)
+
+	waitUntil(t, "the new host key is saved", func() bool {
+		saved, _ := test.service.options.Store.Computer(context.Background(), join.Computer.ID)
+		return saved.HostKey != joined.HostKey
+	})
+	waitUntil(t, "a command runs through the new tunnel", func() bool {
+		opened, err := test.service.computer(context.Background(), join.Computer.ID)
+		return err == nil && opened.Ensure(context.Background()) == nil
+	})
 }
 
 func TestAJoinTokenWorksOnlyOnce(t *testing.T) {
