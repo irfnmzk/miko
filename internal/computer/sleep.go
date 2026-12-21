@@ -113,6 +113,8 @@ func (computer *Computer) WatchDesktops(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-computer.closed:
+			return
 		case <-ticker.C:
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/url"
 	"strings"
@@ -192,6 +193,7 @@ func (service *Service) Join(ctx context.Context, request api.JoinComputerReques
 type AgentReport struct {
 	Protocol int
 	Image    string
+	HostKey  string
 	CPUs     float64
 	MemoryMB int
 }
@@ -212,12 +214,32 @@ func (service *Service) ComputerOfToken(ctx context.Context, token string, repor
 		return "", ErrNoLimits
 	}
 	service.refuse(record.ID, "")
-	if record.AgentImage != report.Image || record.CPUs != report.CPUs || record.MemoryMB != report.MemoryMB {
-		record.AgentImage, record.CPUs, record.MemoryMB = report.Image, report.CPUs, report.MemoryMB
-		record.UpdatedAt = service.options.Now()
-		service.options.Store.UpdateComputer(ctx, record)
+	if err := service.saveReport(ctx, record, report); err != nil {
+		return "", err
 	}
 	return record.ID, nil
+}
+
+func (service *Service) saveReport(ctx context.Context, record store.Computer, report AgentReport) error {
+	keyChanged := hostKeyChanged(record.HostKey, report.HostKey)
+	if !keyChanged && record.AgentImage == report.Image && record.CPUs == report.CPUs && record.MemoryMB == report.MemoryMB {
+		return nil
+	}
+	if keyChanged {
+		log.Printf("computer %s now serves host key %s", record.ID, fingerprint(report.HostKey))
+		record.HostKey = strings.TrimSpace(report.HostKey)
+	}
+	record.AgentImage, record.CPUs, record.MemoryMB = report.Image, report.CPUs, report.MemoryMB
+	record.UpdatedAt = service.options.Now()
+	if err := service.options.Store.UpdateComputer(ctx, record); err != nil {
+		return fmt.Errorf("save computer %s: %w", record.ID, err)
+	}
+	return nil
+}
+
+func hostKeyChanged(saved string, reported string) bool {
+	reportedPrint := fingerprint(reported)
+	return reportedPrint != "" && reportedPrint != fingerprint(saved)
 }
 
 func (service *Service) refuse(computerID string, reason string) {
@@ -281,6 +303,7 @@ func (service *Service) dialComputer(computerID string) func(ctx context.Context
 			return nil, errNotConnected
 		}
 		if open.taken {
+			log.Printf("computer %s: its tunnel was already in use, closing it", computerID)
 			open.close()
 			delete(service.tunnels.waiting, computerID)
 			return nil, errNotConnected
