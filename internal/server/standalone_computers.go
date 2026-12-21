@@ -85,7 +85,7 @@ func agentReport(header http.Header) fleet.AgentReport {
 	protocol, _ := strconv.Atoi(header.Get(agent.ProtocolHeader))
 	cpus, _ := strconv.ParseFloat(header.Get(agent.CPUsHeader), 64)
 	memory, _ := strconv.Atoi(header.Get(agent.MemoryHeader))
-	return fleet.AgentReport{Protocol: protocol, Image: header.Get(agent.ImageHeader), CPUs: cpus, MemoryMB: memory}
+	return fleet.AgentReport{Protocol: protocol, Image: header.Get(agent.ImageHeader), HostKey: header.Get(agent.HostKeyHeader), CPUs: cpus, MemoryMB: memory}
 }
 
 func writeAgentError(writer http.ResponseWriter, err error) {

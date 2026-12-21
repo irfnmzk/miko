@@ -19,6 +19,7 @@ const (
 	Protocol       = 1
 	ProtocolHeader = "Miko-Agent-Protocol"
 	ImageHeader    = "Miko-Agent-Image"
+	HostKeyHeader  = "Miko-Agent-Host-Key"
 	ConnectPath    = "/api/computers/connect"
 	JoinPath       = "/api/computers/join"
 
@@ -100,6 +101,7 @@ func (agent *Agent) dial(ctx context.Context) (*websocket.Conn, error) {
 	defer cancel()
 	header := versionHeader(agent.image)
 	header.Set("Authorization", "Bearer "+agent.link.Token)
+	header.Set(HostKeyHeader, PublicKey(agent.config.HostKey))
 	socket, response, err := websocket.Dial(dialContext, address, &websocket.DialOptions{HTTPHeader: header})
 	if response != nil && response.StatusCode == http.StatusUnauthorized {
 		return nil, ErrForgotten
