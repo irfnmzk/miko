@@ -1,0 +1,69 @@
+name: Bug report
+description: Something in miko is broken, crashes or got worse.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Please search the open issues first; if one covers your bug, add what you saw there instead.
+  - type: input
+    id: version
+    attributes:
+      label: miko version
+      description: Settings → About shows it.
+      placeholder: v0.1.25
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you run miko
+      options:
+        - Desktop app on Windows
+        - Desktop app on Linux
+        - Docker on a server
+        - Install script on a Linux server
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Your Windows version or Linux distro and version.
+      placeholder: Ubuntu 24.04
+  - type: dropdown
+    id: harness
+    attributes:
+      label: Which AI the bot uses
+      options:
+        - Claude Code
+        - Codex
+        - Antigravity
+        - Kiro
+        - An API key
+        - Not related to the AI
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a bot's chat
+        2. Ask it to ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Add screenshots or logs if you have them. Remove passwords, keys and personal details first.
+    validations:
+      required: true
