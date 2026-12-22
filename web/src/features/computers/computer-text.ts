@@ -1,4 +1,4 @@
-import type { Bot, Computer, Machine } from "~/api/types";
+import type { Bot, Computer } from "~/api/types";
 import {
   ComputerActive,
   ComputerArchived,
@@ -31,8 +31,8 @@ export function computerStatusText(computer: Computer): string {
 }
 
 export function computerSize(computer: Computer): string {
-  if (computer.pc) return "No container, no limits";
-  return limitsText(computer.cpus, computer.memoryMb);
+  if (computer.pc) return "No limits";
+  return `Container · ${limitsText(computer.cpus, computer.memoryMb)}`;
 }
 
 export function botCountText(count: number): string {
@@ -40,12 +40,20 @@ export function botCountText(count: number): string {
   return count === 1 ? "1 bot" : `${count} bots`;
 }
 
-export function computerDetails(computer: Computer, myId: string, ownerName: string): string {
+export function isMine(computer: Computer, myId: string): boolean {
+  return computer.ownerId === myId || computer.ownerId === "";
+}
+
+export function computerDetails(computer: Computer, myId: string): string {
   const size = computerSize(computer);
-  if (computer.ownerId === myId || computer.ownerId === "") {
+  if (isMine(computer, myId)) {
     return computer.botIds.length === 0 ? `${size} · No bots` : size;
   }
-  return `${ownerName}'s · ${size} · ${botCountText(computer.botIds.length)}`;
+  return `${size} · ${botCountText(computer.botIds.length)}`;
+}
+
+export function needsImageUpdate(computer: Computer): boolean {
+  return computer.standalone && computer.outdated;
 }
 
 export function canResize(computer: Computer): boolean {
@@ -65,23 +73,4 @@ export function canDelete(computer: Computer): boolean {
 
 export function canJoinAgain(computer: Computer): boolean {
   return computer.standalone && computer.status !== ComputerOnline;
-}
-
-export interface ComputerGroup {
-  id: string;
-  label: string;
-  computers: Computer[];
-}
-
-export function groupByMachine(machines: Machine[], computers: Computer[]): ComputerGroup[] {
-  const pcs = computers.filter((computer) => computer.pc);
-  const onMachines: ComputerGroup[] = machines.map((machine) => ({
-    id: machine.id,
-    label: `On ${machine.name}`,
-    computers: computers.filter((computer) => computer.machineId === machine.id),
-  }));
-  const groups = [{ id: "pcs", label: "PCs", computers: pcs }, ...onMachines];
-  const standalone = computers.filter((computer) => computer.standalone);
-  groups.push({ id: "standalone", label: "Standalone", computers: standalone });
-  return groups.filter((group) => group.computers.length > 0);
 }

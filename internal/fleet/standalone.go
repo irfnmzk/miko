@@ -122,10 +122,37 @@ func (service *Service) joinFor(ctx context.Context, record store.Computer, serv
 	if err != nil {
 		return api.StandaloneJoin{}, err
 	}
-	launch := launchSettings{name: record.Name, volume: ContainerName(record.ID) + "-home", server: server, token: token, image: service.options.Image}
+	launch := service.launchFor(record, server, token)
 	return api.StandaloneJoin{
 		Computer: summary, JoinToken: token, ExpiresAt: record.JoinExpiresAt.UTC().Format(time.RFC3339),
 		Docker: launch.docker(), Podman: launch.podman(), Kubernetes: launch.kubernetes(),
+	}, nil
+}
+
+func (service *Service) launchFor(record store.Computer, server string, token string) launchSettings {
+	launch := launchSettings{name: record.Name, volume: ContainerName(record.ID) + "-home", server: server, token: token, image: service.options.Image, cpus: 2, memoryMB: 4096}
+	if record.CPUs > 0 && record.MemoryMB > 0 {
+		launch.cpus, launch.memoryMB = record.CPUs, record.MemoryMB
+	}
+	return launch
+}
+
+func (service *Service) ImageUpdate(ctx context.Context, computerID string, server string) (api.ImageUpdate, error) {
+	record, err := service.ownComputer(ctx, computerID)
+	if err != nil {
+		return api.ImageUpdate{}, err
+	}
+	if !record.Standalone() {
+		return api.ImageUpdate{}, problem.New("Only a standalone computer is updated by hand.")
+	}
+	server, err = service.serverFor(server)
+	if err != nil {
+		return api.ImageUpdate{}, err
+	}
+	launch := service.launchFor(record, server, "")
+	return api.ImageUpdate{
+		Image: service.options.Image, Docker: launch.containerUpdate("docker"),
+		Podman: launch.containerUpdate("podman"), Kubernetes: launch.kubernetesUpdate(),
 	}, nil
 }
 

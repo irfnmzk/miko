@@ -248,3 +248,49 @@ func TestAStandaloneComputerWithoutLimitsIsRefused(t *testing.T) {
 		t.Fatalf("expected a limited computer accepted, got %v", limited)
 	}
 }
+
+func TestUpdatingAStandaloneComputerKeepsItsHomeAndLimitsWithoutAJoinToken(t *testing.T) {
+	test := newFixture(t, "docker")
+	test.service.options.PublicURL = "https://miko.example.ts.net"
+	join, err := test.service.CreateStandalone(context.Background(), "sandbox", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, _ := test.service.options.Store.Computer(context.Background(), join.Computer.ID)
+	record.CPUs, record.MemoryMB = 10, 12288
+	if err := test.service.options.Store.UpdateComputer(context.Background(), record); err != nil {
+		t.Fatal(err)
+	}
+
+	update, err := test.service.ImageUpdate(context.Background(), record.ID, "")
+
+	if err != nil || len(update.Docker) != 3 {
+		t.Fatalf("expected three docker steps, got %v: %+v", err, update)
+	}
+	start := update.Docker[2].Command
+	for _, wanted := range []string{"--cpus 10 --memory 12g", "--volume " + ContainerName(record.ID) + "-home:/home/miko", "MIKO_SERVER=https://miko.example.ts.net", update.Image} {
+		if !strings.Contains(start, wanted) {
+			t.Fatalf("expected %q in the start command:\n%s", wanted, start)
+		}
+	}
+	if strings.Contains(start, "MIKO_JOIN_TOKEN") {
+		t.Fatalf("expected no join token, the computer keeps its link:\n%s", start)
+	}
+	if update.Docker[1].Command != "docker rm --force "+ContainerName("sandbox") || !strings.HasPrefix(update.Podman[0].Command, "podman pull ") {
+		t.Fatalf("expected the old container removed and podman steps, got %+v", update)
+	}
+	if update.Kubernetes[0].Command != "kubectl set image statefulset/"+ContainerName("sandbox")+" computer="+update.Image {
+		t.Fatalf("expected kubectl set image, got %q", update.Kubernetes[0].Command)
+	}
+}
+
+func TestOnlyAStandaloneComputerIsUpdatedByHand(t *testing.T) {
+	test := newFixture(t, "docker")
+	test.service.options.PublicURL = "https://miko.example.ts.net"
+
+	_, err := test.service.ImageUpdate(context.Background(), "built-in", "")
+
+	if err == nil || !strings.Contains(err.Error(), "Only a standalone computer") {
+		t.Fatalf("expected a computer on a machine to be refused, got %v", err)
+	}
+}

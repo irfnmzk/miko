@@ -15,7 +15,7 @@ export function MachineRow({ machine, manage }: { machine: Machine; manage: bool
   const problem = row.check?.online === false ? row.check.message : "";
 
   return (
-    <li className="flex min-w-0 items-center gap-3 px-4 py-3">
+    <li className="flex min-w-0 items-center gap-3 bg-muted/40 px-4 py-3">
       <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium text-foreground">{machine.name}</span>

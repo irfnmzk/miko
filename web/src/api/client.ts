@@ -16,6 +16,7 @@ import {
   isScanMachineResponse,
   isStandaloneJoin,
   isPCJoin,
+  isImageUpdate,
   isSetup,
   isUsage,
   isDollarSpending,
@@ -68,6 +69,7 @@ import type {
   MachineAccess,
   MachineCheck,
   StandaloneJoin,
+  ImageUpdate,
   PCJoin,
   RegisterPCRequest,
   UpdateComputerRequest,
@@ -634,6 +636,10 @@ export function newJoinToken(computerId: string): Promise<StandaloneJoin> {
   return requestJson(`${computerPath(computerId)}/join-token`, isStandaloneJoin, {
     method: "POST",
   });
+}
+
+export function imageUpdate(computerId: string): Promise<ImageUpdate> {
+  return requestJson(`${computerPath(computerId)}/image-update`, isImageUpdate, { method: "POST" });
 }
 
 export async function releaseBotComputer(botId: string): Promise<void> {

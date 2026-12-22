@@ -1,9 +1,9 @@
 import { useState } from "react";
 
-import { describeError, newJoinToken, removeComputer } from "~/api/client";
-import { showJoin, showResize } from "~/state/computer-dialogs-store";
+import { describeError, imageUpdate, newJoinToken, removeComputer } from "~/api/client";
+import { showImageUpdate, showJoin, showResize } from "~/state/computer-dialogs-store";
 
-export function useComputerRow(computerId: string) {
+export function useComputerRow(computerId: string, name: string) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -30,5 +30,12 @@ export function useComputerRow(computerId: string) {
     );
   }
 
-  return { error, busy, remove, joinAgain, resize: () => showResize(computerId) };
+  function updateImage() {
+    void attempt(
+      async () => showImageUpdate({ name, update: await imageUpdate(computerId) }),
+      "Could not make the update steps.",
+    );
+  }
+
+  return { error, busy, remove, joinAgain, updateImage, resize: () => showResize(computerId) };
 }
