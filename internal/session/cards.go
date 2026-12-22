@@ -160,7 +160,7 @@ func (service *Service) skipCardsAnsweredByWriting(ctx context.Context, chatSess
 	}
 	skipped := []string{}
 	for _, item := range items {
-		if !isPendingCard(item) {
+		if !isPendingCard(item) || service.RequireCardActor(ctx, item) != nil {
 			continue
 		}
 		item.Payload = skippedPayload(item)

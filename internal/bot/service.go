@@ -215,7 +215,12 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 		}
 		record.SectionID = *request.SectionID
 	}
+	previousAudience := []string(nil)
 	if request.ShareWith != nil || request.ShareWithAll != nil {
+		previousAudience, err = service.options.Store.BotAudience(ctx, id)
+		if err != nil {
+			return api.Bot{}, err
+		}
 		if service.options.Computers != nil && service.options.Computers.OnPC(ctx, id) {
 			return api.Bot{}, problem.New("A bot on a PC cannot be shared. Move it to a container computer first.")
 		}
@@ -242,6 +247,7 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 	if err := service.options.Store.UpdateBot(ctx, record); err != nil {
 		return api.Bot{}, err
 	}
+	service.publishRemovedShares(ctx, record, previousAudience)
 	return service.publish(ctx, record), nil
 }
 
@@ -317,6 +323,26 @@ func (service *Service) addJobVersion(ctx context.Context, record store.Bot, tex
 	}
 	job := store.Job{BotID: record.ID, Version: current.Version + 1, Text: text, Source: source, CreatedAt: service.options.Now()}
 	return job.Version, service.options.Store.AddJob(ctx, job)
+}
+
+func (service *Service) publishRemovedShares(ctx context.Context, record store.Bot, previousAudience []string) {
+	if previousAudience == nil {
+		return
+	}
+	currentAudience, err := service.options.Store.BotAudience(ctx, record.ID)
+	if err != nil {
+		return
+	}
+	current := make(map[string]bool, len(currentAudience))
+	for _, memberID := range currentAudience {
+		current[memberID] = true
+	}
+	removed := service.publicView(service.toAPI(ctx, record))
+	for _, memberID := range previousAudience {
+		if memberID != record.OwnerID && !current[memberID] {
+			service.options.Publisher.PublishTo(memberID, api.Event{Type: api.EventBotRemoved, Bot: &removed})
+		}
+	}
 }
 
 func (service *Service) publish(ctx context.Context, record store.Bot) api.Bot {

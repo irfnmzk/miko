@@ -16,6 +16,7 @@ import (
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/inbox"
 	"github.com/irfnmzk/miko/internal/mcp"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/routine"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
@@ -112,11 +113,49 @@ func (nopPublisher) Publish(api.Event) {}
 
 func (nopPublisher) PublishTo(string, api.Event) {}
 
+type recordingPublisher struct {
+	mutex  sync.Mutex
+	events []publishedEvent
+}
+
+type publishedEvent struct {
+	memberID string
+	event    api.Event
+}
+
+func (publisher *recordingPublisher) Publish(event api.Event) {
+	publisher.PublishTo("", event)
+}
+
+func (publisher *recordingPublisher) PublishTo(memberID string, event api.Event) {
+	publisher.mutex.Lock()
+	defer publisher.mutex.Unlock()
+	publisher.events = append(publisher.events, publishedEvent{memberID: memberID, event: event})
+}
+
+func (publisher *recordingPublisher) clear() {
+	publisher.mutex.Lock()
+	defer publisher.mutex.Unlock()
+	publisher.events = nil
+}
+
+func (publisher *recordingPublisher) has(memberID string, eventType api.EventType) bool {
+	publisher.mutex.Lock()
+	defer publisher.mutex.Unlock()
+	for _, sent := range publisher.events {
+		if sent.memberID == memberID && sent.event.Type == eventType {
+			return true
+		}
+	}
+	return false
+}
+
 type fixture struct {
-	bots     *Service
-	sessions *session.Service
-	harness  *fakeHarness
-	store    *store.Store
+	bots      *Service
+	sessions  *session.Service
+	harness   *fakeHarness
+	store     *store.Store
+	publisher *recordingPublisher
 }
 
 func newFixture(t *testing.T) fixture {
@@ -127,13 +166,14 @@ func newFixture(t *testing.T) fixture {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { database.Close() })
+	publisher := &recordingPublisher{}
 	fake := &fakeHarness{}
-	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}})
+	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: publisher})
 	fake.listener = sessions.HandleHarnessEvent
-	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: nopPublisher{}, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp", Inbox: inbox.ForBotChats(database, sessions, time.Millisecond)})
+	bots := NewService(Options{Store: database, Sessions: sessions, Publisher: publisher, Root: filepath.Join(directory, "bots"), ToolsURL: "http://127.0.0.1:7420/mcp", Inbox: inbox.ForBotChats(database, sessions, time.Millisecond)})
 	sessions.SetHooks(bots)
 	sessions.SetTurnListener(bots.OnTurnFinished)
-	return fixture{bots: bots, sessions: sessions, harness: fake, store: database}
+	return fixture{bots: bots, sessions: sessions, harness: fake, store: database, publisher: publisher}
 }
 
 func waitIdle(t *testing.T, test fixture, sessionID string) {
@@ -164,6 +204,41 @@ func items(t *testing.T, test fixture, sessionID string) []api.Item {
 		t.Fatalf("items: %v", err)
 	}
 	return listed
+}
+
+func TestRemovingSharedMemberPublishesBotRemoved(t *testing.T) {
+	test := newFixture(t)
+	ctx := context.Background()
+	now := time.Now()
+	owner := store.Member{ID: "owner", Role: store.RoleOwner, CreatedAt: now, UpdatedAt: now}
+	memberToRemove := store.Member{ID: "rina", Role: store.RoleMember, CreatedAt: now, UpdatedAt: now}
+	for _, person := range []store.Member{owner, memberToRemove} {
+		if err := test.store.CreateMember(ctx, person); err != nil {
+			t.Fatalf("create member: %v", err)
+		}
+	}
+	if err := test.store.CreateSession(ctx, store.Session{ID: "chat", BotID: "bot", Location: session.LocationBot, Cwd: t.TempDir(), Harness: "kiro", CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if err := test.store.CreateBot(ctx, store.Bot{ID: "bot", OwnerID: owner.ID, Name: "Scout", SessionID: "chat", CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatalf("create bot: %v", err)
+	}
+	if err := test.store.SetBotShares(ctx, "bot", []string{memberToRemove.ID}, false); err != nil {
+		t.Fatalf("share bot: %v", err)
+	}
+	test.publisher.clear()
+	shares := []string{}
+	shareWithAll := false
+
+	if _, err := test.bots.Update(member.WithCurrent(ctx, owner), "bot", api.UpdateBotRequest{ShareWith: shares, ShareWithAll: &shareWithAll}); err != nil {
+		t.Fatalf("remove share: %v", err)
+	}
+	if !test.publisher.has(memberToRemove.ID, api.EventBotRemoved) {
+		t.Fatal("expected removed member to receive bot.removed")
+	}
+	if !test.publisher.has(owner.ID, api.EventBotChanged) {
+		t.Fatal("expected owner to receive bot.changed")
+	}
 }
 
 func TestCreatingABotGreetsWithItsContextAndTools(t *testing.T) {
