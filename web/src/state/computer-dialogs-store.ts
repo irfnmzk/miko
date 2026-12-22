@@ -1,12 +1,18 @@
 import { create } from "zustand";
 
-import type { StandaloneJoin } from "~/api/types";
+import type { ImageUpdate, StandaloneJoin } from "~/api/types";
+
+export interface ShownImageUpdate {
+  name: string;
+  update: ImageUpdate;
+}
 
 interface ComputerDialogsState {
   creating: boolean;
   addingStandalone: boolean;
   join: StandaloneJoin | null;
   resizingId: string | null;
+  imageUpdate: ShownImageUpdate | null;
 }
 
 export const useComputerDialogsStore = create<ComputerDialogsState>(() => ({
@@ -14,6 +20,7 @@ export const useComputerDialogsStore = create<ComputerDialogsState>(() => ({
   addingStandalone: false,
   join: null,
   resizingId: null,
+  imageUpdate: null,
 }));
 
 export function showNewComputer(creating: boolean) {
@@ -30,4 +37,8 @@ export function showJoin(join: StandaloneJoin | null) {
 
 export function showResize(resizingId: string | null) {
   useComputerDialogsStore.setState({ resizingId });
+}
+
+export function showImageUpdate(imageUpdate: ShownImageUpdate | null) {
+  useComputerDialogsStore.setState({ imageUpdate });
 }

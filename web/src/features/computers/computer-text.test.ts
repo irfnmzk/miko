@@ -11,8 +11,11 @@ import {
   computerDetails,
   computerSize,
   computerStatusText,
-  groupByMachine,
+  needsImageUpdate,
 } from "~/features/computers/computer-text";
+import { asUpdateRuntime } from "~/features/computers/image-update-steps";
+import { groupComputers, sortMineFirst } from "~/features/computers/computer-groups";
+import { memberFixture } from "~/features/members/member-fixture";
 import {
   capacityText,
   filterMachines,
@@ -66,11 +69,13 @@ function computerFixture(patch: Partial<Computer> = {}): Computer {
 
 describe("machine text", () => {
   it("shows the sign-in address and leaves out the default port", () => {
-    expect(machineAddress(machineFixture())).toBe("zuck@vps.example · Podman");
+    expect(machineAddress(machineFixture())).toBe("Machine over SSH · zuck@vps.example · Podman");
     expect(machineAddress(machineFixture({ port: 2222, runtime: "docker" }))).toBe(
-      "zuck@vps.example:2222 · Docker",
+      "Machine over SSH · zuck@vps.example:2222 · Docker",
     );
-    expect(machineAddress(machineFixture({ kind: "local", runtime: "docker" }))).toBe("Docker");
+    expect(machineAddress(machineFixture({ kind: "local", runtime: "docker" }))).toBe(
+      "This machine · Docker",
+    );
   });
 
   it("shows how much of a machine its computers take", () => {
@@ -129,30 +134,64 @@ describe("computer text", () => {
     expect(computerStatusText(computerFixture({ status: "waiting" }))).toBe("Waiting to join");
   });
 
+  it("asks to update only a standalone computer on an old image", () => {
+    expect(needsImageUpdate(computerFixture({ standalone: true, outdated: true }))).toBe(true);
+    expect(needsImageUpdate(computerFixture({ standalone: true }))).toBe(false);
+    expect(needsImageUpdate(computerFixture({ outdated: true }))).toBe(false);
+  });
+
+  it("reads the chosen runtime for the update steps and ignores anything else", () => {
+    expect(asUpdateRuntime("kubernetes")).toBe("kubernetes");
+    expect(asUpdateRuntime("nomad")).toBeNull();
+  });
+
   it("shows the limits a standalone computer reports", () => {
     const standalone = computerFixture({ standalone: true, cpus: 0, memoryMb: 0, machineId: "" });
-    expect(computerSize(standalone)).toBe("No limits");
-    expect(computerSize({ ...standalone, cpus: 2, memoryMb: 4096 })).toBe("2 CPU · 4 GB");
+    expect(computerSize(standalone)).toBe("Container · No limits");
+    expect(computerSize({ ...standalone, cpus: 2, memoryMb: 4096 })).toBe(
+      "Container · 2 CPU · 4 GB",
+    );
     expect(canJoinAgain({ ...standalone, status: "offline" })).toBe(true);
     expect(canJoinAgain(computerFixture())).toBe(false);
   });
 
-  it("groups computers under their machine and standalone ones last", () => {
-    const groups = groupByMachine(
+  it("groups computers under their machine, keeps empty machines and puts standalone last", () => {
+    const groups = groupComputers(
       [machineFixture(), machineFixture({ id: "empty", name: "empty" })],
       [computerFixture({ id: "solo", standalone: true, machineId: "" }), computerFixture()],
+      "me",
+      [],
     );
-    expect(groups.map((group) => group.label)).toEqual(["On vps-1", "Standalone"]);
+    expect(groups.map((group) => group.label)).toEqual(["vps-1", "empty", "Standalone"]);
     expect(groups[0]?.computers.map((computer) => computer.id)).toEqual(["builds"]);
+    expect(groups[1]?.computers).toEqual([]);
   });
 
-  it("lists this pc first, with no limits and nothing to resize or delete", () => {
+  it("lists pcs first, with no limits and nothing to resize or delete", () => {
     const pc = computerFixture({ id: "this-pc", name: "This PC", pc: true, machineId: "" });
-    const groups = groupByMachine([machineFixture()], [computerFixture(), pc]);
-    expect(groups.map((group) => group.label)).toEqual(["PCs", "On vps-1"]);
-    expect(computerSize(pc)).toBe("No container, no limits");
+    const groups = groupComputers([machineFixture()], [computerFixture(), pc], "me", []);
+    expect(groups.map((group) => group.label)).toEqual(["PCs", "vps-1"]);
+    expect(computerSize(pc)).toBe("No limits");
     expect(canResize(pc)).toBe(false);
     expect(canDelete(pc)).toBe(false);
+  });
+
+  it("sorts your own computers first, then others by owner name", () => {
+    const members = [
+      memberFixture({ id: "rina", name: "Rina" }),
+      memberFixture({ id: "diva", name: "Diva" }),
+    ];
+    const sorted = sortMineFirst(
+      [
+        computerFixture({ id: "r", name: "a", ownerId: "rina" }),
+        computerFixture({ id: "d", name: "b", ownerId: "diva" }),
+        computerFixture({ id: "m2", name: "zeta", ownerId: "me" }),
+        computerFixture({ id: "m1", name: "alpha", ownerId: "" }),
+      ],
+      "me",
+      members,
+    );
+    expect(sorted.map((computer) => computer.id)).toEqual(["m1", "m2", "d", "r"]);
   });
 
   it("lets a pc registered from a desktop be deleted", () => {
@@ -182,19 +221,19 @@ describe("add machine form", () => {
 });
 
 describe("computerDetails", () => {
-  it("names the member and counts their bots on someone else's computer", () => {
+  it("counts the bots on someone else's computer", () => {
     const computer = computerFixture({
       ownerId: "rina",
       botIds: ["a", "b"],
       cpus: 2,
       memoryMb: 4096,
     });
-    expect(computerDetails(computer, "irfan", "Rina")).toBe("Rina's · 2 CPU · 4 GB · 2 bots");
+    expect(computerDetails(computer, "irfan")).toBe("Container · 2 CPU · 4 GB · 2 bots");
   });
 
-  it("keeps your own computer's line as before", () => {
+  it("says when your own computer has no bots", () => {
     const computer = computerFixture({ ownerId: "irfan", botIds: [], cpus: 2, memoryMb: 4096 });
-    expect(computerDetails(computer, "irfan", "Irfan")).toBe("2 CPU · 4 GB · No bots");
+    expect(computerDetails(computer, "irfan")).toBe("Container · 2 CPU · 4 GB · No bots");
   });
 
   it("does not offer resizing an archived computer", () => {

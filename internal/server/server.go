@@ -137,6 +137,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("PATCH /api/computers/{id}", server.updateComputer)
 	routes.HandleFunc("DELETE /api/computers/{id}", server.removeComputer)
 	routes.HandleFunc("POST /api/computers/{id}/join-token", server.newJoinToken)
+	routes.HandleFunc("POST /api/computers/{id}/image-update", server.imageUpdate)
 	routes.HandleFunc("POST /api/computer-requests/{id}/approve", server.approveComputerRequest)
 	routes.HandleFunc("POST /api/computer-requests/{id}/reject", server.rejectComputerRequest)
 	routes.HandleFunc("POST /api/computer-cards/{itemId}/reject", server.rejectComputerCard)

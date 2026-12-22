@@ -6,9 +6,9 @@ export function runtimeLabel(runtime: string): string {
 }
 
 export function machineAddress(machine: Machine): string {
-  if (machine.kind === MachineLocal) return runtimeLabel(machine.runtime);
+  if (machine.kind === MachineLocal) return `This machine · ${runtimeLabel(machine.runtime)}`;
   const port = machine.port === 22 ? "" : `:${machine.port}`;
-  return `${machine.user}@${machine.host}${port} · ${runtimeLabel(machine.runtime)}`;
+  return `Machine over SSH · ${machine.user}@${machine.host}${port} · ${runtimeLabel(machine.runtime)}`;
 }
 
 function gigabytes(memoryMb: number): string {

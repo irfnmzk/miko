@@ -6,11 +6,13 @@ import (
 )
 
 type launchSettings struct {
-	name   string
-	volume string
-	server string
-	token  string
-	image  string
+	name     string
+	volume   string
+	server   string
+	token    string
+	image    string
+	cpus     float64
+	memoryMB int
 }
 
 func (launch launchSettings) docker() string {
@@ -27,15 +29,21 @@ func (launch launchSettings) run(runtime string) string {
 		"--name " + ContainerName(launch.name),
 		"--hostname miko-computer",
 		"--shm-size 1g",
-		"--cpus 2 --memory 4g",
+		fmt.Sprintf("--cpus %g --memory %s", launch.cpus, memoryFlag(launch.memoryMB)),
+		"--env MIKO_SERVER=" + launch.server,
 	}
-	lines = append(lines,
-		"--env MIKO_SERVER="+launch.server,
-		"--env MIKO_JOIN_TOKEN="+launch.token,
-		"--volume "+launch.volume+":/home/miko",
-		launch.image,
-	)
+	if launch.token != "" {
+		lines = append(lines, "--env MIKO_JOIN_TOKEN="+launch.token)
+	}
+	lines = append(lines, "--volume "+launch.volume+":/home/miko", launch.image)
 	return strings.Join(lines, " \\\n  ")
+}
+
+func memoryFlag(memoryMB int) string {
+	if memoryMB%1024 == 0 {
+		return fmt.Sprintf("%dg", memoryMB/1024)
+	}
+	return fmt.Sprintf("%dm", memoryMB)
 }
 
 func (launch launchSettings) kubernetes() string {
@@ -68,8 +76,8 @@ spec:
               value: %[4]s
           resources:
             limits:
-              cpu: "2"
-              memory: 4Gi
+              cpu: "%[5]g"
+              memory: %[6]dMi
           volumeMounts:
             - name: home
               mountPath: /home/miko
@@ -88,5 +96,5 @@ spec:
         resources:
           requests:
             storage: 20Gi
-`, name, launch.image, launch.server, launch.token)
+`, name, launch.image, launch.server, launch.token, launch.cpus, launch.memoryMB)
 }

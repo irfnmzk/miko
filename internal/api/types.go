@@ -644,6 +644,18 @@ type CreateStandaloneRequest struct {
 	Name string `json:"name"`
 }
 
+type UpdateStep struct {
+	Title   string `json:"title"`
+	Command string `json:"command"`
+}
+
+type ImageUpdate struct {
+	Image      string       `json:"image"`
+	Docker     []UpdateStep `json:"docker"`
+	Podman     []UpdateStep `json:"podman"`
+	Kubernetes []UpdateStep `json:"kubernetes"`
+}
+
 type StandaloneJoin struct {
 	Computer   Computer `json:"computer"`
 	JoinToken  string   `json:"joinToken"`

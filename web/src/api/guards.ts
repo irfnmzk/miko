@@ -15,6 +15,7 @@ import type {
   RemovedImages,
   ScanMachineResponse,
   StandaloneJoin,
+  ImageUpdate,
   PCJoin,
   Setup,
   Usage,
@@ -267,6 +268,24 @@ export function isStandaloneJoin(value: unknown): value is StandaloneJoin {
     isRecord(value) &&
     isComputer(value.computer) &&
     hasStrings(value, ["joinToken", "expiresAt", "docker", "podman", "kubernetes"])
+  );
+}
+
+function isUpdateStep(value: unknown): boolean {
+  return isRecord(value) && hasStrings(value, ["title", "command"]);
+}
+
+function isUpdateSteps(value: unknown): boolean {
+  return Array.isArray(value) && value.every(isUpdateStep);
+}
+
+export function isImageUpdate(value: unknown): value is ImageUpdate {
+  return (
+    isRecord(value) &&
+    typeof value.image === "string" &&
+    isUpdateSteps(value.docker) &&
+    isUpdateSteps(value.podman) &&
+    isUpdateSteps(value.kubernetes)
   );
 }
 

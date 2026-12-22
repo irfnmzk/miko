@@ -639,6 +639,16 @@ export interface UpdateComputerRequest {
 export interface CreateStandaloneRequest {
   name: string;
 }
+export interface UpdateStep {
+  title: string;
+  command: string;
+}
+export interface ImageUpdate {
+  image: string;
+  docker: UpdateStep[];
+  podman: UpdateStep[];
+  kubernetes: UpdateStep[];
+}
 export interface StandaloneJoin {
   computer: Computer;
   joinToken: string;

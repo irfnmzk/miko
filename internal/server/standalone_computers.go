@@ -48,6 +48,15 @@ func (server *Server) newJoinToken(writer http.ResponseWriter, request *http.Req
 	writeJSON(writer, http.StatusOK, join)
 }
 
+func (server *Server) imageUpdate(writer http.ResponseWriter, request *http.Request) {
+	update, err := server.fleet.ImageUpdate(request.Context(), request.PathValue("id"), request.Header.Get("Origin"))
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, update)
+}
+
 func (server *Server) joinComputer(writer http.ResponseWriter, request *http.Request) {
 	var body api.JoinComputerRequest
 	if !readJSON(writer, request, &body) {
