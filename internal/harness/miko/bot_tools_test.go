@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -57,5 +58,51 @@ func TestConnectBotToolsRetriesAClosedToolsListResponse(t *testing.T) {
 	defer mutex.Unlock()
 	if listCalls != 2 {
 		t.Fatalf("tools/list calls = %d, want 2", listCalls)
+	}
+}
+
+func TestConnectBotToolsDoesNotRetryOnceTheContextIsCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var mutex sync.Mutex
+	initializeCalls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		var incoming toolServerRequest
+		if err := json.NewDecoder(request.Body).Decode(&incoming); err != nil {
+			t.Errorf("decode request: %v", err)
+			return
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		switch incoming.Method {
+		case "server/discover":
+			json.NewEncoder(writer).Encode(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(incoming.ID), "error": map[string]any{"code": -32601, "message": "method not found"}})
+		case "initialize":
+			mutex.Lock()
+			initializeCalls++
+			mutex.Unlock()
+			json.NewEncoder(writer).Encode(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(incoming.ID), "result": map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "tools", "version": "1.0.0"}}})
+		case "notifications/initialized":
+			writer.WriteHeader(http.StatusAccepted)
+		case "tools/list":
+			cancel()
+		default:
+			t.Errorf("unexpected MCP method %q", incoming.Method)
+		}
+	}))
+	defer server.Close()
+
+	tools, err := connectBotTools(ctx, []harness.ToolServer{{Name: "tools", URL: server.URL}})
+	if err == nil {
+		tools.close()
+		t.Fatal("expected connecting with a canceled context to fail")
+	}
+	if !strings.HasPrefix(err.Error(), "list tools of tools") {
+		t.Fatalf("expected the first attempt's error, got %v", err)
+	}
+
+	mutex.Lock()
+	defer mutex.Unlock()
+	if initializeCalls != 1 {
+		t.Fatalf("initialize calls = %d, want 1", initializeCalls)
 	}
 }

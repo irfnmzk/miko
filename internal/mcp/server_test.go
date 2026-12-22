@@ -94,3 +94,38 @@ func TestAToolCanAnswerWithAnImage(t *testing.T) {
 		t.Fatalf("unexpected image content %v", image)
 	}
 }
+
+type brokenSchemaToolbox struct{}
+
+func (brokenSchemaToolbox) Tools() []Tool {
+	return []Tool{{Name: "broken", Description: "Has a schema that is not JSON", InputSchema: json.RawMessage(`{"type":`)}}
+}
+
+func (brokenSchemaToolbox) Call(ctx context.Context, name string, arguments json.RawMessage) (Result, error) {
+	return Result{}, ErrUnknownTool
+}
+
+func TestAResponseThatCannotBeEncodedAnswersWithAnInternalError(t *testing.T) {
+	server := NewServer("miko", func(token string) (Toolbox, bool) {
+		return brokenSchemaToolbox{}, true
+	})
+
+	status, listed := call(t, server, "secret", `{"jsonrpc":"2.0","id":7,"method":"tools/list"}`)
+
+	if status != http.StatusOK {
+		t.Fatalf("expected 200, got %d", status)
+	}
+	failure, found := listed["error"].(map[string]any)
+	if !found {
+		t.Fatalf("expected an error response, got %v", listed)
+	}
+	if failure["code"] != float64(-32603) {
+		t.Fatalf("expected code -32603, got %v", failure["code"])
+	}
+	if listed["id"] != float64(7) {
+		t.Fatalf("expected id 7, got %v", listed["id"])
+	}
+	if _, hasResult := listed["result"]; hasResult {
+		t.Fatalf("expected no result next to the error, got %v", listed)
+	}
+}

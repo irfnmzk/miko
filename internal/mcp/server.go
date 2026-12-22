@@ -1,10 +1,12 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -83,7 +85,7 @@ func (server *Server) ServeHTTP(writer http.ResponseWriter, httpRequest *http.Re
 	}
 	var incoming request
 	if err := json.NewDecoder(http.MaxBytesReader(writer, httpRequest.Body, maxRequestBytes)).Decode(&incoming); err != nil {
-		writeResponse(writer, response{Version: "2.0", ID: json.RawMessage("null"), Error: &responseError{Code: -32700, Message: "parse error"}})
+		writeResponse(writer, "", response{Version: "2.0", ID: json.RawMessage("null"), Error: &responseError{Code: -32700, Message: "parse error"}})
 		return
 	}
 	if len(incoming.ID) == 0 {
@@ -91,7 +93,7 @@ func (server *Server) ServeHTTP(writer http.ResponseWriter, httpRequest *http.Re
 		return
 	}
 	result, failure := server.handle(httpRequest.Context(), toolbox, incoming)
-	writeResponse(writer, response{Version: "2.0", ID: incoming.ID, Result: result, Error: failure})
+	writeResponse(writer, incoming.Method, response{Version: "2.0", ID: incoming.ID, Result: result, Error: failure})
 }
 
 func (server *Server) handle(ctx context.Context, toolbox Toolbox, incoming request) (any, *responseError) {
@@ -146,9 +148,30 @@ func toolResult(result Result, isError bool) map[string]any {
 	return map[string]any{"content": content, "isError": isError}
 }
 
-func writeResponse(writer http.ResponseWriter, outgoing response) {
+func writeResponse(writer http.ResponseWriter, method string, outgoing response) {
+	body, err := encodeResponse(outgoing)
+	if err != nil {
+		log.Printf("encode mcp response to %s with id %s: %v", method, outgoing.ID, err)
+		body = internalErrorResponse(outgoing.ID)
+	}
 	writer.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(writer).Encode(outgoing)
+	writer.Write(body)
+}
+
+func encodeResponse(outgoing response) ([]byte, error) {
+	var body bytes.Buffer
+	if err := json.NewEncoder(&body).Encode(outgoing); err != nil {
+		return nil, err
+	}
+	return body.Bytes(), nil
+}
+
+func internalErrorResponse(id json.RawMessage) []byte {
+	body, err := encodeResponse(response{Version: "2.0", ID: id, Error: &responseError{Code: -32603, Message: "internal error"}})
+	if err != nil {
+		return []byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32603,"message":"internal error"}}` + "\n")
+	}
+	return body
 }
 
 func bearerToken(httpRequest *http.Request) string {

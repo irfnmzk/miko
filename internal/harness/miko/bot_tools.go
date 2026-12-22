@@ -44,7 +44,7 @@ func connectBotTools(ctx context.Context, servers []harness.ToolServer) (*botToo
 
 func (tools *botTools) connect(ctx context.Context, server harness.ToolServer) error {
 	session, listed, err := openToolSession(ctx, server)
-	if err != nil {
+	if err != nil && ctx.Err() == nil {
 		session, listed, err = openToolSession(ctx, server)
 	}
 	if err != nil {
