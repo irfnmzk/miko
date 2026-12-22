@@ -174,14 +174,13 @@ func TestOnlyUserTurnsInTheBotsOwnChatCount(t *testing.T) {
 	other := store.Session{ID: "run", BotID: created.ID}
 
 	test.bots.OnTurnFinished(context.Background(), session.FinishedTurn{Session: chat, Trigger: session.TriggerUser})
-	test.bots.OnTurnFinished(context.Background(), session.FinishedTurn{Session: chat, Trigger: session.TriggerGroup})
 	test.bots.OnTurnFinished(context.Background(), session.FinishedTurn{Session: chat, Trigger: "routine Morning"})
 	test.bots.OnTurnFinished(context.Background(), session.FinishedTurn{Session: other, Trigger: session.TriggerUser})
 	test.bots.OnTurnFinished(context.Background(), session.FinishedTurn{Session: chat, Trigger: session.TriggerUser, Stopped: true})
 
 	state, _ := test.store.BotReview(context.Background(), created.ID)
-	if state.PendingTurns != 2 {
-		t.Fatalf("expected 2 counted turns, got %d", state.PendingTurns)
+	if state.PendingTurns != 1 {
+		t.Fatalf("expected 1 counted turn, got %d", state.PendingTurns)
 	}
 }
 

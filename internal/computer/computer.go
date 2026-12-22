@@ -63,6 +63,8 @@ type Computer struct {
 	userHome   string
 	pcBots     pcBotFolders
 	mikoFolder string
+	closed     chan struct{}
+	closeOnce  sync.Once
 }
 
 func New(options Options) *Computer {
@@ -84,7 +86,7 @@ func New(options Options) *Computer {
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	computer := &Computer{options: options, runner: runnerFor(options), running: map[string]*process{}, desktops: desktopStates{awake: map[string]time.Time{}}}
+	computer := &Computer{options: options, runner: runnerFor(options), running: map[string]*process{}, closed: make(chan struct{}), desktops: desktopStates{awake: map[string]time.Time{}}}
 	computer.pcHost = pcHostFor(computer)
 	computer.use.lastUsed = options.Now()
 	return computer
@@ -139,6 +141,7 @@ func (computer *Computer) EnsureWithProgress(ctx context.Context, progress Progr
 }
 
 func (computer *Computer) Close() {
+	computer.closeOnce.Do(func() { close(computer.closed) })
 	computer.runs.Lock()
 	running := make([]*process, 0, len(computer.running))
 	for _, run := range computer.running {

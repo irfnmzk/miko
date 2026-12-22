@@ -64,24 +64,6 @@ func TestARoutineResultPushesWithTheRoutineName(t *testing.T) {
 	}
 }
 
-func TestAGroupMessagePushesToEveryoneButItsAuthor(t *testing.T) {
-	test := newFixture(t)
-	test.subscribe("irfan")
-	rinaPhone := test.subscribe("rina")
-	item := api.Item{ID: "hello", SessionID: "launch-chat", Kind: api.ItemMessage, Role: "user", MemberID: "irfan", Text: "Ship it today?"}
-
-	test.service.OnPublished(api.Event{Type: api.EventItemAdded, SessionID: "launch-chat", Item: &item}, []string{"irfan", "rina"})
-
-	got := test.next()
-	if got.endpoint != rinaPhone.endpoint {
-		t.Fatalf("push went to %s, want rina's phone", got.endpoint)
-	}
-	if got.notice.Title != "Launch" || got.notice.Body != "irfan: Ship it today?" || got.notice.URL != "/groups/launch" {
-		t.Fatalf("notice = %+v", got.notice)
-	}
-	test.expectNothing()
-}
-
 func TestAFinishedTurnPushesTheReplyToWhoeverStartedIt(t *testing.T) {
 	test := newFixture(t)
 	test.subscribe("irfan")

@@ -12,11 +12,9 @@ import { isShownAgainLater, type PageView } from "~/features/pages/collect-pages
 import { PageCard } from "~/features/pages/page-card";
 import { splitPageDirectives } from "~/features/pages/page-directives";
 import { cn } from "~/lib/utils";
-import { useMentionTargets } from "~/features/groups/use-mention-targets";
 import { useBot } from "~/state/bots-store";
 import { isFreshMessage } from "~/features/chat/fresh-message";
 import { TaskStatusFooter } from "~/features/chat/task-status-footer";
-
 export function AssistantMessageRow({
   item,
   taskLines,
@@ -30,7 +28,6 @@ export function AssistantMessageRow({
   const parts = useMemo(() => splitPageDirectives(item.text), [item.text]);
   const speaker = useBot(item.botId ?? "");
   const pageSessionId = speaker?.sessionId ?? item.sessionId;
-  const mentionTargets = useMentionTargets(item.sessionId);
 
   return (
     <div
@@ -51,7 +48,7 @@ export function AssistantMessageRow({
             data-assistant-message-bubble=""
           >
             <div dir="auto" className={cn("chat-markdown", botBubbleTextClassName)}>
-              <ChatMarkdown text={part.text} mentions={mentionTargets} />
+              <ChatMarkdown text={part.text} />
             </div>
           </div>
         ) : (

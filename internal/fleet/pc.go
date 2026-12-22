@@ -167,25 +167,6 @@ func (service *Service) OnPC(ctx context.Context, botID string) bool {
 	return err == nil && record.PC()
 }
 
-func (service *Service) PCGroupsFolder(ctx context.Context, botID string) (string, bool) {
-	if !service.OnPC(ctx, botID) {
-		return "", false
-	}
-	computerID, err := service.options.Store.BotComputer(ctx, botID)
-	if err != nil {
-		return "", true
-	}
-	opened, err := service.computer(ctx, computerID)
-	if err != nil {
-		return "", true
-	}
-	dataFolder, err := opened.PCDataFolder(ctx)
-	if err != nil {
-		return "", true
-	}
-	return computer.JoinOnPC(dataFolder, "groups"), true
-}
-
 func (service *Service) PCHome(ctx context.Context, botID string) (string, bool) {
 	computerID, err := service.options.Store.BotComputer(ctx, botID)
 	if err != nil || computerID == "" {

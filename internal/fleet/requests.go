@@ -220,7 +220,7 @@ func (service *Service) Approve(ctx context.Context, requestID string) error {
 	if err != nil {
 		return err
 	}
-	if err := service.requireBotOwner(ctx, request.BotID); err != nil {
+	if err := service.requireCardActor(ctx, request.ItemID); err != nil {
 		return err
 	}
 	if service.hasWorkingRequest(ctx, request.BotID) {
@@ -254,7 +254,7 @@ func (service *Service) Reject(ctx context.Context, requestID string) error {
 	if err != nil {
 		return err
 	}
-	if err := service.requireBotOwner(ctx, request.BotID); err != nil {
+	if err := service.requireCardActor(ctx, request.ItemID); err != nil {
 		return err
 	}
 	note := fmt.Sprintf("The user rejected: %s\nDo not ask again the same way. Ask them in the chat what they want instead.", CardText(request.Action, request.Name))
@@ -267,6 +267,14 @@ func (service *Service) RejectCard(ctx context.Context, itemID string) error {
 		return err
 	}
 	return service.Reject(ctx, request.ID)
+}
+
+func (service *Service) requireCardActor(ctx context.Context, itemID string) error {
+	item, err := service.options.Store.Item(ctx, itemID)
+	if err != nil {
+		return err
+	}
+	return service.sessions.RequireCardActor(ctx, item)
 }
 
 func (service *Service) pendingRequest(ctx context.Context, requestID string) (store.ComputerRequest, error) {

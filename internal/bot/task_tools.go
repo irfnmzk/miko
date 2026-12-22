@@ -25,7 +25,6 @@ var addTaskSchema = json.RawMessage(`{
   "properties": {
     "title": {"type": "string", "description": "What needs doing, in a few words."},
     "notes": {"type": "string", "description": "Optional details: who asked, where you are, what is next."},
-    "group": {"type": "string", "description": "Only for work a group asked for: the group's name or id. The task goes on that group's list, where anyone in it can see it and a member bot takes it."}
   },
   "required": ["title"]
 }`)
@@ -58,9 +57,7 @@ var threadTaskSchema = json.RawMessage(`{
 
 var listTasksSchema = json.RawMessage(`{
   "type": "object",
-  "properties": {
-    "group": {"type": "string", "description": "A group's name or id, to list that group's tasks instead of yours."}
-  }
+  "properties": {}
 }`)
 
 var requestApprovalSchema = json.RawMessage(`{
@@ -112,7 +109,6 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 	var input struct {
 		ID       string   `json:"id"`
 		Title    *string  `json:"title"`
-		Group    string   `json:"group"`
 		Notes    *string  `json:"notes"`
 		Summary  *string  `json:"summary"`
 		Branch   *string  `json:"branch"`
@@ -139,9 +135,6 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 	}
 	switch name {
 	case "add_task":
-		if input.Group != "" {
-			return box.service.addGroupTask(ctx, box.botID, input.Group, valueOf(input.Title), valueOf(input.Notes))
-		}
 		task, err := box.service.AddTask(ctx, box.botID, valueOf(input.Title), valueOf(input.Notes))
 		return "Added task " + task.ID + ": " + thread.TaskLink(task) + ".", err
 	case "update_task":
@@ -151,9 +144,6 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 		}
 		return fmt.Sprintf("%s is %s.", thread.TaskLink(task), task.Status), err
 	case "list_tasks":
-		if input.Group != "" {
-			return box.service.listGroupTasks(ctx, box.botID, input.Group)
-		}
 		return box.listTasks(ctx)
 	case "request_approval":
 		return cardEndTurn, box.service.postCard(ctx, box.botID, store.ItemApproval, input.Action, nil)
@@ -204,7 +194,6 @@ func (service *Service) postCard(ctx context.Context, botID string, kind store.I
 	}
 	service.tellMainChatAboutCard(ctx, botID, text)
 	service.publish(ctx, bot)
-	service.publishGroupOfChat(ctx, chatSessionID)
 	return nil
 }
 
@@ -212,21 +201,7 @@ func (service *Service) cardChat(ctx context.Context, bot store.Bot) string {
 	if sessionID, found := threadSessionOf(ctx); found {
 		return sessionID
 	}
-	origin := service.options.Sessions.RunningOrigin(bot.SessionID)
-	if !origin.IsGroup() {
-		return bot.SessionID
-	}
-	record, err := service.options.Store.Group(ctx, origin.GroupID)
-	if err != nil {
-		return bot.SessionID
-	}
-	return record.SessionID
-}
-
-func (service *Service) publishGroupOfChat(ctx context.Context, chatSessionID string) {
-	if service.options.Groups != nil {
-		service.options.Groups.PublishOfSession(ctx, chatSessionID)
-	}
+	return bot.SessionID
 }
 
 func checkCard(text string, choices []string) error {

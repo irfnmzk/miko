@@ -27,7 +27,6 @@ import type {
   ConnectResponse,
   ServerCheck,
   SignInState,
-  Group,
   Section,
   Attachment,
   Bot,
@@ -176,18 +175,6 @@ export function isBotList(value: unknown): value is Bot[] {
 
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === "string");
-}
-
-export function isGroup(value: unknown): value is Group {
-  if (!isRecord(value)) return false;
-  const stringKeys = ["id", "name", "sessionId", "createdAt", "updatedAt"];
-  return (
-    hasStrings(value, stringKeys) && isStringList(value.botIds) && isStringList(value.waitingBotIds)
-  );
-}
-
-export function isGroupList(value: unknown): value is Group[] {
-  return Array.isArray(value) && value.every(isGroup);
 }
 
 export function isSection(value: unknown): value is Section {
@@ -344,7 +331,6 @@ export function isUsage(value: unknown): value is Usage {
     hasBooleans(value, ["available"]) &&
     numbers &&
     Array.isArray(value.bots) &&
-    Array.isArray(value.groups) &&
     Array.isArray(value.people) &&
     isStringList(value.details) &&
     Array.isArray(value.accounts) &&
@@ -542,7 +528,6 @@ export function isDollarSpending(value: unknown): value is DollarSpending {
     hasStrings(value, ["since"]) &&
     hasNumbers(value, ["total"]) &&
     Array.isArray(value.bots) &&
-    Array.isArray(value.groups) &&
     Array.isArray(value.people)
   );
 }

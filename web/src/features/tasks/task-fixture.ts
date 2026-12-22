@@ -4,8 +4,6 @@ export function taskFixture(change: Partial<Task> = {}): Task {
   return {
     id: "task",
     botId: "dev",
-    groupId: "",
-    groupName: "",
     title: "Fix login redirect",
     notes: "",
     summary: "",

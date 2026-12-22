@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 	"sync"
@@ -119,9 +120,29 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 	if err != nil {
 		return api.Item{}, err
 	}
-	current, err := service.beginTurn(ctx, sessionID, member.CurrentID(ctx))
+	viewerID := member.CurrentID(ctx)
+	if current := service.runningTurn(sessionID); current != nil {
+		if len(attachments) == 0 && service.canSteer(record, current, viewerID) {
+			return service.steer(ctx, record, text)
+		}
+		if service.turnStartedBy(current) == viewerID {
+			return api.Item{}, ErrTurnRunning
+		}
+		if len(attachments) > 0 {
+			return api.Item{}, ErrTurnRunning
+		}
+		return service.queueUserMessage(ctx, record, text, viewerID)
+	}
+	current, err := service.beginTurn(ctx, sessionID, viewerID)
 	if errors.Is(err, ErrTurnRunning) && len(attachments) == 0 {
-		return service.steer(ctx, record, text)
+		current = service.runningTurn(sessionID)
+		if service.canSteer(record, current, viewerID) {
+			return service.steer(ctx, record, text)
+		}
+		if service.turnStartedBy(current) == viewerID {
+			return api.Item{}, ErrTurnRunning
+		}
+		return service.queueUserMessage(ctx, record, text, viewerID)
 	}
 	if err != nil {
 		return api.Item{}, err
@@ -129,29 +150,78 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 	userMessage := service.newItem(sessionID, store.ItemMessage)
 	userMessage.Role = store.RoleUser
 	userMessage.Text = text
-	userMessage.Payload = encode(messagePayload{Attachments: attachments, MemberID: member.CurrentID(ctx)})
+	userMessage.Payload = encode(messagePayload{Attachments: attachments, MemberID: viewerID})
 	if err := service.addItem(ctx, userMessage); err != nil {
 		service.endTurn(ctx, sessionID)
 		return api.Item{}, err
 	}
 	skipped := service.skipCardsAnsweredByWriting(ctx, sessionID)
 	service.publishSession(ctx, sessionID)
-	go service.runTurn(record, current, turnMessage{Text: withSkippedCards(text, skipped), Attachments: attachments}, TriggerUser, userMessage.ID)
+	go service.runTurn(record, current, turnMessage{Text: withSkippedCards(service.senderPromptFor(ctx, record, text, viewerID), skipped), Attachments: attachments}, TriggerUser, userMessage.ID)
 	return toAPIItem(userMessage), nil
 }
 
+func (service *Service) queueUserMessage(ctx context.Context, record store.Session, text string, startedBy string) (api.Item, error) {
+	message := service.newItem(record.ID, store.ItemMessage)
+	message.Role = store.RoleUser
+	message.Text = text
+	message.Payload = encode(messagePayload{MemberID: startedBy})
+	if err := service.addItem(ctx, message); err != nil {
+		return api.Item{}, err
+	}
+	skipped := service.skipCardsAnsweredByWriting(ctx, record.ID)
+	service.queueContinuation(record.ID, continuation{
+		trigger: TriggerUser, text: withSkippedCards(service.senderPromptFor(ctx, record, text, startedBy), skipped), startedBy: startedBy,
+	})
+	service.publishSession(ctx, record.ID)
+	service.startQueuedContinuation(ctx, record.ID)
+	return toAPIItem(message), nil
+}
+
+func (service *Service) senderPromptFor(ctx context.Context, record store.Session, text string, senderID string) string {
+	if record.BotID == "" {
+		return text
+	}
+	bot, err := service.options.Store.Bot(ctx, record.BotID)
+	if err != nil || bot.OwnerID == senderID {
+		return text
+	}
+	person, err := service.options.Store.Member(ctx, senderID)
+	if err != nil || strings.TrimSpace(person.Name) == "" {
+		return text
+	}
+	return fmt.Sprintf("%s wrote:\n%s", person.Name, text)
+}
+
 func (service *Service) StartHiddenTurn(ctx context.Context, sessionID string, trigger string, text string) error {
+	return service.startHiddenTurn(ctx, sessionID, trigger, text, member.CurrentID(ctx))
+}
+
+func (service *Service) startHiddenTurn(ctx context.Context, sessionID string, trigger string, text string, startedBy string) error {
 	record, err := service.options.Store.Session(ctx, sessionID)
 	if err != nil {
 		return err
 	}
-	current, err := service.beginTurn(ctx, sessionID, member.CurrentID(ctx))
+	current, err := service.beginTurn(ctx, sessionID, startedBy)
 	if err != nil {
 		return err
 	}
 	service.publishSession(ctx, sessionID)
 	go service.runTurn(record, current, turnMessage{Text: text}, trigger, "")
 	return nil
+}
+
+func (service *Service) turnStartedBy(current *turn) string {
+	if current == nil {
+		return ""
+	}
+	current.mutex.Lock()
+	defer current.mutex.Unlock()
+	return current.startedBy
+}
+
+func (service *Service) canSteer(record store.Session, current *turn, viewerID string) bool {
+	return current != nil && service.CanSteer(record) && service.turnStartedBy(current) == viewerID
 }
 
 func (service *Service) IsRunning(sessionID string) bool {

@@ -19,8 +19,6 @@ export function QuestionCard({ card }: { card: Item }) {
       label={settled ? "Answered question" : "Question"}
       kind="question"
       text={card.text}
-      botId={card.card?.botId ?? ""}
-      sessionId={card.sessionId}
       settled={settled}
     >
       {status ? <CardStatus kind={status.kind} text={status.text} /> : null}

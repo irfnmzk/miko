@@ -82,6 +82,9 @@ func (service *Service) taskToStart(ctx context.Context, botID string, taskID st
 	}
 	return task, nil
 }
+func (service *Service) canChangeTask(ctx context.Context, botID string, task store.BotTask) bool {
+	return task.BotID == botID
+}
 
 func (service *Service) UpdateTask(ctx context.Context, botID string, change taskChange) (store.BotTask, error) {
 	task, err := service.options.Store.BotTask(ctx, change.ID)

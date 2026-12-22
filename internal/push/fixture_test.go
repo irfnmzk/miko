@@ -89,11 +89,6 @@ func (test *fixture) seed() {
 	}
 	test.store.CreateSession(ctx, store.Session{ID: "scout-chat", Location: "bot", BotID: "scout", CreatedAt: now, UpdatedAt: now})
 	test.store.CreateBot(ctx, store.Bot{ID: "scout", OwnerID: "irfan", Name: "Scout", SessionID: "scout-chat", CreatedAt: now, UpdatedAt: now})
-	test.store.CreateSession(ctx, store.Session{ID: "launch-chat", Location: "group", CreatedAt: now, UpdatedAt: now})
-	group := store.Group{ID: "launch", OwnerID: "irfan", Name: "Launch", SessionID: "launch-chat", BotIDs: []string{"scout"}, PeopleIDs: []string{"irfan", "rina"}, CreatedAt: now, UpdatedAt: now}
-	if err := test.store.CreateGroup(ctx, group); err != nil {
-		test.t.Fatalf("create group: %v", err)
-	}
 }
 
 func (test *fixture) subscribe(memberID string) device {

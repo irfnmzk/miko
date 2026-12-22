@@ -16,6 +16,17 @@ type BotFile struct {
 	Content []byte
 }
 
+func (service *Service) ReadPublishedBotFile(sessionID string, relativePath string) (BotFile, bool, error) {
+	clean := cleanPagePath(relativePath)
+	if clean == "" {
+		return BotFile{}, true, files.ErrNotFound
+	}
+	if page, found := service.pageCopy(sessionID, clean); found {
+		return page, true, nil
+	}
+	return BotFile{}, true, files.ErrNotFound
+}
+
 func (service *Service) ReadBotFile(ctx context.Context, sessionID string, relativePath string) (BotFile, bool, error) {
 	page, isBot, err := service.readLiveBotFile(ctx, sessionID, relativePath)
 	if err == nil || !isBot {

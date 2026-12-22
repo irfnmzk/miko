@@ -18,7 +18,6 @@ func (service *Service) recordTurnCost(event harness.Event) {
 	cost := store.TurnCost{
 		SessionID: record.ID,
 		BotID:     record.BotID,
-		GroupID:   service.groupOfTurn(event.HarnessSessionID),
 		MemberID:  service.payerOfTurn(ctx, record, event.HarnessSessionID),
 		HarnessID: service.sessionHarness(record).ID(),
 		Unit:      service.sessionHarness(record).CostUnit(),
@@ -36,14 +35,4 @@ func (service *Service) saveCost(ctx context.Context, cost store.TurnCost) {
 	if service.options.Charged != nil && cost.MemberID != "" {
 		service.options.Charged(cost.MemberID)
 	}
-}
-
-func (service *Service) groupOfTurn(harnessSessionID string) string {
-	current := service.turnFor(harnessSessionID)
-	if current == nil {
-		return ""
-	}
-	current.mutex.Lock()
-	defer current.mutex.Unlock()
-	return current.origin.GroupID
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"os"
 	"strconv"
@@ -23,6 +24,8 @@ const (
 	sshRetryAfter  = 10 * time.Second
 	sshKeepAlive   = 30 * time.Second
 )
+
+var errRunnerClosed = errors.New("this computer was closed")
 
 type SSHTarget struct {
 	Host    string
@@ -44,6 +47,7 @@ type sshRunner struct {
 	client   *ssh.Client
 	failedAt time.Time
 	failure  error
+	closed   bool
 }
 
 func newSSHRunner(target SSHTarget, command string) *sshRunner {
@@ -134,6 +138,7 @@ func (remote *sshRunner) installed() bool {
 func (remote *sshRunner) close() {
 	remote.mutex.Lock()
 	defer remote.mutex.Unlock()
+	remote.closed = true
 	if remote.client != nil {
 		remote.client.Close()
 		remote.client = nil
@@ -180,6 +185,9 @@ func (remote *sshRunner) session(ctx context.Context) (*ssh.Session, error) {
 func (remote *sshRunner) connect(ctx context.Context) (*ssh.Client, error) {
 	remote.mutex.Lock()
 	defer remote.mutex.Unlock()
+	if remote.closed {
+		return nil, errRunnerClosed
+	}
 	if remote.client != nil {
 		return remote.client, nil
 	}
@@ -188,6 +196,7 @@ func (remote *sshRunner) connect(ctx context.Context) (*ssh.Client, error) {
 	}
 	client, err := DialSSH(ctx, remote.target)
 	if err != nil {
+		log.Printf("ssh to %s: %v", remote.target.Host, err)
 		remote.failedAt = time.Now()
 		remote.failure = remote.offline(err)
 		return nil, remote.failure

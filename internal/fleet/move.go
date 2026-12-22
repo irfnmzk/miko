@@ -52,6 +52,15 @@ func (service *Service) beginMove(ctx context.Context, botID string, computerID 
 	if record.Released() {
 		return move{}, false, problem.New("That computer was released. Ask for it again to bring it back.")
 	}
+	if record.PC() {
+		shared, err := service.options.Store.BotHasShares(ctx, botID)
+		if err != nil {
+			return move{}, false, err
+		}
+		if shared {
+			return move{}, false, problem.New("A shared bot cannot move to a PC. Remove sharing first, then try again.")
+		}
+	}
 	if !fromTurn && service.botBusy(ctx, botID) {
 		return move{}, false, problem.New("The bot is working. Move it when it's done.")
 	}

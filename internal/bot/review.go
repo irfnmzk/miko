@@ -20,7 +20,7 @@ func countsForReview(finished session.FinishedTurn) bool {
 	if finished.Stopped || finished.Failed {
 		return false
 	}
-	return finished.Trigger == session.TriggerUser || finished.Trigger == session.TriggerGroup
+	return finished.Trigger == session.TriggerUser
 }
 
 func (service *Service) OnTurnFinished(ctx context.Context, finished session.FinishedTurn) {

@@ -4,11 +4,13 @@ import type { Bot, Item, Session } from "~/api/types";
 import { BackgroundDrawer } from "~/features/background/background-drawer";
 import { ComposerComputerPicker } from "~/features/bots/composer-computer-picker";
 import { movingPlaceholder } from "~/features/bots/move-text";
+import { canUseBotSessionOptions } from "~/features/chat/chat-composer-access";
 import { ComposerForm } from "~/features/chat/composer-form";
 import { StopButton } from "~/features/chat/stop-button";
 import { useChatComposer } from "~/features/chat/use-chat-composer";
 import { useStopTurn } from "~/features/chat/use-stop-turn";
 import { sameUserMessages } from "~/features/chat/same-user-messages";
+import { useMyId } from "~/state/me-store";
 
 function ChatComposerBody({
   sessionId,
@@ -23,7 +25,14 @@ function ChatComposerBody({
 }) {
   const running = session?.running ?? false;
   const placeholder = bot ? movingPlaceholder(bot) : null;
-  const composer = useChatComposer(session, sessionId, items, placeholder !== null);
+  const canUseSessionOptions = canUseBotSessionOptions(bot, useMyId());
+  const composer = useChatComposer(
+    session,
+    sessionId,
+    items,
+    placeholder !== null,
+    canUseSessionOptions,
+  );
   const stopTurn = useStopTurn(sessionId, running);
   const background = session?.background ?? [];
 

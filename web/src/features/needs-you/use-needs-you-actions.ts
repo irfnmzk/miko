@@ -20,10 +20,6 @@ export function useNeedsYouActions(botId: string | null) {
 
   function open(item: WaitingItem) {
     focusItem(item.itemId);
-    if (item.groupId !== "") {
-      void navigate({ to: "/groups/$groupId", params: { groupId: item.groupId } });
-      return;
-    }
     if (item.threadId !== "" && botId !== null) {
       openThread(botId, item.threadId);
       return;

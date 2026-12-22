@@ -13,8 +13,7 @@ export function DollarSpendingSection() {
     );
   }
   if (spending === null) return null;
-  const nothingYet =
-    spending.bots.length === 0 && spending.groups.length === 0 && spending.people.length === 0;
+  const nothingYet = spending.bots.length === 0 && spending.people.length === 0;
 
   return (
     <SettingsSection title="This month">
@@ -29,16 +28,6 @@ export function DollarSpendingSection() {
         <div className="flex flex-col gap-2">
           <h3 className="text-subheading">By bot</h3>
           <SpendList label="Spending by bot" spends={spending.bots} format={formatDollars} />
-        </div>
-      ) : null}
-      {spending.groups.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <h3 className="text-subheading">By group chat</h3>
-          <SpendList
-            label="Spending by group chat"
-            spends={spending.groups}
-            format={formatDollars}
-          />
         </div>
       ) : null}
     </SettingsSection>

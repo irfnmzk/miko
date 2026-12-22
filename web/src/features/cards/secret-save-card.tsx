@@ -23,8 +23,6 @@ export function SecretSaveCard({ card, secret }: { card: Item; secret: SecretCar
       label={pending ? "Secure form" : "Settled secure form"}
       kind="secret"
       text={card.text}
-      botId={secret.botId}
-      sessionId={card.sessionId}
       settled={!pending}
       wide={answerable}
     >

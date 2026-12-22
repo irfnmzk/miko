@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
-	"github.com/irfnmzk/miko/internal/session"
 )
 
 func createNamedBot(t *testing.T, test fixture, name string) api.Bot {
@@ -232,31 +231,6 @@ func TestABotCannotMessageItselfAnUnknownBotOrAnArchivedBot(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), expected) {
 			t.Errorf("%s: expected %q, got %v", name, expected, err)
 		}
-	}
-}
-
-func TestABotInAGroupTurnIsToldToMentionInstead(t *testing.T) {
-	test := newFixture(t)
-	sender := createNamedBot(t, test, "Planner")
-	createNamedBot(t, test, "Box tester")
-	refused := make(chan error, 1)
-	test.harness.mutex.Lock()
-	test.harness.onTurn = func(cwd string, text string) {
-		if botOfCwd(cwd) == sender.ID {
-			_, err := test.bots.SendBotMessage(context.Background(), outgoing{fromBotID: sender.ID, name: "Box tester", text: "hello", needsAnswer: true})
-			refused <- err
-		}
-	}
-	test.harness.mutex.Unlock()
-
-	origin := session.Origin{GroupID: "launch", GroupName: "Launch", Request: "who checks the box?"}
-	if err := test.sessions.StartOriginTurn(context.Background(), sender.SessionID, origin, nil); err != nil {
-		t.Fatalf("start group turn: %v", err)
-	}
-
-	err := <-refused
-	if err == nil || !strings.Contains(err.Error(), "@mention") {
-		t.Fatalf("expected a mention hint, got %v", err)
 	}
 }
 

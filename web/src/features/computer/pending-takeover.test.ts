@@ -29,12 +29,12 @@ describe("pendingTakeoverOf", () => {
     expect(pendingTakeoverOf({ session: items }, owner)).toBeNull();
   });
 
-  it("finds the bot's request in a group chat but not another bot's", () => {
-    const group = [
+  it("finds the bot's request in a bot chat but not another bot's", () => {
+    const session = [
       takeover("a", "pending", "group", "bot"),
       takeover("b", "pending", "group", "other"),
     ];
-    expect(pendingTakeoverOf({ group }, owner)?.id).toBe("a");
+    expect(pendingTakeoverOf({ session }, owner)?.id).toBe("a");
   });
 });
 

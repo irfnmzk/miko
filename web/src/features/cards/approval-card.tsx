@@ -35,8 +35,6 @@ export function ApprovalCard({ card }: { card: Item }) {
       label={settled ? "Settled approval" : "Approval needed"}
       kind="approval"
       text={card.text}
-      botId={card.card?.botId ?? ""}
-      sessionId={card.sessionId}
       settled={settled}
       icon={approvalIcon(card)}
       trailing={

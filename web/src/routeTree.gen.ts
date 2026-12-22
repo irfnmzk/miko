@@ -11,8 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BotsBotIdRouteImport } from './routes/bots.$botId'
-import { Route as GroupsGroupIdRouteImport } from './routes/groups.$groupId'
-import { Route as GroupsNewRouteImport } from './routes/groups.new'
 import { Route as BotsBotIdThreadsThreadIdRouteImport } from './routes/bots.$botId_.threads.$threadId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -25,16 +23,6 @@ const BotsBotIdRoute = BotsBotIdRouteImport.update({
   path: '/bots/$botId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GroupsGroupIdRoute = GroupsGroupIdRouteImport.update({
-  id: '/groups/$groupId',
-  path: '/groups/$groupId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GroupsNewRoute = GroupsNewRouteImport.update({
-  id: '/groups/new',
-  path: '/groups/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const BotsBotIdThreadsThreadIdRoute =
   BotsBotIdThreadsThreadIdRouteImport.update({
     id: '/bots/$botId_/threads/$threadId',
@@ -45,54 +33,30 @@ const BotsBotIdThreadsThreadIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/bots/$botId': typeof BotsBotIdRoute
-  '/groups/$groupId': typeof GroupsGroupIdRoute
-  '/groups/new': typeof GroupsNewRoute
   '/bots/$botId/threads/$threadId': typeof BotsBotIdThreadsThreadIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/bots/$botId': typeof BotsBotIdRoute
-  '/groups/$groupId': typeof GroupsGroupIdRoute
-  '/groups/new': typeof GroupsNewRoute
   '/bots/$botId/threads/$threadId': typeof BotsBotIdThreadsThreadIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/bots/$botId': typeof BotsBotIdRoute
-  '/groups/$groupId': typeof GroupsGroupIdRoute
-  '/groups/new': typeof GroupsNewRoute
   '/bots/$botId_/threads/$threadId': typeof BotsBotIdThreadsThreadIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/bots/$botId'
-    | '/groups/$groupId'
-    | '/groups/new'
-    | '/bots/$botId/threads/$threadId'
+  fullPaths: '/' | '/bots/$botId' | '/bots/$botId/threads/$threadId'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/bots/$botId'
-    | '/groups/$groupId'
-    | '/groups/new'
-    | '/bots/$botId/threads/$threadId'
-  id:
-    | '__root__'
-    | '/'
-    | '/bots/$botId'
-    | '/groups/$groupId'
-    | '/groups/new'
-    | '/bots/$botId_/threads/$threadId'
+  to: '/' | '/bots/$botId' | '/bots/$botId/threads/$threadId'
+  id: '__root__' | '/' | '/bots/$botId' | '/bots/$botId_/threads/$threadId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BotsBotIdRoute: typeof BotsBotIdRoute
-  GroupsGroupIdRoute: typeof GroupsGroupIdRoute
-  GroupsNewRoute: typeof GroupsNewRoute
   BotsBotIdThreadsThreadIdRoute: typeof BotsBotIdThreadsThreadIdRoute
 }
 
@@ -112,20 +76,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BotsBotIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/groups/$groupId': {
-      id: '/groups/$groupId'
-      path: '/groups/$groupId'
-      fullPath: '/groups/$groupId'
-      preLoaderRoute: typeof GroupsGroupIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/groups/new': {
-      id: '/groups/new'
-      path: '/groups/new'
-      fullPath: '/groups/new'
-      preLoaderRoute: typeof GroupsNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/bots/$botId_/threads/$threadId': {
       id: '/bots/$botId_/threads/$threadId'
       path: '/bots/$botId/threads/$threadId'
@@ -139,8 +89,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BotsBotIdRoute: BotsBotIdRoute,
-  GroupsGroupIdRoute: GroupsGroupIdRoute,
-  GroupsNewRoute: GroupsNewRoute,
   BotsBotIdThreadsThreadIdRoute: BotsBotIdThreadsThreadIdRoute,
 }
 export const routeTree = rootRouteImport

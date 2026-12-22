@@ -5,12 +5,10 @@ import { Button } from "~/components/ui/button";
 
 export function NeedsYouRow({
   item,
-  showGroup,
   onOpen,
   onDismiss,
 }: {
   item: WaitingItem;
-  showGroup: boolean;
   onOpen: () => void;
   onDismiss: () => void;
 }) {
@@ -23,9 +21,6 @@ export function NeedsYouRow({
         onClick={onOpen}
       >
         <span className="min-w-0 truncate text-sm text-foreground">{item.text}</span>
-        {showGroup && item.groupName !== "" ? (
-          <span className="shrink-0 text-xs text-muted-foreground">{item.groupName}</span>
-        ) : null}
         {item.taskTitle !== "" ? (
           <span className="max-w-[40%] shrink-0 truncate text-xs text-muted-foreground">
             {item.taskTitle}
