@@ -2,7 +2,7 @@ import { PlusIcon } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { LoadingState } from "~/components/ui/loading-state";
 import { AddEndpointDialog } from "~/features/harnesses/miko/add-endpoint-dialog";
-import { DollarSpendingSection } from "~/features/harnesses/miko/dollar-spending-section";
+import { HarnessSpendingSection } from "~/features/harnesses/harness-spending-section";
 import { EndpointRow } from "~/features/harnesses/miko/endpoint-row";
 import { ModelsSection } from "~/features/harnesses/miko/models-section";
 import { useModelEndpoints } from "~/features/harnesses/miko/use-model-endpoints";
@@ -50,7 +50,7 @@ export function MikoPage() {
         ) : null}
       </SettingsSection>
       {endpoints !== null && endpoints.length > 0 ? <ModelsSection /> : null}
-      <DollarSpendingSection harnessId="miko" />
+      <HarnessSpendingSection harnessId="miko" unit="usd" />
       <AddEndpointDialog open={adding} onClose={() => showAddEndpoint(false)} />
     </>
   );

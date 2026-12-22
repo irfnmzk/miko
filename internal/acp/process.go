@@ -23,6 +23,11 @@ func StartProcess(name string, arguments []string, directory string, environment
 	if len(environment) > 0 {
 		command.Env = append(os.Environ(), environment...)
 	}
+	return StartCommand(command, handler, logs)
+}
+
+func StartCommand(command *exec.Cmd, handler Handler, logs io.Writer) (*Process, error) {
+	name := command.Path
 	command.Stderr = logs
 	processtree.Prepare(command)
 	input, err := command.StdinPipe()

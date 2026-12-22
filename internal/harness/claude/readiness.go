@@ -3,11 +3,8 @@ package claude
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/irfnmzk/miko/internal/console"
@@ -66,22 +63,4 @@ func installCommandFor() string {
 		return windowsInstallCommand
 	}
 	return unixInstallCommand
-}
-
-func findCommand(name string, home string, system string) (string, bool) {
-	if found, err := exec.LookPath(name); err == nil {
-		return found, true
-	}
-	if strings.ContainsAny(name, `/\`) {
-		return name, false
-	}
-	executable := name
-	if system == "windows" {
-		executable += ".exe"
-	}
-	candidate := filepath.Join(home, ".local", "bin", executable)
-	if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
-		return candidate, true
-	}
-	return name, false
 }

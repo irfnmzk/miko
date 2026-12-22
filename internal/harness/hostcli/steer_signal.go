@@ -1,13 +1,13 @@
-package claude
+package hostcli
 
 import "sync"
 
-type steerSignal struct {
+type SteerSignal struct {
 	mutex   sync.Mutex
 	waiting []chan struct{}
 }
 
-func (signal *steerSignal) next() <-chan struct{} {
+func (signal *SteerSignal) Next() <-chan struct{} {
 	signal.mutex.Lock()
 	defer signal.mutex.Unlock()
 	waiting := make(chan struct{})
@@ -15,7 +15,7 @@ func (signal *steerSignal) next() <-chan struct{} {
 	return waiting
 }
 
-func (signal *steerSignal) fire() {
+func (signal *SteerSignal) Fire() {
 	signal.mutex.Lock()
 	defer signal.mutex.Unlock()
 	for _, waiting := range signal.waiting {
@@ -24,7 +24,7 @@ func (signal *steerSignal) fire() {
 	signal.waiting = nil
 }
 
-func (signal *steerSignal) reset() {
+func (signal *SteerSignal) Reset() {
 	signal.mutex.Lock()
 	defer signal.mutex.Unlock()
 	signal.waiting = nil

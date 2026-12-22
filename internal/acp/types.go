@@ -53,7 +53,19 @@ type MCPServer struct {
 }
 
 type NewSessionResult struct {
-	SessionID     string         `json:"sessionId"`
+	SessionID     string          `json:"sessionId"`
+	ConfigOptions []ConfigOption  `json:"configOptions"`
+	Meta          json.RawMessage `json:"_meta,omitempty"`
+}
+
+type ResumeSessionParams struct {
+	SessionID  string         `json:"sessionId"`
+	Cwd        string         `json:"cwd"`
+	MCPServers []MCPServer    `json:"mcpServers"`
+	Meta       map[string]any `json:"_meta,omitempty"`
+}
+
+type ResumeSessionResult struct {
 	ConfigOptions []ConfigOption `json:"configOptions"`
 }
 
@@ -109,7 +121,21 @@ type PromptParams struct {
 }
 
 type PromptResult struct {
-	StopReason string `json:"stopReason"`
+	StopReason string      `json:"stopReason"`
+	Usage      *TokenUsage `json:"usage,omitempty"`
+}
+
+type TokenUsage struct {
+	InputTokens      int `json:"inputTokens"`
+	OutputTokens     int `json:"outputTokens"`
+	CachedReadTokens int `json:"cachedReadTokens"`
+	ThoughtTokens    int `json:"thoughtTokens"`
+	TotalTokens      int `json:"totalTokens"`
+}
+
+type UsageUpdate struct {
+	Used int `json:"used"`
+	Size int `json:"size"`
 }
 
 type CancelParams struct {
@@ -184,6 +210,7 @@ const (
 	MethodInitialize        = "initialize"
 	MethodSessionNew        = "session/new"
 	MethodSessionLoad       = "session/load"
+	MethodSessionResume     = "session/resume"
 	MethodSessionPrompt     = "session/prompt"
 	MethodSessionCancel     = "session/cancel"
 	MethodSessionUpdate     = "session/update"
@@ -193,6 +220,7 @@ const (
 	UpdateToolCall          = "tool_call"
 	UpdateToolCallUpdate    = "tool_call_update"
 	UpdatePlan              = "plan"
+	UpdateUsage             = "usage_update"
 	UpdateConfigOption      = "config_option_update"
 	MethodSetConfigOption   = "session/set_config_option"
 	MethodReadTextFile      = "fs/read_text_file"

@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"regexp"
 	"runtime"
 	"sync"
 	"time"
 
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/harness/hostcli"
 	"github.com/irfnmzk/miko/internal/harness/machinetools"
 )
 
@@ -80,7 +80,7 @@ func (claude *Claude) CanSteer() bool {
 }
 
 func (claude *Claude) NewSession(ctx context.Context, setup harness.Setup) (string, error) {
-	id := newUUID()
+	id := hostcli.NewUUID()
 	claude.remember(newSession(claude, id, setup, false))
 	return id, nil
 }
@@ -206,7 +206,7 @@ func (claude *Claude) environment() []string {
 
 func (claude *Claude) command() (string, bool) {
 	home, _ := os.UserHomeDir()
-	return findCommand(claude.options.Command, home, runtime.GOOS)
+	return hostcli.Find(claude.options.Command, home, runtime.GOOS)
 }
 
 func (claude *Claude) stopIdleProcesses() {
@@ -243,17 +243,4 @@ func promptContent(prompt harness.Prompt) any {
 		})
 	}
 	return blocks
-}
-
-var unsafeCharacters = regexp.MustCompile(`[^A-Za-z0-9._-]`)
-
-func safeName(name string) string {
-	return unsafeCharacters.ReplaceAllString(name, "_")
-}
-
-func ensureFolder(path string) error {
-	if err := os.MkdirAll(path, 0o700); err != nil {
-		return fmt.Errorf("create %s: %w", path, err)
-	}
-	return nil
 }

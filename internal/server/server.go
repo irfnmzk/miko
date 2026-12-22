@@ -30,7 +30,7 @@ import (
 )
 
 type Server struct {
-	claudeStatus  func(ctx context.Context) api.ClaudeStatus
+	cliStatuses   map[string]func(ctx context.Context) api.CLIStatus
 	bots          *bot.Service
 	sections      *section.Service
 	connections   *connection.Service
@@ -67,7 +67,7 @@ type Dependencies struct {
 	Fleet         *fleet.Service
 	Setup         *setup.Service
 	Usage         *usage.Service
-	ClaudeStatus  func(ctx context.Context) api.ClaudeStatus
+	CLIStatuses   map[string]func(ctx context.Context) api.CLIStatus
 	Accounts      *account.Service
 	Endpoints     *endpoint.Service
 	Auth          *auth.Service
@@ -83,7 +83,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, threads: dependencies.Threads, bots: dependencies.Bots, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, claudeStatus: dependencies.ClaudeStatus, accounts: dependencies.Accounts, endpoints: dependencies.Endpoints, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, push: dependencies.Push, hosting: dependencies.Hosting, cookie: newSessionCookie(dependencies.SessionCookie), userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, threads: dependencies.Threads, bots: dependencies.Bots, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, cliStatuses: dependencies.CLIStatuses, accounts: dependencies.Accounts, endpoints: dependencies.Endpoints, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, push: dependencies.Push, hosting: dependencies.Hosting, cookie: newSessionCookie(dependencies.SessionCookie), userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -113,7 +113,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/setup", server.setupStatus)
 	routes.HandleFunc("GET /api/usage", server.currentUsage)
 	routes.HandleFunc("GET /api/usage/dollars", server.dollarSpending)
-	routes.HandleFunc("GET /api/harnesses/claude", server.claudeHarnessStatus)
+	routes.HandleFunc("GET /api/harnesses/{harness}", server.cliHarnessStatus)
 	routes.HandleFunc("GET /api/model-providers", ownerOnly(server.listModelProviders))
 	routes.HandleFunc("GET /api/model-endpoints", ownerOnly(server.listModelEndpoints))
 	routes.HandleFunc("POST /api/model-endpoints", ownerOnly(server.addModelEndpoint))

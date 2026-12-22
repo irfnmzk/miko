@@ -154,6 +154,7 @@ type Harness interface {
 const (
 	UnitCredits = "credits"
 	UnitDollars = "usd"
+	UnitTokens  = "tokens"
 )
 
 var ErrOutOfCredits = errors.New("this account is out of credits")
