@@ -13,12 +13,11 @@ import (
 )
 
 const (
-	latestReleaseURL    = "https://api.github.com/repos/irfnmzk/miko/releases/latest"
-	releasePagePrefix   = "https://github.com/irfnmzk/miko/releases/tag/"
-	updateCheckInterval = 24 * time.Hour
-	updateCheckTick     = time.Hour
-	updateCheckTimeout  = 15 * time.Second
-	releaseBodyLimit    = 1 << 20
+	latestReleaseURL   = "https://api.github.com/repos/irfnmzk/miko/releases/latest"
+	releasePagePrefix  = "https://github.com/irfnmzk/miko/releases/tag/"
+	updateCheckTick    = time.Hour
+	updateCheckTimeout = 15 * time.Second
+	releaseBodyLimit   = 1 << 20
 )
 
 type availableUpdate struct {
@@ -53,7 +52,7 @@ func (checker *updateChecker) watch(ctx context.Context) {
 	ticker := time.NewTicker(updateCheckTick)
 	defer ticker.Stop()
 	for {
-		checker.checkWhenDue(ctx)
+		checker.check(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -62,19 +61,11 @@ func (checker *updateChecker) watch(ctx context.Context) {
 	}
 }
 
-func (checker *updateChecker) checkWhenDue(ctx context.Context) {
-	saved, err := checker.file.read()
-	if err != nil {
-		log.Printf("read the last update check: %v", err)
-		return
-	}
-	if checker.now().Sub(saved.Updates.CheckedAt) < updateCheckInterval {
-		checker.offer(saved.Updates.Latest)
-		return
-	}
+func (checker *updateChecker) check(ctx context.Context) {
 	latest, err := checker.fetch(ctx)
 	if err != nil {
 		log.Printf("check for a new miko: %v", err)
+		checker.offerLastKnown()
 		return
 	}
 	record := savedUpdateCheck{CheckedAt: checker.now(), Latest: &latest}
@@ -82,6 +73,15 @@ func (checker *updateChecker) checkWhenDue(ctx context.Context) {
 		log.Printf("save the update check: %v", err)
 	}
 	checker.offer(&latest)
+}
+
+func (checker *updateChecker) offerLastKnown() {
+	saved, err := checker.file.read()
+	if err != nil {
+		log.Printf("read the last update check: %v", err)
+		return
+	}
+	checker.offer(saved.Updates.Latest)
 }
 
 func (checker *updateChecker) offer(latest *availableUpdate) {

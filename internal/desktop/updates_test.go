@@ -46,7 +46,7 @@ func newCheckerFixture(t *testing.T, running string, latest string) *checkerFixt
 func TestANewerReleaseIsOfferedToTheWindow(t *testing.T) {
 	fixture := newCheckerFixture(t, "v1.2.3", "v1.3.0")
 
-	fixture.checker.checkWhenDue(context.Background())
+	fixture.checker.check(context.Background())
 
 	if len(fixture.offered) != 1 || fixture.offered[0].Version != "v1.3.0" {
 		t.Fatalf("offered %+v, want v1.3.0", fixture.offered)
@@ -57,7 +57,7 @@ func TestAnOfferedReleaseLinksTheFileThisInstallNeeds(t *testing.T) {
 	fixture := newCheckerFixture(t, "v1.2.3", "v1.3.0")
 	fixture.checker.install = installation{system: "linux", arch: "amd64", installedBy: installedByDeb}
 
-	fixture.checker.checkWhenDue(context.Background())
+	fixture.checker.check(context.Background())
 
 	want := releaseDownloadPrefix + "v1.3.0/miko-desktop_1.3.0_amd64.deb"
 	if len(fixture.offered) != 1 || fixture.offered[0].Download != want {
@@ -68,32 +68,37 @@ func TestAnOfferedReleaseLinksTheFileThisInstallNeeds(t *testing.T) {
 func TestTheRunningReleaseIsNotOffered(t *testing.T) {
 	fixture := newCheckerFixture(t, "v1.3.0", "v1.3.0")
 
-	fixture.checker.checkWhenDue(context.Background())
+	fixture.checker.check(context.Background())
 
 	if len(fixture.offered) != 0 {
 		t.Fatalf("offered %+v, want nothing", fixture.offered)
 	}
 }
 
-func TestGitHubIsAskedAtMostOnceADay(t *testing.T) {
+func TestGitHubIsAskedAtEveryCheck(t *testing.T) {
 	fixture := newCheckerFixture(t, "v1.2.3", "v1.3.0")
 
-	fixture.checker.checkWhenDue(context.Background())
-	fixture.clock = fixture.clock.Add(23 * time.Hour)
-	fixture.checker.checkWhenDue(context.Background())
-
-	if fixture.releases.calls != 1 {
-		t.Fatalf("fetched %d times within a day, want 1", fixture.releases.calls)
-	}
-	if len(fixture.offered) != 2 {
-		t.Fatalf("offered %d times, want the saved release offered again", len(fixture.offered))
-	}
-
-	fixture.clock = fixture.clock.Add(2 * time.Hour)
-	fixture.checker.checkWhenDue(context.Background())
+	fixture.checker.check(context.Background())
+	fixture.releases.latest = availableUpdate{Version: "v1.4.0", Page: releasePagePrefix + "v1.4.0"}
+	fixture.checker.check(context.Background())
 
 	if fixture.releases.calls != 2 {
-		t.Fatalf("fetched %d times after a day, want 2", fixture.releases.calls)
+		t.Fatalf("fetched %d times, want every check to ask", fixture.releases.calls)
+	}
+	if len(fixture.offered) != 2 || fixture.offered[1].Version != "v1.4.0" {
+		t.Fatalf("offered %+v, want the newest release from the second check", fixture.offered)
+	}
+}
+
+func TestAnOfflineCheckOffersTheLastKnownRelease(t *testing.T) {
+	fixture := newCheckerFixture(t, "v1.2.3", "v1.3.0")
+	fixture.checker.check(context.Background())
+
+	fixture.releases.failure = errors.New("offline")
+	fixture.checker.check(context.Background())
+
+	if len(fixture.offered) != 2 || fixture.offered[1].Version != "v1.3.0" {
+		t.Fatalf("offered %+v, want the saved release offered again while offline", fixture.offered)
 	}
 }
 
@@ -101,9 +106,9 @@ func TestAFailedCheckIsTriedAgainNextTime(t *testing.T) {
 	fixture := newCheckerFixture(t, "v1.2.3", "v1.3.0")
 	fixture.releases.failure = errors.New("offline")
 
-	fixture.checker.checkWhenDue(context.Background())
+	fixture.checker.check(context.Background())
 	fixture.releases.failure = nil
-	fixture.checker.checkWhenDue(context.Background())
+	fixture.checker.check(context.Background())
 
 	if fixture.releases.calls != 2 || len(fixture.offered) != 1 {
 		t.Fatalf("calls %d, offered %+v; want a second fetch that offers the release", fixture.releases.calls, fixture.offered)
