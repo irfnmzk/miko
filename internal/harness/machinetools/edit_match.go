@@ -1,4 +1,4 @@
-package miko
+package machinetools
 
 import (
 	"fmt"

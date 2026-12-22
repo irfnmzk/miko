@@ -19,6 +19,7 @@ const (
 
 type Options struct {
 	Agent    string
+	Harness  string
 	Read     func(ctx context.Context) (harness.Usage, error)
 	Accounts func(ctx context.Context, fresh bool) []api.AgentAccount
 	Store    *store.Store
@@ -123,11 +124,11 @@ func (service *Service) addSpending(ctx context.Context, usage *api.Usage) {
 	if first, found, err := service.options.Store.FirstTurnCost(ctx); err == nil && found {
 		usage.Counting = first.Local().Format(dayLayout)
 	}
-	bots, err := service.options.Store.SpendByBot(ctx, store.UnitCredits, memberID, since)
+	bots, err := service.options.Store.SpendByBot(ctx, service.options.Harness, memberID, since)
 	if err != nil {
 		log.Print(err)
 	}
-	people, err := service.options.Store.SpendByMember(ctx, store.UnitCredits, since)
+	people, err := service.options.Store.SpendByMember(ctx, service.options.Harness, since)
 	if err != nil {
 		log.Print(err)
 	}

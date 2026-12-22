@@ -50,7 +50,7 @@ export function MikoPage() {
         ) : null}
       </SettingsSection>
       {endpoints !== null && endpoints.length > 0 ? <ModelsSection /> : null}
-      <DollarSpendingSection />
+      <DollarSpendingSection harnessId="miko" />
       <AddEndpointDialog open={adding} onClose={() => showAddEndpoint(false)} />
     </>
   );

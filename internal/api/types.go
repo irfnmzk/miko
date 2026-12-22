@@ -334,6 +334,7 @@ type SlashCommand struct {
 type HarnessCatalog struct {
 	ID            string         `json:"id"`
 	Name          string         `json:"name"`
+	CostUnit      string         `json:"costUnit"`
 	Available     bool           `json:"available"`
 	Problem       string         `json:"problem"`
 	Models        []HarnessModel `json:"models"`
@@ -928,6 +929,22 @@ type DollarSpending struct {
 	People []Spend `json:"people"`
 }
 
+type ClaudeStatus struct {
+	Installed      bool          `json:"installed"`
+	SignedIn       bool          `json:"signedIn"`
+	Account        string        `json:"account"`
+	InstallCommand string        `json:"installCommand"`
+	SignInCommand  string        `json:"signInCommand"`
+	Limits         []ClaudeLimit `json:"limits"`
+}
+
+type ClaudeLimit struct {
+	Kind     string  `json:"kind"`
+	Percent  float64 `json:"percent"`
+	ResetsAt string  `json:"resetsAt"`
+	Reached  bool    `json:"reached"`
+}
+
 type AuthStatus struct {
 	SignedIn     bool   `json:"signedIn"`
 	DesktopSetup bool   `json:"desktopSetup"`
@@ -986,25 +1003,23 @@ type Hosting struct {
 }
 
 type MemberLimits struct {
-	Credits       float64 `json:"credits"`
-	Dollars       float64 `json:"dollars"`
-	Bots          int     `json:"bots"`
-	CPUs          float64 `json:"cpus"`
-	MemoryMB      int     `json:"memoryMb"`
-	Computers     int     `json:"computers"`
-	StorageMB     int     `json:"storageMb"`
-	Unlimited     bool    `json:"unlimited"`
-	CreditsResets string  `json:"creditsResets"`
+	Spend       map[string]float64 `json:"spend"`
+	Bots        int                `json:"bots"`
+	CPUs        float64            `json:"cpus"`
+	MemoryMB    int                `json:"memoryMb"`
+	Computers   int                `json:"computers"`
+	StorageMB   int                `json:"storageMb"`
+	Unlimited   bool               `json:"unlimited"`
+	SpendResets string             `json:"spendResets"`
 }
 
 type MemberUsage struct {
-	Credits      float64 `json:"credits"`
-	Dollars      float64 `json:"dollars"`
-	Bots         int     `json:"bots"`
-	CPUs         float64 `json:"cpus"`
-	MemoryMB     int     `json:"memoryMb"`
-	Computers    int     `json:"computers"`
-	StorageBytes int64   `json:"storageBytes"`
+	Spent        map[string]float64 `json:"spent"`
+	Bots         int                `json:"bots"`
+	CPUs         float64            `json:"cpus"`
+	MemoryMB     int                `json:"memoryMb"`
+	Computers    int                `json:"computers"`
+	StorageBytes int64              `json:"storageBytes"`
 }
 
 type Member struct {
@@ -1026,11 +1041,10 @@ type UpdateWorkspaceRequest struct {
 }
 
 type UpdateMemberLimitsRequest struct {
-	Credits   float64 `json:"credits"`
-	Dollars   float64 `json:"dollars"`
-	Bots      int     `json:"bots"`
-	CPUs      float64 `json:"cpus"`
-	MemoryMB  int     `json:"memoryMb"`
-	Computers int     `json:"computers"`
-	StorageMB int     `json:"storageMb"`
+	Spend     map[string]float64 `json:"spend"`
+	Bots      int                `json:"bots"`
+	CPUs      float64            `json:"cpus"`
+	MemoryMB  int                `json:"memoryMb"`
+	Computers int                `json:"computers"`
+	StorageMB int                `json:"storageMb"`
 }

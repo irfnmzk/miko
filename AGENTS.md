@@ -81,9 +81,10 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | `internal/bot/` | Bots, memory, tasks and the bot's tools |
 | `internal/group/` | Group chats: routing, catch-up and group tools |
 | `internal/routine/` | Schedules and triggers |
-| `internal/harness/` | Harness interface and capability flags; `kiro/` holds everything Kiro-specific |
+| `internal/harness/` | Harness interface and capability flags; `kiro/` holds everything Kiro-specific, `claude/` everything Claude Code-specific, `miko/` miko's own agent loop, `machinetools/` the computer tools miko serves to harnesses |
 | `internal/acp/` | ACP client, independent of any CLI |
 | `internal/mcp/` | MCP server that serves the bot's tools |
+| `internal/processtree/` | Starting a process in its own group and killing the whole tree |
 | `internal/files/` | Opening files inside a folder without leaving it |
 | `internal/computer/` | One computer (a container): image (`image/`: Dockerfile and scripts), pull, start, caps, files, commands, idle stop, per-bot desktops and the screen gateway |
 | `internal/fleet/` | Machines and computers: which computer each bot uses, moves, computer requests and standalone computers joining |

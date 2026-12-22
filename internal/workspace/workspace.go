@@ -23,6 +23,7 @@ import (
 	"github.com/irfnmzk/miko/internal/fleet"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
+	"github.com/irfnmzk/miko/internal/harness/machinetools"
 	"github.com/irfnmzk/miko/internal/harness/miko"
 	"github.com/irfnmzk/miko/internal/inbox"
 	"github.com/irfnmzk/miko/internal/instance"
@@ -239,9 +240,15 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	endpoints := endpoint.NewService(endpoint.Options{Store: database, Sealer: sealer, Publisher: hub})
 	mikoAgent := miko.New(miko.Options{Store: database, Endpoint: endpoints.Access, Machines: machines, Background: moveToBackground, Listener: listener})
 	workspace.onRelease(func() { mikoAgent.Close(context.Background()) })
+	servedTools := machinetools.NewServed(machinetools.ServedOptions{URL: toolsURL, Machines: machines, Background: moveToBackground})
+	claudeAgent, err := workspace.startClaude(home, listener, servedTools)
+	if err != nil {
+		return nil, nil, err
+	}
+	workspace.onRelease(func() { claudeAgent.Close(context.Background()) })
 	sessions = session.NewService(session.Options{
 		Store:      database,
-		Harnesses:  []harness.Harness{mikoAgent, botAgent},
+		Harnesses:  []harness.Harness{mikoAgent, botAgent, claudeAgent},
 		BotMachine: computers.ForBot,
 		OnPC: func(ctx context.Context, botID string) bool {
 			_, onPC := computers.PCHome(ctx, botID)
@@ -388,7 +395,8 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		}),
 		Hosting:       hosting,
 		SessionCookie: server.SessionCookieName(home),
-		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Read: botAgent.Usage, Accounts: accountsForUsage(accounts), Store: database}),
+		ClaudeStatus:  claudeStatus(claudeAgent),
+		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Harness: botAgent.ID(), Read: botAgent.Usage, Accounts: accountsForUsage(accounts), Store: database}),
 		Accounts:      accounts,
 		Endpoints:     endpoints,
 		Auth:          workspace.auth,
@@ -402,7 +410,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Push:          notices,
 		Screens:       screenTarget(bots, computers),
 		UserInterface: web.Files(),
-	}), mcp.NewServer("miko", bots.ResolveTools), nil
+	}), mcp.NewServer("miko", toolResolver(bots.ResolveTools, servedTools.Resolve)), nil
 }
 
 func removeMemberThings(ctx context.Context, memberID string, bots *bot.Service, computers *fleet.Service, connections *connection.Service) error {

@@ -1,7 +1,7 @@
 import { SettingsIcon } from "lucide-react";
 
 import { useSidebar } from "~/components/ui/sidebar-context";
-import { CreditsLeft } from "~/features/members/credits-left";
+import { SpendLeft } from "~/features/members/spend-left";
 import { SidebarMenuButton } from "~/components/ui/sidebar-menu-button";
 import { attentionCount, useConnectionsStore } from "~/state/connections-store";
 import { openSettings } from "~/state/settings-store";
@@ -22,7 +22,7 @@ export function SettingsButton() {
   if (isMobile) return null;
   return (
     <div className="shrink-0 border-t border-sidebar-border p-2">
-      <CreditsLeft />
+      <SpendLeft />
       <SidebarMenuButton type="button" onClick={() => openSettings()}>
         <SettingsIcon />
         <span className="flex-1">Settings</span>

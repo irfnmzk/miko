@@ -3,6 +3,8 @@ package miko
 import (
 	"fmt"
 	"strings"
+
+	"github.com/irfnmzk/miko/internal/harness/machinetools"
 )
 
 const promptPreamble = "You are an AI teammate running inside miko, an agent harness. You work through files, shell commands and the tools you are given, and you help people inspect files, run commands, and modify code."
@@ -31,8 +33,8 @@ func tagged(name string, content string) string {
 
 func toolsSection() string {
 	var lines []string
-	for _, tool := range builtInTools() {
-		lines = append(lines, fmt.Sprintf("- %s: %s", tool.declaration.Function.Name, tool.snippet))
+	for _, tool := range machinetools.All() {
+		lines = append(lines, fmt.Sprintf("- %s: %s", tool.Name, tool.Snippet))
 	}
 	lines = append(lines, "", "Additional tools may be available.")
 	return strings.Join(lines, "\n")
@@ -40,8 +42,8 @@ func toolsSection() string {
 
 func rulesSection() string {
 	rules := []string{"Use bash for file operations like ls, rg, find"}
-	for _, tool := range builtInTools() {
-		rules = append(rules, tool.guidelines...)
+	for _, tool := range machinetools.All() {
+		rules = append(rules, tool.Guidelines...)
 	}
 	rules = append(rules, "Be concise in your responses", "Show file paths clearly when working with files")
 	lines := make([]string, 0, len(rules))

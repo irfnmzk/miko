@@ -66,12 +66,16 @@ func (service *Service) Me(ctx context.Context) (api.Me, error) {
 	if err != nil {
 		return api.Me{}, err
 	}
+	limits, err := service.limitsOf(ctx, current)
+	if err != nil {
+		return api.Me{}, err
+	}
 	return api.Me{
 		ID:            current.ID,
 		Name:          current.Name,
 		Role:          api.MemberRole(current.Role),
 		WorkspaceName: workspaceName,
-		Limits:        service.limitsOf(current),
+		Limits:        limits,
 		Usage:         usage,
 	}, nil
 }
@@ -149,7 +153,10 @@ func (service *Service) List(ctx context.Context) ([]api.Member, error) {
 }
 
 func (service *Service) addLimits(ctx context.Context, listed *api.Member, record store.Member) error {
-	limits := service.limitsOf(record)
+	limits, err := service.limitsOf(ctx, record)
+	if err != nil {
+		return err
+	}
 	usage, err := service.usageOf(ctx, record.ID)
 	if err != nil {
 		return err
@@ -163,12 +170,11 @@ func (service *Service) SetLimits(ctx context.Context, memberID string, request 
 	if err := RequireOwner(ctx); err != nil {
 		return err
 	}
-	if request.Credits < 0 || request.Dollars < 0 || request.Bots < 0 || request.CPUs < 0 || request.MemoryMB < 0 || request.Computers < 0 || request.StorageMB < 0 {
+	if hasNegativeAmount(request.Spend) || request.Bots < 0 || request.CPUs < 0 || request.MemoryMB < 0 || request.Computers < 0 || request.StorageMB < 0 {
 		return errNegativeLimit
 	}
 	limits := store.MemberLimits{
-		CreditLimit:    request.Credits,
-		DollarLimit:    request.Dollars,
+		SpendLimits:    request.Spend,
 		BotLimit:       request.Bots,
 		CPULimit:       request.CPUs,
 		MemoryLimitMB:  request.MemoryMB,
@@ -231,12 +237,16 @@ func (service *Service) CheckNewBot(ctx context.Context, memberID string) error 
 	return nil
 }
 
-func (service *Service) CheckSpend(ctx context.Context, memberID string, unit string) error {
+func (service *Service) CheckSpend(ctx context.Context, memberID string, harnessID string) error {
 	record, err := service.Find(ctx, memberID)
 	if err != nil || record.IsOwner() {
 		return err
 	}
-	limit := spendLimit(record, unit)
+	limits, err := service.options.Store.MemberSpendLimits(ctx, memberID)
+	if err != nil {
+		return err
+	}
+	limit := limits[harnessID]
 	if limit <= 0 {
 		return nil
 	}
@@ -244,24 +254,19 @@ func (service *Service) CheckSpend(ctx context.Context, memberID string, unit st
 	if err != nil {
 		return err
 	}
-	if spent(usage, unit) >= limit {
+	if usage.Spent[harnessID] >= limit {
 		return errOverSpendLimit
 	}
 	return nil
 }
 
-func spendLimit(record store.Member, unit string) float64 {
-	if unit == store.UnitDollars {
-		return record.DollarLimit
+func hasNegativeAmount(amounts map[string]float64) bool {
+	for _, amount := range amounts {
+		if amount < 0 {
+			return true
+		}
 	}
-	return record.CreditLimit
-}
-
-func spent(usage store.MemberUsage, unit string) float64 {
-	if unit == store.UnitDollars {
-		return usage.Dollars
-	}
-	return usage.Credits
+	return false
 }
 
 func (service *Service) current(ctx context.Context) (store.Member, error) {
@@ -278,8 +283,7 @@ func (service *Service) usageOf(ctx context.Context, memberID string) (api.Membe
 		return api.MemberUsage{}, err
 	}
 	return api.MemberUsage{
-		Credits:      usage.Credits,
-		Dollars:      usage.Dollars,
+		Spent:        usage.Spent,
 		Bots:         usage.Bots,
 		CPUs:         usage.CPUs,
 		MemoryMB:     usage.MemoryMB,
@@ -288,18 +292,21 @@ func (service *Service) usageOf(ctx context.Context, memberID string) (api.Membe
 	}, nil
 }
 
-func (service *Service) limitsOf(record store.Member) api.MemberLimits {
-	return api.MemberLimits{
-		Credits:       record.CreditLimit,
-		Dollars:       record.DollarLimit,
-		Bots:          record.BotLimit,
-		CPUs:          record.CPULimit,
-		MemoryMB:      record.MemoryLimitMB,
-		Computers:     record.ComputerLimit,
-		StorageMB:     record.StorageLimitMB,
-		Unlimited:     record.IsOwner(),
-		CreditsResets: service.nextMonthStart().UTC().Format(time.RFC3339),
+func (service *Service) limitsOf(ctx context.Context, record store.Member) (api.MemberLimits, error) {
+	spend, err := service.options.Store.MemberSpendLimits(ctx, record.ID)
+	if err != nil {
+		return api.MemberLimits{}, err
 	}
+	return api.MemberLimits{
+		Spend:       spend,
+		Bots:        record.BotLimit,
+		CPUs:        record.CPULimit,
+		MemoryMB:    record.MemoryLimitMB,
+		Computers:   record.ComputerLimit,
+		StorageMB:   record.StorageLimitMB,
+		Unlimited:   record.IsOwner(),
+		SpendResets: service.nextMonthStart().UTC().Format(time.RFC3339),
+	}, nil
 }
 
 func (service *Service) monthStart() time.Time {

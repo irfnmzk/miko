@@ -14,7 +14,7 @@ import (
 func (service *Service) Harnesses(ctx context.Context) []api.HarnessCatalog {
 	catalogs := make([]api.HarnessCatalog, 0, len(service.options.Harnesses))
 	for _, candidate := range service.options.Harnesses {
-		catalogs = append(catalogs, toAPICatalog(candidate.Catalog(ctx)))
+		catalogs = append(catalogs, toAPICatalog(candidate.Catalog(ctx), candidate.CostUnit()))
 	}
 	return catalogs
 }
@@ -97,10 +97,11 @@ func decodeOptions(encoded string) map[string]string {
 	return options
 }
 
-func toAPICatalog(catalog harness.Catalog) api.HarnessCatalog {
+func toAPICatalog(catalog harness.Catalog, costUnit string) api.HarnessCatalog {
 	converted := api.HarnessCatalog{
 		ID:            catalog.ID,
 		Name:          catalog.Name,
+		CostUnit:      costUnit,
 		Available:     catalog.Available,
 		Problem:       catalog.Problem,
 		Models:        make([]api.HarnessModel, 0, len(catalog.Models)),

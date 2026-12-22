@@ -17,8 +17,6 @@ type Member struct {
 	ID             string
 	Name           string
 	Role           string
-	CreditLimit    float64
-	DollarLimit    float64
 	BotLimit       int
 	CPULimit       float64
 	MemoryLimitMB  int
@@ -38,8 +36,7 @@ func (member Member) Removed() bool {
 }
 
 type MemberLimits struct {
-	CreditLimit    float64
-	DollarLimit    float64
+	SpendLimits    map[string]float64
 	BotLimit       int
 	CPULimit       float64
 	MemoryLimitMB  int
@@ -49,7 +46,7 @@ type MemberLimits struct {
 
 var DefaultMemberLimits = MemberLimits{BotLimit: 5, CPULimit: 2, MemoryLimitMB: 4096, ComputerLimit: 1, StorageLimitMB: 5120}
 
-const memberColumns = `id, name, role, credit_limit, dollar_limit, bot_limit, cpu_limit, memory_limit_mb, computer_limit, storage_limit_mb, removed_at, created_at, updated_at`
+const memberColumns = `id, name, role, bot_limit, cpu_limit, memory_limit_mb, computer_limit, storage_limit_mb, removed_at, created_at, updated_at`
 
 func (store *Store) CreateMember(ctx context.Context, member Member) error {
 	transaction, err := store.database.BeginTx(ctx, nil)
@@ -58,8 +55,8 @@ func (store *Store) CreateMember(ctx context.Context, member Member) error {
 	}
 	defer transaction.Rollback()
 	_, err = transaction.ExecContext(ctx,
-		`INSERT INTO members (`+memberColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		member.ID, member.Name, member.Role, member.CreditLimit, member.DollarLimit, member.BotLimit, member.CPULimit, member.MemoryLimitMB, member.ComputerLimit, member.StorageLimitMB,
+		`INSERT INTO members (`+memberColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		member.ID, member.Name, member.Role, member.BotLimit, member.CPULimit, member.MemoryLimitMB, member.ComputerLimit, member.StorageLimitMB,
 		optionalTime(member.RemovedAt), formatTime(member.CreatedAt), formatTime(member.UpdatedAt),
 	)
 	if err != nil {
@@ -132,14 +129,65 @@ func (store *Store) RenameMember(ctx context.Context, id string, name string, up
 }
 
 func (store *Store) SetMemberLimits(ctx context.Context, id string, limits MemberLimits, updatedAt time.Time) error {
-	result, err := store.database.ExecContext(ctx,
-		`UPDATE members SET credit_limit = ?, dollar_limit = ?, bot_limit = ?, cpu_limit = ?, memory_limit_mb = ?, computer_limit = ?, storage_limit_mb = ?, updated_at = ? WHERE id = ?`,
-		limits.CreditLimit, limits.DollarLimit, limits.BotLimit, limits.CPULimit, limits.MemoryLimitMB, limits.ComputerLimit, limits.StorageLimitMB, formatTime(updatedAt), id,
+	transaction, err := store.database.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin set member limits: %w", err)
+	}
+	defer transaction.Rollback()
+	result, err := transaction.ExecContext(ctx,
+		`UPDATE members SET bot_limit = ?, cpu_limit = ?, memory_limit_mb = ?, computer_limit = ?, storage_limit_mb = ?, updated_at = ? WHERE id = ?`,
+		limits.BotLimit, limits.CPULimit, limits.MemoryLimitMB, limits.ComputerLimit, limits.StorageLimitMB, formatTime(updatedAt), id,
 	)
 	if err != nil {
 		return fmt.Errorf("set member limits %s: %w", id, err)
 	}
-	return requireChange(result)
+	if err := requireChange(result); err != nil {
+		return err
+	}
+	if err := replaceSpendLimits(ctx, transaction, id, limits.SpendLimits); err != nil {
+		return err
+	}
+	return transaction.Commit()
+}
+
+func replaceSpendLimits(ctx context.Context, transaction *sql.Tx, memberID string, limits map[string]float64) error {
+	if _, err := transaction.ExecContext(ctx, `DELETE FROM member_spend_limits WHERE member_id = ?`, memberID); err != nil {
+		return fmt.Errorf("clear spend limits of %s: %w", memberID, err)
+	}
+	for harnessID, amount := range limits {
+		if amount <= 0 {
+			continue
+		}
+		_, err := transaction.ExecContext(ctx,
+			`INSERT INTO member_spend_limits (member_id, harness_id, amount) VALUES (?, ?, ?)`, memberID, harnessID, amount,
+		)
+		if err != nil {
+			return fmt.Errorf("save spend limit %s of %s: %w", harnessID, memberID, err)
+		}
+	}
+	return nil
+}
+
+func (store *Store) MemberSpendLimits(ctx context.Context, memberID string) (map[string]float64, error) {
+	return store.amountsByHarness(ctx, `SELECT harness_id, amount FROM member_spend_limits WHERE member_id = ?`, memberID)
+}
+
+func (store *Store) amountsByHarness(ctx context.Context, query string, arguments ...any) (map[string]float64, error) {
+	rows, err := store.database.QueryContext(ctx, query, arguments...)
+	if err != nil {
+		return nil, fmt.Errorf("read amounts by harness: %w", err)
+	}
+	defer rows.Close()
+	amounts := map[string]float64{}
+	for rows.Next() {
+		var harnessID string
+		var amount float64
+		if err := rows.Scan(&harnessID, &amount); err != nil {
+			return nil, fmt.Errorf("read amount row: %w", err)
+		}
+		amounts[harnessID] = amount
+	}
+	return amounts, rows.Err()
 }
 
 func (store *Store) MarkMemberRemoved(ctx context.Context, id string, removedAt time.Time) error {
@@ -189,7 +237,7 @@ func (store *Store) SetWorkspaceSetting(ctx context.Context, key string, value s
 func scanMember(row rowScanner) (Member, error) {
 	var member Member
 	var removedAt, createdAt, updatedAt string
-	err := row.Scan(&member.ID, &member.Name, &member.Role, &member.CreditLimit, &member.DollarLimit, &member.BotLimit, &member.CPULimit,
+	err := row.Scan(&member.ID, &member.Name, &member.Role, &member.BotLimit, &member.CPULimit,
 		&member.MemoryLimitMB, &member.ComputerLimit, &member.StorageLimitMB, &removedAt, &createdAt, &updatedAt)
 	if err != nil {
 		return Member{}, err
@@ -201,8 +249,7 @@ func scanMember(row rowScanner) (Member, error) {
 }
 
 type MemberUsage struct {
-	Credits      float64
-	Dollars      float64
+	Spent        map[string]float64
 	Bots         int
 	CPUs         float64
 	MemoryMB     int
@@ -212,13 +259,13 @@ type MemberUsage struct {
 
 func (store *Store) MemberUsage(ctx context.Context, memberID string, since time.Time) (MemberUsage, error) {
 	var usage MemberUsage
-	err := store.database.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(CASE WHEN unit = ? THEN amount END), 0), COALESCE(SUM(CASE WHEN unit = ? THEN amount END), 0)
-		 FROM turn_costs WHERE member_id = ? AND created_at >= ?`, UnitCredits, UnitDollars, memberID, formatTime(since),
-	).Scan(&usage.Credits, &usage.Dollars)
+	spent, err := store.amountsByHarness(ctx,
+		`SELECT harness_id, SUM(amount) FROM turn_costs WHERE member_id = ? AND created_at >= ? GROUP BY harness_id`, memberID, formatTime(since),
+	)
 	if err != nil {
 		return MemberUsage{}, fmt.Errorf("sum member spend: %w", err)
 	}
+	usage.Spent = spent
 	err = store.database.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM bots WHERE owner_id = ? AND archived_at = ''`, memberID,
 	).Scan(&usage.Bots)

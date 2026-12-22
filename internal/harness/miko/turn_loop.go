@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/harness/machinetools"
 	"github.com/irfnmzk/miko/internal/store"
 )
 
@@ -59,7 +60,7 @@ func (agent *Agent) newTurn(ctx context.Context, state *sessionState, model turn
 	report := func(call harness.ToolCall) {
 		agent.emit(state.id, harness.Event{Kind: harness.EventToolCall, ToolCall: &call})
 	}
-	place := workspace{machine: machine, cwd: setup.Cwd, steered: state.steeredSignal, background: agent.backgroundFor(ctx, state.id), foreground: agent.foregroundLimit()}
+	place := machinetools.Place{Machine: machine, Cwd: setup.Cwd, Steered: state.steeredSignal, Background: agent.backgroundFor(ctx, state.id), Foreground: agent.foregroundLimit()}
 	runner := newToolRunner(place, tools, report)
 	return &turn{agent: agent, state: state, model: model, runner: runner}, nil
 }

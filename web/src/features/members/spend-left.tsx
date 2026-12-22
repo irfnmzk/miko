@@ -1,5 +1,5 @@
 import { cn } from "~/lib/utils";
-import { useCreditsLeft } from "~/features/members/use-credits-left";
+import { useSpendLeft } from "~/features/members/use-spend-left";
 import { openSettings } from "~/state/settings-store";
 
 const levelClassNames = {
@@ -8,19 +8,19 @@ const levelClassNames = {
   out: "text-destructive-foreground",
 };
 
-export function CreditsLeft() {
-  const credits = useCreditsLeft();
-  if (credits === null) return null;
+export function SpendLeft() {
+  const left = useSpendLeft();
+  if (left === null) return null;
   return (
     <button
       type="button"
       onClick={() => openSettings("account")}
       className={cn(
         "w-full cursor-pointer truncate rounded-md px-2 pb-1 text-left text-xs hover:underline",
-        levelClassNames[credits.level],
+        levelClassNames[left.level],
       )}
     >
-      {credits.text}
+      {left.text}
     </button>
   );
 }

@@ -3,13 +3,13 @@ import { useEffect, useState } from "react";
 import { describeError, getDollarSpending } from "~/api/client";
 import type { DollarSpending } from "~/api/types";
 
-export function useDollarSpending() {
+export function useDollarSpending(harnessId: string) {
   const [spending, setSpending] = useState<DollarSpending | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
-    getDollarSpending()
+    getDollarSpending(harnessId)
       .then((read) => {
         if (current) setSpending(read);
       })
@@ -19,7 +19,7 @@ export function useDollarSpending() {
     return () => {
       current = false;
     };
-  }, []);
+  }, [harnessId]);
 
   return { spending, error };
 }

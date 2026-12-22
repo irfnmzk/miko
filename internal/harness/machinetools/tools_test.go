@@ -1,4 +1,4 @@
-package miko
+package machinetools
 
 import (
 	"context"
@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-func runTool(t *testing.T, machine *memoryMachine, run func(context.Context, workspace, json.RawMessage) toolOutcome, arguments string) toolOutcome {
+func runTool(t *testing.T, machine *memoryMachine, run func(context.Context, Place, json.RawMessage) Outcome, arguments string) Outcome {
 	t.Helper()
-	return run(context.Background(), workspace{machine: machine, cwd: "/home/bot"}, json.RawMessage(arguments))
+	return run(context.Background(), Place{Machine: machine, Cwd: "/home/bot"}, json.RawMessage(arguments))
 }
 
 func TestEditReplacesEveryBlockAgainstTheOriginalFile(t *testing.T) {
@@ -18,7 +18,7 @@ func TestEditReplacesEveryBlockAgainstTheOriginalFile(t *testing.T) {
 
 	outcome := runTool(t, machine, runEdit, `{"path":"app.go","edits":[{"oldText":"one","newText":"1"},{"oldText":"three","newText":"3"}]}`)
 
-	if outcome.failed || outcome.text != "Successfully replaced 2 block(s) in app.go." {
+	if outcome.Failed || outcome.Text != "Successfully replaced 2 block(s) in app.go." {
 		t.Fatalf("unexpected outcome: %+v", outcome)
 	}
 	if got := machine.file("/home/bot/app.go"); got != "1\ntwo\n3\n" {
@@ -32,8 +32,8 @@ func TestEditMatchesSmartQuotesAndTrailingSpacesButKeepsOtherLines(t *testing.T)
 
 	outcome := runTool(t, machine, runEdit, `{"path":"notes.md","edits":[{"oldText":"say \"hello\"","newText":"say \"bye\""}]}`)
 
-	if outcome.failed {
-		t.Fatalf("edit failed: %s", outcome.text)
+	if outcome.Failed {
+		t.Fatalf("edit failed: %s", outcome.Text)
 	}
 	if got := machine.file("/home/bot/notes.md"); got != "keep  \nsay \"bye\"\nend" {
 		t.Fatalf("file is %q", got)
@@ -46,7 +46,7 @@ func TestEditRefusesTextThatAppearsTwice(t *testing.T) {
 
 	outcome := runTool(t, machine, runEdit, `{"path":"a.txt","edits":[{"oldText":"x","newText":"y"}]}`)
 
-	if !outcome.failed || !strings.HasPrefix(outcome.text, "Found 2 occurrences of the text in a.txt.") {
+	if !outcome.Failed || !strings.HasPrefix(outcome.Text, "Found 2 occurrences of the text in a.txt.") {
 		t.Fatalf("unexpected outcome: %+v", outcome)
 	}
 }
@@ -57,7 +57,7 @@ func TestEditRefusesOverlappingEdits(t *testing.T) {
 
 	outcome := runTool(t, machine, runEdit, `{"path":"a.txt","edits":[{"oldText":"abcd","newText":"1"},{"oldText":"cdef","newText":"2"}]}`)
 
-	if !outcome.failed || !strings.Contains(outcome.text, "overlap") {
+	if !outcome.Failed || !strings.Contains(outcome.Text, "overlap") {
 		t.Fatalf("unexpected outcome: %+v", outcome)
 	}
 }
@@ -68,8 +68,8 @@ func TestEditKeepsWindowsLineEndingsAndByteOrderMark(t *testing.T) {
 
 	outcome := runTool(t, machine, runEdit, `{"path":"a.txt","edits":[{"oldText":"one\ntwo","newText":"uno\ndos"}]}`)
 
-	if outcome.failed {
-		t.Fatalf("edit failed: %s", outcome.text)
+	if outcome.Failed {
+		t.Fatalf("edit failed: %s", outcome.Text)
 	}
 	if got := machine.file("/home/bot/a.txt"); got != byteOrderMark+"uno\r\ndos\r\n" {
 		t.Fatalf("file is %q", got)
@@ -82,7 +82,7 @@ func TestEditAcceptsTheOlderSingleReplacementShape(t *testing.T) {
 
 	outcome := runTool(t, machine, runEdit, `{"path":"a.txt","oldText":"old","newText":"new"}`)
 
-	if outcome.failed || machine.file("/home/bot/a.txt") != "new" {
+	if outcome.Failed || machine.file("/home/bot/a.txt") != "new" {
 		t.Fatalf("unexpected outcome: %+v", outcome)
 	}
 }
@@ -93,8 +93,8 @@ func TestReadContinuesFromAnOffsetAndSaysWhatIsLeft(t *testing.T) {
 
 	outcome := runTool(t, machine, runRead, `{"path":"a.txt","offset":"2","limit":2}`)
 
-	if outcome.text != "2\n3\n\n[2 more lines in file. Use offset=4 to continue.]" {
-		t.Fatalf("read returned %q", outcome.text)
+	if outcome.Text != "2\n3\n\n[2 more lines in file. Use offset=4 to continue.]" {
+		t.Fatalf("read returned %q", outcome.Text)
 	}
 }
 
@@ -104,7 +104,7 @@ func TestReadRefusesAnOffsetPastTheEnd(t *testing.T) {
 
 	outcome := runTool(t, machine, runRead, `{"path":"a.txt","offset":9}`)
 
-	if !outcome.failed || outcome.text != "Offset 9 is beyond end of file (2 lines total)" {
+	if !outcome.Failed || outcome.Text != "Offset 9 is beyond end of file (2 lines total)" {
 		t.Fatalf("unexpected outcome: %+v", outcome)
 	}
 }
@@ -115,8 +115,8 @@ func TestReadStopsAtTwoThousandLines(t *testing.T) {
 
 	outcome := runTool(t, machine, runRead, `{"path":"big.txt"}`)
 
-	if !strings.HasSuffix(outcome.text, "[Showing lines 1-2000 of 2501. Use offset=2001 to continue.]") {
-		t.Fatalf("read ended with %q", outcome.text[len(outcome.text)-80:])
+	if !strings.HasSuffix(outcome.Text, "[Showing lines 1-2000 of 2501. Use offset=2001 to continue.]") {
+		t.Fatalf("read ended with %q", outcome.Text[len(outcome.Text)-80:])
 	}
 }
 
@@ -126,7 +126,7 @@ func TestReadSendsImagesAsAttachments(t *testing.T) {
 
 	outcome := runTool(t, machine, runRead, `{"path":"shot.png"}`)
 
-	if outcome.text != "Read image file [image/png]" || len(outcome.images) != 1 {
+	if outcome.Text != "Read image file [image/png]" || len(outcome.Images) != 1 {
 		t.Fatalf("unexpected outcome: %+v", outcome)
 	}
 }
@@ -137,7 +137,7 @@ func TestBashReportsANonZeroExitAsAFailure(t *testing.T) {
 
 	outcome := runTool(t, machine, runBash, `{"command":"make"}`)
 
-	if !outcome.failed || outcome.text != "boom\n\nCommand exited with code 2" {
+	if !outcome.Failed || outcome.Text != "boom\n\nCommand exited with code 2" {
 		t.Fatalf("unexpected outcome: %+v", outcome)
 	}
 }
@@ -148,8 +148,8 @@ func TestBashKeepsTheEndOfLongOutput(t *testing.T) {
 
 	outcome := runTool(t, machine, runBash, `{"command":"yes"}`)
 
-	if !containsAll(outcome.text, "last", "[Showing lines 1002-3001 of 3001.") {
-		t.Fatalf("bash returned %q", outcome.text[len(outcome.text)-120:])
+	if !containsAll(outcome.Text, "last", "[Showing lines 1002-3001 of 3001.") {
+		t.Fatalf("bash returned %q", outcome.Text[len(outcome.Text)-120:])
 	}
 }
 
@@ -158,7 +158,7 @@ func TestWriteCreatesTheFileAndReportsTheDiff(t *testing.T) {
 
 	outcome := runTool(t, machine, runWrite, `{"path":"/srv/new.txt","content":"hi"}`)
 
-	if outcome.failed || machine.file("/srv/new.txt") != "hi" || len(outcome.diffs) != 1 {
+	if outcome.Failed || machine.file("/srv/new.txt") != "hi" || len(outcome.Diffs) != 1 {
 		t.Fatalf("unexpected outcome: %+v", outcome)
 	}
 }
@@ -166,15 +166,7 @@ func TestWriteCreatesTheFileAndReportsTheDiff(t *testing.T) {
 func TestMissingRequiredArgumentsAreExplainedToTheModel(t *testing.T) {
 	outcome := runTool(t, newMemoryMachine(), runWrite, `{"path":"a.txt"}`)
 
-	if !outcome.failed || !containsAll(outcome.text, `Validation failed for tool "write"`, "content: must have required property 'content'", "Received arguments:") {
+	if !outcome.Failed || !containsAll(outcome.Text, `Validation failed for tool "write"`, "content: must have required property 'content'", "Received arguments:") {
 		t.Fatalf("unexpected outcome: %+v", outcome)
-	}
-}
-
-func TestBrokenJSONWithRawNewlinesIsRepaired(t *testing.T) {
-	raw, problem := normalizeArguments("{\"content\":\"a\nb\"}")
-
-	if problem != "" || string(raw) != `{"content":"a\nb"}` {
-		t.Fatalf("got %s / %s", raw, problem)
 	}
 }

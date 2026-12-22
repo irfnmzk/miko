@@ -7,6 +7,7 @@ function catalog(overrides: Partial<HarnessCatalog>): HarnessCatalog {
   return {
     id: "miko",
     name: "miko",
+    costUnit: "usd",
     available: true,
     problem: "",
     models: [],

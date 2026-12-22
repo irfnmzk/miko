@@ -1,3 +1,4 @@
+import { ClaudeIcon } from "~/components/icons/claude-icon";
 import { KiroIcon } from "~/components/icons/kiro-icon";
 import { MikoLogo } from "~/components/icons/miko-logo";
 import { ModelLogo } from "~/components/icons/model-logo";
@@ -14,6 +15,7 @@ export function ProviderIcon({
   className?: string;
   iconClassName?: string;
 }) {
+  const ownIcon = harnessId === "kiro" || (harnessId === "claude" && logo === "");
   return (
     <span
       className={cn(
@@ -24,12 +26,13 @@ export function ProviderIcon({
       {harnessId === "kiro" ? (
         <KiroIcon className={cn("size-5 shrink-0", iconClassName)} aria-hidden />
       ) : null}
-      {harnessId !== "kiro" && logo !== "" ? (
+      {harnessId === "claude" && logo === "" ? (
+        <ClaudeIcon className={cn("size-5 shrink-0", iconClassName)} aria-hidden />
+      ) : null}
+      {!ownIcon && logo !== "" ? (
         <ModelLogo logo={logo} name="" className={cn("size-5", iconClassName)} />
       ) : null}
-      {harnessId !== "kiro" && logo === "" ? (
-        <MikoLogo className={cn("size-5", iconClassName)} />
-      ) : null}
+      {!ownIcon && logo === "" ? <MikoLogo className={cn("size-5", iconClassName)} /> : null}
     </span>
   );
 }

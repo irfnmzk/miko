@@ -24,7 +24,7 @@ var addTaskSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
     "title": {"type": "string", "description": "What needs doing, in a few words."},
-    "notes": {"type": "string", "description": "Optional details: who asked, where you are, what is next."},
+    "notes": {"type": "string", "description": "Optional details: who asked, where you are, what is next."}
   },
   "required": ["title"]
 }`)

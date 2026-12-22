@@ -63,7 +63,6 @@ func (agent *Agent) Catalog(ctx context.Context) harness.Catalog {
 	catalog := harness.Catalog{
 		ID:            harnessID,
 		Name:          harnessName,
-		CostUnit:      harness.UnitDollars,
 		Models:        []harness.Model{},
 		SlashCommands: []harness.SlashCommand{{Name: compactName, Description: "Summarize the chat so far to free up context"}},
 	}
