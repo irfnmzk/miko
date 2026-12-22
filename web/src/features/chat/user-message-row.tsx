@@ -10,14 +10,12 @@ import { isFreshMessage } from "~/features/chat/fresh-message";
 import { cn } from "~/lib/utils";
 
 export function UserMessageRow({
-  sessionId,
   memberId,
   text,
   attachments,
   steered = false,
   sentAt,
 }: {
-  sessionId: string;
   memberId: string | undefined;
   text: string;
   attachments: Attachment[];

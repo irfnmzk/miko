@@ -7,8 +7,6 @@ export function CardShell({
   label,
   kind,
   text,
-  botId,
-  sessionId,
   settled,
   icon,
   note,
@@ -19,8 +17,6 @@ export function CardShell({
   label: string;
   kind: string;
   text: string;
-  botId: string;
-  sessionId: string;
   settled: boolean;
   icon?: ReactNode;
   note?: string;

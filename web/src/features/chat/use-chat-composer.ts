@@ -22,6 +22,7 @@ export function useChatComposer(
   sessionId: string,
   items: Item[],
   frozen = false,
+  canUseSessionOptions = true,
 ) {
   const started = hasUserMessage(items);
   const picker = useSessionModelPicker(session);
@@ -57,7 +58,7 @@ export function useChatComposer(
   const input = useComposerInput({
     sessionId,
     initialContent: null,
-    slashCommands: started ? (catalog?.slashCommands ?? []) : [],
+    slashCommands: started && canUseSessionOptions ? (catalog?.slashCommands ?? []) : [],
     historyEntries: buildPromptHistoryEntries(items),
     blocked: composerBlocked(session, frozen),
     onSubmit: submit,
@@ -65,5 +66,5 @@ export function useChatComposer(
     onError: reportError,
   });
 
-  return { input, picker };
+  return { input, picker: canUseSessionOptions ? picker : undefined };
 }

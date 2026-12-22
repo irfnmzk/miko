@@ -22,8 +22,6 @@ export function SecretUseCard({ card, secret }: { card: Item; secret: SecretCard
       label={pending ? "Secret request" : "Settled secret request"}
       kind="secret"
       text={card.text}
-      botId={secret.botId}
-      sessionId={card.sessionId}
       settled={!pending}
       wide={pending}
       icon={<KeyRoundIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />}

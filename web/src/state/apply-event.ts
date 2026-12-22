@@ -17,16 +17,14 @@ import {
   EventTasksChanged,
   EventVaultChanged,
 } from "~/api/types";
-import { removeBotFromStore, upsertBot, useBotsStore } from "~/state/bots-store";
+import { removeBotFromStore, upsertBot } from "~/state/bots-store";
 import { refreshEndpointModelsIfLoaded } from "~/state/endpoint-models-store";
 import { loadHarnesses } from "~/state/harnesses-store";
 import { replaceRoutines } from "~/state/routines-store";
 import { replaceTasks } from "~/state/tasks-store";
 import { replaceWatchers } from "~/state/watchers-store";
-import { hasMember } from "~/state/members-store";
 import { replaceSections } from "~/state/sections-store";
 import {
-  refreshBots,
   refreshComputers,
   refreshConnections,
   refreshMe,

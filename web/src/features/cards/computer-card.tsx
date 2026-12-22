@@ -24,8 +24,6 @@ export function ComputerCard({ card }: { card: Item }) {
       label={pending ? "Computer request" : "Settled computer request"}
       kind="computer"
       text={card.text}
-      botId={computer.botId}
-      sessionId={card.sessionId}
       settled={!pending}
       icon={<BoxIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
       trailing={

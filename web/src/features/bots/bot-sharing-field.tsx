@@ -1,5 +1,5 @@
 import { PlusIcon, SearchIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { describeError, updateBot } from "~/api/client";
 import type { Bot } from "~/api/types";
@@ -14,19 +14,19 @@ import { useMyId } from "~/state/me-store";
 
 export function BotSharingField({ bot }: { bot: Bot }) {
   const myId = useMyId();
+  if (bot.ownerId !== myId) return null;
+
+  const key = `${bot.id}:${bot.sharedWithAll}:${bot.sharedWith?.join(",") ?? ""}`;
+  return <BotSharingEditor key={key} bot={bot} myId={myId} />;
+}
+
+function BotSharingEditor({ bot, myId }: { bot: Bot; myId: string }) {
   const members = useMembersStore((state) => state.members).filter((member) => member.id !== myId);
   const [selected, setSelected] = useState<string[]>(bot.sharedWith ?? []);
   const [everyone, setEveryone] = useState(bot.sharedWithAll);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    setSelected(bot.sharedWith ?? []);
-    setEveryone(bot.sharedWithAll);
-  }, [bot.sharedWith, bot.sharedWithAll]);
-
-  if (bot.ownerId !== myId) return null;
   const unavailable = bot.computer === "pc";
   const selectionDisabled = unavailable || everyone;
   const selectedMembers = members.filter((member) => selected.includes(member.id));
