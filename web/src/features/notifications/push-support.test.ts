@@ -8,6 +8,7 @@ import {
 } from "~/features/notifications/push-support";
 
 const desktopChrome: PushFacts = {
+  desktopApp: false,
   builtApp: true,
   hasServiceWorker: true,
   hasPushManager: true,
@@ -30,6 +31,11 @@ describe("push support", () => {
 
   it("says so when notifications are blocked", () => {
     expect(pushSupport({ ...desktopChrome, permission: "denied" })).toBe("blocked");
+  });
+
+  it("leaves the desktop app to its own notifications", () => {
+    expect(pushSupport({ ...desktopChrome, desktopApp: true })).toBe("desktop-app");
+    expect(statusText("desktop-app", false)).toMatch(/desktop app/);
   });
 
   it("is unsupported in the dev server, which has no service worker", () => {

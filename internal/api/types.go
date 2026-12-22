@@ -395,18 +395,19 @@ const (
 )
 
 type Event struct {
-	Type      EventType `json:"type"`
-	SessionID string    `json:"sessionId,omitempty"`
-	Session   *Session  `json:"session,omitempty"`
-	Item      *Item     `json:"item,omitempty"`
-	Bot       *Bot      `json:"bot,omitempty"`
-	BotID     string    `json:"botId,omitempty"`
-	Routines  []Routine `json:"routines,omitempty"`
-	Watchers  []Watcher `json:"watchers,omitempty"`
-	Tasks     []Task    `json:"tasks,omitempty"`
-	Sections  []Section `json:"sections,omitempty"`
-	ItemID    string    `json:"itemId,omitempty"`
-	Text      string    `json:"text,omitempty"`
+	Type      EventType   `json:"type"`
+	SessionID string      `json:"sessionId,omitempty"`
+	Session   *Session    `json:"session,omitempty"`
+	Item      *Item       `json:"item,omitempty"`
+	Bot       *Bot        `json:"bot,omitempty"`
+	BotID     string      `json:"botId,omitempty"`
+	Routines  []Routine   `json:"routines,omitempty"`
+	Watchers  []Watcher   `json:"watchers,omitempty"`
+	Tasks     []Task      `json:"tasks,omitempty"`
+	Sections  []Section   `json:"sections,omitempty"`
+	ItemID    string      `json:"itemId,omitempty"`
+	Text      string      `json:"text,omitempty"`
+	Notice    *PushNotice `json:"notice,omitempty"`
 }
 
 type ConnectionStatus string

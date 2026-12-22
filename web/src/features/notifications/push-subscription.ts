@@ -2,12 +2,15 @@ import type { PushSubscription as SavedSubscription } from "~/api/types";
 import { decodeBase64Url } from "~/features/notifications/push-support";
 
 export async function currentSubscription(): Promise<PushSubscription | null> {
-  const registration = await navigator.serviceWorker.ready;
+  const registration = await navigator.serviceWorker.getRegistration();
+  if (!registration) return null;
   return registration.pushManager.getSubscription();
 }
 
 export async function subscribeThisDevice(publicKey: string): Promise<PushSubscription> {
-  const registration = await navigator.serviceWorker.ready;
+  const registration = await navigator.serviceWorker.getRegistration();
+  if (!registration)
+    throw new Error("miko isn't fully loaded in this browser yet. Reload the page and try again.");
   const existing = await registration.pushManager.getSubscription();
   if (existing) return existing;
   return registration.pushManager.subscribe({

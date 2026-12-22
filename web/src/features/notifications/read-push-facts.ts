@@ -1,3 +1,4 @@
+import { isDesktopWindow } from "~/features/desktop/desktop-bridge";
 import type { PushFacts } from "~/features/notifications/push-support";
 
 function isAppleMobile(): boolean {
@@ -13,6 +14,7 @@ function isInstalled(): boolean {
 export function readPushFacts(): PushFacts {
   const hasNotification = "Notification" in window;
   return {
+    desktopApp: isDesktopWindow(),
     builtApp: import.meta.env.PROD,
     hasServiceWorker: "serviceWorker" in navigator,
     hasPushManager: "PushManager" in window,

@@ -22,6 +22,7 @@ describe("push notice display", () => {
   it("opens only paths inside miko", () => {
     expect(openPath("https://evil.example.com")).toBe("/");
     expect(openPath("//evil.example.com")).toBe("/");
+    expect(openPath("/\\evil.example.com")).toBe("/");
     expect(openPath("/bots/scout")).toBe("/bots/scout");
   });
 });

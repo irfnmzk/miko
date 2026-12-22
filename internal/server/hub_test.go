@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/irfnmzk/miko/internal/api"
@@ -12,21 +13,21 @@ func (audience fixedAudience) Of(api.Event) (bool, []string) { return false, aud
 
 func (audience fixedAudience) Saw(api.Event) {}
 
-func TestAMemberIsWatchingOnlyWhileOneOfTheirWindowsIsVisible(t *testing.T) {
+func TestAMemberIsWatchingOnlyWhileOneOfTheirWindowsHasFocus(t *testing.T) {
 	hub := NewHub()
 	phone := hub.subscribe("irfan")
 	laptop := hub.subscribe("irfan")
 
-	hub.setVisible(laptop, true)
+	hub.setFocused(laptop, true)
 	if !hub.Watching("irfan") {
-		t.Fatal("a visible laptop does not count as watching")
+		t.Fatal("a focused laptop does not count as watching")
 	}
-	hub.setVisible(laptop, false)
-	hub.setVisible(phone, false)
+	hub.setFocused(laptop, false)
+	hub.setFocused(phone, false)
 	if hub.Watching("irfan") {
-		t.Fatal("hidden windows count as watching")
+		t.Fatal("windows without focus count as watching")
 	}
-	hub.setVisible(phone, true)
+	hub.setFocused(phone, true)
 	hub.unsubscribe(phone)
 	if hub.Watching("irfan") {
 		t.Fatal("a closed window still counts as watching")
@@ -46,5 +47,24 @@ func TestPublishTellsListenersWhoTheEventIsFor(t *testing.T) {
 
 	if len(told) != 2 || told[0] != "irfan" || told[1] != "rina" {
 		t.Fatalf("listener told %v", told)
+	}
+}
+
+func TestANoticeReachesOnlyThatMembersWindows(t *testing.T) {
+	hub := NewHub()
+	irfan := hub.subscribe("irfan")
+	rina := hub.subscribe("rina")
+
+	hub.DeliverNotice("irfan", api.PushNotice{Title: "Scout", Body: "Done", URL: "/bots/scout", Tag: "scout-chat"})
+
+	var event api.Event
+	if err := json.Unmarshal(<-irfan, &event); err != nil {
+		t.Fatalf("read event: %v", err)
+	}
+	if event.Type != api.EventNotice || event.Notice == nil || event.Notice.URL != "/bots/scout" {
+		t.Fatalf("event = %+v", event)
+	}
+	if len(rina) != 0 {
+		t.Fatal("the notice reached another member")
 	}
 }

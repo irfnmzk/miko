@@ -25,7 +25,7 @@ type PublishListener func(event api.Event, memberIDs []string)
 type Hub struct {
 	mutex            sync.Mutex
 	clients          map[chan []byte]string
-	visible          map[chan []byte]bool
+	focused          map[chan []byte]bool
 	audience         AudienceFinder
 	listeners        []PublishListener
 	keepAliveEvery   time.Duration
@@ -34,7 +34,7 @@ type Hub struct {
 
 type presenceMessage struct {
 	Type    string `json:"type"`
-	Visible bool   `json:"visible"`
+	Focused bool   `json:"focused"`
 }
 
 var allowedOrigins = []string{"localhost:*", "127.0.0.1:*"}
@@ -42,7 +42,7 @@ var allowedOrigins = []string{"localhost:*", "127.0.0.1:*"}
 func NewHub() *Hub {
 	return &Hub{
 		clients:          map[chan []byte]string{},
-		visible:          map[chan []byte]bool{},
+		focused:          map[chan []byte]bool{},
 		keepAliveEvery:   defaultKeepAliveEvery,
 		keepAliveTimeout: defaultKeepAliveTimeout,
 	}
@@ -57,8 +57,8 @@ func (hub *Hub) OnPublish(listener PublishListener) {
 func (hub *Hub) Watching(memberID string) bool {
 	hub.mutex.Lock()
 	defer hub.mutex.Unlock()
-	for outbox, visible := range hub.visible {
-		if visible && hub.clients[outbox] == memberID {
+	for outbox, focused := range hub.focused {
+		if focused && hub.clients[outbox] == memberID {
 			return true
 		}
 	}
@@ -173,16 +173,16 @@ func (hub *Hub) readPresence(ctx context.Context, cancel context.CancelFunc, soc
 		}
 		var message presenceMessage
 		if json.Unmarshal(data, &message) == nil && message.Type == "presence" {
-			hub.setVisible(outbox, message.Visible)
+			hub.setFocused(outbox, message.Focused)
 		}
 	}
 }
 
-func (hub *Hub) setVisible(outbox chan []byte, visible bool) {
+func (hub *Hub) setFocused(outbox chan []byte, focused bool) {
 	hub.mutex.Lock()
 	defer hub.mutex.Unlock()
 	if _, connected := hub.clients[outbox]; connected {
-		hub.visible[outbox] = visible
+		hub.focused[outbox] = focused
 	}
 }
 
@@ -204,5 +204,9 @@ func (hub *Hub) unsubscribe(outbox chan []byte) {
 	hub.mutex.Lock()
 	defer hub.mutex.Unlock()
 	delete(hub.clients, outbox)
-	delete(hub.visible, outbox)
+	delete(hub.focused, outbox)
+}
+
+func (hub *Hub) DeliverNotice(memberID string, notice api.PushNotice) {
+	hub.PublishTo(memberID, api.Event{Type: api.EventNotice, Notice: &notice})
 }

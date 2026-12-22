@@ -1,7 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite-plus";
+import { defineConfig, type Plugin } from "vite-plus";
 
 const workspaceAddress = process.env.MIKO_ADDRESS ?? "127.0.0.1:7420";
 const allowedHosts = (process.env.MIKO_ALLOW_HOST ?? "")
@@ -9,9 +9,30 @@ const allowedHosts = (process.env.MIKO_ALLOW_HOST ?? "")
   .map((host) => host.trim())
   .filter((host) => host !== "");
 
+function serviceWorkerStandsAlone(): Plugin {
+  return {
+    name: "miko-service-worker-stands-alone",
+    generateBundle(_options, bundle) {
+      const worker = bundle["sw.js"];
+      if (worker?.type !== "chunk") return;
+      const shared = [...worker.imports, ...worker.dynamicImports];
+      if (shared.length > 0) {
+        this.error(
+          `sw.js imports ${shared.join(", ")}; the service worker must not share code with the app`,
+        );
+      }
+    },
+  };
+}
+
 export default defineConfig({
   assetsInclude: ["**/*.wasm"],
-  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
+  plugins: [
+    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    react(),
+    tailwindcss(),
+    serviceWorkerStandsAlone(),
+  ],
   resolve: {
     tsconfigPaths: true,
   },

@@ -29,6 +29,11 @@ type delivered struct {
 	notice   api.PushNotice
 }
 
+type liveNotice struct {
+	memberID string
+	notice   api.PushNotice
+}
+
 type device struct {
 	endpoint   string
 	private    *ecdh.PrivateKey
@@ -44,6 +49,7 @@ type fixture struct {
 	answer     int
 	mutex      sync.Mutex
 	deliveries chan delivered
+	windows    chan liveNotice
 }
 
 type toTestServer struct {
@@ -67,12 +73,12 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { database.Close() })
-	test := &fixture{t: t, store: database, watching: map[string]bool{}, devices: map[string]device{}, answer: http.StatusCreated, deliveries: make(chan delivered, 16)}
+	test := &fixture{t: t, store: database, watching: map[string]bool{}, devices: map[string]device{}, answer: http.StatusCreated, deliveries: make(chan delivered, 16), windows: make(chan liveNotice, 16)}
 	pushService := httptest.NewTLSServer(http.HandlerFunc(test.receive))
 	t.Cleanup(pushService.Close)
 	target, _ := url.Parse(pushService.URL)
 	client := &http.Client{Transport: toTestServer{target: target, next: pushService.Client().Transport}}
-	test.service, err = NewService(context.Background(), Options{Store: database, PublicURL: "https://miko.example.com", Watching: test.isWatching, Client: client})
+	test.service, err = NewService(context.Background(), Options{Store: database, PublicURL: "https://miko.example.com", Watching: test.isWatching, Deliver: test.showInWindows, Client: client})
 	if err != nil {
 		t.Fatalf("start push: %v", err)
 	}
@@ -89,6 +95,12 @@ func (test *fixture) seed() {
 	}
 	test.store.CreateSession(ctx, store.Session{ID: "scout-chat", Location: "bot", BotID: "scout", CreatedAt: now, UpdatedAt: now})
 	test.store.CreateBot(ctx, store.Bot{ID: "scout", OwnerID: "irfan", Name: "Scout", SessionID: "scout-chat", CreatedAt: now, UpdatedAt: now})
+	test.store.CreateSession(ctx, store.Session{ID: "scout-thread", Location: "bot", BotID: "scout", CreatedAt: now, UpdatedAt: now})
+	test.store.CreateThread(ctx, store.Thread{ID: "release-thread", BotID: "scout", SessionID: "scout-thread", TaskID: "release-task", Title: "Release", CreatedAt: now, UpdatedAt: now})
+}
+
+func (test *fixture) showInWindows(memberID string, notice api.PushNotice) {
+	test.windows <- liveNotice{memberID: memberID, notice: notice}
 }
 
 func (test *fixture) subscribe(memberID string) device {

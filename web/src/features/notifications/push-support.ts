@@ -1,6 +1,7 @@
-export type PushSupport = "ready" | "install-first" | "blocked" | "unsupported";
+export type PushSupport = "ready" | "install-first" | "blocked" | "unsupported" | "desktop-app";
 
 export interface PushFacts {
+  desktopApp: boolean;
   builtApp: boolean;
   hasServiceWorker: boolean;
   hasPushManager: boolean;
@@ -11,6 +12,7 @@ export interface PushFacts {
 }
 
 export function pushSupport(facts: PushFacts): PushSupport {
+  if (facts.desktopApp) return "desktop-app";
   if (facts.appleMobile && !facts.installed) return "install-first";
   if (!facts.builtApp || !facts.hasServiceWorker || !facts.hasPushManager) return "unsupported";
   if (!facts.hasNotification) return "unsupported";
@@ -19,6 +21,9 @@ export function pushSupport(facts: PushFacts): PushSupport {
 }
 
 export function supportText(support: PushSupport): string {
+  if (support === "desktop-app") {
+    return "The desktop app shows its own notifications on this computer while it runs.";
+  }
   if (support === "install-first") {
     return "Add miko to your Home Screen from Safari's Share menu, then open it from there to turn on notifications.";
   }

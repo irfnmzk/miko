@@ -25,10 +25,12 @@ const (
 	actionOpenURL        windowAction = "open-url"
 	actionAddServer      windowAction = "add-server"
 	actionInstallUpdate  windowAction = "install-update"
+	actionNotify         windowAction = "notify"
 	localTarget                       = "local"
 	windowStateEvent                  = "miko:window-state"
 	windowKeyEvent                    = "miko:window-key"
 	deviceStateEvent                  = "miko:device-state"
+	openPathEvent                     = "miko:open-path"
 )
 
 func newWindowKey() (string, error) {
@@ -62,6 +64,9 @@ func parseWindowMessage(message string, key string) (windowRequest, bool) {
 		return windowRequest{action: action, target: target}, hasTarget && target != ""
 	case actionOpenURL:
 		return windowRequest{action: action, target: target}, hasTarget && isWebAddress(target)
+	case actionNotify:
+		_, readable := readDesktopNotice(target)
+		return windowRequest{action: action, target: target}, hasTarget && readable
 	}
 	return windowRequest{}, false
 }
@@ -91,4 +96,33 @@ type deviceState struct {
 func deviceStateScript(state deviceState) string {
 	encoded, _ := json.Marshal(state)
 	return fmt.Sprintf("window.dispatchEvent(new CustomEvent(%q, { detail: %s }));", deviceStateEvent, encoded)
+}
+
+type desktopNotice struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+	URL   string `json:"url"`
+	Tag   string `json:"tag"`
+}
+
+func readDesktopNotice(target string) (desktopNotice, bool) {
+	var notice desktopNotice
+	if err := json.Unmarshal([]byte(target), &notice); err != nil {
+		return desktopNotice{}, false
+	}
+	return notice, notice.Title != "" && isMikoPath(notice.URL)
+}
+
+func isMikoPath(path string) bool {
+	return strings.HasPrefix(path, "/") && !strings.HasPrefix(path, "//") && !strings.Contains(path, "\\")
+}
+
+func openPathScript(path string) string {
+	encoded, _ := json.Marshal(path)
+	return fmt.Sprintf("window.dispatchEvent(new CustomEvent(%q, { detail: { path: %s } }));", openPathEvent, encoded)
+}
+
+func loadPathScript(path string) string {
+	encoded, _ := json.Marshal(path)
+	return fmt.Sprintf("window.location.assign(%s);", encoded)
 }

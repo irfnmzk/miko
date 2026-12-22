@@ -22,6 +22,8 @@ type PushTestResult struct {
 	Sent int `json:"sent"`
 }
 
+const EventNotice EventType = "notice"
+
 type PushNotice struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`

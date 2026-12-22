@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
@@ -23,6 +24,7 @@ type Options struct {
 	Store     *store.Store
 	PublicURL string
 	Watching  func(memberID string) bool
+	Deliver   func(memberID string, notice api.PushNotice)
 	Client    *http.Client
 	Now       func() time.Time
 }
@@ -31,6 +33,13 @@ type Service struct {
 	store    *store.Store
 	sender   sender
 	watching func(memberID string) bool
+	deliver  func(memberID string, notice api.PushNotice)
+	cards    *cardTimes
+}
+
+type cardTimes struct {
+	mutex  sync.Mutex
+	raised map[string]time.Time
 }
 
 type notice struct {
@@ -48,6 +57,9 @@ func NewService(ctx context.Context, options Options) (*Service, error) {
 	if options.Watching == nil {
 		options.Watching = func(string) bool { return false }
 	}
+	if options.Deliver == nil {
+		options.Deliver = func(string, api.PushNotice) {}
+	}
 	key, err := loadServerKey(ctx, options.Store, options.Now())
 	if err != nil {
 		return nil, err
@@ -56,6 +68,8 @@ func NewService(ctx context.Context, options Options) (*Service, error) {
 		store:    options.Store,
 		sender:   sender{key: key, subject: subjectFor(options.PublicURL), client: options.Client, now: options.Now},
 		watching: options.Watching,
+		deliver:  options.Deliver,
+		cards:    &cardTimes{raised: map[string]time.Time{}},
 	}, nil
 }
 
@@ -110,6 +124,7 @@ func (service *Service) notify(memberIDs []string, message notice) {
 		if service.watching(memberID) {
 			continue
 		}
+		service.deliver(memberID, message.content)
 		go service.sendInBackground(memberID, message)
 	}
 }
