@@ -1,5 +1,6 @@
 import { isEvent } from "~/api/guards";
-import type { Event } from "~/api/types";
+import { EventNotice, type Event } from "~/api/types";
+import { showDesktopNotice } from "~/features/notifications/desktop-notice";
 import { applyEvent } from "~/state/apply-event";
 
 const initialRetryDelayMs = 500;
@@ -35,15 +36,23 @@ function parseEvent(data: unknown): Event | null {
   }
 }
 
+function isFocused(): boolean {
+  return document.visibilityState === "visible" && document.hasFocus();
+}
+
 function sendPresence(socket: WebSocket | null) {
   if (socket?.readyState !== WebSocket.OPEN) return;
-  const visible = document.visibilityState === "visible";
-  socket.send(JSON.stringify({ type: "presence", visible }));
+  socket.send(JSON.stringify({ type: "presence", focused: isFocused() }));
 }
 
 function handleMessage(message: MessageEvent) {
   const event = parseEvent(message.data);
-  if (event) applyEvent(event);
+  if (event === null) return;
+  if (event.type === EventNotice && event.notice) {
+    showDesktopNotice(event.notice);
+    return;
+  }
+  applyEvent(event);
 }
 
 function isOpenOrOpening(socket: WebSocket | null): boolean {
@@ -102,13 +111,21 @@ export function connectWorkspaceSocket({ onOpen }: SocketOptions): () => void {
     sendPresence(socket);
   }
 
+  function handleFocusChange() {
+    setTimeout(() => sendPresence(socket), 0);
+  }
+
   open();
   document.addEventListener("visibilitychange", handleVisibility);
+  window.addEventListener("focus", handleFocusChange);
+  window.addEventListener("blur", handleFocusChange);
   window.addEventListener("online", reconnectNow);
 
   return () => {
     stopped = true;
     document.removeEventListener("visibilitychange", handleVisibility);
+    window.removeEventListener("focus", handleFocusChange);
+    window.removeEventListener("blur", handleFocusChange);
     window.removeEventListener("online", reconnectNow);
     clearTimeout(retryTimer);
     socket?.close();

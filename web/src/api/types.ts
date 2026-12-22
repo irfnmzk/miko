@@ -47,6 +47,7 @@ export interface RemovePushSubscriptionRequest {
 export interface PushTestResult {
   sent: number /* int */;
 }
+export const EventNotice: EventType = "notice";
 export interface PushNotice {
   title: string;
   body: string;
@@ -458,6 +459,7 @@ export interface Event {
   sections?: Section[];
   itemId?: string;
   text?: string;
+  notice?: PushNotice;
 }
 export type ConnectionStatus = string;
 export const ConnectionConnected: ConnectionStatus = "connected";

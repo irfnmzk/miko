@@ -31,6 +31,7 @@ func readSettings() (workspace.Settings, int) {
 	flag.StringVar(&settings.KiroCommand, "kiro", "kiro-cli", "kiro-cli executable")
 	flag.StringVar(&settings.ContainerCommand, "container", "docker", "container command for the local machine (docker or podman); the other one is tried when this one isn't installed")
 	flag.IntVar(&replaced, "after", 0, "process id of the miko this one replaces after an update; start once it has quit")
+	flag.Bool("Embedding", false, "set by Windows when a click on a notification starts miko")
 	flag.Parse()
 	if listen != "" {
 		settings.Listen = listenOn(listen)

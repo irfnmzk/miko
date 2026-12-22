@@ -48,6 +48,9 @@ func Run(settings workspace.Settings) error {
 	updateChecks, stopUpdateChecks := context.WithCancel(context.Background())
 	defer stopUpdateChecks()
 	icon := appIcon()
+	notices := newDesktopNotices()
+	opener := &pathOpener{}
+	notices.whenClicked(opener.open)
 	var window *application.WebviewWindow
 	app := application.New(application.Options{
 		Name:        "miko",
@@ -55,6 +58,7 @@ func Run(settings workspace.Settings) error {
 		Icon:        icon,
 		Linux:       application.LinuxOptions{ApplicationID: linuxApplicationID},
 		Windows:     application.WindowsOptions{WebviewUserDataPath: filepath.Join(home, webviewFolder)},
+		Services:    []application.Service{application.NewService(notices)},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               instanceID(home),
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) { bringToFront(window) },
@@ -66,6 +70,10 @@ func Run(settings workspace.Settings) error {
 		RawMessageHandler: func(_ application.Window, message string, origin *application.OriginInfo) {
 			request, accepted := acceptWindowMessage(window, opened, windowKey, message, origin)
 			if !accepted {
+				return
+			}
+			if request.action == actionNotify {
+				notices.show(request.target)
 				return
 			}
 			if request.action == actionInstallUpdate {
@@ -99,6 +107,7 @@ func Run(settings workspace.Settings) error {
 	window.RegisterHook(events.Common.WindowClosing, confirmQuitWhileWorking(app, window, opened, &quitConfirmed))
 	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		window.ExecJS(windowKeyScript(windowKey))
+		opener.windowReady(window)
 		go opened.announceState()
 	})
 	reportMaximisedChanges(window)

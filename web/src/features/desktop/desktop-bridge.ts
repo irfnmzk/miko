@@ -11,7 +11,7 @@ export type WindowAction =
   | "add-server"
   | "install-update";
 
-export type TargetedWindowAction = "switch" | "forget" | "register-pc" | "open-url";
+export type TargetedWindowAction = "switch" | "forget" | "register-pc" | "open-url" | "notify";
 
 export const thisComputerTarget = "local";
 
@@ -23,6 +23,7 @@ export const desktopMessages = {
 export const windowKeyEvent = "miko:window-key";
 export const windowStateEvent = "miko:window-state";
 export const deviceStateEvent = "miko:device-state";
+export const openPathEvent = "miko:open-path";
 
 export function resizeMessage(edge: string): string {
   return `wails:resize:${edge}-resize`;

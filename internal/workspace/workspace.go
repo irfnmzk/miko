@@ -190,7 +190,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	hub := server.NewHub()
 	hub.SetAudience(access.NewAudience(database))
 	members := member.NewService(member.Options{Store: database, Publisher: hub})
-	notices, err := push.NewService(context.Background(), push.Options{Store: database, PublicURL: settings.PublicURL, Watching: hub.Watching})
+	notices, err := push.NewService(context.Background(), push.Options{Store: database, PublicURL: settings.PublicURL, Watching: hub.Watching, Deliver: hub.DeliverNotice})
 	if err != nil {
 		return nil, nil, err
 	}

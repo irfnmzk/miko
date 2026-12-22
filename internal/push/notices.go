@@ -2,7 +2,9 @@ package push
 
 import (
 	"context"
+	"log"
 	"strings"
+	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/session"
@@ -18,34 +20,53 @@ type place struct {
 }
 
 func (service *Service) OnPublished(event api.Event, memberIDs []string) {
-	if event.Type != api.EventItemAdded || event.Item == nil || len(memberIDs) == 0 {
+	if event.Type != api.EventItemAdded || event.Item == nil {
+		return
+	}
+	if _, pending := pendingCardBot(*event.Item); pending {
+		service.cards.mark(event.SessionID, service.sender.now())
+	}
+	if len(memberIDs) == 0 {
 		return
 	}
 	go service.noticeItem(event.SessionID, *event.Item, memberIDs)
 }
 
 func (service *Service) OnTurnFinished(ctx context.Context, finished session.FinishedTurn) {
-	if !worthTelling(finished) {
+	endedOnCard := service.cards.takeRaisedSince(finished.Session.ID, replyTime(finished))
+	if endedOnCard || !hasReply(finished) {
 		return
 	}
-	botID := finished.Session.BotID
+	bot, err := service.store.Bot(ctx, finished.Session.BotID)
+	if err != nil || bot.SessionID != finished.Session.ID {
+		return
+	}
+	memberIDs, err := service.store.SessionAudience(ctx, bot.SessionID)
+	if err != nil {
+		log.Printf("push reply of bot %s: %v", bot.ID, err)
+		return
+	}
 	message := notice{content: api.PushNotice{
-		Title: service.botName(ctx, botID),
+		Title: nameOf(bot),
 		Body:  summary(finished.LastReply.Text),
-		URL:   "/bots/" + botID,
-		Tag:   finished.Session.ID,
+		URL:   "/bots/" + bot.ID,
+		Tag:   bot.SessionID,
 	}}
-	service.notify([]string{finished.StartedBy}, message)
+	service.notify(memberIDs, message)
 }
 
-func worthTelling(finished session.FinishedTurn) bool {
-	if finished.Trigger != session.TriggerUser || finished.StartedBy == "" || finished.Stopped {
+func hasReply(finished session.FinishedTurn) bool {
+	if finished.Stopped || finished.LastReply == nil {
 		return false
 	}
-	if finished.Session.BotID == "" {
-		return false
+	return strings.TrimSpace(finished.LastReply.Text) != ""
+}
+
+func replyTime(finished session.FinishedTurn) time.Time {
+	if finished.LastReply == nil {
+		return time.Time{}
 	}
-	return finished.LastReply != nil && strings.TrimSpace(finished.LastReply.Text) != ""
+	return finished.LastReply.CreatedAt
 }
 
 func (service *Service) noticeItem(sessionID string, item api.Item, memberIDs []string) {
@@ -66,7 +87,11 @@ func (service *Service) placeOf(ctx context.Context, sessionID string) (place, e
 	if err != nil {
 		return place{}, err
 	}
-	return place{sessionID: sessionID, botID: record.BotID, url: "/bots/" + record.BotID}, nil
+	where := place{sessionID: sessionID, botID: record.BotID, url: "/bots/" + record.BotID}
+	if thread, err := service.store.ThreadOfSession(ctx, sessionID); err == nil {
+		where.url += "/threads/" + thread.ID
+	}
+	return where, nil
 }
 
 func (service *Service) itemNotice(ctx context.Context, where place, item api.Item, memberIDs []string) (notice, []string, bool) {
@@ -98,7 +123,14 @@ func (service *Service) standingResultNotice(ctx context.Context, where place, i
 
 func (service *Service) botName(ctx context.Context, botID string) string {
 	bot, err := service.store.Bot(ctx, botID)
-	if err != nil || bot.Name == "" {
+	if err != nil {
+		return nameOf(store.Bot{})
+	}
+	return nameOf(bot)
+}
+
+func nameOf(bot store.Bot) string {
+	if bot.Name == "" {
 		return "Your bot"
 	}
 	return bot.Name

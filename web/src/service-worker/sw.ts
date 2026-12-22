@@ -1,5 +1,10 @@
 import { chooseFetchStrategy } from "~/service-worker/fetch-strategy";
-import { noticeDisplay, openPath, type NoticeDisplay } from "~/service-worker/push-notice";
+import {
+  noticeDisplay,
+  openPath,
+  openPathMessage,
+  type NoticeDisplay,
+} from "~/service-worker/push-notice";
 
 interface LifecycleEvent extends Event {
   waitUntil(work: Promise<unknown>): void;
@@ -20,8 +25,10 @@ interface WorkerNotificationEvent extends LifecycleEvent {
 
 interface WindowClient {
   url: string;
+  focused: boolean;
+  visibilityState: DocumentVisibilityState;
   focus(): Promise<WindowClient>;
-  navigate(url: string): Promise<WindowClient | null>;
+  postMessage(message: unknown, transfer: Transferable[]): void;
 }
 
 interface WorkerClients {
@@ -111,16 +118,24 @@ function readPushData(event: WorkerPushEvent): unknown {
   }
 }
 
+function bestWindow(windows: WindowClient[]): WindowClient | undefined {
+  return (
+    windows.find((open) => open.focused) ??
+    windows.find((open) => open.visibilityState === "visible") ??
+    windows[0]
+  );
+}
+
 async function openChat(path: string): Promise<void> {
   const windows = await worker.clients.matchAll({ type: "window", includeUncontrolled: true });
-  const open = windows[0];
+  const open = bestWindow(windows);
   if (!open) {
     await worker.clients.openWindow(path);
     return;
   }
   try {
     const focused = await open.focus();
-    await focused.navigate(new URL(path, worker.location.origin).href);
+    focused.postMessage(openPathMessage(path), []);
   } catch {
     await worker.clients.openWindow(path);
   }
