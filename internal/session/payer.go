@@ -88,7 +88,10 @@ func (service *Service) RequireCardActor(ctx context.Context, card store.Item) e
 
 func (service *Service) requireCardOwner(ctx context.Context, card store.Item) error {
 	current, found := member.Current(ctx)
-	if !found || current.ID == service.botOwner(ctx, cardBotID(card)) || current.ID == cardInitiator(card) {
+	if !found || current.ID == service.botOwner(ctx, cardBotID(card)) {
+		return nil
+	}
+	if card.Kind == store.ItemQuestion && current.ID == cardInitiator(card) {
 		return nil
 	}
 	return errNotBotOwner

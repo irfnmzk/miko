@@ -1,20 +1,29 @@
+CREATE TEMP TABLE removed_group_sessions AS
+SELECT session_id FROM groups;
+CREATE TEMP TABLE removed_group_thread_sessions AS
+SELECT threads.session_id FROM threads JOIN bot_tasks ON bot_tasks.id = threads.task_id WHERE bot_tasks.group_id IS NOT NULL;
+
 DELETE FROM items WHERE session_id IN (
-    SELECT session_id FROM groups
+    SELECT session_id FROM removed_group_sessions
     UNION
-    SELECT threads.session_id FROM threads JOIN bot_tasks ON bot_tasks.id = threads.task_id WHERE bot_tasks.group_id IS NOT NULL
+    SELECT session_id FROM removed_group_thread_sessions
 );
 DELETE FROM turn_costs WHERE session_id IN (
-    SELECT session_id FROM groups
+    SELECT session_id FROM removed_group_sessions
     UNION
-    SELECT threads.session_id FROM threads JOIN bot_tasks ON bot_tasks.id = threads.task_id WHERE bot_tasks.group_id IS NOT NULL
-);
-DELETE FROM sessions WHERE id IN (
-    SELECT session_id FROM groups
-    UNION
-    SELECT threads.session_id FROM threads JOIN bot_tasks ON bot_tasks.id = threads.task_id WHERE bot_tasks.group_id IS NOT NULL
+    SELECT session_id FROM removed_group_thread_sessions
 );
 DELETE FROM threads WHERE task_id IN (SELECT id FROM bot_tasks WHERE group_id IS NOT NULL);
 DELETE FROM bot_tasks WHERE group_id IS NOT NULL;
+DELETE FROM groups;
+DELETE FROM sessions WHERE id IN (
+    SELECT session_id FROM removed_group_sessions
+    UNION
+    SELECT session_id FROM removed_group_thread_sessions
+);
+
+DROP TABLE removed_group_thread_sessions;
+DROP TABLE removed_group_sessions;
 
 DROP TABLE IF EXISTS group_people;
 DROP TABLE IF EXISTS group_members;

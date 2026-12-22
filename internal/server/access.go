@@ -69,6 +69,14 @@ func (server *Server) visibleSession(ctx context.Context, sessionID string) erro
 	return store.ErrNotFound
 }
 
+func (server *Server) ownSession(ctx context.Context, sessionID string) error {
+	session, err := server.store.Session(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	return server.ownBot(ctx, session.BotID)
+}
+
 func (server *Server) ownRoutine(ctx context.Context, routineID string) error {
 	routine, err := server.store.Routine(ctx, routineID)
 	if err != nil {

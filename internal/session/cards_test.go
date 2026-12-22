@@ -79,6 +79,51 @@ func TestQueuedContinuationsRunInOrder(t *testing.T) {
 	}
 }
 
+func TestCardInitiatorsCanOnlyAnswerQuestions(t *testing.T) {
+	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
+	ctx := context.Background()
+	now := time.Now()
+	owner := store.Member{ID: "owner", Role: store.RoleOwner, CreatedAt: now, UpdatedAt: now}
+	initiator := store.Member{ID: "initiator", Role: store.RoleMember, CreatedAt: now, UpdatedAt: now}
+	for _, person := range []store.Member{owner, initiator} {
+		if err := test.store.CreateMember(ctx, person); err != nil {
+			t.Fatalf("create member: %v", err)
+		}
+	}
+	chat := newChat(t, test, api.SelectionRequest{})
+	if err := test.store.CreateBot(ctx, store.Bot{ID: "shared-bot", OwnerID: owner.ID, Name: "Shared bot", SessionID: chat.ID, CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatalf("create bot: %v", err)
+	}
+
+	cards := []store.Item{
+		{ID: "question", Kind: store.ItemQuestion, Payload: encode(cardPayload{BotID: "shared-bot", InitiatorID: initiator.ID})},
+		{ID: "approval", Kind: store.ItemApproval, Payload: encode(cardPayload{BotID: "shared-bot", InitiatorID: initiator.ID})},
+		{ID: "sign-in", Kind: store.ItemSignIn, Payload: encode(cardPayload{BotID: "shared-bot", InitiatorID: initiator.ID})},
+		{ID: "takeover", Kind: store.ItemTakeover, Payload: encode(takeoverPayload{BotID: "shared-bot", InitiatorID: initiator.ID})},
+		{ID: "connection", Kind: store.ItemConnection, Payload: encode(connectionCardPayload{ConnectionCard: api.ConnectionCard{BotID: "shared-bot"}, InitiatorID: initiator.ID})},
+		{ID: "computer", Kind: store.ItemComputer, Payload: encode(computerCardPayload{ComputerCard: api.ComputerCard{BotID: "shared-bot"}, InitiatorID: initiator.ID})},
+		{ID: "secret", Kind: store.ItemSecret, Payload: encode(secretCardPayload{SecretCard: api.SecretCard{BotID: "shared-bot"}, InitiatorID: initiator.ID})},
+	}
+	for _, card := range cards {
+		card.SessionID = chat.ID
+		card.Role = store.RoleAssistant
+		card.CreatedAt, card.UpdatedAt = now, now
+		if err := test.store.AddItem(ctx, card); err != nil {
+			t.Fatalf("add %s card: %v", card.ID, err)
+		}
+		if err := test.service.RequireCardActor(member.WithCurrent(ctx, owner), card); err != nil {
+			t.Errorf("owner cannot answer %s: %v", card.ID, err)
+		}
+		got := test.service.RequireCardActor(member.WithCurrent(ctx, initiator), card)
+		if card.Kind == store.ItemQuestion && got != nil {
+			t.Errorf("initiator cannot answer question: %v", got)
+		}
+		if card.Kind != store.ItemQuestion && got == nil {
+			t.Errorf("initiator answered sensitive %s card", card.ID)
+		}
+	}
+}
+
 func (fake *fakeHarness) promptTexts() []string {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
