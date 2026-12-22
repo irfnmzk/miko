@@ -154,7 +154,7 @@ func (store *Store) MarkMemberRemoved(ctx context.Context, id string, removedAt 
 	cleanups := []string{
 		`DELETE FROM auth_sessions WHERE member_id = ?`,
 		`DELETE FROM pairing_codes WHERE member_id = ?`,
-		`DELETE FROM group_people WHERE member_id = ?`,
+		`DELETE FROM bot_shares WHERE member_id = ?`,
 	}
 	for _, cleanup := range cleanups {
 		if _, err := transaction.ExecContext(ctx, cleanup, id); err != nil {

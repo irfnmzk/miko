@@ -28,8 +28,6 @@ export function TakeoverCard({ item }: { item: Item }) {
       label={pending ? "Your bot needs you on its computer" : "Computer request"}
       kind="takeover"
       text={item.text}
-      botId={botId}
-      sessionId={item.sessionId}
       settled={!pending}
     >
       {pending && waiting !== null ? <CardWaiting text={waiting} /> : null}

@@ -113,7 +113,7 @@ func (service *Service) read(ctx context.Context) api.Usage {
 }
 
 func (service *Service) addSpending(ctx context.Context, usage *api.Usage) {
-	usage.Bots, usage.Groups, usage.People = []api.Spend{}, []api.Spend{}, []api.Spend{}
+	usage.Bots, usage.People = []api.Spend{}, []api.Spend{}
 	if service.options.Store == nil {
 		return
 	}
@@ -127,15 +127,11 @@ func (service *Service) addSpending(ctx context.Context, usage *api.Usage) {
 	if err != nil {
 		log.Print(err)
 	}
-	groups, err := service.options.Store.SpendByGroup(ctx, store.UnitCredits, memberID, since)
-	if err != nil {
-		log.Print(err)
-	}
 	people, err := service.options.Store.SpendByMember(ctx, store.UnitCredits, since)
 	if err != nil {
 		log.Print(err)
 	}
-	usage.Bots, usage.Groups, usage.People = spends(bots), spends(groups), spends(people)
+	usage.Bots, usage.People = spends(bots), spends(people)
 }
 
 func periodStart(resetsOn string, now time.Time) time.Time {

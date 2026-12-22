@@ -1,8 +1,6 @@
-import { createSection, deleteSection, renameSection, updateGroup } from "~/api/client";
-import type { Group, UpdateGroupRequest } from "~/api/types";
+import { createSection, deleteSection, renameSection } from "~/api/client";
 import { saveBot } from "~/features/bots/bot-updates";
 import type { ChatEntry } from "~/features/chats/chat-list";
-import { upsertGroup } from "~/state/groups-store";
 import { upsertSection, useSectionsStore } from "~/state/sections-store";
 import { startRenamingSection } from "~/state/sidebar-sections-store";
 
@@ -12,20 +10,12 @@ function reportFailure(error: unknown) {
   console.error("Could not update the sidebar.", error);
 }
 
-async function saveGroup(groupId: string, change: UpdateGroupRequest): Promise<Group> {
-  const updated = await updateGroup(groupId, change);
-  upsertGroup(updated);
-  return updated;
-}
-
 async function placeEntry(entry: ChatEntry, change: { sectionId?: string; pinned?: boolean }) {
-  if (entry.kind === "bot") await saveBot(entry.bot.id, change);
-  else await saveGroup(entry.group.id, change);
+  await saveBot(entry.bot.id, change);
 }
 
 export function togglePinnedEntry(entry: ChatEntry) {
-  const pinned = entry.kind === "bot" ? entry.bot.pinned : entry.group.pinned;
-  placeEntry(entry, { pinned: !pinned }).catch(reportFailure);
+  placeEntry(entry, { pinned: !entry.bot.pinned }).catch(reportFailure);
 }
 
 export function moveEntryToSection(entry: ChatEntry, sectionId: string) {

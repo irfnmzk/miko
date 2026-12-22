@@ -2,8 +2,6 @@ import type { Item } from "~/api/types";
 import { ItemThought, ItemToolCall } from "~/api/types";
 
 const botToolSteps: Record<string, string> = {
-  send_to_chat: "Posting in the group",
-  read_chat: "Reading the group",
   message_bot: "Messaging a teammate",
   memory: "Saving to memory",
   find_tools: "Looking for the right app",

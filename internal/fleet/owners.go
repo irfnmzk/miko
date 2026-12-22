@@ -9,10 +9,7 @@ import (
 	"github.com/irfnmzk/miko/internal/store"
 )
 
-var (
-	errNotYourComputer = problem.New("That computer belongs to someone else.")
-	errNotYourBot      = problem.New("Only the bot's owner can do this.")
-)
+var errNotYourComputer = problem.New("That computer belongs to someone else.")
 
 type quotaChange struct {
 	ownerID        string
@@ -91,17 +88,6 @@ func (service *Service) botOwner(ctx context.Context, botID string) (string, err
 		return "", err
 	}
 	return bot.OwnerID, nil
-}
-
-func (service *Service) requireBotOwner(ctx context.Context, botID string) error {
-	ownerID, err := service.botOwner(ctx, botID)
-	if err != nil {
-		return err
-	}
-	if current, found := member.Current(ctx); found && current.ID != ownerID {
-		return errNotYourBot
-	}
-	return nil
 }
 
 func (service *Service) computerForBot(ctx context.Context, botID string, computerID string) (store.Computer, error) {

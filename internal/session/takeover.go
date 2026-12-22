@@ -37,6 +37,7 @@ type takeoverPayload struct {
 	State        api.TakeoverState `json:"state"`
 	BotID        string            `json:"botId,omitempty"`
 	BotSessionID string            `json:"botSessionId,omitempty"`
+	InitiatorID  string            `json:"initiatorId,omitempty"`
 }
 
 func takeoverBotSession(item store.Item) string {
@@ -57,7 +58,7 @@ func (service *Service) RequestTakeover(ctx context.Context, request TakeoverReq
 	item := service.newItem(request.ChatSessionID, store.ItemTakeover)
 	item.Role = store.RoleAssistant
 	item.Text = request.Reason
-	item.Payload = encode(takeoverPayload{State: api.TakeoverPending, BotID: request.BotID, BotSessionID: request.BotSessionID})
+	item.Payload = encode(takeoverPayload{State: api.TakeoverPending, BotID: request.BotID, BotSessionID: request.BotSessionID, InitiatorID: service.StartedBy(request.BotSessionID)})
 	if err := service.addItem(ctx, item); err != nil {
 		return replaced, err
 	}
@@ -86,11 +87,8 @@ func (service *Service) AnswerTakeover(ctx context.Context, sessionID string, it
 		return err
 	}
 	service.publishSession(ctx, sessionID)
-	next := takeoverContinuation(request.Text, answer)
+	next := takeoverContinuation(request.Text, answer, decodeTakeover(request.Payload).InitiatorID)
 	botSessionID := takeoverBotSession(request)
-	if botSessionID != sessionID {
-		next.text += service.groupNote(ctx, sessionID, "request")
-	}
 	service.continueWith(ctx, botSessionID, next)
 	return nil
 }
@@ -132,11 +130,11 @@ func (service *Service) settleTakeover(ctx context.Context, request store.Item, 
 	return service.updateItem(ctx, request)
 }
 
-func takeoverContinuation(reason string, answer api.TakeoverState) continuation {
+func takeoverContinuation(reason string, answer api.TakeoverState, startedBy string) continuation {
 	if answer == api.TakeoverSkipped {
-		return continuation{trigger: TriggerTakeoverSkipped, text: formatNote(takeoverSkippedNote, reason)}
+		return continuation{trigger: TriggerTakeoverSkipped, text: formatNote(takeoverSkippedNote, reason), startedBy: startedBy}
 	}
-	return continuation{trigger: TriggerTakeoverDone, text: formatNote(takeoverDoneNote, reason)}
+	return continuation{trigger: TriggerTakeoverDone, text: formatNote(takeoverDoneNote, reason), startedBy: startedBy}
 }
 
 func formatNote(note string, reason string) string {

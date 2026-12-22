@@ -1,7 +1,6 @@
 import { ChevronDownIcon } from "lucide-react";
 
 import type { Task } from "~/api/types";
-import { TaskGroupLabel } from "~/features/groups/task-group-label";
 import { TaskBranchMenu } from "~/features/tasks/task-branch-menu";
 import { TaskStateIcon } from "~/features/tasks/task-state-icon";
 import { taskStateLabel } from "~/features/tasks/task-state";
@@ -40,7 +39,6 @@ export function ThreadPaneSubtitle({
         </button>
       ) : null}
       <span className="ms-auto flex min-w-0 items-center gap-2 ps-2">
-        <TaskGroupLabel task={task} />
         {task.branch === "" ? null : <TaskBranchMenu task={task} />}
       </span>
     </div>

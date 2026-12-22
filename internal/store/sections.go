@@ -83,8 +83,5 @@ func (store *Store) DeleteSection(ctx context.Context, id string) error {
 	if _, err := transaction.ExecContext(ctx, `UPDATE bots SET section_id = '' WHERE section_id = ?`, id); err != nil {
 		return fmt.Errorf("move bots out of section: %w", err)
 	}
-	if _, err := transaction.ExecContext(ctx, `UPDATE group_people SET section_id = '' WHERE section_id = ?`, id); err != nil {
-		return fmt.Errorf("move groups out of section: %w", err)
-	}
 	return transaction.Commit()
 }

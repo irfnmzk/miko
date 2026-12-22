@@ -39,9 +39,6 @@ describe("task links", () => {
       taskId: "t2",
     });
     expect(taskLinkTarget(taskFixture({ id: "t3", state: TaskDone }))).toEqual({ kind: "none" });
-    expect(taskLinkTarget(taskFixture({ id: "t4", botId: "", groupId: "g1" }))).toEqual({
-      kind: "none",
-    });
     expect(taskLinkTarget(null)).toEqual({ kind: "none" });
   });
 });

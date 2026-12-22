@@ -10,7 +10,7 @@ import {
 
 describe("message file kind", () => {
   it("names a file by the last part of its path", () => {
-    expect(fileNameOf("/home/miko/groups/team/reddit-pic.jpg")).toBe("reddit-pic.jpg");
+    expect(fileNameOf("/home/miko/bots/scout/reddit-pic.jpg")).toBe("reddit-pic.jpg");
     expect(fileNameOf("report.csv")).toBe("report.csv");
   });
 
@@ -25,7 +25,7 @@ describe("message file kind", () => {
 describe("files on a bot's message", () => {
   const item: Item = {
     id: "item1",
-    sessionId: "group1",
+    sessionId: "chat1",
     kind: "message",
     role: "assistant",
     text: "here",
@@ -42,7 +42,7 @@ describe("files on a bot's message", () => {
 
     expect(files.map((file) => [file.name, file.url, file.image])).toEqual([
       ["shot.png", "/api/attachments/a1", true],
-      ["report.csv", "/api/sessions/group1/items/item1/files/0", false],
+      ["report.csv", "/api/sessions/chat1/items/item1/files/0", false],
     ]);
   });
 

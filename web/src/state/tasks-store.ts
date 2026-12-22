@@ -4,20 +4,11 @@ import type { Task } from "~/api/types";
 
 interface TasksState {
   tasksByBot: Record<string, Task[]>;
-  tasksByGroup: Record<string, Task[]>;
 }
 
 export const useTasksStore = create<TasksState>(() => ({
   tasksByBot: {},
-  tasksByGroup: {},
 }));
-
-export function replaceGroupTasks(groupId: string, tasks: Task[]) {
-  useTasksStore.setState((state) => ({
-    tasksByGroup: { ...state.tasksByGroup, [groupId]: tasks },
-  }));
-}
-
 export function replaceTasks(botId: string, tasks: Task[]) {
   useTasksStore.setState((state) => ({
     tasksByBot: { ...state.tasksByBot, [botId]: tasks },

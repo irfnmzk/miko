@@ -40,8 +40,6 @@ export function ConnectionCard({ card }: { card: Item }) {
       label={pending ? "Connection request" : "Settled connection request"}
       kind="connection"
       text={card.text}
-      botId={connection.botId}
-      sessionId={card.sessionId}
       settled={!pending}
       icon={<ConnectionIcon icon={connection.icon} className="size-5" />}
       note={connection.domain}

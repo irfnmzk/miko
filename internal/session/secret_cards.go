@@ -18,6 +18,7 @@ type SecretCardRequest struct {
 type secretCardPayload struct {
 	api.SecretCard
 	BotSessionID string `json:"botSessionId"`
+	InitiatorID  string `json:"initiatorId,omitempty"`
 }
 
 func (service *Service) AddSecretCard(ctx context.Context, request SecretCardRequest) (store.Item, error) {
@@ -31,7 +32,7 @@ func (service *Service) AddSecretCard(ctx context.Context, request SecretCardReq
 	if request.Card.Fields == nil {
 		request.Card.Fields = []api.SecretField{}
 	}
-	card.Payload = encode(secretCardPayload{SecretCard: request.Card, BotSessionID: request.BotSessionID})
+	card.Payload = encode(secretCardPayload{SecretCard: request.Card, BotSessionID: request.BotSessionID, InitiatorID: service.StartedBy(request.BotSessionID)})
 	if err := service.addItem(ctx, card); err != nil {
 		return store.Item{}, err
 	}
@@ -69,7 +70,7 @@ func (service *Service) SettleSecretCard(ctx context.Context, itemID string, sta
 		return store.Item{}, err
 	}
 	service.publishSession(ctx, card.SessionID)
-	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, note))
+	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(payload.InitiatorID, note))
 	return card, nil
 }
 

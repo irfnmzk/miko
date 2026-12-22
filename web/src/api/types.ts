@@ -66,19 +66,9 @@ export const TaskBlocked: TaskState = "blocked";
 export const TaskDone: TaskState = "done";
 export const TaskDropped: TaskState = "dropped";
 export const EventTasksChanged: EventType = "tasks.changed";
-export const EventGroupTasksChanged: EventType = "group.tasks.changed";
-export interface NewGroupTaskRequest {
-  title: string;
-  notes: string;
-}
-export interface GiveTaskRequest {
-  botId: string;
-}
 export interface Task {
   id: string;
   botId: string;
-  groupId: string;
-  groupName: string;
   title: string;
   notes: string;
   summary: string;
@@ -152,7 +142,6 @@ export const ItemPlan: ItemKind = "plan";
 export const ItemNotice: ItemKind = "notice";
 export const ItemError: ItemKind = "error";
 export const ItemTakeover: ItemKind = "takeover";
-export const ItemOrigin: ItemKind = "origin";
 export const ItemHandoff: ItemKind = "handoff";
 export const ItemBotMessage: ItemKind = "bot_message";
 export const ItemApproval: ItemKind = "approval";
@@ -176,7 +165,6 @@ export interface Item {
   botId?: string;
   memberId?: string;
   files?: string[];
-  origin?: TurnOrigin;
   handoff?: Handoff;
   botMessage?: BotMessage;
   card?: Card;
@@ -188,10 +176,6 @@ export interface Item {
   createdAt: string;
   updatedAt: string;
 }
-export interface TurnOrigin {
-  groupId: string;
-  groupName: string;
-}
 export interface Handoff {
   fromBotId: string;
   toBotId: string;
@@ -199,8 +183,6 @@ export interface Handoff {
 export interface WaitingItem {
   itemId: string;
   sessionId: string;
-  groupId: string;
-  groupName: string;
   threadId: string;
   taskId: string;
   taskTitle: string;
@@ -318,6 +300,9 @@ export interface Bot {
   pinned: boolean;
   hidden: boolean;
   sectionId: string;
+  shared: boolean;
+  sharedWith?: string[];
+  sharedWithAll: boolean;
   job: Job;
   running: boolean;
   computer: ComputerState;
@@ -352,6 +337,8 @@ export interface UpdateBotRequest {
   pinned?: boolean;
   hidden?: boolean;
   sectionId?: string;
+  shareWith?: string[];
+  shareWithAll?: boolean;
 }
 export interface BotMemory {
   text: string;
@@ -428,37 +415,6 @@ export interface SendMessageRequest {
   text: string;
   attachmentIds: string[];
 }
-export interface Group {
-  id: string;
-  ownerId: string;
-  name: string;
-  sessionId: string;
-  sectionId: string;
-  pinned: boolean;
-  botIds: string[];
-  peopleIds: string[];
-  waitingBotIds: string[];
-  lastMessage: string;
-  lastSpeakerId: string;
-  lastPersonId: string;
-  lastMessageAt: string;
-  needsYou: boolean;
-  waiting: WaitingItem[];
-  createdAt: string;
-  updatedAt: string;
-}
-export interface CreateGroupRequest {
-  name: string;
-  botIds: string[];
-  peopleIds: string[];
-}
-export interface UpdateGroupRequest {
-  name?: string;
-  botIds?: string[];
-  peopleIds?: string[];
-  sectionId?: string;
-  pinned?: boolean;
-}
 export interface Section {
   id: string;
   name: string;
@@ -482,8 +438,6 @@ export const EventBotChanged: EventType = "bot.changed";
 export const EventBotRemoved: EventType = "bot.removed";
 export const EventRoutinesChanged: EventType = "routines.changed";
 export const EventWatchersChanged: EventType = "watchers.changed";
-export const EventGroupChanged: EventType = "group.changed";
-export const EventGroupRemoved: EventType = "group.removed";
 export const EventSectionsChanged: EventType = "sections.changed";
 export const EventConnectionsChanged: EventType = "connections.changed";
 export const EventComputersChanged: EventType = "computers.changed";
@@ -501,8 +455,6 @@ export interface Event {
   watchers?: Watcher[];
   tasks?: Task[];
   sections?: Section[];
-  group?: Group;
-  groupId?: string;
   itemId?: string;
   text?: string;
 }
@@ -821,7 +773,6 @@ export interface Usage {
   since: string;
   counting: string;
   bots: Spend[];
-  groups: Spend[];
   people: Spend[];
   accounts: AgentAccount[];
 }
@@ -909,7 +860,6 @@ export interface DollarSpending {
   since: string;
   total: number /* float64 */;
   bots: Spend[];
-  groups: Spend[];
   people: Spend[];
 }
 export interface AuthStatus {

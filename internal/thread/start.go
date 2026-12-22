@@ -61,7 +61,6 @@ func (service *Service) Start(ctx context.Context, request StartRequest) (store.
 		return store.Thread{}, err
 	}
 	service.postToMainChat(ctx, thread, api.ThreadEventStarted)
-	service.postToGroup(ctx, task, thread)
 	service.Publish(ctx, thread.BotID)
 	return thread, nil
 }

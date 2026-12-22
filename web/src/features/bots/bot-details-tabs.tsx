@@ -26,7 +26,7 @@ export function BotDetailsTabs({ bot }: { bot: Bot }) {
       </Tabs.List>
       <ScrollArea scrollFade className="min-h-0 flex-1">
         <Tabs.Panel value="tasks" className="outline-none">
-          <NeedsYouSection waiting={bot.waiting} botId={bot.id} showGroup />
+          <NeedsYouSection waiting={bot.waiting} botId={bot.id} />
           <BotTaskBoard bot={bot} />
         </Tabs.Panel>
         <Tabs.Panel value="bot" className="outline-none">

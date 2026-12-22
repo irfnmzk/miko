@@ -68,12 +68,6 @@ func digestLine(item api.Item, limit int) string {
 			speaker = "You (watcher " + item.Watcher + ")"
 		}
 		return fmt.Sprintf("%s: %s", speaker, shorten(item.Text, limit))
-	case api.ItemOrigin:
-		group := "a group"
-		if item.Origin != nil {
-			group = item.Origin.GroupName
-		}
-		return fmt.Sprintf("In group %s: %s", group, shorten(item.Text, limit))
 	case api.ItemToolCall:
 		if item.ToolCall == nil {
 			return ""

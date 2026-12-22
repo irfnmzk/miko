@@ -3,8 +3,7 @@ package access
 import (
 	"context"
 	"path/filepath"
-	"sort"
-	"strings"
+	"reflect"
 	"testing"
 	"time"
 
@@ -12,85 +11,34 @@ import (
 	"github.com/irfnmzk/miko/internal/store"
 )
 
-type fixture struct {
-	audience *Audience
-	store    *store.Store
-}
-
-func newFixture(t *testing.T) fixture {
-	t.Helper()
+func TestTaskUpdatesReachSharedBotMembers(t *testing.T) {
+	ctx := context.Background()
 	database, err := store.Open(filepath.Join(t.TempDir(), "miko.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { database.Close() })
-	ctx := context.Background()
-	now := time.Now()
-	for _, id := range []string{"irfan", "rina", "budi"} {
-		database.CreateMember(ctx, store.Member{ID: id, Name: id, Role: store.RoleMember, CreatedAt: now, UpdatedAt: now})
+	moment := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	for _, person := range []store.Member{
+		{ID: "owner", Role: store.RoleOwner, CreatedAt: moment, UpdatedAt: moment},
+		{ID: "member", Role: store.RoleMember, CreatedAt: moment, UpdatedAt: moment},
+	} {
+		if err := database.CreateMember(ctx, person); err != nil {
+			t.Fatalf("create member: %v", err)
+		}
 	}
-	database.CreateSession(ctx, store.Session{ID: "scout-chat", Location: "bot", CreatedAt: now, UpdatedAt: now})
-	database.CreateBot(ctx, store.Bot{ID: "scout", OwnerID: "irfan", Name: "Scout", SessionID: "scout-chat", CreatedAt: now, UpdatedAt: now})
-	database.CreateSession(ctx, store.Session{ID: "launch-chat", Location: "group", CreatedAt: now, UpdatedAt: now})
-	group := store.Group{ID: "launch", OwnerID: "irfan", Name: "Launch", SessionID: "launch-chat", BotIDs: []string{"scout"}, PeopleIDs: []string{"irfan", "rina"}, CreatedAt: now, UpdatedAt: now}
-	if err := database.CreateGroup(ctx, group); err != nil {
-		t.Fatalf("create group: %v", err)
+	if err := database.CreateSession(ctx, store.Session{ID: "chat", Location: "bot", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment}); err != nil {
+		t.Fatalf("create chat: %v", err)
 	}
-	return fixture{audience: NewAudience(database), store: database}
-}
-
-func sorted(memberIDs []string) string {
-	copied := append([]string{}, memberIDs...)
-	sort.Strings(copied)
-	return strings.Join(copied, ",")
-}
-
-func TestABotsOwnChatReachesOnlyItsOwner(t *testing.T) {
-	test := newFixture(t)
-
-	everyone, memberIDs := test.audience.Of(api.Event{Type: api.EventItemDelta, SessionID: "scout-chat"})
-
-	if everyone || sorted(memberIDs) != "irfan" {
-		t.Fatalf("expected only Irfan, got %v %v", everyone, memberIDs)
+	if err := database.CreateBot(ctx, store.Bot{ID: "bot", OwnerID: "owner", Name: "Bot", SessionID: "chat", CreatedAt: moment, UpdatedAt: moment}); err != nil {
+		t.Fatalf("create bot: %v", err)
 	}
-}
-
-func TestAGroupChatReachesEveryPersonInIt(t *testing.T) {
-	test := newFixture(t)
-
-	everyone, memberIDs := test.audience.Of(api.Event{Type: api.EventItemAdded, SessionID: "launch-chat"})
-
-	if everyone || sorted(memberIDs) != "irfan,rina" {
-		t.Fatalf("expected Irfan and Rina, got %v %v", everyone, memberIDs)
+	if err := database.SetBotShares(ctx, "bot", []string{"member"}, false); err != nil {
+		t.Fatalf("share bot: %v", err)
 	}
-}
 
-func TestABotsRoutinesReachOnlyItsOwnerEvenInAGroup(t *testing.T) {
-	test := newFixture(t)
-
-	everyone, memberIDs := test.audience.Of(api.Event{Type: api.EventRoutinesChanged, BotID: "scout"})
-
-	if everyone || sorted(memberIDs) != "irfan" {
-		t.Fatalf("expected only Irfan, got %v %v", everyone, memberIDs)
-	}
-}
-
-func TestAnUnknownSessionReachesNobody(t *testing.T) {
-	test := newFixture(t)
-
-	everyone, memberIDs := test.audience.Of(api.Event{Type: api.EventItemAdded, SessionID: "missing"})
-
-	if everyone || len(memberIDs) != 0 {
-		t.Fatalf("expected nobody, got %v %v", everyone, memberIDs)
-	}
-}
-
-func TestABotsThreadsReachOnlyItsOwnerEvenInAGroup(t *testing.T) {
-	test := newFixture(t)
-
-	everyone, memberIDs := test.audience.Of(api.Event{Type: api.EventTasksChanged, BotID: "scout"})
-
-	if everyone || sorted(memberIDs) != "irfan" {
-		t.Fatalf("expected only Irfan, got %v %v", everyone, memberIDs)
+	_, audience := NewAudience(database).Of(api.Event{Type: api.EventTasksChanged, BotID: "bot"})
+	if !reflect.DeepEqual(audience, []string{"member", "owner"}) {
+		t.Fatalf("task audience = %v, want owner and shared member", audience)
 	}
 }

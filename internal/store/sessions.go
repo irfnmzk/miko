@@ -60,8 +60,13 @@ func (store *Store) SessionsVisibleTo(ctx context.Context, memberID string) ([]S
 		`SELECT `+sessionColumns+` FROM sessions WHERE id IN (
 			SELECT sessions.id FROM sessions JOIN bots ON bots.id = sessions.bot_id WHERE bots.owner_id = ?
 			UNION
-			SELECT groups.session_id FROM groups JOIN group_people ON group_people.group_id = groups.id WHERE group_people.member_id = ?
-		) ORDER BY updated_at DESC`, memberID, memberID)
+			SELECT sessions.id FROM sessions JOIN bots ON bots.id = sessions.bot_id
+			JOIN bot_shares ON bot_shares.bot_id = bots.id
+			WHERE (bot_shares.member_id = ? OR bot_shares.member_id = ?)
+			AND (sessions.id = bots.session_id OR EXISTS (
+				SELECT 1 FROM threads WHERE threads.session_id = sessions.id
+			))
+		) ORDER BY updated_at DESC`, memberID, memberID, ShareEveryone)
 }
 
 func (store *Store) querySessions(ctx context.Context, query string, arguments ...any) ([]Session, error) {
