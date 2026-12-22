@@ -72,6 +72,7 @@ func (remote *sshRunner) run(ctx context.Context, input io.Reader, output io.Wri
 	case <-ctx.Done():
 		session.Signal(ssh.SIGKILL)
 		session.Close()
+		<-finished
 		return errorOutput.String(), ctx.Err()
 	}
 }

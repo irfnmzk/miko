@@ -43,21 +43,14 @@ func connectBotTools(ctx context.Context, servers []harness.ToolServer) (*botToo
 }
 
 func (tools *botTools) connect(ctx context.Context, server harness.ToolServer) error {
-	client := mcp.NewClient(&mcp.Implementation{Name: "miko", Version: "0.1.0"}, nil)
-	transport := &mcp.StreamableClientTransport{
-		Endpoint:             server.URL,
-		HTTPClient:           &http.Client{Transport: headerTransport{headers: server.Headers, inner: http.DefaultTransport}},
-		DisableStandaloneSSE: true,
-	}
-	session, err := client.Connect(ctx, transport, nil)
+	session, listed, err := openToolSession(ctx, server)
 	if err != nil {
-		return fmt.Errorf("connect to tool server %s: %w", server.Name, err)
+		session, listed, err = openToolSession(ctx, server)
+	}
+	if err != nil {
+		return err
 	}
 	tools.sessions = append(tools.sessions, session)
-	listed, err := session.ListTools(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("list tools of %s: %w", server.Name, err)
-	}
 	for _, tool := range listed.Tools {
 		if _, taken := tools.byName[tool.Name]; taken || machinetools.IsBuiltIn(tool.Name) {
 			continue
@@ -66,6 +59,25 @@ func (tools *botTools) connect(ctx context.Context, server harness.ToolServer) e
 		tools.declared = append(tools.declared, declareBotTool(tool))
 	}
 	return nil
+}
+
+func openToolSession(ctx context.Context, server harness.ToolServer) (*mcp.ClientSession, *mcp.ListToolsResult, error) {
+	client := mcp.NewClient(&mcp.Implementation{Name: "miko", Version: "0.1.0"}, nil)
+	transport := &mcp.StreamableClientTransport{
+		Endpoint:             server.URL,
+		HTTPClient:           &http.Client{Transport: headerTransport{headers: server.Headers, inner: http.DefaultTransport}},
+		DisableStandaloneSSE: true,
+	}
+	session, err := client.Connect(ctx, transport, nil)
+	if err != nil {
+		return nil, nil, fmt.Errorf("connect to tool server %s: %w", server.Name, err)
+	}
+	listed, err := session.ListTools(ctx, nil)
+	if err != nil {
+		session.Close()
+		return nil, nil, fmt.Errorf("list tools of %s: %w", server.Name, err)
+	}
+	return session, listed, nil
 }
 
 func declareBotTool(tool *mcp.Tool) toolDeclaration {
