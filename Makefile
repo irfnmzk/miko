@@ -8,7 +8,15 @@ RELEASE_TARGETS := linux/amd64
 
 DESKTOP_RELEASE_TARGETS := linux/amd64 windows/amd64
 
-.PHONY: dev check test test-race gen build desktop desktop-dev web-install computer-image computer-image-publish release miko-image
+RELEASE_VERSION := $(shell git describe --tags --exact-match 2>/dev/null || echo v0.0.0)
+
+PACKAGE_VERSION := $(RELEASE_VERSION:v%=%)
+
+NFPM := github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1
+
+WAILS_FOLDER = $(shell go list -m -f '{{.Dir}}' github.com/wailsapp/wails/v3)
+
+.PHONY: dev check test test-race gen build desktop desktop-dev web-install computer-image computer-image-publish release release-packages package-repository miko-image
 
 web-install:
 	cd web && pnpm install --frozen-lockfile
@@ -94,7 +102,22 @@ release:
 			tar -C bin/release/$$name -czf bin/release/$$name.tar.gz miko-desktop || exit 1; \
 		fi; \
 	done
-	cd bin/release && sha256sum *.tar.gz *.exe > checksums.txt
+	$(MAKE) release-packages
+	cd bin/release && sha256sum *.tar.gz *.exe *.deb *.rpm > checksums.txt
+
+release-packages:
+	MIKO_PACKAGE_VERSION=$(PACKAGE_VERSION) go run $(NFPM) package --config deploy/linux/nfpm.yaml --packager deb --target bin/release/miko-desktop_$(PACKAGE_VERSION)_amd64.deb
+	MIKO_PACKAGE_VERSION=$(PACKAGE_VERSION) go run $(NFPM) package --config deploy/linux/nfpm.yaml --packager rpm --target bin/release/miko-desktop-$(PACKAGE_VERSION).x86_64.rpm
+	makensis -V2 -NOCD \
+		-DVERSION=$(PACKAGE_VERSION) \
+		-DBINARY=$(CURDIR)/bin/release/miko-desktop-windows-amd64.exe \
+		-DICON=$(CURDIR)/deploy/windows/miko.ico \
+		-DWEBVIEW2_SETUP=$(WAILS_FOLDER)/internal/commands/webview2/MicrosoftEdgeWebview2Setup.exe \
+		-DOUTPUT=$(CURDIR)/bin/release/miko-setup-windows-amd64.exe \
+		deploy/windows/installer.nsi
+
+package-repository:
+	deploy/linux/package-repository.sh bin/release bin/package-repository
 
 miko-image: release
 	docker build --file deploy/Dockerfile --tag miko:dev bin/release

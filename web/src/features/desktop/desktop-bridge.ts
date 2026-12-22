@@ -1,4 +1,4 @@
-import type { AvailableUpdate, DeviceState } from "~/state/device-store";
+import type { AvailableUpdate, DeviceState, UpdatedBy } from "~/state/device-store";
 
 type MessageHandler = { send: (message: string) => void };
 
@@ -8,7 +8,8 @@ export type WindowAction =
   | "close"
   | "report-state"
   | "leave-server"
-  | "add-server";
+  | "add-server"
+  | "install-update";
 
 export type TargetedWindowAction = "switch" | "forget" | "register-pc" | "open-url";
 
@@ -107,7 +108,19 @@ function updateOf(detail: unknown): AvailableUpdate | null {
   const version = textOf(update, "version");
   const page = textOf(update, "page");
   if (version === null || page === null || !page.startsWith("https://")) return null;
-  return { version, page };
+  const download = textOf(update, "download");
+  return {
+    version,
+    page,
+    download: download?.startsWith("https://") ? download : null,
+    updatedBy: updatedByOf(textOf(update, "updatedBy")),
+    updating: textOf(update, "progress") === "updating",
+    problem: textOf(update, "problem"),
+  };
+}
+
+function updatedByOf(value: string | null): UpdatedBy | null {
+  return value === "app" || value === "system" ? value : null;
 }
 
 export function readDeviceState(detail: unknown): DeviceState | null {

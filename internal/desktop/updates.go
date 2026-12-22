@@ -22,8 +22,12 @@ const (
 )
 
 type availableUpdate struct {
-	Version string `json:"version"`
-	Page    string `json:"page"`
+	Version   string `json:"version"`
+	Page      string `json:"page"`
+	Download  string `json:"download,omitempty"`
+	UpdatedBy string `json:"updatedBy,omitempty"`
+	Progress  string `json:"progress,omitempty"`
+	Problem   string `json:"problem,omitempty"`
 }
 
 type savedUpdateCheck struct {
@@ -35,6 +39,7 @@ type releaseFetcher func(ctx context.Context) (availableUpdate, error)
 
 type updateChecker struct {
 	running string
+	install installation
 	fetch   releaseFetcher
 	file    *savedFile
 	now     func() time.Time
@@ -84,7 +89,10 @@ func (checker *updateChecker) offer(latest *availableUpdate) {
 		return
 	}
 	log.Printf("miko %s is available: %s", latest.Version, latest.Page)
-	checker.found(*latest)
+	update := *latest
+	update.Download = checker.install.downloadURL(update.Version)
+	update.UpdatedBy = checker.install.updatedBy()
+	checker.found(update)
 }
 
 func newer(candidate string, running string) bool {

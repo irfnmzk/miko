@@ -101,15 +101,21 @@ Run the same install command again to update. Set `MIKO_VERSION=v1.2.3` before `
 
 ### The desktop app
 
-The desktop app runs miko in a window, only while it's open.
+The desktop app runs miko in a window, only while it's open. Download it from the [releases page](https://github.com/irfnmzk/miko/releases):
 
-- **Windows:** run this in PowerShell. It installs miko for your user and adds it to the Start menu. Run it again to update. The app isn't signed yet, so Windows may warn the first time you open it.
-  ```powershell
-  irm https://raw.githubusercontent.com/irfnmzk/miko/main/deploy/install.ps1 | iex
+- **Windows 10 or 11:** download `miko-setup-windows-amd64.exe` and open it. It installs miko for your user and adds it to the Start menu; uninstall it from Settings → Apps. The app isn't signed yet, so Windows may show "Windows protected your PC" the first time: choose More info, then Run anyway.
+- **Debian 12+, Ubuntu 24.04+, Linux Mint 22+:**
+  ```sh
+  sudo apt install ./miko-desktop_*_amd64.deb
   ```
-- **Linux:** download `miko-desktop-linux-amd64.tar.gz` from the [releases page](https://github.com/irfnmzk/miko/releases), unpack it and run `miko-desktop`. It needs GTK 4 and WebKitGTK 6.0 from your distribution.
+- **Fedora:** `sudo dnf install ./miko-desktop-*.x86_64.rpm`
+- **openSUSE Tumbleweed:** `sudo zypper install ./miko-desktop-*.x86_64.rpm`
+- **Other Linux:** unpack `miko-desktop-linux-amd64.tar.gz` and run `miko-desktop`. It needs GTK 4 and WebKitGTK 6.0 from your distribution.
 
-The app tells you when a newer release is out.
+To update:
+
+- **Windows and the tar.gz:** the app tells you when a newer release is out. Open Settings → About and choose Update; miko installs it and restarts. If miko can't write to the tar.gz folder, About links the download instead.
+- **`.deb` and `.rpm`:** the package adds miko's signed package repository, so new releases arrive with your system's updates (`sudo apt upgrade`, `sudo dnf upgrade` or `sudo zypper update`).
 
 miko only listens on your own computer. Nobody else on your network can reach it unless you set that up.
 

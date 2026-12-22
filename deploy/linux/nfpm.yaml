@@ -1,0 +1,61 @@
+name: miko-desktop
+arch: amd64
+platform: linux
+version: ${MIKO_PACKAGE_VERSION}
+version_schema: none
+release: 1
+section: devel
+priority: optional
+maintainer: irfnmzk <irfnmzk@users.noreply.github.com>
+vendor: miko
+homepage: https://github.com/irfnmzk/miko
+description: AI teammates on your own machines.
+
+contents:
+  - src: bin/release/miko-desktop-linux-amd64/miko-desktop
+    dst: /usr/bin/miko-desktop
+    file_info:
+      mode: 0755
+  - src: deploy/linux/miko.desktop
+    dst: /usr/share/applications/miko.desktop
+  - src: web/public/icon.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/miko.svg
+  - src: web/public/icon-512.png
+    dst: /usr/share/icons/hicolor/512x512/apps/miko.png
+  - src: deploy/linux/installed-by-deb
+    dst: /usr/share/miko-desktop/installed-by
+    packager: deb
+  - src: deploy/linux/installed-by-rpm
+    dst: /usr/share/miko-desktop/installed-by
+    packager: rpm
+  - src: deploy/linux/miko-archive-keyring.asc
+    dst: /usr/share/keyrings/miko-archive-keyring.asc
+    packager: deb
+  - src: deploy/linux/miko.sources
+    dst: /etc/apt/sources.list.d/miko.sources
+    type: config|noreplace
+    packager: deb
+  - src: deploy/linux/miko-archive-keyring.asc
+    dst: /usr/share/miko-desktop/miko-archive-keyring.asc
+    packager: rpm
+  - src: deploy/linux/miko.repo
+    dst: /etc/yum.repos.d/miko.repo
+    type: config|noreplace
+    packager: rpm
+
+rpm:
+  signature:
+    key_file: ${MIKO_SIGNING_KEY_FILE}
+
+overrides:
+  deb:
+    depends:
+      - libgtk-4-1
+      - libwebkitgtk-6.0-4
+  rpm:
+    depends:
+      - libgtk-4.so.1()(64bit)
+      - libwebkitgtk-6.0.so.4()(64bit)
+    scripts:
+      postinstall: deploy/linux/rpm-postinstall.sh
+      postremove: deploy/linux/rpm-postremove.sh

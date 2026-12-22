@@ -1,8 +1,14 @@
 import { create } from "zustand";
 
+export type UpdatedBy = "app" | "system";
+
 export interface AvailableUpdate {
   version: string;
   page: string;
+  download: string | null;
+  updatedBy: UpdatedBy | null;
+  updating: boolean;
+  problem: string | null;
 }
 
 export interface DeviceState {

@@ -112,9 +112,49 @@ describe("device state", () => {
       version: "v0.2.0",
       page: "https://github.com/irfnmzk/miko/releases/tag/v0.2.0",
     };
-    expect(readDeviceState({ ...base, update })?.update).toEqual(update);
+    expect(readDeviceState({ ...base, update })?.update).toEqual({
+      ...update,
+      download: null,
+      updatedBy: null,
+      updating: false,
+      problem: null,
+    });
     expect(
       readDeviceState({ ...base, update: { ...update, page: "javascript:alert(1)" } })?.update,
+    ).toBeNull();
+  });
+
+  it("reads the update's download only when it is secure", () => {
+    const base = { mode: "local", server: "", servers: [] };
+    const update = {
+      version: "v0.2.0",
+      page: "https://github.com/irfnmzk/miko/releases/tag/v0.2.0",
+      download:
+        "https://github.com/irfnmzk/miko/releases/download/v0.2.0/miko-desktop_0.2.0_amd64.deb",
+    };
+    expect(readDeviceState({ ...base, update })?.update?.download).toBe(update.download);
+    expect(
+      readDeviceState({ ...base, update: { ...update, download: "javascript:alert(1)" } })?.update
+        ?.download,
+    ).toBeNull();
+  });
+
+  it("reads how the update is installed and how far it got", () => {
+    const base = { mode: "local", server: "", servers: [] };
+    const update = {
+      version: "v0.2.0",
+      page: "https://github.com/irfnmzk/miko/releases/tag/v0.2.0",
+      updatedBy: "app",
+      progress: "updating",
+      problem: "download failed",
+    };
+    expect(readDeviceState({ ...base, update })?.update).toMatchObject({
+      updatedBy: "app",
+      updating: true,
+      problem: "download failed",
+    });
+    expect(
+      readDeviceState({ ...base, update: { ...update, updatedBy: "snap" } })?.update?.updatedBy,
     ).toBeNull();
   });
 });

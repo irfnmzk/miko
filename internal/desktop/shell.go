@@ -256,13 +256,20 @@ func (opened *shell) workspace() *workspace.Workspace {
 func (opened *shell) state() deviceState {
 	saved, _ := opened.file.read()
 	opened.mutex.Lock()
-	update := opened.update
+	var update *availableUpdate
+	if opened.update != nil {
+		current := *opened.update
+		update = &current
+	}
 	opened.mutex.Unlock()
 	return deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server, Servers: saved.serverList(), Update: update, PCs: opened.pcs.servers()}
 }
 
 func (opened *shell) offerUpdate(update availableUpdate) {
 	opened.mutex.Lock()
+	if opened.update != nil && opened.update.Version == update.Version {
+		update.Progress, update.Problem = opened.update.Progress, opened.update.Problem
+	}
 	opened.update = &update
 	opened.mutex.Unlock()
 	opened.announceState()

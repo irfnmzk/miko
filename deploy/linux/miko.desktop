@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=miko
+Comment=AI teammates on your own machines
+Exec=miko-desktop
+Icon=miko
+Terminal=false
+Categories=Development;
