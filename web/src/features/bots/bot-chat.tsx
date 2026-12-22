@@ -18,6 +18,7 @@ import { ThreadPane } from "~/features/threads/thread-pane";
 import { useBotActivityStore } from "~/state/bot-activity-store";
 import { useBotComputerStore } from "~/state/bot-computer-store";
 import { useBotDetailsStore } from "~/state/bot-details-store";
+import { botDraft, saveBotDraft } from "~/state/bot-draft-store";
 
 const chatColumnStyle: CSSProperties = {
   "--chat-header-height": "var(--workspace-topbar-height)",
@@ -80,6 +81,10 @@ export function BotChat({
                 session={chat.session}
                 items={chat.items}
                 bot={bot}
+                initialContent={botDraft(bot.sessionId)}
+                onContentChange={(change) =>
+                  saveBotDraft(bot.sessionId, change.isEmpty ? null : change.content)
+                }
               />
             }
           />

@@ -1,3 +1,5 @@
+import type { JSONContent } from "@tiptap/core";
+
 import { ApiError, describeError, runSessionCommand, sendMessage } from "~/api/client";
 import type { Item, Session } from "~/api/types";
 import { ItemMessage } from "~/api/types";
@@ -5,6 +7,7 @@ import { composerBlocked } from "~/features/chat/composer-blocked";
 import { findHarness } from "~/features/composer/harness-selection";
 import { buildPromptHistoryEntries } from "~/features/composer/composer-prompt-history";
 import { type ComposerMessage, useComposerInput } from "~/features/composer/use-composer-input";
+import type { ComposerEditorChange } from "~/features/composer/use-composer-editor";
 import { useSessionModelPicker } from "~/features/composer/use-session-model-picker";
 import { clearSessionError, setSessionError, upsertItem } from "~/state/sessions-store";
 
@@ -23,6 +26,8 @@ export function useChatComposer(
   items: Item[],
   frozen = false,
   canUseSessionOptions = true,
+  initialContent: JSONContent | null = null,
+  onContentChange?: (change: ComposerEditorChange) => void,
 ) {
   const started = hasUserMessage(items);
   const picker = useSessionModelPicker(session);
@@ -57,13 +62,14 @@ export function useChatComposer(
 
   const input = useComposerInput({
     sessionId,
-    initialContent: null,
+    initialContent,
     slashCommands: started && canUseSessionOptions ? (catalog?.slashCommands ?? []) : [],
     historyEntries: buildPromptHistoryEntries(items),
     blocked: composerBlocked(session, frozen),
     onSubmit: submit,
     onRunCommand: runCommand,
     onError: reportError,
+    onContentChange,
   });
 
   return { input, picker: canUseSessionOptions ? picker : undefined };
