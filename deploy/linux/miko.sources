@@ -1,0 +1,4 @@
+Types: deb
+URIs: https://irfnmzk.github.io/miko/apt
+Suites: ./
+Signed-By: /usr/share/keyrings/miko-archive-keyring.asc

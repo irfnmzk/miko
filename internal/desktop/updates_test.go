@@ -53,6 +53,18 @@ func TestANewerReleaseIsOfferedToTheWindow(t *testing.T) {
 	}
 }
 
+func TestAnOfferedReleaseLinksTheFileThisInstallNeeds(t *testing.T) {
+	fixture := newCheckerFixture(t, "v1.2.3", "v1.3.0")
+	fixture.checker.install = installation{system: "linux", arch: "amd64", installedBy: installedByDeb}
+
+	fixture.checker.checkWhenDue(context.Background())
+
+	want := releaseDownloadPrefix + "v1.3.0/miko-desktop_1.3.0_amd64.deb"
+	if len(fixture.offered) != 1 || fixture.offered[0].Download != want {
+		t.Fatalf("offered %+v, want download %s", fixture.offered, want)
+	}
+}
+
 func TestTheRunningReleaseIsNotOffered(t *testing.T) {
 	fixture := newCheckerFixture(t, "v1.3.0", "v1.3.0")
 

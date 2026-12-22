@@ -24,6 +24,7 @@ const (
 	actionRegisterPC     windowAction = "register-pc"
 	actionOpenURL        windowAction = "open-url"
 	actionAddServer      windowAction = "add-server"
+	actionInstallUpdate  windowAction = "install-update"
 	localTarget                       = "local"
 	windowStateEvent                  = "miko:window-state"
 	windowKeyEvent                    = "miko:window-key"
@@ -55,7 +56,7 @@ func parseWindowMessage(message string, key string) (windowRequest, bool) {
 	name, target, hasTarget := strings.Cut(request, ":")
 	action := windowAction(name)
 	switch action {
-	case actionMinimise, actionToggleMaximise, actionClose, actionReportState, actionLeaveServer, actionAddServer:
+	case actionMinimise, actionToggleMaximise, actionClose, actionReportState, actionLeaveServer, actionAddServer, actionInstallUpdate:
 		return windowRequest{action: action}, !hasTarget
 	case actionSwitch, actionForget, actionRegisterPC:
 		return windowRequest{action: action, target: target}, hasTarget && target != ""

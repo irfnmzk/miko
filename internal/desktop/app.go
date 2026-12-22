@@ -6,9 +6,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"io/fs"
 	"log"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"sync/atomic"
@@ -39,6 +41,9 @@ func Run(settings workspace.Settings) error {
 		return err
 	}
 	opened := newShell(settings)
+	install := thisInstallation()
+	installer := newUpdateInstaller(home, install)
+	var quitConfirmed atomic.Bool
 	updateChecks, stopUpdateChecks := context.WithCancel(context.Background())
 	defer stopUpdateChecks()
 	icon := appIcon()
@@ -58,7 +63,16 @@ func Run(settings workspace.Settings) error {
 			opened.shutdown()
 		},
 		RawMessageHandler: func(_ application.Window, message string, origin *application.OriginInfo) {
-			handleWindowMessage(window, opened, windowKey, message, origin)
+			request, accepted := acceptWindowMessage(window, opened, windowKey, message, origin)
+			if !accepted {
+				return
+			}
+			if request.action == actionInstallUpdate {
+				updater := updateFlow{app: application.Get(), window: window, opened: opened, installer: installer, executable: install.executable, confirmed: &quitConfirmed, ctx: updateChecks}
+				go updater.start()
+				return
+			}
+			handleWindowRequest(window, opened, request)
 		},
 	})
 	if err := keepCookies(home); err != nil {
@@ -81,7 +95,7 @@ func Run(settings workspace.Settings) error {
 	})
 	opened.navigate = func(address string) { window.SetURL(address) }
 	opened.announce = func(state deviceState) { window.ExecJS(deviceStateScript(state)) }
-	window.RegisterHook(events.Common.WindowClosing, confirmQuitWhileWorking(app, window, opened))
+	window.RegisterHook(events.Common.WindowClosing, confirmQuitWhileWorking(app, window, opened, &quitConfirmed))
 	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		window.ExecJS(windowKeyScript(windowKey))
 		go opened.announceState()
@@ -89,13 +103,12 @@ func Run(settings workspace.Settings) error {
 	reportMaximisedChanges(window)
 	go quitWhenTheWorkspaceFails(app, opened)
 	go opened.watchServer(serverCheckEvery)
-	go newUpdateChecker(opened).watch(updateChecks)
+	go newUpdateChecker(opened, install).watch(updateChecks)
 	go quitOnSignal(app)
 	return app.Run()
 }
 
-func confirmQuitWhileWorking(app *application.App, window *application.WebviewWindow, opened *shell) func(event *application.WindowEvent) {
-	var confirmed atomic.Bool
+func confirmQuitWhileWorking(app *application.App, window *application.WebviewWindow, opened *shell, confirmed *atomic.Bool) func(event *application.WindowEvent) {
 	return func(event *application.WindowEvent) {
 		running := opened.workspace()
 		if running == nil || confirmed.Load() {
@@ -116,18 +129,18 @@ func confirmQuitWhileWorking(app *application.App, window *application.WebviewWi
 	}
 }
 
-func handleWindowMessage(window *application.WebviewWindow, opened *shell, windowKey string, message string, origin *application.OriginInfo) {
+func acceptWindowMessage(window *application.WebviewWindow, opened *shell, windowKey string, message string, origin *application.OriginInfo) (windowRequest, bool) {
 	if window == nil || origin == nil {
-		return
+		return windowRequest{}, false
 	}
 	if !opened.trusts(origin.Origin) {
 		log.Printf("ignored a window message from %s", origin.Origin)
-		return
+		return windowRequest{}, false
 	}
-	request, known := parseWindowMessage(message, windowKey)
-	if !known {
-		return
-	}
+	return parseWindowMessage(message, windowKey)
+}
+
+func handleWindowRequest(window *application.WebviewWindow, opened *shell, request windowRequest) {
 	switch request.action {
 	case actionMinimise:
 		window.Minimise()
@@ -195,4 +208,46 @@ func appIcon() []byte {
 		return nil
 	}
 	return icon
+}
+
+type updateFlow struct {
+	app        *application.App
+	window     *application.WebviewWindow
+	opened     *shell
+	installer  *updateInstaller
+	executable string
+	confirmed  *atomic.Bool
+	ctx        context.Context
+}
+
+func (flow updateFlow) start() {
+	working := 0
+	if running := flow.opened.workspace(); running != nil {
+		working = running.RunningTurns()
+	}
+	if working == 0 {
+		flow.install()
+		return
+	}
+	dialog := flow.app.Dialog.Question().SetTitle("Update miko?").SetMessage(updateQuestion(working)).AttachToWindow(flow.window)
+	dialog.AddButton("Update").OnClick(func() { go flow.install() })
+	notNow := dialog.AddButton("Not now")
+	dialog.SetDefaultButton(notNow).SetCancelButton(notNow).Show()
+}
+
+func (flow updateFlow) install() {
+	flow.opened.installUpdate(flow.ctx, flow.installer, flow.restart)
+}
+
+func (flow updateFlow) restart() error {
+	command := exec.Command(flow.executable, replacementArguments(os.Args[1:], os.Getpid())...)
+	if err := command.Start(); err != nil {
+		return fmt.Errorf("start the new miko: %w", err)
+	}
+	if err := command.Process.Release(); err != nil {
+		log.Printf("let go of the new miko: %v", err)
+	}
+	flow.confirmed.Store(true)
+	go flow.window.Close()
+	return nil
 }
