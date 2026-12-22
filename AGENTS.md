@@ -88,7 +88,6 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | `internal/computer/` | One computer (a container): image (`image/`: Dockerfile and scripts), pull, start, caps, files, commands, idle stop, per-bot desktops and the screen gateway |
 | `internal/fleet/` | Machines and computers: which computer each bot uses, moves, computer requests and standalone computers joining |
 | `internal/agent/` | The agent inside a standalone computer's image (`cmd/miko-computer-agent`): joins miko and serves SSH over a WebSocket |
-| `internal/selfupdate/` | Build from `main`, swap binary, health check, rollback |
 | `web/` | React app: routes in `src/routes/`, features in `src/features/<feature>/`, shared UI in `src/components/ui/`, generated types in `src/api/` |
 | `tools/` | Our checks, such as the comment check |
 | `deploy/` | The miko image (`Dockerfile`) and `compose.yaml` for running miko on a server, the install scripts, the desktop's Linux packages (`linux/`, nfpm) and Windows setup (`windows/`, NSIS) |
@@ -112,7 +111,7 @@ miko may be running while you work on it: the developer's live miko, and agents 
 
 1. **Killing by pattern.** Never `pkill -f` or kill a PID found by name or path. Your own agent runs under miko. Kill only a PID you started.
 2. **Writing to the live install.** `~/.miko` is the developer's real workspace. Read and copy from it; never start a server against it, migrate it or clean it. Dev uses `MIKO_HOME=./.dev`.
-3. **Bypassing self-update.** Never build into or replace the running binary or `~/.miko/self/`. Changes reach the live miko only through a merged pull request and the update button.
+3. **Replacing the live install.** Never build into or replace a running miko binary or an installed desktop app. Changes reach the live miko only through a release: `docker compose pull` on a server, and the Update button or system updates on the desktop.
 
 ## Docs
 
