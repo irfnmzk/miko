@@ -22,17 +22,3 @@ func (agent *Agent) foregroundLimit() time.Duration {
 	}
 	return harness.ForegroundLimit
 }
-
-func (place workspace) slowSignal() <-chan time.Time {
-	if place.background == nil || place.foreground <= 0 {
-		return nil
-	}
-	return time.After(place.foreground)
-}
-
-func (place workspace) steeredSignal() <-chan struct{} {
-	if place.steered == nil || place.background == nil {
-		return nil
-	}
-	return place.steered()
-}

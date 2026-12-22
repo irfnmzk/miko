@@ -13,6 +13,7 @@ function catalog(id: string, name: string, models: string[], available = true): 
   return {
     id,
     name,
+    costUnit: "credits",
     available,
     problem: available ? "" : "not installed",
     slashCommands: [],

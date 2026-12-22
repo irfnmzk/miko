@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"time"
+
+	"github.com/irfnmzk/miko/internal/processtree"
 )
 
 type Process struct {
@@ -22,7 +24,7 @@ func StartProcess(name string, arguments []string, directory string, environment
 		command.Env = append(os.Environ(), environment...)
 	}
 	command.Stderr = logs
-	prepareProcessGroup(command)
+	processtree.Prepare(command)
 	input, err := command.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("open stdin of %s: %w", name, err)
@@ -52,13 +54,13 @@ func (process *Process) Exited() <-chan struct{} {
 }
 
 func (process *Process) Stop(ctx context.Context) {
-	interruptProcessGroup(process.command)
+	processtree.Interrupt(process.command)
 	select {
 	case <-process.exited:
 		return
 	case <-time.After(3 * time.Second):
 	case <-ctx.Done():
 	}
-	killProcessGroup(process.command)
+	processtree.Kill(process.command)
 	<-process.exited
 }

@@ -1,4 +1,4 @@
-package miko
+package machinetools
 
 import (
 	"context"
@@ -38,31 +38,33 @@ type editArguments struct {
 	Edits []replacement `json:"edits"`
 }
 
-func editTool() builtInTool {
-	return builtInTool{
-		declaration: declare(toolEdit, editDescription, editParameters),
-		snippet:     "Make precise file edits with exact text replacement, including multiple disjoint edits in one call",
-		guidelines: []string{
+func editTool() Tool {
+	return Tool{
+		Name:        Edit,
+		Description: editDescription,
+		Parameters:  json.RawMessage(editParameters),
+		Snippet:     "Make precise file edits with exact text replacement, including multiple disjoint edits in one call",
+		Guidelines: []string{
 			"Use edit for targeted changes. Batch changes to one file in a single call.",
 			"Each edits[].oldText must exactly and uniquely match the original file. Keep matches short and non-overlapping; merge nearby changes without including large unchanged regions.",
 		},
-		kind: "edit",
-		run:  runEdit,
+		Kind: "edit",
+		Run:  runEdit,
 	}
 }
 
-func runEdit(ctx context.Context, place workspace, raw json.RawMessage) toolOutcome {
+func runEdit(ctx context.Context, place Place, raw json.RawMessage) Outcome {
 	var arguments editArguments
-	if problem := decodeArguments(toolEdit, prepareEditArguments(raw), &arguments, "path", "edits"); problem != "" {
-		return failedOutcome(problem)
+	if problem := decodeArguments(Edit, prepareEditArguments(raw), &arguments, "path", "edits"); problem != "" {
+		return Failed(problem)
 	}
 	if len(arguments.Edits) == 0 {
-		return failedOutcome("Edit tool input is invalid. edits must contain at least one replacement.")
+		return Failed("Edit tool input is invalid. edits must contain at least one replacement.")
 	}
-	target := place.resolve(arguments.Path)
-	original, err := place.machine.ReadFile(ctx, target)
+	target := place.Resolve(arguments.Path)
+	original, err := place.Machine.ReadFile(ctx, target)
 	if err != nil {
-		return failedOutcome(fmt.Sprintf("Could not edit file: %s. Error code: %v.", arguments.Path, err))
+		return Failed(fmt.Sprintf("Could not edit file: %s. Error code: %v.", arguments.Path, err))
 	}
 	text, hadMark := strings.CutPrefix(string(original), byteOrderMark)
 	usesCRLF := strings.Contains(text, "\r\n")
@@ -73,15 +75,15 @@ func runEdit(ctx context.Context, place workspace, raw json.RawMessage) toolOutc
 	}
 	edited, problem := applyReplacements(content, arguments.Edits, arguments.Path)
 	if problem != "" {
-		return failedOutcome(problem)
+		return Failed(problem)
 	}
 	written := restoreEndings(edited, usesCRLF, hadMark)
-	if err := place.machine.WriteFile(ctx, target, strings.NewReader(written)); err != nil {
-		return failedOutcome(err.Error())
+	if err := place.Machine.WriteFile(ctx, target, strings.NewReader(written)); err != nil {
+		return Failed(err.Error())
 	}
-	return toolOutcome{
-		text:  fmt.Sprintf("Successfully replaced %d block(s) in %s.", len(arguments.Edits), arguments.Path),
-		diffs: []harness.Diff{{Path: target, OldText: content, NewText: edited}},
+	return Outcome{
+		Text:  fmt.Sprintf("Successfully replaced %d block(s) in %s.", len(arguments.Edits), arguments.Path),
+		Diffs: []harness.Diff{{Path: target, OldText: content, NewText: edited}},
 	}
 }
 

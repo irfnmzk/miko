@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { describeError, renameMe } from "~/api/client";
-import { creditsLeft, creditsPercent, usageLines } from "~/features/members/limits-text";
+import { useHarnessCatalogs } from "~/features/composer/use-harness-catalogs";
+import { usageLines } from "~/features/members/limits-text";
 import { replaceMe, useMeStore } from "~/state/me-store";
 import { refreshMe, refreshMembers } from "~/state/sync";
 
@@ -11,6 +12,7 @@ function reportRefreshFailure(error: unknown) {
 
 export function useAccount() {
   const me = useMeStore((state) => state.me);
+  const harnesses = useHarnessCatalogs();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -30,9 +32,7 @@ export function useAccount() {
   return {
     me,
     error,
-    lines: me === null ? [] : usageLines(me.usage, me.limits),
-    creditsPercent: me === null ? null : creditsPercent(me.usage, me.limits),
-    creditsLeft: me === null ? null : creditsLeft(me.usage, me.limits),
+    lines: me === null ? [] : usageLines(harnesses, me.usage, me.limits),
     rename: (name: string) => void rename(name),
   };
 }

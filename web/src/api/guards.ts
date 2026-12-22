@@ -1,58 +1,60 @@
 import type {
   AboutResponse,
   AgentAccount,
-  BotPage,
+  Attachment,
   AuthSession,
   AuthStatus,
-  PairingCode,
-  PushKey,
-  PushNotice,
-  PushTestResult,
+  Bot,
+  BotPage,
+  BotSecretAccess,
+  BrowserTab,
+  BrowserView,
+  ClaudeLimit,
+  ClaudeStatus,
   Computer,
-  Machine,
-  MachineAccess,
-  MachineCheck,
-  RemovedImages,
-  ScanMachineResponse,
-  StandaloneJoin,
-  ImageUpdate,
-  PCJoin,
-  Setup,
-  Usage,
+  ConnectResponse,
   Connection,
   ConnectionDetails,
   DollarSpending,
   EndpointModel,
-  ModelEndpoint,
-  ModelProvider,
-  ConnectResponse,
-  ServerCheck,
-  SignInState,
-  Section,
-  Attachment,
-  Bot,
-  BrowserTab,
-  BrowserView,
   Event,
   HarnessCatalog,
   HarnessChoice,
   HarnessModel,
   HarnessOption,
   Hosting,
+  ImageUpdate,
   Item,
   Job,
+  Machine,
+  MachineAccess,
+  MachineCheck,
   Me,
   Member,
   MemberLimits,
   MemberUsage,
+  ModelEndpoint,
+  ModelProvider,
+  PCJoin,
+  PairingCode,
+  PushKey,
+  PushNotice,
+  PushTestResult,
+  RemovedImages,
   Routine,
-  Task,
-  Watcher,
+  ScanMachineResponse,
   Secret,
   SecretUse,
-  BotSecretAccess,
-  Vault,
+  Section,
+  ServerCheck,
   Session,
+  Setup,
+  SignInState,
+  StandaloneJoin,
+  Task,
+  Usage,
+  Vault,
+  Watcher,
 } from "~/api/types";
 
 type UnknownRecord = Record<string, unknown>;
@@ -130,7 +132,7 @@ function isSlashCommand(value: unknown): boolean {
 function isHarnessCatalog(value: unknown): value is HarnessCatalog {
   if (!isRecord(value)) return false;
   return (
-    hasStrings(value, ["id", "name", "problem"]) &&
+    hasStrings(value, ["id", "name", "costUnit", "problem"]) &&
     hasBooleans(value, ["available"]) &&
     Array.isArray(value.models) &&
     value.models.every(isHarnessModel) &&
@@ -339,6 +341,25 @@ export function isSetup(value: unknown): value is Setup {
   );
 }
 
+function isClaudeLimit(value: unknown): value is ClaudeLimit {
+  return (
+    isRecord(value) &&
+    hasStrings(value, ["kind", "resetsAt"]) &&
+    hasNumbers(value, ["percent"]) &&
+    hasBooleans(value, ["reached"])
+  );
+}
+
+export function isClaudeStatus(value: unknown): value is ClaudeStatus {
+  if (!isRecord(value)) return false;
+  return (
+    hasStrings(value, ["account", "installCommand", "signInCommand"]) &&
+    hasBooleans(value, ["installed", "signedIn"]) &&
+    Array.isArray(value.limits) &&
+    value.limits.every(isClaudeLimit)
+  );
+}
+
 export function isUsage(value: unknown): value is Usage {
   if (!isRecord(value)) return false;
   const stringKeys = ["problem", "agent", "plan", "resetsOn", "checkedAt", "since", "counting"];
@@ -428,17 +449,26 @@ export function isAboutResponse(value: unknown): value is AboutResponse {
   return isRecord(value) && hasStrings(value, ["version", "revision", "builtAt"]);
 }
 
+function isAmountsByHarness(value: unknown): value is Record<string, number> {
+  return isRecord(value) && Object.values(value).every((amount) => typeof amount === "number");
+}
+
 function isMemberLimits(value: unknown): value is MemberLimits {
   if (!isRecord(value)) return false;
   return (
-    hasNumbers(value, ["credits", "bots", "cpus", "memoryMb", "computers"]) &&
+    isAmountsByHarness(value.spend) &&
+    hasNumbers(value, ["bots", "cpus", "memoryMb", "computers"]) &&
     hasBooleans(value, ["unlimited"]) &&
-    hasStrings(value, ["creditsResets"])
+    hasStrings(value, ["spendResets"])
   );
 }
 
 function isMemberUsage(value: unknown): value is MemberUsage {
-  return isRecord(value) && hasNumbers(value, ["credits", "bots", "cpus", "memoryMb", "computers"]);
+  return (
+    isRecord(value) &&
+    isAmountsByHarness(value.spent) &&
+    hasNumbers(value, ["bots", "cpus", "memoryMb", "computers"])
+  );
 }
 
 function isHosting(value: unknown): value is Hosting {

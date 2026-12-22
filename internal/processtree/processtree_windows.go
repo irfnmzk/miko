@@ -1,6 +1,6 @@
 //go:build windows
 
-package acp
+package processtree
 
 import (
 	"os/exec"
@@ -9,15 +9,15 @@ import (
 	"github.com/irfnmzk/miko/internal/console"
 )
 
-func prepareProcessGroup(command *exec.Cmd) {
+func Prepare(command *exec.Cmd) {
 	console.HideWindow(command)
 }
 
-func interruptProcessGroup(command *exec.Cmd) {
-	killProcessGroup(command)
+func Interrupt(command *exec.Cmd) {
+	Kill(command)
 }
 
-func killProcessGroup(command *exec.Cmd) {
+func Kill(command *exec.Cmd) {
 	if command.Process != nil {
 		taskkill := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(command.Process.Pid))
 		console.HideWindow(taskkill)

@@ -3,8 +3,8 @@ import { formatDollars } from "~/features/harnesses/miko/model-filter";
 import { useDollarSpending } from "~/features/harnesses/miko/use-dollar-spending";
 import { SettingsSection } from "~/features/settings/settings-section";
 
-export function DollarSpendingSection() {
-  const { spending, error } = useDollarSpending();
+export function DollarSpendingSection({ harnessId }: { harnessId: string }) {
+  const { spending, error } = useDollarSpending(harnessId);
   if (error) {
     return (
       <p role="alert" className="text-sm text-destructive-foreground">

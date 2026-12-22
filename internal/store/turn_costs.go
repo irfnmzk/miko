@@ -38,20 +38,20 @@ func (store *Store) AddTurnCost(ctx context.Context, cost TurnCost) error {
 	return nil
 }
 
-func (store *Store) SpendByBot(ctx context.Context, unit string, memberID string, since time.Time) ([]NamedSpend, error) {
+func (store *Store) SpendByBot(ctx context.Context, harnessID string, memberID string, since time.Time) ([]NamedSpend, error) {
 	return store.namedSpend(ctx,
 		`SELECT turn_costs.bot_id, COALESCE(bots.name, ''), SUM(turn_costs.amount) FROM turn_costs
 		 LEFT JOIN bots ON bots.id = turn_costs.bot_id
-		 WHERE turn_costs.unit = ? AND turn_costs.bot_id != '' AND turn_costs.member_id = ? AND turn_costs.created_at >= ?
-		 GROUP BY turn_costs.bot_id ORDER BY SUM(turn_costs.amount) DESC`, unit, memberID, since)
+		 WHERE turn_costs.harness_id = ? AND turn_costs.bot_id != '' AND turn_costs.member_id = ? AND turn_costs.created_at >= ?
+		 GROUP BY turn_costs.bot_id ORDER BY SUM(turn_costs.amount) DESC`, harnessID, memberID, since)
 }
 
-func (store *Store) SpendByMember(ctx context.Context, unit string, since time.Time) ([]NamedSpend, error) {
+func (store *Store) SpendByMember(ctx context.Context, harnessID string, since time.Time) ([]NamedSpend, error) {
 	return store.namedSpend(ctx,
 		`SELECT turn_costs.member_id, COALESCE(members.name, ''), SUM(turn_costs.amount) FROM turn_costs
 		 LEFT JOIN members ON members.id = turn_costs.member_id
-		 WHERE turn_costs.unit = ? AND turn_costs.member_id != '' AND turn_costs.created_at >= ?
-		 GROUP BY turn_costs.member_id ORDER BY SUM(turn_costs.amount) DESC`, unit, since)
+		 WHERE turn_costs.harness_id = ? AND turn_costs.member_id != '' AND turn_costs.created_at >= ?
+		 GROUP BY turn_costs.member_id ORDER BY SUM(turn_costs.amount) DESC`, harnessID, since)
 }
 
 func (store *Store) namedSpend(ctx context.Context, query string, arguments ...any) ([]NamedSpend, error) {

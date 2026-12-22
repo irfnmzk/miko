@@ -1,8 +1,7 @@
 import type { MemberLimits, UpdateMemberLimitsRequest } from "~/api/types";
 
 export interface LimitsForm {
-  credits: string;
-  dollars: string;
+  spend: Record<string, string>;
   bots: string;
   cpus: string;
   memoryGb: string;
@@ -15,15 +14,20 @@ function gigabytesOf(megabytes: number): string {
 }
 
 export function limitsFormOf(limits: MemberLimits): LimitsForm {
+  const spend: Record<string, string> = {};
+  for (const [harnessId, limit] of Object.entries(limits.spend)) spend[harnessId] = String(limit);
   return {
-    credits: String(limits.credits),
-    dollars: String(limits.dollars),
+    spend,
     bots: String(limits.bots),
     cpus: String(limits.cpus),
     memoryGb: gigabytesOf(limits.memoryMb),
     computers: String(limits.computers),
     storageGb: gigabytesOf(limits.storageMb),
   };
+}
+
+export function spendField(form: LimitsForm, harnessId: string): string {
+  return form.spend[harnessId] ?? "0";
 }
 
 function amount(text: string): number | null {
@@ -38,20 +42,28 @@ function wholeAmount(text: string): number | null {
   return value !== null && Number.isInteger(value) ? value : null;
 }
 
+function spendAmounts(spend: Record<string, string>): Record<string, number> | null {
+  const amounts: Record<string, number> = {};
+  for (const [harnessId, text] of Object.entries(spend)) {
+    const value = amount(text);
+    if (value === null) return null;
+    amounts[harnessId] = value;
+  }
+  return amounts;
+}
+
 export function limitsRequest(form: LimitsForm): UpdateMemberLimitsRequest | null {
-  const credits = amount(form.credits);
-  const dollars = amount(form.dollars);
+  const spend = spendAmounts(form.spend);
   const bots = wholeAmount(form.bots);
   const cpus = amount(form.cpus);
   const memoryGb = amount(form.memoryGb);
   const computers = wholeAmount(form.computers);
   const storageGb = amount(form.storageGb);
-  if (credits === null || dollars === null) return null;
+  if (spend === null) return null;
   if (bots === null || cpus === null || memoryGb === null) return null;
   if (computers === null || storageGb === null) return null;
   return {
-    credits,
-    dollars,
+    spend,
     bots,
     cpus,
     memoryMb: Math.round(memoryGb * 1024),

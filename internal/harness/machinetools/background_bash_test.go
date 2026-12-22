@@ -1,4 +1,4 @@
-package miko
+package machinetools
 
 import (
 	"context"
@@ -33,22 +33,22 @@ func (machine *slowMachine) Start(context.Context, harness.MachineCommand) (harn
 }
 
 func TestASteerMovesARunningBashCommandToTheBackground(t *testing.T) {
-	state := newSessionState("session-1", harness.Setup{})
+	signal := &steerSignal{}
 	machine := &slowMachine{process: &runningProcess{done: make(chan struct{})}}
 	handedOver := make(chan string, 1)
-	place := workspace{machine: machine, cwd: "/home/bot", steered: state.steeredSignal, background: func(line string, process harness.MachineProcess) (string, error) {
+	place := Place{Machine: machine, Cwd: "/home/bot", Steered: signal.next, Background: func(line string, process harness.MachineProcess) (string, error) {
 		handedOver <- line
 		return "job-4", nil
 	}}
-	finished := make(chan toolOutcome, 1)
+	finished := make(chan Outcome, 1)
 	go func() { finished <- runBash(context.Background(), place, json.RawMessage(`{"command":"make test"}`)) }()
 	time.Sleep(20 * time.Millisecond)
 
-	state.addSteer("are you done?")
+	signal.steer()
 
 	select {
 	case outcome := <-finished:
-		if outcome.failed || !containsAll(outcome.text, "still compiling", "background as job-4") {
+		if outcome.Failed || !containsAll(outcome.Text, "still compiling", "background as job-4") {
 			t.Fatalf("unexpected outcome: %+v", outcome)
 		}
 	case <-time.After(2 * time.Second):
@@ -60,36 +60,36 @@ func TestASteerMovesARunningBashCommandToTheBackground(t *testing.T) {
 }
 
 func TestASteerSentBeforeTheCommandStartedDoesNotMoveIt(t *testing.T) {
-	state := newSessionState("session-1", harness.Setup{})
-	state.addSteer("also check the docs")
+	signal := &steerSignal{}
+	signal.steer()
 	process := &runningProcess{done: make(chan struct{})}
-	place := workspace{machine: &slowMachine{process: process}, cwd: "/home/bot", steered: state.steeredSignal, background: func(string, harness.MachineProcess) (string, error) {
+	place := Place{Machine: &slowMachine{process: process}, Cwd: "/home/bot", Steered: signal.next, Background: func(string, harness.MachineProcess) (string, error) {
 		t.Error("expected nothing moved")
 		return "", nil
 	}}
-	finished := make(chan toolOutcome, 1)
+	finished := make(chan Outcome, 1)
 	go func() { finished <- runBash(context.Background(), place, json.RawMessage(`{"command":"ls"}`)) }()
 	time.Sleep(20 * time.Millisecond)
 
 	close(process.done)
 	outcome := <-finished
 
-	if strings.Contains(outcome.text, "background") {
-		t.Fatalf("expected a plain result, got %q", outcome.text)
+	if strings.Contains(outcome.Text, "background") {
+		t.Fatalf("expected a plain result, got %q", outcome.Text)
 	}
 }
 
 func TestABashCommandRunningPastTheForegroundLimitMovesToTheBackground(t *testing.T) {
-	state := newSessionState("session-1", harness.Setup{})
-	place := workspace{
-		machine: &slowMachine{process: &runningProcess{done: make(chan struct{})}}, cwd: "/home/bot",
-		steered: state.steeredSignal, foreground: 20 * time.Millisecond,
-		background: func(string, harness.MachineProcess) (string, error) { return "job-9", nil },
+	signal := &steerSignal{}
+	place := Place{
+		Machine: &slowMachine{process: &runningProcess{done: make(chan struct{})}}, Cwd: "/home/bot",
+		Steered: signal.next, Foreground: 20 * time.Millisecond,
+		Background: func(string, harness.MachineProcess) (string, error) { return "job-9", nil },
 	}
 
 	outcome := runBash(context.Background(), place, json.RawMessage(`{"command":"go build ./..."}`))
 
-	if outcome.failed || !containsAll(outcome.text, "ran longer than a minute", "background as job-9") {
+	if outcome.Failed || !containsAll(outcome.Text, "ran longer than a minute", "background as job-9") {
 		t.Fatalf("unexpected outcome: %+v", outcome)
 	}
 }

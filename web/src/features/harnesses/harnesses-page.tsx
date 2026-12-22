@@ -1,3 +1,4 @@
+import { ClaudePage } from "~/features/harnesses/claude/claude-page";
 import { HarnessRow } from "~/features/harnesses/harness-row";
 import { KiroPage } from "~/features/harnesses/kiro/kiro-page";
 import { MikoPage } from "~/features/harnesses/miko/miko-page";
@@ -10,6 +11,7 @@ export function HarnessesPage() {
   const catalogs = useHarnessCatalogs();
   if (harnessId === "kiro") return <KiroPage />;
   if (harnessId === "miko") return <MikoPage />;
+  if (harnessId === "claude") return <ClaudePage />;
   return (
     <SettingsSection title="Harnesses">
       <p className="text-sm text-muted-foreground">

@@ -122,7 +122,6 @@ func (service *Service) newMember(ctx context.Context, role string) (string, err
 	member := store.Member{
 		ID:             id,
 		Role:           role,
-		CreditLimit:    limits.CreditLimit,
 		BotLimit:       limits.BotLimit,
 		CPULimit:       limits.CPULimit,
 		MemoryLimitMB:  limits.MemoryLimitMB,

@@ -92,7 +92,6 @@ type SlashCommand struct {
 type Catalog struct {
 	ID            string
 	Name          string
-	CostUnit      string
 	Models        []Model
 	SlashCommands []SlashCommand
 	Available     bool

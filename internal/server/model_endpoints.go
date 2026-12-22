@@ -83,7 +83,7 @@ func (server *Server) listEndpointModels(writer http.ResponseWriter, request *ht
 }
 
 func (server *Server) dollarSpending(writer http.ResponseWriter, request *http.Request) {
-	spending, err := server.usage.Dollars(request.Context())
+	spending, err := server.usage.Dollars(request.Context(), request.URL.Query().Get("harness"))
 	if err != nil {
 		writeError(writer, err)
 		return

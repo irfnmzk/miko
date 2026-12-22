@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/harness/machinetools"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type botTools struct {
@@ -59,7 +59,7 @@ func (tools *botTools) connect(ctx context.Context, server harness.ToolServer) e
 		return fmt.Errorf("list tools of %s: %w", server.Name, err)
 	}
 	for _, tool := range listed.Tools {
-		if _, taken := tools.byName[tool.Name]; taken || isBuiltInTool(tool.Name) {
+		if _, taken := tools.byName[tool.Name]; taken || machinetools.IsBuiltIn(tool.Name) {
 			continue
 		}
 		tools.byName[tool.Name] = session
@@ -96,14 +96,14 @@ func (tools *botTools) call(ctx context.Context, name string, arguments json.Raw
 	if err != nil {
 		return failedOutcome(err.Error())
 	}
-	outcome := toolOutcome{text: resultText(result), failed: result.IsError}
+	outcome := toolOutcome{Text: resultText(result), Failed: result.IsError}
 	for _, picture := range resultImages(result) {
-		fitted := fitImage(picture)
-		if fitted.fits {
-			outcome.images = append(outcome.images, fitted.image)
+		fitted := machinetools.FitImage(picture)
+		if fitted.Fits {
+			outcome.Images = append(outcome.Images, fitted.Image)
 		}
-		if fitted.note != "" {
-			outcome.text = strings.TrimSpace(outcome.text + "\n" + fitted.note)
+		if fitted.Note != "" {
+			outcome.Text = strings.TrimSpace(outcome.Text + "\n" + fitted.Note)
 		}
 	}
 	return outcome

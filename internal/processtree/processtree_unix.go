@@ -1,23 +1,23 @@
 //go:build unix
 
-package acp
+package processtree
 
 import (
 	"os/exec"
 	"syscall"
 )
 
-func prepareProcessGroup(command *exec.Cmd) {
+func Prepare(command *exec.Cmd) {
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 
-func interruptProcessGroup(command *exec.Cmd) {
+func Interrupt(command *exec.Cmd) {
 	if command.Process != nil {
 		syscall.Kill(-command.Process.Pid, syscall.SIGTERM)
 	}
 }
 
-func killProcessGroup(command *exec.Cmd) {
+func Kill(command *exec.Cmd) {
 	if command.Process != nil {
 		syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
 	}

@@ -1,4 +1,4 @@
-package miko
+package machinetools
 
 import (
 	"context"
@@ -28,24 +28,26 @@ type readArguments struct {
 	Limit  flexible `json:"limit"`
 }
 
-func readTool() builtInTool {
-	return builtInTool{
-		declaration: declare(toolRead, readDescription, readParameters),
-		snippet:     "Read file contents",
-		guidelines:  []string{"Use read to examine files instead of cat or sed."},
-		kind:        "read",
-		run:         runRead,
+func readTool() Tool {
+	return Tool{
+		Name:        Read,
+		Description: readDescription,
+		Parameters:  json.RawMessage(readParameters),
+		Snippet:     "Read file contents",
+		Guidelines:  []string{"Use read to examine files instead of cat or sed."},
+		Kind:        "read",
+		Run:         runRead,
 	}
 }
 
-func runRead(ctx context.Context, place workspace, raw json.RawMessage) toolOutcome {
+func runRead(ctx context.Context, place Place, raw json.RawMessage) Outcome {
 	var arguments readArguments
-	if problem := decodeArguments(toolRead, raw, &arguments, "path"); problem != "" {
-		return failedOutcome(problem)
+	if problem := decodeArguments(Read, raw, &arguments, "path"); problem != "" {
+		return Failed(problem)
 	}
-	content, err := place.machine.ReadFile(ctx, place.resolve(arguments.Path))
+	content, err := place.Machine.ReadFile(ctx, place.Resolve(arguments.Path))
 	if err != nil {
-		return failedOutcome(err.Error())
+		return Failed(err.Error())
 	}
 	if mimeType, isImage := imageType(content); isImage {
 		return readImage(mimeType, content)
@@ -62,26 +64,26 @@ func imageType(content []byte) (string, bool) {
 	return "", false
 }
 
-func readImage(mimeType string, content []byte) toolOutcome {
+func readImage(mimeType string, content []byte) Outcome {
 	header := fmt.Sprintf("Read image file [%s]", mimeType)
-	fitted := fitImage(harness.Image{MimeType: mimeType, Data: content})
-	if fitted.note != "" {
-		header += "\n" + fitted.note
+	fitted := FitImage(harness.Image{MimeType: mimeType, Data: content})
+	if fitted.Note != "" {
+		header += "\n" + fitted.Note
 	}
-	if !fitted.fits {
-		return toolOutcome{text: header}
+	if !fitted.Fits {
+		return Outcome{Text: header}
 	}
-	return toolOutcome{text: header, images: []harness.Image{fitted.image}}
+	return Outcome{Text: header, Images: []harness.Image{fitted.Image}}
 }
 
-func readText(text string, displayPath string, offset int, limit int) toolOutcome {
+func readText(text string, displayPath string, offset int, limit int) Outcome {
 	allLines := strings.Split(text, "\n")
 	startLine := 0
 	if offset > 0 {
 		startLine = offset - 1
 	}
 	if startLine >= len(allLines) {
-		return failedOutcome(fmt.Sprintf("Offset %d is beyond end of file (%d lines total)", offset, len(allLines)))
+		return Failed(fmt.Sprintf("Offset %d is beyond end of file (%d lines total)", offset, len(allLines)))
 	}
 	selected := allLines[startLine:]
 	limitedByUser := limit > 0 && limit < len(selected)
@@ -91,21 +93,21 @@ func readText(text string, displayPath string, offset int, limit int) toolOutcom
 	cut := truncateHead(strings.Join(selected, "\n"))
 	firstLine := startLine + 1
 	if cut.firstLineLarge {
-		return toolOutcome{text: fmt.Sprintf("[Line %d is %s, exceeds 50.0KB limit. Use bash: sed -n '%dp' %s | head -c %d]",
+		return Outcome{Text: fmt.Sprintf("[Line %d is %s, exceeds 50.0KB limit. Use bash: sed -n '%dp' %s | head -c %d]",
 			firstLine, formatSize(len(selected[0])), firstLine, displayPath, maxOutputBytes)}
 	}
 	lastLine := startLine + cut.shownLines
 	switch {
 	case cut.truncated && cut.byBytes:
-		return toolOutcome{text: cut.content + fmt.Sprintf("\n\n[Showing lines %d-%d of %d (50.0KB limit). Use offset=%d to continue.]",
+		return Outcome{Text: cut.content + fmt.Sprintf("\n\n[Showing lines %d-%d of %d (50.0KB limit). Use offset=%d to continue.]",
 			firstLine, lastLine, len(allLines), lastLine+1)}
 	case cut.truncated:
-		return toolOutcome{text: cut.content + fmt.Sprintf("\n\n[Showing lines %d-%d of %d. Use offset=%d to continue.]",
+		return Outcome{Text: cut.content + fmt.Sprintf("\n\n[Showing lines %d-%d of %d. Use offset=%d to continue.]",
 			firstLine, lastLine, len(allLines), lastLine+1)}
 	case limitedByUser:
 		remaining := len(allLines) - (startLine + limit)
-		return toolOutcome{text: cut.content + fmt.Sprintf("\n\n[%d more lines in file. Use offset=%d to continue.]",
+		return Outcome{Text: cut.content + fmt.Sprintf("\n\n[%d more lines in file. Use offset=%d to continue.]",
 			remaining, startLine+limit+1)}
 	}
-	return toolOutcome{text: cut.content}
+	return Outcome{Text: cut.content}
 }

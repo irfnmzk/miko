@@ -65,6 +65,11 @@ func TestRemoveGroupsMigrationUpgradesPopulatedGroupAndTaskThread(t *testing.T) 
 
 func openStoreBeforeRemoveGroupsMigration(t *testing.T) *Store {
 	t.Helper()
+	return openStoreBefore(t, "migrations/047_remove_groups.sql")
+}
+
+func openStoreBefore(t *testing.T, firstSkipped string) *Store {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "miko.db")
 	database, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
 	if err != nil {
@@ -82,7 +87,7 @@ func openStoreBeforeRemoveGroupsMigration(t *testing.T) *Store {
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		if name >= "migrations/047_remove_groups.sql" {
+		if name >= firstSkipped {
 			break
 		}
 		statements, err := migrationFiles.ReadFile(name)

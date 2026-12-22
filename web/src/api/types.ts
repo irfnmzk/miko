@@ -397,6 +397,7 @@ export interface SlashCommand {
 export interface HarnessCatalog {
   id: string;
   name: string;
+  costUnit: string;
   available: boolean;
   problem: string;
   models: HarnessModel[];
@@ -872,6 +873,20 @@ export interface DollarSpending {
   bots: Spend[];
   people: Spend[];
 }
+export interface ClaudeStatus {
+  installed: boolean;
+  signedIn: boolean;
+  account: string;
+  installCommand: string;
+  signInCommand: string;
+  limits: ClaudeLimit[];
+}
+export interface ClaudeLimit {
+  kind: string;
+  percent: number /* float64 */;
+  resetsAt: string;
+  reached: boolean;
+}
 export interface AuthStatus {
   signedIn: boolean;
   desktopSetup: boolean;
@@ -916,19 +931,17 @@ export interface Hosting {
   registerPc: boolean;
 }
 export interface MemberLimits {
-  credits: number /* float64 */;
-  dollars: number /* float64 */;
+  spend: { [key: string]: number /* float64 */};
   bots: number /* int */;
   cpus: number /* float64 */;
   memoryMb: number /* int */;
   computers: number /* int */;
   storageMb: number /* int */;
   unlimited: boolean;
-  creditsResets: string;
+  spendResets: string;
 }
 export interface MemberUsage {
-  credits: number /* float64 */;
-  dollars: number /* float64 */;
+  spent: { [key: string]: number /* float64 */};
   bots: number /* int */;
   cpus: number /* float64 */;
   memoryMb: number /* int */;
@@ -951,8 +964,7 @@ export interface UpdateWorkspaceRequest {
   name: string;
 }
 export interface UpdateMemberLimitsRequest {
-  credits: number /* float64 */;
-  dollars: number /* float64 */;
+  spend: { [key: string]: number /* float64 */};
   bots: number /* int */;
   cpus: number /* float64 */;
   memoryMb: number /* int */;

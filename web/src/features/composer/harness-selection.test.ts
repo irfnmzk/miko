@@ -31,6 +31,7 @@ const catalogs: HarnessCatalog[] = [
   {
     id: "kiro",
     name: "Kiro",
+    costUnit: "credits",
     available: true,
     problem: "",
     slashCommands: [],

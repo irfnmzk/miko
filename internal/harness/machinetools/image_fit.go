@@ -1,4 +1,4 @@
-package miko
+package machinetools
 
 import (
 	"bytes"
@@ -7,7 +7,6 @@ import (
 	"image/color"
 	"image/draw"
 	"image/jpeg"
-	"strings"
 
 	_ "image/gif"
 	_ "image/png"
@@ -22,43 +21,43 @@ const (
 
 var jpegQualities = []int{85, 70, 55, 40}
 
-type fittedImage struct {
-	image    harness.Image
-	note     string
-	fits     bool
+type FittedImage struct {
+	Image    harness.Image
+	Note     string
+	Fits     bool
 	original image.Point
 	shown    image.Point
 }
 
-func fitImage(original harness.Image) fittedImage {
+func FitImage(original harness.Image) FittedImage {
 	decoded, _, err := image.Decode(bytes.NewReader(original.Data))
 	if err != nil {
 		return fitUndecodable(original)
 	}
 	size := decoded.Bounds().Size()
 	if size.X <= maxImageSide && size.Y <= maxImageSide && len(original.Data) <= maxImageBytes {
-		return fittedImage{image: original, fits: true, original: size, shown: size}
+		return FittedImage{Image: original, Fits: true, original: size, shown: size}
 	}
 	scaled := scaleToFit(decoded, maxImageSide)
 	for _, quality := range jpegQualities {
 		encoded, err := encodeJPEG(scaled, quality)
 		if err == nil && len(encoded) <= maxImageBytes {
-			fitted := fittedImage{image: harness.Image{MimeType: "image/jpeg", Data: encoded}, fits: true, original: size, shown: scaled.Bounds().Size()}
-			fitted.note = resizeNote(fitted)
+			fitted := FittedImage{Image: harness.Image{MimeType: "image/jpeg", Data: encoded}, Fits: true, original: size, shown: scaled.Bounds().Size()}
+			fitted.Note = resizeNote(fitted)
 			return fitted
 		}
 	}
-	return fittedImage{note: "[Image omitted: could not be resized below the inline image size limit.]"}
+	return FittedImage{Note: "[Image omitted: could not be resized below the inline image size limit.]"}
 }
 
-func fitUndecodable(original harness.Image) fittedImage {
+func fitUndecodable(original harness.Image) FittedImage {
 	if len(original.Data) <= maxImageBytes {
-		return fittedImage{image: original, fits: true}
+		return FittedImage{Image: original, Fits: true}
 	}
-	return fittedImage{note: "[Image omitted: could not be resized below the inline image size limit.]"}
+	return FittedImage{Note: "[Image omitted: could not be resized below the inline image size limit.]"}
 }
 
-func resizeNote(fitted fittedImage) string {
+func resizeNote(fitted FittedImage) string {
 	if fitted.original == fitted.shown {
 		return ""
 	}
@@ -124,24 +123,4 @@ func encodeJPEG(picture image.Image, quality int) ([]byte, error) {
 		return nil, err
 	}
 	return buffer.Bytes(), nil
-}
-
-func fitPromptImages(prompt harness.Prompt) harness.Prompt {
-	fitted := harness.Prompt{Text: prompt.Text}
-	for _, picture := range prompt.Images {
-		result := fitImage(picture)
-		if result.fits {
-			fitted.Images = append(fitted.Images, result.image)
-		} else {
-			fitted.Text = strings.TrimSpace(fitted.Text + "\n" + result.note)
-		}
-	}
-	return fitted
-}
-
-func blindModelNotice(modelName string, count int) string {
-	if count == 1 {
-		return modelName + " can't see images, so the image wasn't sent."
-	}
-	return modelName + " can't see images, so the images weren't sent."
 }

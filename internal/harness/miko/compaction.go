@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/harness/machinetools"
 )
 
 const (
@@ -267,12 +268,12 @@ func fileLists(messages []chatMessage) string {
 	read, modified := map[string]bool{}, map[string]bool{}
 	for _, message := range messages {
 		for _, call := range message.ToolCalls {
-			target := pathArgument(json.RawMessage(call.Function.Arguments))
+			target := machinetools.PathOf(json.RawMessage(call.Function.Arguments))
 			switch {
 			case target == "":
-			case call.Function.Name == toolRead:
+			case call.Function.Name == machinetools.Read:
 				read[target] = true
-			case call.Function.Name == toolEdit || call.Function.Name == toolWrite:
+			case call.Function.Name == machinetools.Edit || call.Function.Name == machinetools.Write:
 				modified[target] = true
 			}
 		}

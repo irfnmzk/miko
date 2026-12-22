@@ -39,7 +39,7 @@ type Options struct {
 	Harnesses       []harness.Harness
 	BotMachine      func(botID string) harness.Machine
 	OnPC            func(ctx context.Context, botID string) bool
-	CheckSpend      func(ctx context.Context, memberID string, unit string) error
+	CheckSpend      func(ctx context.Context, memberID string, harnessID string) error
 	Charged         func(memberID string)
 	Hooks           Hooks
 	AttachmentsRoot string

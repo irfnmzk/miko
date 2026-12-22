@@ -45,9 +45,9 @@ func (test fixture) add(t *testing.T, id string, name string, role string) conte
 	return WithCurrent(context.Background(), person)
 }
 
-func (test fixture) spend(t *testing.T, memberID string, credits float64) {
+func (test fixture) spend(t *testing.T, memberID string, harnessID string, amount float64) {
 	t.Helper()
-	cost := store.TurnCost{SessionID: "chat", MemberID: memberID, Unit: store.UnitCredits, Amount: credits, CreatedAt: *test.now}
+	cost := store.TurnCost{SessionID: "chat", MemberID: memberID, HarnessID: harnessID, Unit: store.UnitCredits, Amount: amount, CreatedAt: *test.now}
 	if err := test.store.AddTurnCost(context.Background(), cost); err != nil {
 		t.Fatalf("add turn cost: %v", err)
 	}
@@ -55,36 +55,53 @@ func (test fixture) spend(t *testing.T, memberID string, credits float64) {
 
 func TestAMemberIsStoppedAtTheirMonthlyCreditLimit(t *testing.T) {
 	test := newFixture(t)
-	test.service.SetLimits(test.owner, "rina", api.UpdateMemberLimitsRequest{Credits: 10, Bots: 5, CPUs: 2, MemoryMB: 4096, Computers: 1})
-	test.spend(t, "rina", 9)
-	if err := test.service.CheckSpend(context.Background(), "rina", store.UnitCredits); err != nil {
+	test.service.SetLimits(test.owner, "rina", api.UpdateMemberLimitsRequest{Spend: map[string]float64{"kiro": 10}, Bots: 5, CPUs: 2, MemoryMB: 4096, Computers: 1})
+	test.spend(t, "rina", "kiro", 9)
+	if err := test.service.CheckSpend(context.Background(), "rina", "kiro"); err != nil {
 		t.Fatalf("expected room left, got %v", err)
 	}
 
-	test.spend(t, "rina", 1)
+	test.spend(t, "rina", "kiro", 1)
 
-	if err := test.service.CheckSpend(context.Background(), "rina", store.UnitCredits); err == nil {
+	if err := test.service.CheckSpend(context.Background(), "rina", "kiro"); err == nil {
 		t.Fatal("expected the limit to stop the member")
+	}
+}
+
+func TestEachHarnessHasItsOwnLimit(t *testing.T) {
+	test := newFixture(t)
+	limits := map[string]float64{"kiro": 10, "claude": 5}
+	test.service.SetLimits(test.owner, "rina", api.UpdateMemberLimitsRequest{Spend: limits, Bots: 5, CPUs: 2, MemoryMB: 4096, Computers: 1})
+	test.spend(t, "rina", "claude", 5)
+
+	if err := test.service.CheckSpend(context.Background(), "rina", "kiro"); err != nil {
+		t.Fatalf("expected kiro still open, got %v", err)
+	}
+	if err := test.service.CheckSpend(context.Background(), "rina", "claude"); err == nil {
+		t.Fatal("expected the claude limit to stop the member")
+	}
+	if err := test.service.CheckSpend(context.Background(), "rina", "miko"); err != nil {
+		t.Fatalf("expected no limit on miko, got %v", err)
 	}
 }
 
 func TestCreditsFromLastMonthDoNotCount(t *testing.T) {
 	test := newFixture(t)
-	test.service.SetLimits(test.owner, "rina", api.UpdateMemberLimitsRequest{Credits: 10, Bots: 5, CPUs: 2, MemoryMB: 4096, Computers: 1})
-	test.spend(t, "rina", 50)
+	test.service.SetLimits(test.owner, "rina", api.UpdateMemberLimitsRequest{Spend: map[string]float64{"kiro": 10}, Bots: 5, CPUs: 2, MemoryMB: 4096, Computers: 1})
+	test.spend(t, "rina", "kiro", 50)
 
 	*test.now = test.now.AddDate(0, 1, 0)
 
-	if err := test.service.CheckSpend(context.Background(), "rina", store.UnitCredits); err != nil {
+	if err := test.service.CheckSpend(context.Background(), "rina", "kiro"); err != nil {
 		t.Fatalf("expected a fresh month, got %v", err)
 	}
 }
 
 func TestTheOwnerHasNoLimits(t *testing.T) {
 	test := newFixture(t)
-	test.spend(t, "irfan", 1000)
+	test.spend(t, "irfan", "kiro", 1000)
 
-	if err := test.service.CheckSpend(context.Background(), "irfan", store.UnitCredits); err != nil {
+	if err := test.service.CheckSpend(context.Background(), "irfan", "kiro"); err != nil {
 		t.Fatalf("expected no credit limit, got %v", err)
 	}
 	me, _ := test.service.Me(test.owner)
@@ -96,7 +113,7 @@ func TestTheOwnerHasNoLimits(t *testing.T) {
 func TestOnlyTheOwnerChangesLimits(t *testing.T) {
 	test := newFixture(t)
 
-	err := test.service.SetLimits(test.rina, "rina", api.UpdateMemberLimitsRequest{Credits: 999})
+	err := test.service.SetLimits(test.rina, "rina", api.UpdateMemberLimitsRequest{Spend: map[string]float64{"kiro": 999}})
 
 	if !errors.Is(err, ErrOwnerOnly) {
 		t.Fatalf("expected owner only, got %v", err)

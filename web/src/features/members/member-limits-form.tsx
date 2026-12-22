@@ -8,6 +8,7 @@ import { DialogPanel } from "~/components/ui/dialog-panel";
 import { DialogTitle } from "~/components/ui/dialog-title";
 import { Spinner } from "~/components/ui/spinner";
 import { LimitField } from "~/features/members/limit-field";
+import { unitWord } from "~/features/members/limits-text";
 import { useMemberLimits } from "~/features/members/use-member-limits";
 
 export function MemberLimitsForm({ member }: { member: Member }) {
@@ -19,19 +20,19 @@ export function MemberLimitsForm({ member }: { member: Member }) {
         <DialogTitle>Limits for {member.name}</DialogTitle>
       </DialogHeader>
       <DialogPanel>
-        <div className="flex gap-3">
-          <LimitField
-            label="Kiro credits per month"
-            value={limits.form.credits}
-            onChange={(credits) => limits.change({ credits })}
-          />
-          <LimitField
-            label="miko dollars per month"
-            value={limits.form.dollars}
-            onChange={(dollars) => limits.change({ dollars })}
-          />
+        <div className="grid grid-cols-2 gap-3">
+          {limits.harnesses.map((harness) => (
+            <LimitField
+              key={harness.id}
+              label={`${harness.name} ${unitWord(harness.costUnit)} per month`}
+              value={limits.spendValue(harness.id)}
+              onChange={(value) => limits.changeSpend(harness.id, value)}
+            />
+          ))}
         </div>
-        <p className="text-xs text-muted-foreground">0 means no limit.</p>
+        <p className="text-xs text-muted-foreground">
+          Each harness has its own monthly limit. 0 means no limit.
+        </p>
         <div className="flex gap-3">
           <LimitField
             label="Bots"

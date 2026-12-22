@@ -1,4 +1,4 @@
-package miko
+package machinetools
 
 import (
 	"context"
@@ -39,45 +39,47 @@ const (
 	bashMovedWhenSlow
 )
 
-func bashTool() builtInTool {
-	return builtInTool{
-		declaration: declare(toolBash, bashDescription, bashParameters),
-		snippet:     "Execute bash commands (ls, grep, find, etc.)",
-		kind:        "execute",
-		run:         runBash,
+func bashTool() Tool {
+	return Tool{
+		Name:        Bash,
+		Description: bashDescription,
+		Parameters:  json.RawMessage(bashParameters),
+		Snippet:     "Execute bash commands (ls, grep, find, etc.)",
+		Kind:        "execute",
+		Run:         runBash,
 	}
 }
 
-func runBash(ctx context.Context, place workspace, raw json.RawMessage) toolOutcome {
+func runBash(ctx context.Context, place Place, raw json.RawMessage) Outcome {
 	var arguments bashArguments
-	if problem := decodeArguments(toolBash, raw, &arguments, "command"); problem != "" {
-		return failedOutcome(problem)
+	if problem := decodeArguments(Bash, raw, &arguments, "command"); problem != "" {
+		return Failed(problem)
 	}
 	timeout, problem := bashTimeout(float64(arguments.Timeout))
 	if problem != "" {
-		return failedOutcome(problem)
+		return Failed(problem)
 	}
-	process, err := place.machine.Start(ctx, harness.MachineCommand{Line: arguments.Command, Directory: place.cwd})
+	process, err := place.Machine.Start(ctx, harness.MachineCommand{Line: arguments.Command, Directory: place.Cwd})
 	if err != nil {
-		return failedOutcome(err.Error())
+		return Failed(err.Error())
 	}
 	ending, jobID := waitForBash(ctx, place, arguments.Command, process, timeout)
 	output := formatBashOutput(string(process.Output()))
 	switch ending {
 	case bashMoved, bashMovedWhenSlow:
-		return toolOutcome{text: appendStatus(output, harness.MovedNote(jobID, ending == bashMoved))}
+		return Outcome{Text: appendStatus(output, harness.MovedNote(jobID, ending == bashMoved))}
 	case bashAborted:
-		return failedOutcome(appendStatus(output, "Command aborted"))
+		return Failed(appendStatus(output, "Command aborted"))
 	case bashTimedOut:
-		return failedOutcome(appendStatus(output, fmt.Sprintf("Command timed out after %g seconds", float64(arguments.Timeout))))
+		return Failed(appendStatus(output, fmt.Sprintf("Command timed out after %g seconds", float64(arguments.Timeout))))
 	}
 	if code := process.ExitCode(); code != 0 {
-		return failedOutcome(appendStatus(output, fmt.Sprintf("Command exited with code %d", code)))
+		return Failed(appendStatus(output, fmt.Sprintf("Command exited with code %d", code)))
 	}
 	if output == "" {
 		output = "(no output)"
 	}
-	return toolOutcome{text: output}
+	return Outcome{Text: output}
 }
 
 func bashTimeout(seconds float64) (time.Duration, string) {
@@ -94,7 +96,7 @@ func bashTimeout(seconds float64) (time.Duration, string) {
 	return timeout, ""
 }
 
-func waitForBash(ctx context.Context, place workspace, line string, process harness.MachineProcess, timeout time.Duration) (bashEnding, string) {
+func waitForBash(ctx context.Context, place Place, line string, process harness.MachineProcess, timeout time.Duration) (bashEnding, string) {
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	steered := place.steeredSignal()
@@ -112,13 +114,13 @@ func waitForBash(ctx context.Context, place workspace, line string, process harn
 			<-process.Done()
 			return bashTimedOut, ""
 		case <-steered:
-			jobID, err := place.background(line, process)
+			jobID, err := place.Background(line, process)
 			if err == nil {
 				return bashMoved, jobID
 			}
 			steered = nil
 		case <-slow:
-			jobID, err := place.background(line, process)
+			jobID, err := place.Background(line, process)
 			if err == nil {
 				return bashMovedWhenSlow, jobID
 			}

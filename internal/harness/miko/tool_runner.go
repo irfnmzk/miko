@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"sync"
 
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/harness/machinetools"
 )
 
 const (
@@ -17,10 +17,10 @@ const (
 )
 
 type toolRunner struct {
-	place    workspace
+	place    machinetools.Place
 	botTools *botTools
 	report   func(harness.ToolCall)
-	builtIns map[string]builtInTool
+	builtIns map[string]machinetools.Tool
 }
 
 type preparedCall struct {
@@ -30,18 +30,18 @@ type preparedCall struct {
 	immediate *toolOutcome
 }
 
-func newToolRunner(place workspace, tools *botTools, report func(harness.ToolCall)) *toolRunner {
-	builtIns := map[string]builtInTool{}
-	for _, tool := range builtInTools() {
-		builtIns[tool.declaration.Function.Name] = tool
+func newToolRunner(place machinetools.Place, tools *botTools, report func(harness.ToolCall)) *toolRunner {
+	builtIns := map[string]machinetools.Tool{}
+	for _, tool := range machinetools.All() {
+		builtIns[tool.Name] = tool
 	}
 	return &toolRunner{place: place, botTools: tools, report: report, builtIns: builtIns}
 }
 
 func (runner *toolRunner) declarations() []toolDeclaration {
 	declared := []toolDeclaration{}
-	for _, tool := range builtInTools() {
-		declared = append(declared, tool.declaration)
+	for _, tool := range machinetools.All() {
+		declared = append(declared, declarationOf(tool))
 	}
 	if runner.botTools != nil {
 		declared = append(declared, runner.botTools.declared...)
@@ -83,16 +83,16 @@ func (runner *toolRunner) failAll(step int, calls []toolCall, reason func(toolCa
 func (runner *toolRunner) prepare(ctx context.Context, step int, call toolCall) preparedCall {
 	prepared := preparedCall{call: call, eventID: eventID(step, call)}
 	if ctx.Err() != nil {
-		prepared.immediate = &toolOutcome{text: "Operation aborted", failed: true}
+		prepared.immediate = &toolOutcome{Text: "Operation aborted", Failed: true}
 		return prepared
 	}
 	if !runner.knows(call.Function.Name) {
-		prepared.immediate = &toolOutcome{text: fmt.Sprintf("Tool %s not found", call.Function.Name), failed: true}
+		prepared.immediate = &toolOutcome{Text: fmt.Sprintf("Tool %s not found", call.Function.Name), Failed: true}
 		return prepared
 	}
 	arguments, problem := normalizeArguments(call.Function.Arguments)
 	if problem != "" {
-		prepared.immediate = &toolOutcome{text: fmt.Sprintf("Invalid arguments for tool %q: %s", call.Function.Name, problem), failed: true}
+		prepared.immediate = &toolOutcome{Text: fmt.Sprintf("Invalid arguments for tool %q: %s", call.Function.Name, problem), Failed: true}
 		return prepared
 	}
 	prepared.arguments = arguments
@@ -117,20 +117,20 @@ func (runner *toolRunner) execute(ctx context.Context, prepared preparedCall, lo
 	if !builtIn {
 		return runner.botTools.call(ctx, prepared.call.Function.Name, prepared.arguments)
 	}
-	if tool.kind == "edit" {
-		unlock := locks.lock(runner.place.resolve(pathArgument(prepared.arguments)))
+	if tool.Kind == "edit" {
+		unlock := locks.lock(runner.place.Resolve(machinetools.PathOf(prepared.arguments)))
 		defer unlock()
 	}
-	return tool.run(ctx, runner.place, prepared.arguments)
+	return tool.Run(ctx, runner.place, prepared.arguments)
 }
 
 func (runner *toolRunner) startEvent(prepared preparedCall) harness.ToolCall {
 	return harness.ToolCall{
 		ID:        prepared.eventID,
-		Title:     toolTitle(prepared.call.Function.Name, prepared.arguments),
+		Title:     machinetools.Title(prepared.call.Function.Name, prepared.arguments),
 		Kind:      runner.kindOf(prepared.call.Function.Name),
 		Status:    statusInProgress,
-		Input:     toolInput(prepared.call.Function.Name, prepared.arguments, prepared.call.Function.Arguments),
+		Input:     machinetools.Input(prepared.call.Function.Name, prepared.arguments, prepared.call.Function.Arguments),
 		Locations: locationsOf(runner.place, prepared.arguments),
 	}
 }
@@ -138,23 +138,20 @@ func (runner *toolRunner) startEvent(prepared preparedCall) harness.ToolCall {
 func (runner *toolRunner) endEvent(prepared preparedCall, outcome toolOutcome) harness.ToolCall {
 	event := harness.ToolCall{
 		ID:     prepared.eventID,
-		Title:  toolTitle(prepared.call.Function.Name, prepared.arguments),
+		Title:  machinetools.Title(prepared.call.Function.Name, prepared.arguments),
 		Kind:   runner.kindOf(prepared.call.Function.Name),
 		Status: statusCompleted,
-		Output: outcome.text,
-		Diffs:  outcome.diffs,
+		Output: outcome.Text,
+		Diffs:  outcome.Diffs,
 	}
-	if outcome.failed {
+	if outcome.Failed {
 		event.Status = statusFailed
 	}
 	return event
 }
 
 func (runner *toolRunner) kindOf(name string) string {
-	if tool, builtIn := runner.builtIns[name]; builtIn {
-		return tool.kind
-	}
-	return "other"
+	return machinetools.KindOf(name)
 }
 
 func eventID(step int, call toolCall) string {
@@ -165,8 +162,8 @@ func resultMessages(calls []toolCall, outcomes []toolOutcome) []chatMessage {
 	messages := make([]chatMessage, 0, len(calls)+1)
 	var images []harness.Image
 	for index, call := range calls {
-		messages = append(messages, toolResultMessage(call.ID, outcomes[index].text))
-		images = append(images, outcomes[index].images...)
+		messages = append(messages, toolResultMessage(call.ID, outcomes[index].Text))
+		images = append(images, outcomes[index].Images...)
 	}
 	if len(images) > 0 {
 		messages = append(messages, userMessage(harness.Prompt{Text: toolImagesHeader, Images: images}))
@@ -174,57 +171,11 @@ func resultMessages(calls []toolCall, outcomes []toolOutcome) []chatMessage {
 	return messages
 }
 
-func pathArgument(arguments json.RawMessage) string {
-	var fields struct {
-		Path string `json:"path"`
-	}
-	json.Unmarshal(arguments, &fields)
-	return fields.Path
-}
-
-func toolTitle(name string, arguments json.RawMessage) string {
-	switch name {
-	case toolRead, toolEdit, toolWrite:
-		if target := pathArgument(arguments); target != "" {
-			return strings.ToUpper(name[:1]) + name[1:] + " " + target
-		}
-	case toolBash:
-		var fields struct {
-			Command string `json:"command"`
-		}
-		json.Unmarshal(arguments, &fields)
-		if fields.Command != "" {
-			return firstLine(fields.Command)
-		}
-	}
-	return name
-}
-
-func toolInput(name string, arguments json.RawMessage, raw string) string {
-	if name == toolBash {
-		var fields struct {
-			Command string `json:"command"`
-		}
-		if json.Unmarshal(arguments, &fields) == nil && fields.Command != "" {
-			return fields.Command
-		}
-	}
-	if len(arguments) == 0 {
-		return raw
-	}
-	return string(arguments)
-}
-
-func locationsOf(place workspace, arguments json.RawMessage) []string {
-	if target := pathArgument(arguments); target != "" {
-		return []string{place.resolve(target)}
+func locationsOf(place machinetools.Place, arguments json.RawMessage) []string {
+	if target := machinetools.PathOf(arguments); target != "" {
+		return []string{place.Resolve(target)}
 	}
 	return nil
-}
-
-func firstLine(text string) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
-	return line
 }
 
 type pathLocks struct {
