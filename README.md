@@ -37,7 +37,7 @@ Nothing important happens behind your back. Before a bot sends an email, pays fo
 
 When a bot needs to log in somewhere, it sends you a secure form. What you type goes straight into miko's locked vault. The bot can use the login, but it can never read the password back, so it can't leak through a chat or a screenshot.
 
-![A bot asking to use Gmail, to save a login and to send an email](docs/images/approvals.png)
+![Gmail allowed, then a secure form asking for a login](docs/images/approvals.png)
 
 ### Connect to the apps you already use
 
@@ -62,7 +62,7 @@ Invite the people you work with. Each person gets their own bots, and you decide
 miko works in any browser, including on your phone, and can send you a notification when a bot needs you. Over HTTPS you can add it to your home screen and it opens like an app.
 
 <p align="center">
-  <img src="docs/images/phone.png" alt="miko on a phone: the list of bots and a chat waiting for approval" width="560">
+  <img src="docs/images/phone.png" alt="miko on a phone: the list of bots and a chat asking for a login" width="560">
 </p>
 
 ## Bring your own AI
