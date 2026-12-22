@@ -20,8 +20,14 @@
 </p>
 
 <p align="center">
-  <b>Works with</b> Claude Code · Codex · Antigravity · Kiro · <i>or any API key</i>
-  <br>
+  <b>Works with</b>
+  <br><br>
+  <img src="docs/images/works-with/claude-code.svg" alt="" height="20" align="texttop">&nbsp;Claude Code&emsp;
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/works-with/codex-dark.svg"><img src="docs/images/works-with/codex-light.svg" alt="" height="20" align="texttop"></picture>&nbsp;Codex&emsp;
+  <img src="docs/images/works-with/antigravity.png" alt="" height="20" align="texttop">&nbsp;Antigravity&emsp;
+  <img src="docs/images/works-with/kiro.svg" alt="" height="20" align="texttop">&nbsp;Kiro&emsp;
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/works-with/api-key-dark.svg"><img src="docs/images/works-with/api-key-light.svg" alt="" height="20" align="texttop"></picture>&nbsp;<i>or any API key</i>
+  <br><br>
   <sub>Use the subscription you already have, at no extra cost. miko never holds your login.</sub>
 </p>
 
