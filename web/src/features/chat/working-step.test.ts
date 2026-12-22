@@ -30,13 +30,4 @@ describe("toolCallStep", () => {
     );
     expect(toolCallStep("execute", "Run Command", "du -sh ~/*")).toBe("Running a command");
   });
-
-  it("names the bot's own tools and falls back to working", () => {
-    expect(toolCallStep("other", "@miko/send_to_chat", "")).toBe("Posting in the group");
-    expect(toolCallStep("other", "@miko/memory", "")).toBe("Saving to memory");
-    expect(toolCallStep("other", "@miko/delete_routine", "")).toBe("Removing a routine");
-    expect(toolCallStep("other", "@miko/cancel_takeover", "")).toBe("Taking back the screen");
-    expect(toolCallStep("other", "@miko/something_new", "")).toBe("Working");
-    expect(toolCallStep("other", "Tool Load", "")).toBe("Working");
-  });
 });

@@ -4,7 +4,6 @@ import { CardItem } from "~/features/cards/card-item";
 import { BotMessageRow } from "~/features/chat/bot-message-row";
 import { HandoffRow } from "~/features/chat/handoff-row";
 import { NoticeRow } from "~/features/chat/notice-row";
-import { OriginRow } from "~/features/chat/origin-row";
 import { PlanRow } from "~/features/chat/plan-row";
 import { ReplyingRow } from "~/features/chat/replying-row";
 import type { TimelineRow } from "~/features/chat/timeline-rows";
@@ -30,7 +29,6 @@ export function TimelineRowContent({
     case "user":
       return (
         <UserMessageRow
-          sessionId={row.item.sessionId}
           memberId={row.item.memberId}
           text={row.item.text}
           attachments={row.item.attachments ?? []}
@@ -60,8 +58,6 @@ export function TimelineRowContent({
       return <NoticeRow text={row.item.text} />;
     case "takeover":
       return <TakeoverCard item={row.item} />;
-    case "origin":
-      return <OriginRow item={row.item} />;
     case "handoff":
       return <HandoffRow item={row.item} />;
     case "bot-message":

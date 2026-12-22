@@ -6,11 +6,9 @@ import { useNeedsYouActions } from "~/features/needs-you/use-needs-you-actions";
 export function NeedsYouSection({
   waiting,
   botId,
-  showGroup,
 }: {
   waiting: WaitingItem[];
   botId: string | null;
-  showGroup: boolean;
 }) {
   const actions = useNeedsYouActions(botId);
   if (waiting.length === 0) return null;
@@ -22,7 +20,6 @@ export function NeedsYouSection({
           <NeedsYouRow
             key={item.itemId}
             item={item}
-            showGroup={showGroup}
             onOpen={() => actions.open(item)}
             onDismiss={() => void actions.dismiss(item)}
           />

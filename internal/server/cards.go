@@ -22,6 +22,5 @@ func (server *Server) answerCard(writer http.ResponseWriter, request *http.Reque
 	if answered.Card != nil {
 		server.bots.PublishBot(request.Context(), answered.Card.BotID)
 	}
-	server.groups.PublishOfSession(request.Context(), chatSessionID)
 	writeJSON(writer, http.StatusOK, answered)
 }

@@ -28,7 +28,11 @@ func (service *Service) ownCard(ctx context.Context, itemID string) (cardContext
 	if err != nil {
 		return cardContext{}, err
 	}
-	if bot.OwnerID != member.CurrentID(ctx) {
+	if service.options.Cards.RequireActor != nil {
+		if err := service.options.Cards.RequireActor(ctx, item); err != nil {
+			return cardContext{}, err
+		}
+	} else if bot.OwnerID != member.CurrentID(ctx) {
 		return cardContext{}, errNotYourBot
 	}
 	return cardContext{item: item, card: card, bot: bot}, nil

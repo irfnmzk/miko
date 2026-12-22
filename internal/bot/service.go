@@ -15,7 +15,6 @@ import (
 	"github.com/irfnmzk/miko/internal/background"
 	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/fleet"
-	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/inbox"
 	"github.com/irfnmzk/miko/internal/member"
@@ -55,7 +54,6 @@ type Options struct {
 	Screen      ScreenControl
 	Routines    *routine.Service
 	Watchers    *watcher.Service
-	Groups      *group.Service
 	Connections *connection.Service
 	Vault       *vault.Service
 	Threads     *thread.Service
@@ -217,10 +215,39 @@ func (service *Service) Update(ctx context.Context, id string, request api.Updat
 		}
 		record.SectionID = *request.SectionID
 	}
+	previousAudience := []string(nil)
+	if request.ShareWith != nil || request.ShareWithAll != nil {
+		previousAudience, err = service.options.Store.BotAudience(ctx, id)
+		if err != nil {
+			return api.Bot{}, err
+		}
+		if service.options.Computers != nil && service.options.Computers.OnPC(ctx, id) {
+			return api.Bot{}, problem.New("A bot on a PC cannot be shared. Move it to a container computer first.")
+		}
+		everyone := request.ShareWithAll != nil && *request.ShareWithAll
+		seen := map[string]bool{}
+		wanted := make([]string, 0, len(request.ShareWith))
+		for _, memberID := range request.ShareWith {
+			memberID = strings.TrimSpace(memberID)
+			if memberID == "" || memberID == record.OwnerID || seen[memberID] {
+				continue
+			}
+			person, err := service.options.Store.Member(ctx, memberID)
+			if err != nil || person.Removed() {
+				return api.Bot{}, problem.New("That workspace member no longer exists.")
+			}
+			seen[memberID] = true
+			wanted = append(wanted, memberID)
+		}
+		if err := service.options.Store.SetBotShares(ctx, id, wanted, everyone); err != nil {
+			return api.Bot{}, err
+		}
+	}
 	record.UpdatedAt = service.options.Now()
 	if err := service.options.Store.UpdateBot(ctx, record); err != nil {
 		return api.Bot{}, err
 	}
+	service.publishRemovedShares(ctx, record, previousAudience)
 	return service.publish(ctx, record), nil
 }
 
@@ -298,6 +325,26 @@ func (service *Service) addJobVersion(ctx context.Context, record store.Bot, tex
 	return job.Version, service.options.Store.AddJob(ctx, job)
 }
 
+func (service *Service) publishRemovedShares(ctx context.Context, record store.Bot, previousAudience []string) {
+	if previousAudience == nil {
+		return
+	}
+	currentAudience, err := service.options.Store.BotAudience(ctx, record.ID)
+	if err != nil {
+		return
+	}
+	current := make(map[string]bool, len(currentAudience))
+	for _, memberID := range currentAudience {
+		current[memberID] = true
+	}
+	removed := service.publicView(service.toAPI(ctx, record))
+	for _, memberID := range previousAudience {
+		if memberID != record.OwnerID && !current[memberID] {
+			service.options.Publisher.PublishTo(memberID, api.Event{Type: api.EventBotRemoved, Bot: &removed})
+		}
+	}
+}
+
 func (service *Service) publish(ctx context.Context, record store.Bot) api.Bot {
 	converted := service.toAPI(ctx, record)
 	service.options.Publisher.PublishTo(record.OwnerID, api.Event{Type: api.EventBotChanged, Bot: &converted})
@@ -334,29 +381,42 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 	job, _ := service.options.Store.CurrentJob(ctx, record.ID)
 	reply := service.lastReply(ctx, record)
 	waiting := service.waitingFor(ctx, record)
+	shares, _ := service.options.Store.BotShares(ctx, record.ID)
+	sharedWithAll := false
+	sharedWith := make([]string, 0, len(shares))
+	for _, memberID := range shares {
+		if memberID == store.ShareEveryone {
+			sharedWithAll = true
+			continue
+		}
+		sharedWith = append(sharedWith, memberID)
+	}
 	return api.Bot{
-		ID:          record.ID,
-		OwnerID:     record.OwnerID,
-		Name:        record.Name,
-		Picture:     pictureOf(record),
-		Label:       record.Label,
-		SessionID:   record.SessionID,
-		Pinned:      record.Pinned,
-		Hidden:      record.Hidden,
-		SectionID:   record.SectionID,
-		Job:         toAPIJob(job),
-		Running:     service.options.Sessions.IsRunning(record.SessionID),
-		Computer:    service.computerState(record.ID),
-		ComputerID:  service.computerID(ctx, record.ID),
-		Save:        service.saveState(ctx, record.ID),
-		Move:        service.moveState(record.ID),
-		LastReply:   reply.text,
-		LastReplyAt: reply.at,
-		WorkingIn:   service.workingIn(record.ID),
-		NeedsYou:    len(waiting) > 0,
-		Waiting:     waiting,
-		CreatedAt:   record.CreatedAt.UTC().Format(time.RFC3339Nano),
-		UpdatedAt:   record.UpdatedAt.UTC().Format(time.RFC3339Nano),
+		ID:            record.ID,
+		OwnerID:       record.OwnerID,
+		Name:          record.Name,
+		Picture:       pictureOf(record),
+		Label:         record.Label,
+		SessionID:     record.SessionID,
+		Pinned:        record.Pinned,
+		Hidden:        record.Hidden,
+		SectionID:     record.SectionID,
+		Shared:        len(shares) > 0,
+		SharedWith:    sharedWith,
+		SharedWithAll: sharedWithAll,
+		Job:           toAPIJob(job),
+		Running:       service.options.Sessions.IsRunning(record.SessionID),
+		Computer:      service.computerState(record.ID),
+		ComputerID:    service.computerID(ctx, record.ID),
+		Save:          service.saveState(ctx, record.ID),
+		Move:          service.moveState(record.ID),
+		LastReply:     reply.text,
+		LastReplyAt:   reply.at,
+		WorkingIn:     service.workingIn(record.ID),
+		NeedsYou:      len(waiting) > 0,
+		Waiting:       waiting,
+		CreatedAt:     record.CreatedAt.UTC().Format(time.RFC3339Nano),
+		UpdatedAt:     record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 
@@ -381,10 +441,7 @@ func (service *Service) IsBusy(ctx context.Context, botID string) bool {
 }
 
 func (service *Service) workingIn(botID string) string {
-	if service.options.Groups == nil {
-		return ""
-	}
-	return service.options.Groups.WorkingIn(botID)
+	return ""
 }
 
 type reply struct {

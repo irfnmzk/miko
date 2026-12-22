@@ -18,6 +18,7 @@ type ConnectionCardRequest struct {
 type connectionCardPayload struct {
 	api.ConnectionCard
 	BotSessionID string `json:"botSessionId"`
+	InitiatorID  string `json:"initiatorId,omitempty"`
 }
 
 func (service *Service) AddConnectionCard(ctx context.Context, request ConnectionCardRequest) (store.Item, error) {
@@ -28,7 +29,7 @@ func (service *Service) AddConnectionCard(ctx context.Context, request Connectio
 	card.Role = store.RoleAssistant
 	card.Text = request.Text
 	request.Card.State = api.ConnectionCardPending
-	card.Payload = encode(connectionCardPayload{ConnectionCard: request.Card, BotSessionID: request.BotSessionID})
+	card.Payload = encode(connectionCardPayload{ConnectionCard: request.Card, BotSessionID: request.BotSessionID, InitiatorID: service.StartedBy(request.BotSessionID)})
 	if err := service.addItem(ctx, card); err != nil {
 		return store.Item{}, err
 	}
@@ -58,7 +59,7 @@ func (service *Service) SettleConnectionCard(ctx context.Context, itemID string,
 		return store.Item{}, err
 	}
 	service.publishSession(ctx, card.SessionID)
-	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(ctx, card.SessionID, payload.BotSessionID, note))
+	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(payload.InitiatorID, note))
 	return card, nil
 }
 

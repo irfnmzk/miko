@@ -1,11 +1,9 @@
-import type { Event, Group } from "~/api/types";
+import type { Event } from "~/api/types";
 import {
   EventBotChanged,
   EventBotRemoved,
   EventComputersChanged,
   EventConnectionsChanged,
-  EventGroupChanged,
-  EventGroupRemoved,
   EventHarnessesChanged,
   EventItemAdded,
   EventItemDelta,
@@ -17,20 +15,16 @@ import {
   EventSectionsChanged,
   EventSessionChanged,
   EventTasksChanged,
-  EventGroupTasksChanged,
   EventVaultChanged,
 } from "~/api/types";
-import { removeBotFromStore, upsertBot, useBotsStore } from "~/state/bots-store";
+import { removeBotFromStore, upsertBot } from "~/state/bots-store";
 import { refreshEndpointModelsIfLoaded } from "~/state/endpoint-models-store";
-import { removeGroupFromStore, upsertGroup } from "~/state/groups-store";
 import { loadHarnesses } from "~/state/harnesses-store";
 import { replaceRoutines } from "~/state/routines-store";
-import { replaceGroupTasks, replaceTasks } from "~/state/tasks-store";
+import { replaceTasks } from "~/state/tasks-store";
 import { replaceWatchers } from "~/state/watchers-store";
-import { hasMember } from "~/state/members-store";
 import { replaceSections } from "~/state/sections-store";
 import {
-  refreshBots,
   refreshComputers,
   refreshConnections,
   refreshMe,
@@ -60,23 +54,6 @@ function applyBotEvent(event: Event) {
   }
 }
 
-function refreshUnknownParticipants(group: Group) {
-  const bots = useBotsStore.getState().bots;
-  if (group.botIds.some((botId) => !bots.some((bot) => bot.id === botId))) void refreshBots();
-  if (group.peopleIds.some((memberId) => !hasMember(memberId))) void refreshMembers();
-}
-
-function applyGroupEvent(event: Event) {
-  if (event.type === EventGroupChanged && event.group) {
-    upsertGroup(event.group);
-    refreshUnknownParticipants(event.group);
-    return;
-  }
-  if (event.type === EventGroupRemoved && event.groupId) {
-    removeGroupFromStore(event.groupId);
-  }
-}
-
 function applyRoutinesEvent(event: Event) {
   if (event.type === EventRoutinesChanged && event.botId) {
     replaceRoutines(event.botId, event.routines ?? []);
@@ -86,9 +63,6 @@ function applyRoutinesEvent(event: Event) {
   }
   if (event.type === EventTasksChanged && event.botId) {
     replaceTasks(event.botId, event.tasks ?? []);
-  }
-  if (event.type === EventGroupTasksChanged && event.groupId) {
-    replaceGroupTasks(event.groupId, event.tasks ?? []);
   }
 }
 
@@ -120,7 +94,6 @@ export function applyEvent(event: Event) {
   }
   applyItemEvent(event);
   applyBotEvent(event);
-  applyGroupEvent(event);
   applyRoutinesEvent(event);
   applySectionsEvent(event);
   applyConnectionsEvent(event);

@@ -14,7 +14,6 @@ import (
 	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/endpoint"
 	"github.com/irfnmzk/miko/internal/fleet"
-	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/push"
@@ -31,7 +30,6 @@ import (
 
 type Server struct {
 	bots          *bot.Service
-	groups        *group.Service
 	sections      *section.Service
 	connections   *connection.Service
 	vault         *vault.Service
@@ -61,7 +59,6 @@ type Dependencies struct {
 	Watchers      *watcher.Service
 	Threads       *thread.Service
 	Bots          *bot.Service
-	Groups        *group.Service
 	Sections      *section.Service
 	Connections   *connection.Service
 	Vault         *vault.Service
@@ -83,7 +80,7 @@ type Dependencies struct {
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, threads: dependencies.Threads, bots: dependencies.Bots, groups: dependencies.Groups, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, endpoints: dependencies.Endpoints, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, push: dependencies.Push, hosting: dependencies.Hosting, cookie: newSessionCookie(dependencies.SessionCookie), userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, threads: dependencies.Threads, bots: dependencies.Bots, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, accounts: dependencies.Accounts, endpoints: dependencies.Endpoints, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, push: dependencies.Push, hosting: dependencies.Hosting, cookie: newSessionCookie(dependencies.SessionCookie), userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -96,11 +93,6 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/sessions/{id}/raw/{path...}", server.guarded(server.visibleSession, server.rawFile))
 	routes.HandleFunc("GET /api/sessions/{id}/items/{itemId}/files/{index}", server.guarded(server.visibleSession, server.messageFile))
 	routes.HandleFunc("GET /api/harnesses", server.listHarnesses)
-	routes.HandleFunc("GET /api/groups", server.listGroups)
-	routes.HandleFunc("POST /api/groups", server.createGroup)
-	routes.HandleFunc("PATCH /api/groups/{id}", server.updateGroup)
-	routes.HandleFunc("DELETE /api/groups/{id}", server.deleteGroup)
-	routes.HandleFunc("POST /api/groups/{id}/messages", server.guarded(server.visibleGroup, server.sendGroupMessage))
 	routes.HandleFunc("GET /api/sections", server.listSections)
 	routes.HandleFunc("POST /api/sections", server.createSection)
 	routes.HandleFunc("PATCH /api/sections/{id}", server.renameSection)
@@ -155,16 +147,13 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("GET /api/bots/{id}/watchers", server.guarded(server.ownBot, server.listWatchers))
 	routes.HandleFunc("PATCH /api/watchers/{id}", server.guarded(server.ownWatcher, server.updateWatcher))
 	routes.HandleFunc("DELETE /api/watchers/{id}", server.guarded(server.ownWatcher, server.deleteWatcher))
-	routes.HandleFunc("GET /api/bots/{id}/tasks", server.guarded(server.ownBot, server.listTasks))
-	routes.HandleFunc("GET /api/bots/{id}/pages", server.guarded(server.ownBot, server.listBotPages))
-	routes.HandleFunc("POST /api/bots/{id}/tasks", server.guarded(server.ownBot, server.startTask))
-	routes.HandleFunc("POST /api/tasks/{id}/thread", server.guarded(server.ownTask, server.openTaskThread))
+	routes.HandleFunc("GET /api/bots/{id}/tasks", server.guarded(server.visibleBot, server.listTasks))
+	routes.HandleFunc("GET /api/bots/{id}/pages", server.guarded(server.visibleBot, server.listBotPages))
+	routes.HandleFunc("POST /api/bots/{id}/tasks", server.guarded(server.visibleBot, server.startTask))
+	routes.HandleFunc("POST /api/tasks/{id}/thread", server.guarded(server.visibleTask, server.openTaskThread))
 	routes.HandleFunc("POST /api/tasks/{id}/finish", server.guarded(server.ownTask, server.finishTask))
 	routes.HandleFunc("POST /api/tasks/{id}/reopen", server.guarded(server.ownTask, server.reopenTask))
 	routes.HandleFunc("POST /api/tasks/{id}/stop", server.guarded(server.ownTask, server.stopTask))
-	routes.HandleFunc("POST /api/tasks/{id}/give", server.guarded(server.ownTask, server.giveTask))
-	routes.HandleFunc("GET /api/groups/{id}/tasks", server.guarded(server.visibleGroup, server.listGroupTasks))
-	routes.HandleFunc("POST /api/groups/{id}/tasks", server.guarded(server.visibleGroup, server.addGroupTask))
 	routes.HandleFunc("POST /api/bots", server.createBot)
 	routes.HandleFunc("POST /api/bots/first", server.createFirstBot)
 	routes.HandleFunc("PATCH /api/bots/{id}", server.updateBot)
@@ -195,8 +184,8 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/secret-cards/{itemId}/approve", server.approveSecretCard)
 	routes.HandleFunc("POST /api/secret-cards/{itemId}/reject", server.rejectSecretCard)
 	routes.HandleFunc("POST /api/secret-cards/{itemId}/save", server.fillSecretCard)
-	routes.HandleFunc("PUT /api/sessions/{id}/selection", server.guarded(server.visibleSession, server.setSelection))
-	routes.HandleFunc("POST /api/sessions/{id}/commands", server.guarded(server.visibleSession, server.runCommand))
+	routes.HandleFunc("PUT /api/sessions/{id}/selection", server.guarded(server.ownSession, server.setSelection))
+	routes.HandleFunc("POST /api/sessions/{id}/commands", server.guarded(server.ownSession, server.runCommand))
 	routes.HandleFunc("POST /api/attachments", server.uploadAttachment)
 	routes.HandleFunc("GET /api/attachments/{attachmentId}", server.serveAttachment)
 	routes.HandleFunc("GET /ws", hub.ServeWebSocket)
@@ -257,7 +246,6 @@ func (server *Server) answerTakeover(writer http.ResponseWriter, request *http.R
 		return
 	}
 	server.bots.PublishBotOfSession(request.Context(), sessionID)
-	server.groups.PublishOfSession(request.Context(), sessionID)
 	writer.WriteHeader(http.StatusNoContent)
 }
 

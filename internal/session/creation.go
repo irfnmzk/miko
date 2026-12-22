@@ -7,10 +7,7 @@ import (
 	"github.com/irfnmzk/miko/internal/store"
 )
 
-const (
-	LocationBot   = "bot"
-	LocationGroup = "group"
-)
+const LocationBot = "bot"
 
 func (service *Service) CreateBotChat(ctx context.Context, cwd string, title string, selection api.SelectionRequest) (store.Session, error) {
 	harnessID, err := service.validHarness(selection.Harness)
@@ -29,15 +26,6 @@ func (service *Service) CreateBotChat(ctx context.Context, cwd string, title str
 		CreatedAt:    now,
 		UpdatedAt:    now,
 	}
-	if err := service.options.Store.CreateSession(ctx, record); err != nil {
-		return store.Session{}, err
-	}
-	return record, nil
-}
-
-func (service *Service) CreateGroupChat(ctx context.Context, cwd string, title string) (store.Session, error) {
-	now := service.options.Now()
-	record := store.Session{ID: newID(), Title: title, Location: LocationGroup, Cwd: cwd, CreatedAt: now, UpdatedAt: now}
 	if err := service.options.Store.CreateSession(ctx, record); err != nil {
 		return store.Session{}, err
 	}

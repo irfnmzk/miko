@@ -10,7 +10,7 @@ import type { ChatEntry } from "~/features/chats/chat-list";
 import { useSectionsStore } from "~/state/sections-store";
 
 function currentSectionId(entry: ChatEntry): string {
-  return entry.kind === "bot" ? entry.bot.sectionId : entry.group.sectionId;
+  return entry.bot.sectionId;
 }
 
 export function MoveToSectionMenu({ entry }: { entry: ChatEntry }) {

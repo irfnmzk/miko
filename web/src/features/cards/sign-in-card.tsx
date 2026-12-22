@@ -25,8 +25,6 @@ export function SignInCard({ card }: { card: Item }) {
       label={pending ? "Sign-in needed" : "Settled sign-in"}
       kind="sign-in"
       text={card.text}
-      botId={card.card?.botId ?? ""}
-      sessionId={card.sessionId}
       settled={!pending}
       note={link?.domain}
       trailing={

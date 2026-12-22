@@ -1,3 +1,4 @@
+import { BotList } from "~/features/bots/bot-list";
 import { ChatEntryRows } from "~/features/chats/chat-entry-rows";
 import { ChatHeading } from "~/features/chats/chat-heading";
 import { needsOtherHeading } from "~/features/chats/chat-list";
@@ -11,7 +12,11 @@ function emptyLabel(chats: SidebarChats): string {
 
 export function ChatListView({ chats }: { chats: SidebarChats }) {
   const { list } = chats;
-  const isEmpty = list.pinned.length === 0 && list.sections.length === 0 && list.other.length === 0;
+  const isEmpty =
+    chats.shared.length === 0 &&
+    list.pinned.length === 0 &&
+    list.sections.length === 0 &&
+    list.other.length === 0;
   if (isEmpty) {
     return (
       <p role="status" className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground">
@@ -39,6 +44,17 @@ export function ChatListView({ chats }: { chats: SidebarChats }) {
       })}
       {list.other.length > 0 && needsOtherHeading(list) ? <ChatHeading label="Other" /> : null}
       <ChatEntryRows entries={list.other} chats={chats} />
+      {chats.shared.length > 0 ? (
+        <>
+          <ChatHeading label="Shared with you" />
+          <BotList
+            bots={chats.shared}
+            activeBotId={chats.activeBotId}
+            isUnread={chats.isBotUnread}
+            emptyLabel="No shared bots"
+          />
+        </>
+      ) : null}
     </div>
   );
 }

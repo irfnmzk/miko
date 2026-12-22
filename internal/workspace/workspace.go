@@ -21,7 +21,6 @@ import (
 	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/endpoint"
 	"github.com/irfnmzk/miko/internal/fleet"
-	"github.com/irfnmzk/miko/internal/group"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro"
 	"github.com/irfnmzk/miko/internal/harness/miko"
@@ -263,10 +262,11 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Sealer:    sealer,
 		Publisher: hub,
 		Cards: vault.Cards{
-			Add:         sessions.AddSecretCard,
-			Find:        sessions.SecretCard,
-			Settle:      sessions.SettleSecretCard,
-			IsGuestTurn: sessions.IsGuestTurn,
+			Add:          sessions.AddSecretCard,
+			Find:         sessions.SecretCard,
+			Settle:       sessions.SettleSecretCard,
+			RequireActor: sessions.RequireCardActor,
+			IsGuestTurn:  sessions.IsGuestTurn,
 		},
 		Computers: vault.Computers{
 			WriteFiles: computers.WriteSecretFiles,
@@ -306,16 +306,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	})
 	workspace.connections = connections
 	watchers := watcher.NewService(watcher.Options{Store: database, Sessions: sessions, Publisher: hub, Call: connections.ReadForWatcher})
-	groups := group.NewService(group.Options{
-		Store:      database,
-		Sessions:   sessions,
-		Publisher:  hub,
-		Root:       filepath.Join(home, "groups"),
-		BotChanged: func(ctx context.Context, sessionID string) { bots.PublishBotOfSession(ctx, sessionID) },
-		PCFolder:   computers.PCGroupsFolder,
-	})
 	sessions.SetTurnListener(func(ctx context.Context, finished session.FinishedTurn) {
-		groups.OnTurnFinished(ctx, finished)
 		threads.OnTurnFinished(ctx, finished)
 		bots.OnTurnFinished(ctx, finished)
 		secrets.OnTurnFinished(ctx, finished)
@@ -333,7 +324,6 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Computers:   computers,
 		Routines:    routines,
 		Watchers:    watchers,
-		Groups:      groups,
 		Connections: connections,
 		Vault:       secrets,
 		Threads:     threads,
@@ -351,7 +341,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	})
 	secrets.SetBotChanged(bots.PublishBot)
 	members.SetRemover(func(ctx context.Context, memberID string) error {
-		if err := removeMemberThings(ctx, memberID, groups, bots, computers, connections); err != nil {
+		if err := removeMemberThings(ctx, memberID, bots, computers, connections); err != nil {
 			return err
 		}
 		return secrets.RemoveAllOf(ctx, memberID)
@@ -384,7 +374,6 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		ListenAddress: workspace.address,
 		AllowedHosts:  allowedHosts(settings),
 		Bots:          bots,
-		Groups:        groups,
 		Sections:      section.NewService(section.Options{Store: database, Publisher: hub}),
 		Connections:   connections,
 		Vault:         secrets,
@@ -416,10 +405,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	}), mcp.NewServer("miko", bots.ResolveTools), nil
 }
 
-func removeMemberThings(ctx context.Context, memberID string, groups *group.Service, bots *bot.Service, computers *fleet.Service, connections *connection.Service) error {
-	if err := groups.LeaveAll(ctx, memberID); err != nil {
-		return fmt.Errorf("take the member out of groups: %w", err)
-	}
+func removeMemberThings(ctx context.Context, memberID string, bots *bot.Service, computers *fleet.Service, connections *connection.Service) error {
 	if err := bots.ArchiveAllOf(ctx, memberID); err != nil {
 		return fmt.Errorf("archive the member's bots: %w", err)
 	}

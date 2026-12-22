@@ -9,21 +9,34 @@ func (store *Store) SessionAudience(ctx context.Context, sessionID string) ([]st
 	return store.memberIDs(ctx,
 		`SELECT bots.owner_id FROM sessions JOIN bots ON bots.id = sessions.bot_id WHERE sessions.id = ?
 		 UNION
-		 SELECT group_people.member_id FROM group_people JOIN groups ON groups.id = group_people.group_id WHERE groups.session_id = ?`,
-		sessionID, sessionID)
+		 SELECT bot_shares.member_id FROM bot_shares JOIN sessions ON sessions.bot_id = bot_shares.bot_id
+		 WHERE sessions.id = ? AND bot_shares.member_id != ? AND (
+			 sessions.id = (SELECT session_id FROM bots WHERE id = sessions.bot_id)
+			 OR EXISTS (SELECT 1 FROM threads WHERE threads.session_id = sessions.id)
+		 )
+		 UNION
+		 SELECT members.id FROM members JOIN bot_shares ON bot_shares.member_id = ?
+		 JOIN sessions ON sessions.bot_id = bot_shares.bot_id
+		 WHERE sessions.id = ? AND members.removed_at = '' AND (
+			 sessions.id = (SELECT session_id FROM bots WHERE id = sessions.bot_id)
+			 OR EXISTS (SELECT 1 FROM threads WHERE threads.session_id = sessions.id)
+		 )`,
+		sessionID, sessionID, ShareEveryone, ShareEveryone, sessionID)
+}
+
+func (store *Store) BotOwnerAudience(ctx context.Context, botID string) ([]string, error) {
+	return store.memberIDs(ctx, `SELECT owner_id FROM bots WHERE id = ?`, botID)
 }
 
 func (store *Store) BotAudience(ctx context.Context, botID string) ([]string, error) {
 	return store.memberIDs(ctx,
 		`SELECT owner_id FROM bots WHERE id = ?
 		 UNION
-		 SELECT group_people.member_id FROM group_people JOIN group_members ON group_members.group_id = group_people.group_id
-		 WHERE group_members.bot_id = ?`,
-		botID, botID)
-}
-
-func (store *Store) GroupAudience(ctx context.Context, groupID string) ([]string, error) {
-	return store.memberIDs(ctx, `SELECT member_id FROM group_people WHERE group_id = ?`, groupID)
+		 SELECT member_id FROM bot_shares WHERE bot_id = ? AND member_id != ?
+		 UNION
+		 SELECT members.id FROM members JOIN bot_shares ON bot_shares.member_id = ?
+		 WHERE bot_shares.bot_id = ? AND members.removed_at = ''`,
+		botID, botID, ShareEveryone, ShareEveryone, botID)
 }
 
 func (store *Store) memberIDs(ctx context.Context, query string, arguments ...any) ([]string, error) {

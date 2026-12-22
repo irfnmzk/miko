@@ -18,7 +18,6 @@ const (
 	ItemNotice     ItemKind = "notice"
 	ItemError      ItemKind = "error"
 	ItemTakeover   ItemKind = "takeover"
-	ItemOrigin     ItemKind = "origin"
 	ItemHandoff    ItemKind = "handoff"
 	ItemBotMessage ItemKind = "bot_message"
 	ItemApproval   ItemKind = "approval"

@@ -27,11 +27,7 @@ func (service *Service) Tasks(ctx context.Context, botID string) ([]api.Task, er
 		if found {
 			sessionID = thread.SessionID
 		}
-		state := service.stateIn(task, sessionID, found)
-		if task.GroupID != "" && state != api.TaskWorking {
-			continue
-		}
-		listed = append(listed, service.withGroupName(ctx, service.taskToAPI(ctx, task, thread, found, state)))
+		listed = append(listed, service.taskToAPI(ctx, task, thread, found, service.stateIn(task, sessionID, found)))
 	}
 	return listed, nil
 }
@@ -50,7 +46,7 @@ func (service *Service) Task(ctx context.Context, taskID string) (api.Task, erro
 		return api.Task{}, err
 	}
 	thread, err := service.options.Store.ThreadOfTask(ctx, taskID)
-	return service.withGroupName(ctx, service.taskToAPI(ctx, task, thread, err == nil, service.StateOf(ctx, task))), nil
+	return service.taskToAPI(ctx, task, thread, err == nil, service.StateOf(ctx, task)), nil
 }
 
 func (service *Service) threadsByTask(ctx context.Context, botID string) map[string]store.Thread {
@@ -69,7 +65,6 @@ func (service *Service) taskToAPI(ctx context.Context, task store.BotTask, threa
 	listed := api.Task{
 		ID:        task.ID,
 		BotID:     task.BotID,
-		GroupID:   task.GroupID,
 		Title:     task.Title,
 		Notes:     task.Notes,
 		Summary:   task.Summary,
@@ -83,6 +78,7 @@ func (service *Service) taskToAPI(ctx context.Context, task store.BotTask, threa
 			ID:        thread.ID,
 			SessionID: thread.SessionID,
 			Summary:   thread.Summary,
+			LastReply: service.lastReply(ctx, thread.SessionID),
 			StartedBy: thread.StartedBy,
 			Cleaned:   thread.Cleaned(),
 			Worktrees: service.taskWorktrees(ctx, task),
@@ -100,14 +96,6 @@ func (service *Service) taskWorktrees(ctx context.Context, task store.BotTask) [
 		listed = append(listed, api.TaskWorktree{Repo: open.Repo, Branch: open.Branch, Base: open.Base})
 	}
 	return listed
-}
-
-func (service *Service) withGroupName(ctx context.Context, task api.Task) api.Task {
-	task.GroupName = service.groupName(ctx, task.GroupID)
-	if task.Thread != nil {
-		task.Thread.LastReply = service.lastReply(ctx, task.Thread.SessionID)
-	}
-	return task
 }
 
 func (service *Service) lastReply(ctx context.Context, sessionID string) string {
@@ -187,30 +175,8 @@ func (service *Service) Publish(ctx context.Context, botID string) {
 		return
 	}
 	service.options.Publisher.Publish(api.Event{Type: api.EventTasksChanged, BotID: botID, Tasks: listed})
-	for _, groupID := range service.groupsWithTasksOf(ctx, botID) {
-		service.PublishGroup(ctx, groupID)
-	}
 }
 
 func (service *Service) PublishTask(ctx context.Context, task store.BotTask) {
 	service.Publish(ctx, task.BotID)
-	if task.BotID == "" {
-		service.PublishGroup(ctx, task.GroupID)
-	}
-}
-
-func (service *Service) groupsWithTasksOf(ctx context.Context, botID string) []string {
-	tasks, err := service.options.Store.BotTasks(ctx, botID, listedTasks)
-	if err != nil {
-		return nil
-	}
-	seen := map[string]bool{}
-	groups := []string{}
-	for _, task := range tasks {
-		if task.GroupID != "" && !seen[task.GroupID] {
-			seen[task.GroupID] = true
-			groups = append(groups, task.GroupID)
-		}
-	}
-	return groups
 }

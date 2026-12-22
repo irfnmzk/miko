@@ -44,9 +44,6 @@ func (service *Service) SendBotMessage(ctx context.Context, message outgoing) (s
 	if err != nil {
 		return "", err
 	}
-	if service.options.Sessions.RunningOrigin(sender.SessionID).IsGroup() {
-		return "", errors.New("you are answering in a group chat: @mention the bot in your group message instead")
-	}
 	target, err := service.teammate(ctx, fromBotID, name)
 	if err != nil {
 		return "", err

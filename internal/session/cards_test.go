@@ -4,38 +4,12 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/member"
+	"github.com/irfnmzk/miko/internal/store"
 )
-
-func TestACardInAGroupWakesTheBotWithAPointerBackToTheGroup(t *testing.T) {
-	fake := &fakeHarness{reply: []string{"ok"}}
-	test := newFixture(t, fake)
-	bot := botChat(t, test)
-	group, _ := test.service.CreateGroupChat(context.Background(), t.TempDir(), "Launch")
-	card, err := test.service.AskUser(context.Background(), CardRequest{ChatSessionID: group.ID, BotSessionID: bot.ID, BotID: "writer", Text: "Which plan?"})
-	if err != nil {
-		t.Fatalf("ask: %v", err)
-	}
-	if len(test.service.WaitingItems(context.Background(), group.ID, "")) != 1 {
-		t.Fatal("the group should need the user")
-	}
-
-	if _, err := test.service.AnswerCard(context.Background(), group.ID, card.ID, "Pro"); err != nil {
-		t.Fatalf("answer: %v", err)
-	}
-	turnFinishes(t, test, bot.ID)
-
-	fake.mutex.Lock()
-	prompt := fake.prompts[len(fake.prompts)-1].Text
-	fake.mutex.Unlock()
-	if !strings.Contains(prompt, "They answered: Pro") || !strings.Contains(prompt, "in the group Launch") {
-		t.Fatalf("expected the answer and the group in the prompt:\n%s", prompt)
-	}
-	if len(test.service.WaitingItems(context.Background(), group.ID, "")) != 0 {
-		t.Fatal("an answered card should not need the user")
-	}
-}
 
 func TestAnApprovalOnlyTakesAllowOrDeny(t *testing.T) {
 	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
@@ -48,6 +22,41 @@ func TestAnApprovalOnlyTakesAllowOrDeny(t *testing.T) {
 
 	if maybe == nil || denied != nil || APIItem(answered).Card.State != api.CardDenied {
 		t.Fatalf("expected maybe refused and deny saved: %v %v", maybe, denied)
+	}
+}
+
+func TestAnotherMemberWritingDoesNotSkipAnInitiatorsCard(t *testing.T) {
+	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
+	ctx := context.Background()
+	now := time.Now()
+	owner := store.Member{ID: "owner", Role: store.RoleOwner, CreatedAt: now, UpdatedAt: now}
+	initiator := store.Member{ID: "initiator", Role: store.RoleMember, CreatedAt: now, UpdatedAt: now}
+	other := store.Member{ID: "other", Role: store.RoleMember, CreatedAt: now, UpdatedAt: now}
+	for _, person := range []store.Member{owner, initiator, other} {
+		if err := test.store.CreateMember(ctx, person); err != nil {
+			t.Fatalf("create member: %v", err)
+		}
+	}
+	chat := newChat(t, test, api.SelectionRequest{})
+	if err := test.store.CreateBot(ctx, store.Bot{ID: "shared-bot", OwnerID: owner.ID, Name: "Shared bot", SessionID: chat.ID, CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatalf("create bot: %v", err)
+	}
+	card, err := test.service.RequestApproval(member.WithCurrent(ctx, initiator), CardRequest{ChatSessionID: chat.ID, BotSessionID: chat.ID, BotID: "shared-bot", InitiatorID: initiator.ID, Text: "Send the invoice"})
+	if err != nil {
+		t.Fatalf("request approval: %v", err)
+	}
+
+	if _, err := test.service.SendMessage(member.WithCurrent(ctx, other), chat.ID, api.SendMessageRequest{Text: "Keep working"}); err != nil {
+		t.Fatalf("send member message: %v", err)
+	}
+	turnFinishes(t, test, chat.ID)
+
+	stored, err := test.store.Item(ctx, card.ID)
+	if err != nil {
+		t.Fatalf("read card: %v", err)
+	}
+	if state := decodeCard(stored.Payload).State; state != api.CardPending {
+		t.Fatalf("expected another member to leave the card pending, got %q", state)
 	}
 }
 
@@ -67,6 +76,51 @@ func TestQueuedContinuationsRunInOrder(t *testing.T) {
 	texts := fake.promptTexts()
 	if !strings.Contains(texts[1], "first note") || !strings.Contains(texts[2], "second note") {
 		t.Fatalf("expected both continuations in order, got %q", texts)
+	}
+}
+
+func TestCardInitiatorsCanOnlyAnswerQuestions(t *testing.T) {
+	test := newFixture(t, &fakeHarness{reply: []string{"ok"}})
+	ctx := context.Background()
+	now := time.Now()
+	owner := store.Member{ID: "owner", Role: store.RoleOwner, CreatedAt: now, UpdatedAt: now}
+	initiator := store.Member{ID: "initiator", Role: store.RoleMember, CreatedAt: now, UpdatedAt: now}
+	for _, person := range []store.Member{owner, initiator} {
+		if err := test.store.CreateMember(ctx, person); err != nil {
+			t.Fatalf("create member: %v", err)
+		}
+	}
+	chat := newChat(t, test, api.SelectionRequest{})
+	if err := test.store.CreateBot(ctx, store.Bot{ID: "shared-bot", OwnerID: owner.ID, Name: "Shared bot", SessionID: chat.ID, CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatalf("create bot: %v", err)
+	}
+
+	cards := []store.Item{
+		{ID: "question", Kind: store.ItemQuestion, Payload: encode(cardPayload{BotID: "shared-bot", InitiatorID: initiator.ID})},
+		{ID: "approval", Kind: store.ItemApproval, Payload: encode(cardPayload{BotID: "shared-bot", InitiatorID: initiator.ID})},
+		{ID: "sign-in", Kind: store.ItemSignIn, Payload: encode(cardPayload{BotID: "shared-bot", InitiatorID: initiator.ID})},
+		{ID: "takeover", Kind: store.ItemTakeover, Payload: encode(takeoverPayload{BotID: "shared-bot", InitiatorID: initiator.ID})},
+		{ID: "connection", Kind: store.ItemConnection, Payload: encode(connectionCardPayload{ConnectionCard: api.ConnectionCard{BotID: "shared-bot"}, InitiatorID: initiator.ID})},
+		{ID: "computer", Kind: store.ItemComputer, Payload: encode(computerCardPayload{ComputerCard: api.ComputerCard{BotID: "shared-bot"}, InitiatorID: initiator.ID})},
+		{ID: "secret", Kind: store.ItemSecret, Payload: encode(secretCardPayload{SecretCard: api.SecretCard{BotID: "shared-bot"}, InitiatorID: initiator.ID})},
+	}
+	for _, card := range cards {
+		card.SessionID = chat.ID
+		card.Role = store.RoleAssistant
+		card.CreatedAt, card.UpdatedAt = now, now
+		if err := test.store.AddItem(ctx, card); err != nil {
+			t.Fatalf("add %s card: %v", card.ID, err)
+		}
+		if err := test.service.RequireCardActor(member.WithCurrent(ctx, owner), card); err != nil {
+			t.Errorf("owner cannot answer %s: %v", card.ID, err)
+		}
+		got := test.service.RequireCardActor(member.WithCurrent(ctx, initiator), card)
+		if card.Kind == store.ItemQuestion && got != nil {
+			t.Errorf("initiator cannot answer question: %v", got)
+		}
+		if card.Kind != store.ItemQuestion && got == nil {
+			t.Errorf("initiator answered sensitive %s card", card.ID)
+		}
 	}
 }
 

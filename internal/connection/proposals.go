@@ -105,12 +105,23 @@ func (service *Service) postProposal(ctx context.Context, request ProposalReques
 	return "The user sees a card for " + proposal.Title + ". End your turn now and write nothing more; you get a new message when they answer. Never ask for keys or passwords in the chat.", nil
 }
 
+func (service *Service) requireCardActor(ctx context.Context, itemID string) (store.Item, error) {
+	item, err := service.options.Store.Item(ctx, itemID)
+	if err != nil {
+		return store.Item{}, err
+	}
+	if err := service.options.Sessions.RequireCardActor(ctx, item); err != nil {
+		return store.Item{}, err
+	}
+	return item, nil
+}
+
 func (service *Service) pendingProposal(ctx context.Context, id string, kind api.ConnectionCardKind) (store.ConnectionProposal, error) {
 	proposal, err := service.options.Store.ConnectionProposal(ctx, id)
 	if err != nil {
 		return store.ConnectionProposal{}, err
 	}
-	if _, err := service.requireOwnBot(ctx, proposal.BotID); err != nil {
+	if _, err := service.requireCardActor(ctx, proposal.ItemID); err != nil {
 		return store.ConnectionProposal{}, err
 	}
 	if proposal.Kind != string(kind) {
@@ -169,7 +180,7 @@ func (service *Service) DismissProposal(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := service.requireOwnBot(ctx, proposal.BotID); err != nil {
+	if _, err := service.requireCardActor(ctx, proposal.ItemID); err != nil {
 		return err
 	}
 	if proposal.State != proposalPending {

@@ -162,7 +162,6 @@ func (box toolbox) requestSignIn(ctx context.Context, arguments json.RawMessage)
 	}
 	box.service.tellMainChatAboutCard(ctx, box.botID, "sign in to "+link.Service)
 	box.service.publish(ctx, bot)
-	box.service.publishGroupOfChat(ctx, chatSessionID)
 	return cardEndTurn, nil
 }
 
@@ -178,7 +177,6 @@ func (service *Service) postToolApproval(ctx context.Context, botID string, text
 	}
 	service.tellMainChatAboutCard(ctx, botID, text)
 	service.publish(ctx, bot)
-	service.publishGroupOfChat(ctx, chatSessionID)
 	return nil
 }
 
@@ -204,7 +202,6 @@ func (service *Service) ConnectionsChanged(ctx context.Context, botID string, ch
 		service.publish(ctx, record)
 	}
 	if chatSessionID != "" {
-		service.publishGroupOfChat(ctx, chatSessionID)
 	}
 }
 

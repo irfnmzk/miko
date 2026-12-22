@@ -23,7 +23,6 @@ type turn struct {
 	streaming        *store.Item
 	toolCalls        map[string]*store.Item
 	plan             *store.Item
-	origin           Origin
 	lastReply        *store.Item
 	aside            bool
 	replies          []store.Item
@@ -58,12 +57,6 @@ func (current *turn) markCancelled() (harnessSessionID string) {
 	return current.harnessSessionID
 }
 
-func (current *turn) originOf() Origin {
-	current.mutex.Lock()
-	defer current.mutex.Unlock()
-	return current.origin
-}
-
 func (current *turn) belongsTo(harnessSessionID string) bool {
 	current.mutex.Lock()
 	defer current.mutex.Unlock()
@@ -72,7 +65,7 @@ func (current *turn) belongsTo(harnessSessionID string) bool {
 
 func (service *Service) runTurn(record store.Session, current *turn, message turnMessage, trigger string, userItemID string) {
 	ctx := context.Background()
-	current.aside = trigger == TriggerGroup || trigger == TriggerBotMessage
+	current.aside = trigger == TriggerBotMessage
 	service.hooks().BeforeTurn(ctx, record)
 	stopReason, err := service.promptHarness(ctx, record, current, message, trigger, userItemID)
 	if service.isClosing() {
@@ -121,7 +114,7 @@ func (service *Service) promptOnce(ctx context.Context, record store.Session, cu
 		return "", err
 	}
 	fresh = fresh || service.takeCompacted(harnessSessionID)
-	turnContext := Turn{Session: record, Fresh: fresh, Handoff: handoff, Trigger: trigger, Notes: notes, Origin: current.originOf()}
+	turnContext := Turn{Session: record, Fresh: fresh, Handoff: handoff, Trigger: trigger, Notes: notes}
 	prompt = service.hooks().PreparePrompt(ctx, turnContext, prompt)
 	return agent.Prompt(ctx, harnessSessionID, prompt)
 }
@@ -260,7 +253,7 @@ func (service *Service) finishTurn(ctx context.Context, current *turn, stopReaso
 	stopped := current.cancelled || stopReason == harness.StopCancelled
 	defer service.reportNotices(ctx, current, stopped, stopReason, err)
 	service.keepPagesOf(current.sessionID, current.replies)
-	return FinishedTurn{Origin: current.origin, LastReply: current.lastReply, Replies: current.replies, Stopped: stopped, Failed: err != nil}
+	return FinishedTurn{LastReply: current.lastReply, Replies: current.replies, Stopped: stopped, Failed: err != nil}
 }
 
 func (service *Service) reportNotices(ctx context.Context, current *turn, stopped bool, stopReason harness.StopReason, err error) {

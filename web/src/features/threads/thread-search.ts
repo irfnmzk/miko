@@ -8,18 +8,7 @@ export interface BotChatSearch {
   draft?: string;
 }
 
-export interface GroupChatSearch {
-  bot?: string;
-  thread?: string;
-}
-
 export const newTaskDraft = "new";
-
-export function groupChatSearch(search: Record<string, unknown>): GroupChatSearch {
-  const bot = nonEmptyText(search.bot);
-  const thread = nonEmptyText(search.thread);
-  return bot === undefined || thread === undefined ? {} : { bot, thread };
-}
 
 export function threadSearch(search: Record<string, unknown>): ThreadSearch {
   const parsed: ThreadSearch = {};

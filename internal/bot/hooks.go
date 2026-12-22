@@ -55,7 +55,6 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		Routines:    service.routinesText(ctx, botID),
 		Watchers:    service.watchersText(ctx, botID),
 		Notes:       turn.Notes,
-		Groups:      service.groupsLine(ctx, botID) + service.groupTasksText(ctx, botID),
 		Tasks:       service.tasksText(ctx, botID),
 		Connections: service.connectionsText(ctx, botID),
 		Computer:    service.computerText(ctx, botID),
@@ -71,9 +70,6 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 	}
 	if turn.Fresh || !service.knowsJob(botID) {
 		service.addSelfKnowledge(ctx, botID, &input)
-	}
-	if turn.Origin.IsGroup() {
-		prompt.Text = service.groupContext(ctx, botID) + prompt.Text
 	}
 	if thread, found := service.threadOfSession(ctx, turn.Session.ID); found {
 		prompt.Text = service.options.Threads.PromptBlock(ctx, thread, turn.Fresh) + prompt.Text
@@ -99,20 +95,6 @@ func (service *Service) AfterTurn(ctx context.Context, record store.Session) {
 	}
 	service.PublishBotOfSession(ctx, record.ID)
 	go service.recordHistory(context.WithoutCancel(ctx), record.BotID)
-}
-
-func (service *Service) groupsLine(ctx context.Context, botID string) string {
-	if service.options.Groups == nil {
-		return ""
-	}
-	return service.options.Groups.GroupsLine(ctx, botID)
-}
-
-func (service *Service) groupContext(ctx context.Context, botID string) string {
-	if service.options.Groups == nil {
-		return ""
-	}
-	return service.options.Groups.Context(ctx, botID)
 }
 
 func (service *Service) knowsJob(botID string) bool {

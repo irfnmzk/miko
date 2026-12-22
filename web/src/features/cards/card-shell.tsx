@@ -1,16 +1,12 @@
 import type { ReactNode } from "react";
 
 import { botBubbleClassName, botBubbleTextClassName } from "~/features/chat/bot-bubble-classes";
-import { MessageSpeaker } from "~/features/chat/message-speaker";
 import { cn } from "~/lib/utils";
-import { useGroupOfSession } from "~/state/groups-store";
 
 export function CardShell({
   label,
   kind,
   text,
-  botId,
-  sessionId,
   settled,
   icon,
   note,
@@ -21,8 +17,6 @@ export function CardShell({
   label: string;
   kind: string;
   text: string;
-  botId: string;
-  sessionId: string;
   settled: boolean;
   icon?: ReactNode;
   note?: string;
@@ -30,7 +24,6 @@ export function CardShell({
   wide?: boolean;
   children?: ReactNode;
 }) {
-  const inGroup = useGroupOfSession(sessionId) !== null;
   return (
     <div
       role="group"
@@ -39,7 +32,6 @@ export function CardShell({
       data-card-kind={kind}
       data-card-settled={settled || undefined}
     >
-      {inGroup && botId ? <MessageSpeaker botId={botId} /> : null}
       <div
         className={cn(
           botBubbleClassName,

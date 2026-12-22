@@ -5,7 +5,6 @@ import {
   mobileBackBotId,
   openThreadId,
   threadSearch,
-  groupChatSearch,
 } from "~/features/threads/thread-search";
 
 describe("mobileBackBotId", () => {
@@ -58,13 +57,5 @@ describe("openThreadId", () => {
     expect(openThreadId({ threadId: "t1" }, {})).toBe("t1");
     expect(openThreadId({}, { thread: "t2" })).toBe("t2");
     expect(openThreadId({}, {})).toBeNull();
-  });
-});
-
-describe("groupChatSearch", () => {
-  it("opens a task beside the group only with both its bot and its thread", () => {
-    expect(groupChatSearch({ bot: "b1", thread: "t1" })).toEqual({ bot: "b1", thread: "t1" });
-    expect(groupChatSearch({ thread: "t1" })).toEqual({});
-    expect(groupChatSearch({ bot: "", thread: "t1" })).toEqual({});
   });
 });

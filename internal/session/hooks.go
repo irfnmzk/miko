@@ -19,7 +19,6 @@ type Turn struct {
 	Handoff string
 	Trigger string
 	Notes   []string
-	Origin  Origin
 }
 
 type Hooks interface {
