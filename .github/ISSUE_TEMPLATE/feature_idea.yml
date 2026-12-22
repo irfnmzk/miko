@@ -1,0 +1,25 @@
+name: Feature idea
+description: Suggest something miko should do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        miko stays small on purpose, so most ideas get a no. That isn't about your idea; it's how miko stays simple. Please don't open a pull request for an idea until the maintainer says yes here. See [CONTRIBUTING.md](https://github.com/irfnmzk/miko/blob/main/CONTRIBUTING.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How you handle it today
+      description: Your workaround, if you have one.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What would solve it for you? Keep it as small as you can.
