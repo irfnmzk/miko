@@ -12,7 +12,7 @@ import (
 
 const (
 	effortOptionID  = "reasoningEffort"
-	toolTimeoutMs   = "3600000"
+	toolTimeoutMs   = "2147483647"
 	mcpConfigName   = "mcp.json"
 	thinkingDisplay = "summarized"
 )

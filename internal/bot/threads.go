@@ -14,7 +14,7 @@ func (service *Service) threadRunning(ctx context.Context, botID string) bool {
 		return false
 	}
 	for _, record := range threads {
-		if !record.Cleaned() && service.options.Sessions.IsRunning(record.SessionID) {
+		if !record.Cleaned() && service.options.Sessions.IsWorking(record.SessionID) {
 			return true
 		}
 	}

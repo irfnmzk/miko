@@ -118,7 +118,7 @@ func (service *Service) stateIn(task store.BotTask, sessionID string, inThread b
 	if task.Status.Closed() {
 		return api.TaskState(task.Status)
 	}
-	running := service.options.Sessions.IsRunning(sessionID)
+	running := service.options.Sessions.IsWorking(sessionID)
 	if running && (inThread || task.Status == store.TaskWorking) {
 		return api.TaskWorking
 	}

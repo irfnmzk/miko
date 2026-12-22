@@ -29,7 +29,7 @@ var requestComputerSchema = json.RawMessage(`{
 func computerTools() []mcp.Tool {
 	return []mcp.Tool{
 		{Name: "list_computers", Description: "List the machines that can run computers with their free CPUs and memory, every computer with the bots on it, and which one is yours.", InputSchema: listComputersSchema},
-		{Name: "request_computer", Description: "Ask the user to create, join, resize, move or release your computer. The card only shows the action and the computer's name, so first write one short message with why, which machine and what size. You get a new message when it is done.", InputSchema: requestComputerSchema},
+		{Name: "request_computer", Description: "Ask the user to create, join, resize, move or release your computer. The card only shows the action and the computer's name, so first write one short message with why, which machine and what size. It returns when it is done.", InputSchema: requestComputerSchema},
 	}
 }
 

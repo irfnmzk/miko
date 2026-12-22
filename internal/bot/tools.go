@@ -41,7 +41,7 @@ var requestTakeoverSchema = json.RawMessage(`{
   "required": ["reason"]
 }`)
 
-const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person should do: signing in, a password, a captcha, 2FA, a passkey or a payment. Shows a card in the chat. Never ask the user to type passwords or codes in the chat. You get a new message when the user is done or skips. Only one request is open at a time: asking again replaces the open one. A request expires unanswered after 30 minutes."
+const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person should do: signing in, a password, a captcha, 2FA, a passkey or a payment. Shows a card in the chat. Never ask the user to type passwords or codes in the chat. It returns when the user is done or skips. Only one request is open at a time: asking again replaces the open one. A request expires unanswered after 30 minutes."
 
 type toolbox struct {
 	service      *Service
@@ -100,7 +100,15 @@ func (box toolbox) ownTools() []mcp.Tool {
 }
 
 func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMessage) (mcp.Result, error) {
-	ctx = box.inThread(ctx)
+	ctx, hold := session.WithCardHold(box.inThread(ctx))
+	result, err := box.call(ctx, name, arguments)
+	if answer, answered := box.service.options.Sessions.AwaitCard(ctx, hold, false); answered {
+		return mcp.TextResult(answer.Note), nil
+	}
+	return result, err
+}
+
+func (box toolbox) call(ctx context.Context, name string, arguments json.RawMessage) (mcp.Result, error) {
 	switch name {
 	case "set_job":
 		if box.threadID != "" {

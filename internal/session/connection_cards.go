@@ -59,7 +59,7 @@ func (service *Service) SettleConnectionCard(ctx context.Context, itemID string,
 		return store.Item{}, err
 	}
 	service.publishSession(ctx, card.SessionID)
-	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(payload.InitiatorID, note))
+	service.wakeWithNote(ctx, card, payload.BotSessionID, payload.InitiatorID, note)
 	return card, nil
 }
 

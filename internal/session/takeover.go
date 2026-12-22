@@ -89,7 +89,9 @@ func (service *Service) AnswerTakeover(ctx context.Context, sessionID string, it
 	service.publishSession(ctx, sessionID)
 	next := takeoverContinuation(request.Text, answer, decodeTakeover(request.Payload).InitiatorID)
 	botSessionID := takeoverBotSession(request)
-	service.continueWith(ctx, botSessionID, next)
+	service.wakeForCard(ctx, request.ID, CardAnswer{Note: next.text}, func() {
+		service.continueWith(context.WithoutCancel(ctx), botSessionID, next)
+	})
 	return nil
 }
 

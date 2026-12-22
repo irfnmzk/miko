@@ -3,12 +3,15 @@ package session
 import (
 	"context"
 	"errors"
+
+	"github.com/irfnmzk/miko/internal/api"
 )
 
 type continuation struct {
-	trigger   string
-	text      string
-	startedBy string
+	trigger     string
+	text        string
+	startedBy   string
+	attachments []api.Attachment
 }
 
 func (service *Service) ContinueLater(ctx context.Context, sessionID string, trigger string, text string) {
@@ -53,7 +56,7 @@ func (service *Service) startQueuedContinuation(ctx context.Context, sessionID s
 	if !found {
 		return
 	}
-	if err := service.startHiddenTurn(ctx, sessionID, next.trigger, next.text, next.startedBy); errors.Is(err, ErrTurnRunning) {
+	if err := service.startHiddenTurn(ctx, sessionID, next.trigger, turnMessage{Text: next.text, Attachments: next.attachments}, next.startedBy); errors.Is(err, ErrTurnRunning) {
 		service.putBackContinuation(sessionID, next)
 	}
 }
