@@ -10,8 +10,16 @@ maintainer: irfnmzk <irfnmzk@users.noreply.github.com>
 vendor: miko
 homepage: https://github.com/irfnmzk/miko
 description: AI teammates on your own machines.
+license: MIT
 
 contents:
+  - src: LICENSE
+    dst: /usr/share/doc/miko-desktop/copyright
+    packager: deb
+  - src: LICENSE
+    dst: /usr/share/licenses/miko-desktop/LICENSE
+    packager: rpm
+    type: license
   - src: bin/release/miko-desktop-linux-amd64/miko-desktop
     dst: /usr/bin/miko-desktop
     file_info:

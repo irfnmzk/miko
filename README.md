@@ -141,3 +141,7 @@ make dev    # run a development copy at http://127.0.0.1:7420
 make check  # format, lint and type checks
 make test   # Go and web tests
 ```
+
+## License
+
+[MIT](LICENSE)
