@@ -6,3 +6,4 @@ Exec=miko-desktop
 Icon=miko
 Terminal=false
 Categories=Development;
+StartupWMClass=io.github.irfnmzk.miko

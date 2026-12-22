@@ -53,7 +53,7 @@ func Run(settings workspace.Settings) error {
 		Name:        "miko",
 		Description: "AI teammates on your own machine",
 		Icon:        icon,
-		Linux:       application.LinuxOptions{ProgramName: "miko"},
+		Linux:       application.LinuxOptions{ApplicationID: linuxApplicationID},
 		Windows:     application.WindowsOptions{WebviewUserDataPath: filepath.Join(home, webviewFolder)},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               instanceID(home),
