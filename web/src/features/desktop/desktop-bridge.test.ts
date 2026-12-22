@@ -80,7 +80,12 @@ describe("device state", () => {
       server: "https://miko.example.ts.net",
       servers: ["https://miko.example.ts.net"],
     };
-    expect(readDeviceState(detail)).toEqual({ ...detail, update: null, pcs: [] });
+    expect(readDeviceState(detail)).toEqual({
+      ...detail,
+      appVersion: null,
+      update: null,
+      pcs: [],
+    });
     expect(readDeviceState({ mode: "server" })).toBeNull();
     expect(readDeviceState(null)).toBeNull();
   });
@@ -90,9 +95,15 @@ describe("device state", () => {
       mode: "local",
       server: "",
       servers: [],
+      appVersion: null,
       update: null,
       pcs: [],
     });
+  });
+
+  it("reads which version of the desktop app is running", () => {
+    const detail = { mode: "server", server: "https://a.example.com", appVersion: "v0.1.21" };
+    expect(readDeviceState(detail)?.appVersion).toBe("v0.1.21");
   });
 
   it("knows this pc already serves the server the window is on", () => {

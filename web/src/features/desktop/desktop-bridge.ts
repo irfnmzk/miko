@@ -131,6 +131,7 @@ export function readDeviceState(detail: unknown): DeviceState | null {
     mode,
     server,
     servers: stringsOf(detail, "servers"),
+    appVersion: textOf(detail, "appVersion"),
     update: updateOf(detail),
     pcs: stringsOf(detail, "pcs"),
   };

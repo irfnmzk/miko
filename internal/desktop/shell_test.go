@@ -236,3 +236,14 @@ func TestAnAvailableUpdateReachesThePageAndStaysInItsState(t *testing.T) {
 		t.Fatal("expected a later page load to hear about the update too")
 	}
 }
+
+func TestThePageHearsWhichVersionOfTheAppIsRunning(t *testing.T) {
+	opened, _ := newTestShell(t)
+	opened.appVersion = "v0.1.21"
+
+	script := deviceStateScript(opened.state())
+
+	if !strings.Contains(script, `"appVersion":"v0.1.21"`) {
+		t.Fatalf("expected the app version in the page state, got %s", script)
+	}
+}

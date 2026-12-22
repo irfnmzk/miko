@@ -9,6 +9,7 @@ describe("workspaces to go to while one is down", () => {
       mode: "server",
       server: "http://down.example",
       servers: ["http://down.example", "https://up.example"],
+      appVersion: null,
       update: null,
       pcs: [],
     };

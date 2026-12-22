@@ -11,6 +11,7 @@ const device = {
   mode: "server",
   server: "https://miko.example.ts.net",
   servers: ["https://miko.example.ts.net", "http://192.168.1.4:7420"],
+  appVersion: null,
   update: null,
   pcs: [],
 };

@@ -33,6 +33,7 @@ type shell struct {
 	chooser     *http.Server
 	address     string
 	update      *availableUpdate
+	appVersion  string
 	pcs         *pcAgents
 	mikoFolder  string
 	unreachable string
@@ -262,7 +263,7 @@ func (opened *shell) state() deviceState {
 		update = &current
 	}
 	opened.mutex.Unlock()
-	return deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server, Servers: saved.serverList(), Update: update, PCs: opened.pcs.servers()}
+	return deviceState{Mode: chosenMode(saved, opened.settings.Home), Server: saved.Server, Servers: saved.serverList(), AppVersion: opened.appVersion, Update: update, PCs: opened.pcs.servers()}
 }
 
 func (opened *shell) offerUpdate(update availableUpdate) {
