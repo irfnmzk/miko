@@ -71,10 +71,10 @@ miko doesn't sell AI. Your bots think with an account you already have:
 
 | You have | How miko uses it |
 |---|---|
-| A [Kiro](https://kiro.dev) subscription | Install Kiro's command line tool and sign in once. miko drives it, and your Kiro credits pay for the bots' work |
-| An API key from OpenRouter, OpenAI, DeepSeek, Google, Mistral or any OpenAI-compatible service | Add it in Settings → Harnesses → miko. miko runs the bot itself and shows what each bot spends |
+| A subscription to an AI coding agent | Install its command line tool and sign in once. miko drives it, and your subscription pays for the bots' work. Settings → Harnesses lists the agents miko supports, and more are on the way ([#55](https://github.com/irfnmzk/miko/issues/55)) |
+| An API key from OpenRouter, OpenAI, DeepSeek, Google, Mistral or any OpenAI-compatible service | Add it in Settings → Harnesses. miko runs the bot itself and shows what each bot spends |
 
-Support for Codex CLI, Claude Code and Antigravity CLI is planned ([#55](https://github.com/irfnmzk/miko/issues/55)). The rule stays the same: a subscription goes through that company's own CLI, so miko never holds your sign-in; an API key goes through miko's own agent.
+A subscription always goes through that company's own tool, so miko never holds your sign-in.
 
 ## Install
 
@@ -113,9 +113,13 @@ curl -fsSL https://raw.githubusercontent.com/irfnmzk/miko/main/deploy/install.sh
 loginctl enable-linger $USER          # keep it running after you log out
 ```
 
-Either way, miko listens on `127.0.0.1:7420`. Put it behind a reverse proxy with HTTPS, or use [`tailscale serve`](https://tailscale.com/kb/1312/serve). With the install script, a server that has Docker or Podman also runs your bots' computers; you can add more machines over SSH from Settings → Computers. On a server where you can't run `kiro-cli login`, add a Kiro API key in Settings → Harnesses → Kiro instead.
+Either way, miko listens on `127.0.0.1:7420`. Put it behind a reverse proxy with HTTPS, or use [`tailscale serve`](https://tailscale.com/kb/1312/serve). With the install script, a server that has Docker or Podman also runs your bots' computers; you can add more machines over SSH from Settings → Computers. On a server where you can't sign in to an agent's command line tool, add its API key in Settings → Harnesses instead.
 
 ## How it works
+
+![You talk to miko; miko asks the AI what to do, runs each step on the bot's computer and connects to your apps](docs/images/how-it-works.png)
+
+You only ever talk to miko. miko asks the AI what to do next, then carries out each step itself on the bot's computer, so the AI never touches your machines directly. That's why miko can stop and ask you first, and why the vault can give a bot a login without showing it the password.
 
 miko is one program that holds your workspace: bots, chats, tasks and the vault, in one SQLite file. The web app is built into it, so there's nothing else to run.
 
