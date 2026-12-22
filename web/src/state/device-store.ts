@@ -15,6 +15,7 @@ export interface DeviceState {
   mode: string;
   server: string;
   servers: string[];
+  appVersion: string | null;
   update: AvailableUpdate | null;
   pcs: string[];
 }

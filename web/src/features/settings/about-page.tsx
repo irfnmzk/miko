@@ -1,3 +1,4 @@
+import { aboutLines } from "~/features/settings/about-lines";
 import { SettingsGroup, SettingsSection } from "~/features/settings/settings-section";
 import { UpdateRow } from "~/features/settings/update-row";
 import { useAbout } from "~/features/settings/use-about";
@@ -14,13 +15,17 @@ function AboutRow({ label, value }: { label: string; value: string }) {
 
 export function AboutPage() {
   const about = useAbout();
-  const update = useDeviceStore((state) => state.device?.update ?? null);
+  const device = useDeviceStore((state) => state.device);
   return (
     <SettingsSection title="About">
       <SettingsGroup label="About miko">
-        <AboutRow label="Version" value={about?.version ?? "…"} />
-        {about?.revision ? <AboutRow label="Commit" value={about.revision.slice(0, 12)} /> : null}
-        {update ? <UpdateRow update={update} /> : null}
+        {aboutLines(about, device).map((line) =>
+          line.kind === "update" ? (
+            <UpdateRow key="update" update={line.update} />
+          ) : (
+            <AboutRow key={line.label} label={line.label} value={line.value} />
+          ),
+        )}
       </SettingsGroup>
     </SettingsSection>
   );

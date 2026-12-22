@@ -80,11 +80,12 @@ func windowStateScript(maximised bool) string {
 }
 
 type deviceState struct {
-	Mode    string           `json:"mode"`
-	Server  string           `json:"server"`
-	Servers []string         `json:"servers"`
-	Update  *availableUpdate `json:"update,omitempty"`
-	PCs     []string         `json:"pcs"`
+	Mode       string           `json:"mode"`
+	Server     string           `json:"server"`
+	Servers    []string         `json:"servers"`
+	AppVersion string           `json:"appVersion,omitempty"`
+	Update     *availableUpdate `json:"update,omitempty"`
+	PCs        []string         `json:"pcs"`
 }
 
 func deviceStateScript(state deviceState) string {

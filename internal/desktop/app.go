@@ -41,6 +41,7 @@ func Run(settings workspace.Settings) error {
 		return err
 	}
 	opened := newShell(settings)
+	opened.appVersion = runningVersion()
 	install := thisInstallation()
 	installer := newUpdateInstaller(home, install)
 	var quitConfirmed atomic.Bool
