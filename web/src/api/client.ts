@@ -1,6 +1,6 @@
 import {
   isAboutResponse,
-  isClaudeStatus,
+  isCLIStatus,
   isAgentAccount,
   isAuthSessionList,
   isAuthStatus,
@@ -62,7 +62,7 @@ import type {
   Bot,
   BotPage,
   BrowserWindowRequest,
-  ClaudeStatus,
+  CLIStatus,
   Computer,
   ConnectRequest,
   ConnectResponse,
@@ -676,8 +676,8 @@ export function getSetup(): Promise<Setup> {
   return requestJson("/api/setup", isSetup);
 }
 
-export function getClaudeStatus(): Promise<ClaudeStatus> {
-  return requestJson("/api/harnesses/claude", isClaudeStatus);
+export function getCLIStatus(harnessId: string): Promise<CLIStatus> {
+  return requestJson(`/api/harnesses/${encodeURIComponent(harnessId)}`, isCLIStatus);
 }
 
 export function getUsage(fresh: boolean): Promise<Usage> {

@@ -1,9 +1,9 @@
-import type { ClaudeLimit } from "~/api/types";
+import type { CLILimit } from "~/api/types";
 import { CreditsBar } from "~/features/harnesses/kiro/credits-bar";
-import { limitLine, limitName } from "~/features/harnesses/claude/limit-text";
+import { limitLine, limitName } from "~/features/harnesses/cli/limit-text";
 
-export function ClaudeLimitRow({ limit }: { limit: ClaudeLimit }) {
-  const name = limitName(limit.kind);
+export function CLILimitRow({ limit }: { limit: CLILimit }) {
+  const name = limitName(limit);
   return (
     <li className="flex flex-col gap-2 px-4 py-3">
       <span className="truncate text-sm font-medium text-foreground">{name}</span>

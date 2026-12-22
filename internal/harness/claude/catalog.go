@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/harness/hostcli"
 )
 
 const (
@@ -155,7 +156,7 @@ func commandsOf(answer initializeAnswer) []harness.SlashCommand {
 func (claude *Claude) probe(ctx context.Context) (initializeAnswer, error) {
 	command, _ := claude.command()
 	folder := filepath.Join(claude.options.Home, probeFolderName)
-	if err := ensureFolder(folder); err != nil {
+	if err := hostcli.EnsureFolder(folder); err != nil {
 		return initializeAnswer{}, err
 	}
 	process, err := startProcess(launch{

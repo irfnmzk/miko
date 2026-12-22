@@ -9,8 +9,8 @@ import type {
   BotSecretAccess,
   BrowserTab,
   BrowserView,
-  ClaudeLimit,
-  ClaudeStatus,
+  CLILimit,
+  CLIStatus,
   Computer,
   ConnectResponse,
   Connection,
@@ -341,22 +341,22 @@ export function isSetup(value: unknown): value is Setup {
   );
 }
 
-function isClaudeLimit(value: unknown): value is ClaudeLimit {
+function isCLILimit(value: unknown): value is CLILimit {
   return (
     isRecord(value) &&
-    hasStrings(value, ["kind", "resetsAt"]) &&
+    hasStrings(value, ["kind", "name", "resetsAt"]) &&
     hasNumbers(value, ["percent"]) &&
     hasBooleans(value, ["reached"])
   );
 }
 
-export function isClaudeStatus(value: unknown): value is ClaudeStatus {
+export function isCLIStatus(value: unknown): value is CLIStatus {
   if (!isRecord(value)) return false;
   return (
-    hasStrings(value, ["account", "installCommand", "signInCommand"]) &&
+    hasStrings(value, ["account", "plan", "installCommand", "signInCommand"]) &&
     hasBooleans(value, ["installed", "signedIn"]) &&
     Array.isArray(value.limits) &&
-    value.limits.every(isClaudeLimit)
+    value.limits.every(isCLILimit)
   );
 }
 

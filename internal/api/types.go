@@ -929,17 +929,19 @@ type DollarSpending struct {
 	People []Spend `json:"people"`
 }
 
-type ClaudeStatus struct {
-	Installed      bool          `json:"installed"`
-	SignedIn       bool          `json:"signedIn"`
-	Account        string        `json:"account"`
-	InstallCommand string        `json:"installCommand"`
-	SignInCommand  string        `json:"signInCommand"`
-	Limits         []ClaudeLimit `json:"limits"`
+type CLIStatus struct {
+	Installed      bool       `json:"installed"`
+	SignedIn       bool       `json:"signedIn"`
+	Account        string     `json:"account"`
+	Plan           string     `json:"plan"`
+	InstallCommand string     `json:"installCommand"`
+	SignInCommand  string     `json:"signInCommand"`
+	Limits         []CLILimit `json:"limits"`
 }
 
-type ClaudeLimit struct {
+type CLILimit struct {
 	Kind     string  `json:"kind"`
+	Name     string  `json:"name"`
 	Percent  float64 `json:"percent"`
 	ResetsAt string  `json:"resetsAt"`
 	Reached  bool    `json:"reached"`

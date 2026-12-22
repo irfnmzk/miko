@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { describeError, getDollarSpending } from "~/api/client";
 import type { DollarSpending } from "~/api/types";
 
-export function useDollarSpending(harnessId: string) {
+export function useHarnessSpending(harnessId: string) {
   const [spending, setSpending] = useState<DollarSpending | null>(null);
   const [error, setError] = useState<string | null>(null);
 

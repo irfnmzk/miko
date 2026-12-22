@@ -8,7 +8,7 @@ import { DialogPanel } from "~/components/ui/dialog-panel";
 import { DialogTitle } from "~/components/ui/dialog-title";
 import { Spinner } from "~/components/ui/spinner";
 import { LimitField } from "~/features/members/limit-field";
-import { unitWord } from "~/features/members/limits-text";
+import { unitWord } from "~/features/harnesses/spend-format";
 import { useMemberLimits } from "~/features/members/use-member-limits";
 
 export function MemberLimitsForm({ member }: { member: Member }) {

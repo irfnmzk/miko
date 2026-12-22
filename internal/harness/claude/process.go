@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/irfnmzk/miko/internal/harness/hostcli"
 	"github.com/irfnmzk/miko/internal/processtree"
 )
 
@@ -37,7 +38,7 @@ type cliProcess struct {
 	input    io.WriteCloser
 	writing  sync.Mutex
 	exited   chan struct{}
-	stderr   *tailBuffer
+	stderr   *hostcli.TailBuffer
 	controls sync.Mutex
 	next     int
 	waiting  map[string]chan controlResponse
@@ -48,7 +49,7 @@ func startProcess(start launch) (*cliProcess, error) {
 	command.Dir = start.directory
 	command.Env = start.environment
 	processtree.Prepare(command)
-	stderr := newTailBuffer(problemBytes)
+	stderr := hostcli.NewTailBuffer(problemBytes)
 	command.Stderr = io.MultiWriter(stderr, start.logs)
 	input, err := command.StdinPipe()
 	if err != nil {
@@ -193,30 +194,4 @@ func (process *cliProcess) stop(ctx context.Context) {
 	}
 	processtree.Kill(process.command)
 	<-process.exited
-}
-
-type tailBuffer struct {
-	mutex sync.Mutex
-	limit int
-	data  []byte
-}
-
-func newTailBuffer(limit int) *tailBuffer {
-	return &tailBuffer{limit: limit}
-}
-
-func (buffer *tailBuffer) Write(data []byte) (int, error) {
-	buffer.mutex.Lock()
-	defer buffer.mutex.Unlock()
-	buffer.data = append(buffer.data, data...)
-	if len(buffer.data) > buffer.limit {
-		buffer.data = buffer.data[len(buffer.data)-buffer.limit:]
-	}
-	return len(data), nil
-}
-
-func (buffer *tailBuffer) String() string {
-	buffer.mutex.Lock()
-	defer buffer.mutex.Unlock()
-	return string(buffer.data)
 }

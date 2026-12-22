@@ -1,8 +1,23 @@
+import { AntigravityIcon } from "~/components/icons/antigravity-icon";
 import { ClaudeIcon } from "~/components/icons/claude-icon";
+import { CodexIcon } from "~/components/icons/codex-icon";
 import { KiroIcon } from "~/components/icons/kiro-icon";
 import { MikoLogo } from "~/components/icons/miko-logo";
 import { ModelLogo } from "~/components/icons/model-logo";
 import { cn } from "~/lib/utils";
+
+const cliHarnessIds = new Set(["claude", "codex", "antigravity"]);
+
+function hasOwnIcon(harnessId: string, logo: string): boolean {
+  return harnessId === "kiro" || (cliHarnessIds.has(harnessId) && logo === "");
+}
+
+function OwnIcon({ harnessId, className }: { harnessId: string; className: string }) {
+  if (harnessId === "kiro") return <KiroIcon className={className} aria-hidden />;
+  if (harnessId === "claude") return <ClaudeIcon className={className} aria-hidden />;
+  if (harnessId === "codex") return <CodexIcon className={className} aria-hidden />;
+  return <AntigravityIcon className={className} />;
+}
 
 export function ProviderIcon({
   harnessId,
@@ -15,7 +30,7 @@ export function ProviderIcon({
   className?: string;
   iconClassName?: string;
 }) {
-  const ownIcon = harnessId === "kiro" || (harnessId === "claude" && logo === "");
+  const ownIcon = hasOwnIcon(harnessId, logo);
   return (
     <span
       className={cn(
@@ -23,11 +38,8 @@ export function ProviderIcon({
         className,
       )}
     >
-      {harnessId === "kiro" ? (
-        <KiroIcon className={cn("size-5 shrink-0", iconClassName)} aria-hidden />
-      ) : null}
-      {harnessId === "claude" && logo === "" ? (
-        <ClaudeIcon className={cn("size-5 shrink-0", iconClassName)} aria-hidden />
+      {ownIcon ? (
+        <OwnIcon harnessId={harnessId} className={cn("size-5 shrink-0", iconClassName)} />
       ) : null}
       {!ownIcon && logo !== "" ? (
         <ModelLogo logo={logo} name="" className={cn("size-5", iconClassName)} />

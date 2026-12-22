@@ -2,7 +2,6 @@ package claude
 
 import (
 	"context"
-	"crypto/rand"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/harness/hostcli"
 	"github.com/irfnmzk/miko/internal/harness/machinetools"
 )
 
@@ -32,7 +32,7 @@ type session struct {
 	translate *translator
 	costBase  float64
 	current   *turn
-	steered   steerSignal
+	steered   hostcli.SteerSignal
 	lastUsed  time.Time
 }
 
@@ -45,11 +45,11 @@ func (current *session) folder() string {
 	if owner == "" {
 		owner = "chats"
 	}
-	return filepath.Join(current.claude.options.Home, "bots", safeName(owner))
+	return filepath.Join(current.claude.options.Home, "bots", hostcli.SafeName(owner))
 }
 
 func (current *session) configPath() string {
-	return filepath.Join(current.claude.options.Home, "sessions", safeName(current.id), mcpConfigName)
+	return filepath.Join(current.claude.options.Home, "sessions", hostcli.SafeName(current.id), mcpConfigName)
 }
 
 func (current *session) run(ctx context.Context, content any) (harness.StopReason, error) {
@@ -118,7 +118,7 @@ func (current *session) exitedDuringTurn(process *cliProcess) (harness.StopReaso
 	if problem == "" {
 		problem = "it exited without saying why"
 	}
-	return "", fmt.Errorf("claude stopped: %s", lastLines(problem, 5)), false
+	return "", fmt.Errorf("claude stopped: %s", hostcli.LastLines(problem, 5)), false
 }
 
 func (current *session) waitForCancel(process *cliProcess, started *turn) harness.StopReason {
@@ -137,7 +137,7 @@ func (current *session) endTurn(finished *turn) {
 	if current.current == finished {
 		current.current = nil
 	}
-	current.steered.reset()
+	current.steered.Reset()
 	current.lastUsed = current.claude.options.Now()
 }
 
@@ -162,7 +162,7 @@ func (current *session) startProcess() (*cliProcess, error) {
 	if err := writeMCPConfig(plan.configPath, plan.toolServers); err != nil {
 		return nil, err
 	}
-	if err := ensureFolder(current.folder()); err != nil {
+	if err := hostcli.EnsureFolder(current.folder()); err != nil {
 		return nil, err
 	}
 	process, err := startProcess(launch{
@@ -185,7 +185,7 @@ func (current *session) startProcess() (*cliProcess, error) {
 func (current *session) plan() startPlan {
 	servers := append([]harness.ToolServer{}, current.setup.ToolServers...)
 	if current.claude.options.ToolServer != nil {
-		servers = append(servers, current.claude.options.ToolServer(machinetools.Session{ID: current.id, Cwd: current.setup.Cwd, Steered: current.steered.next}))
+		servers = append(servers, current.claude.options.ToolServer(machinetools.Session{ID: current.id, Cwd: current.setup.Cwd, Steered: current.steered.Next}))
 	}
 	return startPlan{
 		sessionID:   current.id,
@@ -267,7 +267,7 @@ func (current *session) steer(text string) error {
 	if running == nil || process == nil {
 		return fmt.Errorf("claude session %s is not answering", current.id)
 	}
-	id := newUUID()
+	id := hostcli.NewUUID()
 	running.addSteer(id)
 	message := newUserMessage(text, id)
 	message.Priority = "next"
@@ -275,7 +275,7 @@ func (current *session) steer(text string) error {
 		running.steerTaken(id)
 		return err
 	}
-	current.steered.fire()
+	current.steered.Fire()
 	return nil
 }
 
@@ -321,23 +321,7 @@ func (current *session) stopProcess(ctx context.Context) {
 
 func newUserMessage(content any, id string) userMessage {
 	if id == "" {
-		id = newUUID()
+		id = hostcli.NewUUID()
 	}
 	return userMessage{Type: typeUser, UUID: id, Message: userContent{Role: "user", Content: content}}
-}
-
-func newUUID() string {
-	random := make([]byte, 16)
-	rand.Read(random)
-	random[6] = random[6]&0x0f | 0x40
-	random[8] = random[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", random[0:4], random[4:6], random[6:8], random[8:10], random[10:16])
-}
-
-func lastLines(text string, count int) string {
-	lines := strings.Split(text, "\n")
-	if len(lines) > count {
-		lines = lines[len(lines)-count:]
-	}
-	return strings.Join(lines, "\n")
 }

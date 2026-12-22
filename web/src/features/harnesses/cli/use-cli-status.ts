@@ -1,19 +1,18 @@
 import { useEffect, useState } from "react";
 
-import { describeError, getClaudeStatus } from "~/api/client";
-import type { ClaudeStatus } from "~/api/types";
+import { describeError, getCLIStatus } from "~/api/client";
+import type { CLIStatus } from "~/api/types";
 import { loadHarnesses } from "~/state/harnesses-store";
 
-const checkFailed = "Could not check Claude Code.";
-
-export function useClaudeStatus() {
-  const [status, setStatus] = useState<ClaudeStatus | null>(null);
+export function useCLIStatus(harnessId: string, name: string) {
+  const [status, setStatus] = useState<CLIStatus | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const checkFailed = `Could not check ${name}.`;
 
   useEffect(() => {
     let current = true;
-    getClaudeStatus()
+    getCLIStatus(harnessId)
       .then((read) => {
         if (current) setStatus(read);
       })
@@ -23,13 +22,13 @@ export function useClaudeStatus() {
     return () => {
       current = false;
     };
-  }, []);
+  }, [harnessId, checkFailed]);
 
   async function checkAgain() {
     setChecking(true);
     setError(null);
     try {
-      setStatus(await getClaudeStatus());
+      setStatus(await getCLIStatus(harnessId));
       await loadHarnesses();
     } catch (caught) {
       setError(describeError(caught, checkFailed));

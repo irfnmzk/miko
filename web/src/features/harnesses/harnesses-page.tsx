@@ -1,4 +1,5 @@
-import { ClaudePage } from "~/features/harnesses/claude/claude-page";
+import { CLIHarnessPage } from "~/features/harnesses/cli/cli-harness-page";
+import { cliHarnessOf } from "~/features/harnesses/cli/cli-harnesses";
 import { HarnessRow } from "~/features/harnesses/harness-row";
 import { KiroPage } from "~/features/harnesses/kiro/kiro-page";
 import { MikoPage } from "~/features/harnesses/miko/miko-page";
@@ -11,7 +12,8 @@ export function HarnessesPage() {
   const catalogs = useHarnessCatalogs();
   if (harnessId === "kiro") return <KiroPage />;
   if (harnessId === "miko") return <MikoPage />;
-  if (harnessId === "claude") return <ClaudePage />;
+  const cliHarness = cliHarnessOf(harnessId ?? "");
+  if (cliHarness) return <CLIHarnessPage key={cliHarness.id} harness={cliHarness} />;
   return (
     <SettingsSection title="Harnesses">
       <p className="text-sm text-muted-foreground">

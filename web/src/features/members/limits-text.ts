@@ -1,7 +1,6 @@
 import type { HarnessCatalog, MemberLimits, MemberUsage } from "~/api/types";
 import { MemberRoleOwner } from "~/api/types";
-import { formatCredits } from "~/features/harnesses/kiro/usage-text";
-import { formatDollars } from "~/features/harnesses/miko/model-filter";
+import { amountText, formatSpend } from "~/features/harnesses/spend-format";
 import { formatBytes, formatMegabytes } from "~/lib/byte-size";
 
 export const unlimitedText = "Unlimited";
@@ -12,21 +11,6 @@ function gigabytes(memoryMb: number): string {
 }
 
 export type SpendHarness = Pick<HarnessCatalog, "id" | "name" | "costUnit">;
-
-const dollarUnit = "usd";
-
-export function formatSpend(unit: string, amount: number): string {
-  return unit === dollarUnit ? formatDollars(amount) : formatCredits(amount);
-}
-
-export function unitWord(unit: string): string {
-  return unit === dollarUnit ? "dollars" : "credits";
-}
-
-function amountText(unit: string, amount: number): string {
-  const shown = formatSpend(unit, amount);
-  return unit === dollarUnit ? shown : `${shown} credits`;
-}
 
 function spentOn(harness: SpendHarness, usage: MemberUsage): number {
   return usage.spent[harness.id] ?? 0;

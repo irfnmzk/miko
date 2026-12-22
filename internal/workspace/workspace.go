@@ -241,14 +241,13 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	mikoAgent := miko.New(miko.Options{Store: database, Endpoint: endpoints.Access, Machines: machines, Background: moveToBackground, Listener: listener})
 	workspace.onRelease(func() { mikoAgent.Close(context.Background()) })
 	servedTools := machinetools.NewServed(machinetools.ServedOptions{URL: toolsURL, Machines: machines, Background: moveToBackground})
-	claudeAgent, err := workspace.startClaude(home, listener, servedTools)
+	cliAgents, err := workspace.startCLIHarnesses(home, listener, servedTools)
 	if err != nil {
 		return nil, nil, err
 	}
-	workspace.onRelease(func() { claudeAgent.Close(context.Background()) })
 	sessions = session.NewService(session.Options{
 		Store:      database,
-		Harnesses:  []harness.Harness{mikoAgent, botAgent, claudeAgent},
+		Harnesses:  append([]harness.Harness{mikoAgent, botAgent}, cliAgents.all()...),
 		BotMachine: computers.ForBot,
 		OnPC: func(ctx context.Context, botID string) bool {
 			_, onPC := computers.PCHome(ctx, botID)
@@ -395,7 +394,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		}),
 		Hosting:       hosting,
 		SessionCookie: server.SessionCookieName(home),
-		ClaudeStatus:  claudeStatus(claudeAgent),
+		CLIStatuses:   cliAgents.statuses(),
 		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Harness: botAgent.ID(), Read: botAgent.Usage, Accounts: accountsForUsage(accounts), Store: database}),
 		Accounts:      accounts,
 		Endpoints:     endpoints,

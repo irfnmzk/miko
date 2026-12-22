@@ -873,16 +873,18 @@ export interface DollarSpending {
   bots: Spend[];
   people: Spend[];
 }
-export interface ClaudeStatus {
+export interface CLIStatus {
   installed: boolean;
   signedIn: boolean;
   account: string;
+  plan: string;
   installCommand: string;
   signInCommand: string;
-  limits: ClaudeLimit[];
+  limits: CLILimit[];
 }
-export interface ClaudeLimit {
+export interface CLILimit {
   kind: string;
+  name: string;
   percent: number /* float64 */;
   resetsAt: string;
   reached: boolean;
