@@ -1,146 +1,137 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="miko" width="100%">
+  <img src="docs/images/banner.png" alt="miko: AI teammates that work on your own machines" width="100%">
 </p>
 
-miko lets you build a small team of AI helpers and run them on your own machine. Each helper, called a bot, has a name, a job and a memory. You talk to it in a chat, the same way you'd message a coworker. It can browse the web, make documents and do things on a schedule. When it needs to do something that matters, it asks you first.
+<p align="center">
+  <a href="https://github.com/irfnmzk/miko/releases/latest"><img src="https://img.shields.io/github/v/release/irfnmzk/miko?label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/irfnmzk/miko" alt="MIT license"></a>
+</p>
 
-Everything stays with you. Your chats, files and passwords live in one folder on your computer or your own server, not in someone else's cloud.
+<p align="center">
+  <a href="#install"><b>Download for Windows or Linux</b></a> ·
+  <a href="#run-it-on-a-server">Run it on a server</a> ·
+  <a href="#for-developers">For developers</a>
+</p>
+
+miko lets you build a small team of AI helpers. Each helper, called a bot, has a name, a job and a memory. You talk to each one in its own chat, the way you'd message a coworker. A bot can browse the web, write documents, work on code and do things on a schedule. When something matters, it asks you first.
+
+Everything stays with you. Your chats, files and passwords live on your own computer or your own server, not in someone else's cloud.
 
 ## What a bot can do
 
-### Get real work done in a chat
+### Hand you finished work
 
-Tell a bot what you need in plain words. It replies like a person would and can hand you a finished page, such as a plan, a report or a chart, right in the conversation.
+Tell a bot what you need in plain words. It replies like a person would and can hand you a finished page, such as a plan, a report or a chart, right in the chat. Bigger jobs go on its task list, so you can see what it's working on, what's ready and what's waiting for you.
 
-![A bot making an Instagram plan as a page](docs/images/pages.png)
+![A bot planning a week of posts as a page, with its task list beside it](docs/images/chat.png)
 
 ### Use its own computer and browser
 
-Every bot can get its own small computer with a web browser. You can watch it work from the side panel, open its screen full size, or take over the mouse and keyboard yourself when it gets stuck on something like a captcha.
+A bot can get its own small computer with a web browser. Watch it work from the side panel, open its screen full size, or take over the mouse and keyboard when it gets stuck on something like a captcha. In the desktop app, a bot can work on your own PC instead.
 
-![A bot checking the weather in its own browser](docs/images/browser.png)
-
-![The bot's screen opened full size](docs/images/desktop.png)
+![A bot's computer, opened full size, searching a map for cafés](docs/images/browser.png)
 
 ### Ask before it acts
 
-Nothing big happens behind your back. When a bot wants a computer, a password or a new connection, you get a card in the chat with Approve and Reject. Anything waiting for you also shows up under "Needs you" in the side panel.
+Nothing important happens behind your back. Before a bot sends an email, pays for something or deletes what can't be brought back, you get a card in the chat with Allow and Deny.
 
-![A bot asking for its own computer](docs/images/approvals.png)
+When a bot needs to log in somewhere, it sends you a secure form. What you type goes straight into miko's locked vault. The bot can use the login, but it can never read the password back, so it can't leak through a chat or a screenshot.
 
-### Keep passwords out of the chat
-
-When a bot needs to log in somewhere, it sends you a secure form. What you type goes straight into miko's locked vault. The bot can use the login, but it can never read the password back, and you can't either, so it can't leak through a chat or a screenshot.
-
-![The secure form for a login](docs/images/vault.png)
+![A bot asking to use Gmail, to save a login and to send an email](docs/images/approvals.png)
 
 ### Connect to the apps you already use
 
-Bots can plug into services that offer an MCP connection, such as Notion, Linear or Gmail. Ask the bot to connect, approve the card, sign in if the service asks you to, and it's ready. There's no list to pick from and no keys to copy around. Services that need a key go through [Composio](https://composio.dev), which works the same way.
+Bots plug into services that offer an MCP connection, such as Notion, Linear or Gmail. Ask the bot to connect, approve the card and sign in if the service asks. There's no list to pick from and no keys to copy around.
 
-![A bot connecting to DeepWiki and using it](docs/images/connections.png)
+### Keep going on its own
 
-### Do things on a schedule
+Ask for something every Monday at 9, or every evening, and the bot sets up a routine for itself. It can also keep an eye on something and tell you when it changes. Longer work runs in a thread next to the chat, so you can keep talking while it works and pick up the result when it's ready.
 
-Ask for something every Monday at 9, or every evening, and the bot sets up a routine for itself. You'll see it in the side panel, where you can pause it any time. Bots can also keep an eye on something and tell you when it changes.
+![A coding task running in a thread, ready for review](docs/images/tasks.png)
 
-![A weekly routine in the side panel](docs/images/routines.png)
+### Learn how you like things done
 
-### Work together in groups
+A bot remembers who you are, what you've told it and how you want things done. It writes its own notes and step-by-step skills as it goes, and you can look back at every change.
 
-Put a few bots and people in one group chat. Bots only answer when you mention them with @, so people can talk freely and pull a bot in when they need it. Bots can also hand work to each other.
+### Work with your team
 
-![Two bots working together in a group](docs/images/group.png)
+Invite the people you work with. Each person gets their own bots, and you decide how much computer power and storage each can use. Share a bot with some or all of your team, and everyone talks to it in the same chat with the same task list.
 
-### Bring your team
+### Come with you
 
-Invite the people you work with. Each person gets their own bots, and you decide how much computer power and storage each of them can use. A group can be just people, and anyone can add their bots later.
-
-### Take it with you
-
-miko works in any browser, including on your phone. Over HTTPS you can add it to your home screen and it opens like an app.
+miko works in any browser, including on your phone, and can send you a notification when a bot needs you. Over HTTPS you can add it to your home screen and it opens like an app.
 
 <p align="center">
-  <img src="docs/images/phone.png" alt="miko on a phone" width="480">
+  <img src="docs/images/phone.png" alt="miko on a phone: the list of bots and a chat waiting for approval" width="560">
 </p>
 
-## How it works
+## Bring your own AI
 
-miko is one program. You run it on your laptop or on a server you control, and you open it in a browser. The bots think using [Kiro](https://kiro.dev), so you need a Kiro account. Your Kiro credits pay for what the bots do, and Settings shows how much each bot has used.
+miko doesn't sell AI. Your bots think with an account you already have:
 
-The bots' computers are small containers made with Docker or Podman. They can run on the same machine as miko or on other machines you add, each with its own share of CPU and memory. A bot's files are backed up to miko regularly, so if a computer is deleted or a machine dies, the bot picks up its work on another one.
+| You have | How miko uses it |
+|---|---|
+| A [Kiro](https://kiro.dev) subscription | Install Kiro's command line tool and sign in once. miko drives it, and your Kiro credits pay for the bots' work |
+| An API key from OpenRouter, OpenAI, DeepSeek, Google, Mistral or any OpenAI-compatible service | Add it in Settings → Harnesses → miko. miko runs the bot itself and shows what each bot spends |
 
-![Machines and the computers running on them](docs/images/computers.png)
+Support for Codex CLI, Claude Code and Antigravity CLI is planned ([#55](https://github.com/irfnmzk/miko/issues/55)). The rule stays the same: a subscription goes through that company's own CLI, so miko never holds your sign-in; an API key goes through miko's own agent.
 
-## Getting started
+## Install
 
-You need:
+Download the app from the [releases page](https://github.com/irfnmzk/miko/releases/latest). It runs miko in a window, only while it's open.
 
-- A Linux machine (a laptop, a desktop or a small server)
-- A [Kiro](https://kiro.dev) account
-- [Docker](https://docs.docker.com/engine/install/) or Podman, if you want your bots to have computers and a browser. Without it they can still chat, write and use connections.
+| System | Download | Install |
+|---|---|---|
+| Windows 10 or 11 | `miko-setup-windows-amd64.exe` | Open it. Windows may show "Windows protected your PC" the first time, because the app isn't signed yet: choose More info, then Run anyway |
+| Debian 12+, Ubuntu 24.04+, Linux Mint 22+ | `miko-desktop_<version>_amd64.deb` | `sudo apt install ./miko-desktop_*_amd64.deb` |
+| Fedora | `miko-desktop-<version>.x86_64.rpm` | `sudo dnf install ./miko-desktop-*.x86_64.rpm` |
+| openSUSE Tumbleweed | `miko-desktop-<version>.x86_64.rpm` | `sudo zypper install ./miko-desktop-*.x86_64.rpm` |
+| Other Linux | `miko-desktop-linux-amd64.tar.gz` | Unpack it and run `miko-desktop`. It needs GTK 4 and WebKitGTK 6.0 |
 
-### On your own computer
-
-1. Install Kiro's command line tool and sign in:
-   ```sh
-   curl -fsSL https://cli.kiro.dev/install | bash
-   kiro-cli login
-   ```
-2. Install miko. It goes into `~/.local/bin` and runs as a systemd user service. If Docker or Podman is installed, this machine also runs your bots' computers.
-   ```sh
-   curl -fsSL https://raw.githubusercontent.com/irfnmzk/miko/main/deploy/install.sh | bash
-   ```
-3. Get your sign-in link and open it. It signs you in as the owner of your new workspace.
-   ```sh
-   ~/.local/bin/miko pair
-   ```
-4. To keep miko running after you log out, run `loginctl enable-linger $USER`.
-
-Run the same install command again to update. Set `MIKO_VERSION=v1.2.3` before `bash` to install a specific release.
-
-### The desktop app
-
-The desktop app runs miko in a window, only while it's open. Download it from the [releases page](https://github.com/irfnmzk/miko/releases):
-
-- **Windows 10 or 11:** download `miko-setup-windows-amd64.exe` and open it. It installs miko for your user and adds it to the Start menu; uninstall it from Settings → Apps. The app isn't signed yet, so Windows may show "Windows protected your PC" the first time: choose More info, then Run anyway.
-- **Debian 12+, Ubuntu 24.04+, Linux Mint 22+:**
-  ```sh
-  sudo apt install ./miko-desktop_*_amd64.deb
-  ```
-- **Fedora:** `sudo dnf install ./miko-desktop-*.x86_64.rpm`
-- **openSUSE Tumbleweed:** `sudo zypper install ./miko-desktop-*.x86_64.rpm`
-- **Other Linux:** unpack `miko-desktop-linux-amd64.tar.gz` and run `miko-desktop`. It needs GTK 4 and WebKitGTK 6.0 from your distribution.
-
-To update:
-
-- **Windows and the tar.gz:** the app tells you when a newer release is out. Open Settings → About and choose Update; miko installs it and restarts. If miko can't write to the tar.gz folder, About links the download instead.
-- **`.deb` and `.rpm`:** the package adds miko's signed package repository, so new releases arrive with your system's updates (`sudo apt upgrade`, `sudo dnf upgrade` or `sudo zypper update`).
+**Updating:** on Windows and with the tar.gz, the app tells you when a new version is out; open Settings → About and choose Update. The `.deb` and `.rpm` add miko's package repository, so new versions arrive with your system's updates. Uninstall on Windows from Settings → Apps.
 
 miko only listens on your own computer. Nobody else on your network can reach it unless you set that up.
 
-### On a server
+## Run it on a server
 
-miko comes as a Docker image. Copy [`deploy/compose.yaml`](deploy/compose.yaml) to your server, set `MIKO_URL` to the address you'll open it at, then:
+Run miko on an always-on machine so bots keep working while your laptop is closed, and open it from any browser.
+
+**With Docker:** copy [`deploy/compose.yaml`](deploy/compose.yaml) to your server, set `MIKO_URL` to the address you'll open it at, then:
 
 ```sh
 docker compose up -d
 docker compose logs miko
 ```
 
-The log has your sign-in link. miko listens on `127.0.0.1:7420` on the server, so put it behind a reverse proxy with HTTPS or use [`tailscale serve`](https://tailscale.com/kb/1312/serve). On the setup screen you can add a Kiro API key instead of signing in on the server.
+The log has your sign-in link. To update, run `docker compose pull`, then `docker compose up -d`.
 
-To update, run `docker compose pull` and then `docker compose up -d` again.
+**Without Docker, on Linux:** this installs miko into `~/.local/bin` as a systemd user service. Run it again to update.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/irfnmzk/miko/main/deploy/install.sh | bash
+~/.local/bin/miko pair                # prints your sign-in link
+loginctl enable-linger $USER          # keep it running after you log out
+```
+
+Either way, miko listens on `127.0.0.1:7420`. Put it behind a reverse proxy with HTTPS, or use [`tailscale serve`](https://tailscale.com/kb/1312/serve). With the install script, a server that has Docker or Podman also runs your bots' computers; you can add more machines over SSH from Settings → Computers. On a server where you can't run `kiro-cli login`, add a Kiro API key in Settings → Harnesses → Kiro instead.
+
+## How it works
+
+miko is one program that holds your workspace: bots, chats, tasks and the vault, in one SQLite file. The web app is built into it, so there's nothing else to run.
+
+Each bot's computer is a small container with its own share of CPU and memory, on the miko machine or on other machines you add. A bot's files are backed up to miko regularly, so if a computer is deleted or a machine dies, the bot picks up its work on another one. In the desktop app, bots can use your own PC instead, and anything risky waits for your approval.
 
 ## For developers
 
-miko is written in Go with a React web app built into the same program. [`AGENTS.md`](AGENTS.md) explains how to work on it, [`docs/architecture.md`](docs/architecture.md) describes how each part works, and [`docs/decisions.md`](docs/decisions.md) lists the choices made along the way and why.
+miko is written in Go with a React web app built into the same binary. [`AGENTS.md`](AGENTS.md) explains how to work on it, [`docs/architecture.md`](docs/architecture.md) describes how each part works, and [`docs/decisions.md`](docs/decisions.md) lists the choices made along the way and why.
 
 ```sh
-make dev    # run a development copy at http://127.0.0.1:7420
+make dev    # a development copy at http://127.0.0.1:7420
 make check  # format, lint and type checks
 make test   # Go and web tests
 ```
+
+Questions, bugs and ideas go in [issues](https://github.com/irfnmzk/miko/issues).
 
 ## License
 
