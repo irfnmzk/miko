@@ -24,8 +24,8 @@ contents:
     dst: /usr/bin/miko-desktop
     file_info:
       mode: 0755
-  - src: deploy/linux/miko.desktop
-    dst: /usr/share/applications/miko.desktop
+  - src: deploy/linux/io.github.irfnmzk.miko.desktop
+    dst: /usr/share/applications/io.github.irfnmzk.miko.desktop
   - src: web/public/icon.svg
     dst: /usr/share/icons/hicolor/scalable/apps/miko.svg
   - src: web/public/icon-512.png
