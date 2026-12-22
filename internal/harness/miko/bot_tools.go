@@ -45,8 +45,6 @@ func connectBotTools(ctx context.Context, servers []harness.ToolServer) (*botToo
 func (tools *botTools) connect(ctx context.Context, server harness.ToolServer) error {
 	session, listed, err := openToolSession(ctx, server)
 	if err != nil {
-		// A tool server can close its first list request during startup. Reconnect
-		// once before reporting the failure to the user.
 		session, listed, err = openToolSession(ctx, server)
 	}
 	if err != nil {
