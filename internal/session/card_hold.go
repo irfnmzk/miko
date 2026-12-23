@@ -59,11 +59,10 @@ func (service *Service) holdPostedCard(ctx context.Context, item store.Item) {
 		return
 	}
 	botSessionID := cardBotSession(item)
-	current := service.runningTurn(botSessionID)
-	if current == nil || !hold.take(item.ID, botSessionID) {
+	if service.runningTurn(botSessionID) == nil {
 		return
 	}
-	current.setWaitingOnCard(true)
+	hold.take(item.ID, botSessionID)
 }
 
 func (service *Service) AwaitCard(ctx context.Context, hold *CardHold, runsCall bool) (CardAnswer, bool) {
@@ -78,8 +77,10 @@ func (service *Service) AwaitCard(ctx context.Context, hold *CardHold, runsCall 
 	defer service.stopWaiting(context.WithoutCancel(ctx), current, botSessionID)
 	waiter := &cardWaiter{botSessionID: botSessionID, answers: make(chan heldAnswer, 1), runsCall: runsCall}
 	service.addWaiter(cardID, waiter)
+	current.setWaitingOnCard(true)
+	service.publishSession(ctx, botSessionID)
 	if !service.stillPending(ctx, cardID) {
-		service.dropWaiter(cardID, waiter)
+		service.giveUpWaiting(cardID, waiter)
 		return CardAnswer{}, false
 	}
 	select {
