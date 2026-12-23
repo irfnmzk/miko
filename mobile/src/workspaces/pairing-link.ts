@@ -5,6 +5,7 @@ export interface Invite {
 
 const codePattern = /^[A-Za-z0-9_-]{16,}$/;
 const tailnetSuffix = ".ts.net";
+const localHosts = new Set(["localhost", "127.0.0.1"]);
 
 function parsed(text: string): URL | null {
   try {
@@ -38,11 +39,27 @@ export function inviteFrom(text: string): Invite | null {
   return server === null ? null : { server, code };
 }
 
-export function reachableFromApp(server: string): boolean {
+function isPrivateLan(hostname: string): boolean {
+  const parts = hostname.split(".").map(Number);
+  if (
+    parts.length !== 4 ||
+    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
+  ) {
+    return false;
+  }
+  const [first, second] = parts;
+  if (first === 10) return true;
+  if (first === 192 && second === 168) return true;
+  return first === 172 && second !== undefined && second >= 16 && second <= 31;
+}
+
+export function reachableFromApp(server: string, allowLocal: boolean): boolean {
   const address = parsed(server);
   if (address === null) return false;
   if (address.protocol === "https:") return true;
-  return address.protocol === "http:" && address.hostname.endsWith(tailnetSuffix);
+  if (address.protocol !== "http:") return false;
+  if (address.hostname.endsWith(tailnetSuffix) || isPrivateLan(address.hostname)) return true;
+  return allowLocal && localHosts.has(address.hostname);
 }
 
 export function serverName(server: string): string {

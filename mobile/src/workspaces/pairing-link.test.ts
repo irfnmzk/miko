@@ -30,9 +30,24 @@ describe("pairing links", () => {
   });
 
   it("reaches https anywhere but plain http only on a tailnet", () => {
-    expect(reachableFromApp("https://miko.example.com")).toBe(true);
-    expect(reachableFromApp("http://desk.tail.ts.net:7420")).toBe(true);
-    expect(reachableFromApp("http://192.168.1.4:7420")).toBe(false);
+    expect(reachableFromApp("https://miko.example.com", false)).toBe(true);
+    expect(reachableFromApp("http://desk.tail.ts.net:7420", false)).toBe(true);
+    expect(reachableFromApp("http://203.0.113.9:7420", false)).toBe(false);
+    expect(reachableFromApp("http://example.com:7420", false)).toBe(false);
+  });
+
+  it("reaches a server on the local network over plain http", () => {
+    expect(reachableFromApp("http://192.168.1.4:7420", false)).toBe(true);
+    expect(reachableFromApp("http://10.0.0.8:7420", false)).toBe(true);
+    expect(reachableFromApp("http://172.20.1.2:7420", false)).toBe(true);
+    expect(reachableFromApp("http://172.32.1.2:7420", false)).toBe(false);
+  });
+
+  it("reaches this PC's localhost only in a development build", () => {
+    expect(reachableFromApp("http://localhost:7420", true)).toBe(true);
+    expect(reachableFromApp("http://127.0.0.1:7420", true)).toBe(true);
+    expect(reachableFromApp("http://localhost:7420", false)).toBe(false);
+    expect(reachableFromApp("http://203.0.113.9:7420", true)).toBe(false);
   });
 
   it("names a server by its host", () => {

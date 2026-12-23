@@ -8,8 +8,8 @@ import { rememberWorkspace } from "@/workspaces/workspaces-store";
 export function addProblem(text: string): string | null {
   const invite = inviteFrom(text);
   if (invite === null) return "That isn't a miko pairing link.";
-  if (!reachableFromApp(invite.server)) {
-    return "The app reaches servers over https, or over Tailscale by name (….ts.net).";
+  if (!reachableFromApp(invite.server, __DEV__)) {
+    return "The app reaches servers over https, over Tailscale by name (….ts.net), or on the local network.";
   }
   return null;
 }

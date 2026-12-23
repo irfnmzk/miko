@@ -89,8 +89,9 @@
           }
         }
       ],
-      "./plugins/with-tailnet-cleartext.js",
-      "./plugins/with-light-build.js"
+      "./plugins/with-plain-http.js",
+      "./plugins/with-light-build.js",
+      "./plugins/with-release-signing.js"
     ]
   }
 }
