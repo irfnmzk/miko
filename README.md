@@ -121,6 +121,9 @@ miko only listens on your own computer. Nobody else on your network can reach it
 
 The miko app for Android opens your desktop's bots and any miko server, with chats, approvals, tasks and your bots' screens.
 
+> [!NOTE]
+> The Android app is in alpha: expect rough edges and missing screens, and report problems in [issues](https://github.com/irfnmzk/miko/issues).
+
 1. **Install the app:** download [`miko-android.apk`](https://github.com/irfnmzk/miko/releases/latest/download/miko-android.apk) on the phone and open it. Android asks once to allow installing apps from your browser.
 2. **Connect it to your desktop:** in miko on the PC, open Settings → Devices, pick Home network (same Wi-Fi) or Tailscale (from anywhere), turn on Phone access and choose Pair a phone. In the app, tap Add workspace → Scan QR code.
 3. **Or to a server:** in the server's miko, open Settings → Devices and add a device, then scan its QR code in the app. The app connects over HTTPS, or over plain HTTP on your home network.
