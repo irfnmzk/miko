@@ -1,0 +1,97 @@
+{
+  "expo": {
+    "name": "miko",
+    "slug": "miko",
+    "scheme": "miko",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "experiments": {
+      "reactCompiler": true,
+      "tsconfigPaths": true
+    },
+    "android": {
+      "package": "io.github.irfnmzk.miko",
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#D63A2F"
+      },
+      "permissions": ["android.permission.CAMERA"]
+    },
+    "ios": {
+      "bundleIdentifier": "io.github.irfnmzk.miko",
+      "supportsTablet": true
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Inter",
+                "fontDefinitions": [
+                  {
+                    "path": "@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
+                    "weight": 500
+                  },
+                  {
+                    "path": "@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
+                    "weight": 600
+                  },
+                  {
+                    "path": "@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf",
+                    "weight": 700
+                  }
+                ]
+              }
+            ]
+          },
+          "ios": {
+            "fonts": [
+              "@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+              "@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
+              "@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
+              "@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf"
+            ]
+          }
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "miko uses the camera to scan pairing QR codes."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "miko attaches the photos you pick to your messages."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-mark.png",
+          "imageWidth": 120,
+          "backgroundColor": "#D63A2F",
+          "dark": {
+            "image": "./assets/splash-mark.png",
+            "backgroundColor": "#D63A2F"
+          }
+        }
+      ],
+      "./plugins/with-plain-http.js",
+      "./plugins/with-light-build.js",
+      "./plugins/with-release-signing.js"
+    ]
+  }
+}

@@ -51,6 +51,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: "index.html",
+        screen: "screen.html",
         sw: "src/service-worker/sw.ts",
       },
       output: {

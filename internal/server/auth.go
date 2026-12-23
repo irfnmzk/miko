@@ -22,13 +22,18 @@ var openPaths = map[string]bool{
 type sessionKey struct{}
 
 type gate struct {
-	auth    *auth.Service
-	members *member.Service
-	cookie  sessionCookie
-	next    http.Handler
+	auth          *auth.Service
+	members       *member.Service
+	cookie        sessionCookie
+	appOnlyAway   bool
+	screenTickets *screenTickets
+	next          http.Handler
 }
 
 func (gate *gate) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	if gate.appOnlyAway && !arrivedOnLoopback(request) && !gate.allowsAwayRequest(writer, request) {
+		return
+	}
 	if !needsSession(request.URL.Path) {
 		gate.next.ServeHTTP(writer, request)
 		return
@@ -52,6 +57,12 @@ func (gate *gate) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 }
 
 func (gate *gate) sessionOf(writer http.ResponseWriter, request *http.Request) (store.AuthSession, bool) {
+	if session, found := gate.screenTicketSession(request); found {
+		return session, true
+	}
+	if token := bearerToken(request); token != "" {
+		return gate.auth.SessionOf(request.Context(), token)
+	}
 	token, legacy := gate.cookie.read(request)
 	if token == "" {
 		return store.AuthSession{}, false
@@ -61,6 +72,14 @@ func (gate *gate) sessionOf(writer http.ResponseWriter, request *http.Request) (
 		gate.cookie.set(writer, request, token)
 	}
 	return session, signedIn
+}
+
+func bearerToken(request *http.Request) string {
+	scheme, token, found := strings.Cut(request.Header.Get("Authorization"), " ")
+	if !found || !strings.EqualFold(scheme, "Bearer") {
+		return ""
+	}
+	return strings.TrimSpace(token)
 }
 
 func needsSession(path string) bool {
@@ -95,7 +114,11 @@ func (server *Server) addAuthRoutes(routes *http.ServeMux) {
 
 func (server *Server) authStatus(writer http.ResponseWriter, request *http.Request) {
 	signedIn := false
-	if token, _ := server.cookie.read(request); token != "" {
+	token := bearerToken(request)
+	if token == "" {
+		token, _ = server.cookie.read(request)
+	}
+	if token != "" {
 		_, signedIn = server.auth.SessionOf(request.Context(), token)
 	}
 	writeJSON(writer, http.StatusOK, api.AuthStatus{SignedIn: signedIn})
@@ -106,14 +129,25 @@ func (server *Server) pair(writer http.ResponseWriter, request *http.Request) {
 	if !readJSON(writer, request, &body) {
 		return
 	}
-	token, err := server.auth.Pair(request.Context(), body.Code, body.Name)
+	token, err := server.pairWith(request, body)
 	if err != nil {
 		writeError(writer, err)
 		return
 	}
 	server.members.PublishChanged()
+	if fromApp(request) {
+		writeJSON(writer, http.StatusOK, api.AppPairing{Token: token})
+		return
+	}
 	server.cookie.set(writer, request, token)
 	writeJSON(writer, http.StatusOK, api.AuthStatus{SignedIn: true})
+}
+
+func (server *Server) pairWith(request *http.Request, body api.PairRequest) (string, error) {
+	if fromApp(request) {
+		return server.auth.PairFromApp(request.Context(), body.Code, body.Name)
+	}
+	return server.auth.Pair(request.Context(), body.Code, body.Name)
 }
 
 func (server *Server) signOut(writer http.ResponseWriter, request *http.Request) {
@@ -166,7 +200,11 @@ func (server *Server) revokeAuthSession(writer http.ResponseWriter, request *htt
 }
 
 func (server *Server) newPairingCode(writer http.ResponseWriter, request *http.Request) {
-	code, expiresAt, err := server.auth.NewDeviceCode(request.Context(), member.CurrentID(request.Context()))
+	makeCode := server.auth.NewDeviceCode
+	if server.hosting.PhoneSharing {
+		makeCode = server.auth.NewAppCode
+	}
+	code, expiresAt, err := makeCode(request.Context(), member.CurrentID(request.Context()))
 	if err != nil {
 		writeError(writer, err)
 		return
@@ -176,4 +214,17 @@ func (server *Server) newPairingCode(writer http.ResponseWriter, request *http.R
 
 func isHTTPS(request *http.Request) bool {
 	return request.TLS != nil || strings.EqualFold(request.Header.Get("X-Forwarded-Proto"), "https")
+}
+
+func (gate *gate) screenTicketSession(request *http.Request) (store.AuthSession, bool) {
+	botID, isScreen := screenBotID(request.URL.Path)
+	ticket := ticketFromProtocols(request)
+	if !isScreen || ticket == "" || gate.screenTickets == nil {
+		return store.AuthSession{}, false
+	}
+	found, valid := gate.screenTickets.take(ticket, botID)
+	if !valid {
+		return store.AuthSession{}, false
+	}
+	return store.AuthSession{ID: found.sessionID, MemberID: found.memberID}, true
 }

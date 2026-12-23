@@ -1,0 +1,1 @@
+ALTER TABLE pairing_codes ADD COLUMN app_only INTEGER NOT NULL DEFAULT 0;

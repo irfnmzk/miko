@@ -15,7 +15,7 @@ func guardedStatusWithHosts(t *testing.T, listen string, extraHosts []string, me
 	t.Helper()
 	handler := newGuard(listen, extraHosts, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.WriteHeader(http.StatusNoContent)
-	}))
+	}), noHosts)
 	request := httptest.NewRequest(method, "http://"+host+"/api/sessions", nil)
 	request.Host = host
 	for name, value := range headers {
@@ -97,5 +97,25 @@ func TestAnAllowedHostStillRefusesCrossOriginWrites(t *testing.T) {
 
 	if status != http.StatusForbidden {
 		t.Fatalf("expected a cross-origin write refused, got %d", status)
+	}
+}
+
+func TestTheGuardAllowsTheTailnetNameOnlyWhileSharing(t *testing.T) {
+	sharedHosts := []string{}
+	handler := newGuard("127.0.0.1:7420", nil, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.WriteHeader(http.StatusNoContent)
+	}), func() []string { return sharedHosts })
+	status := func() int {
+		request := httptest.NewRequest(http.MethodGet, "http://desk.tail.ts.net:7420/api/sessions", nil)
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		return recorder.Code
+	}
+	if code := status(); code != http.StatusMisdirectedRequest {
+		t.Fatalf("before sharing: status = %d", code)
+	}
+	sharedHosts = []string{"desk.tail.ts.net", "100.1.2.3"}
+	if code := status(); code != http.StatusNoContent {
+		t.Fatalf("while sharing: status = %d", code)
 	}
 }

@@ -142,3 +142,23 @@ func TestASessionNameIsTrimmedAndHasADefault(t *testing.T) {
 		t.Fatalf("expected a trimmed name, got %q", got)
 	}
 }
+
+func TestAnAppCodeSignsInOnlyFromTheApp(t *testing.T) {
+	service, _ := newService(t)
+	ctx := context.Background()
+	pair(t, service)
+	owner, _ := service.options.Store.WorkspaceOwner(ctx)
+	browserCode, _, _ := service.NewAppCode(ctx, owner.ID)
+	appCode, _, _ := service.NewAppCode(ctx, owner.ID)
+
+	if _, err := service.Pair(ctx, browserCode, "Chrome"); err == nil {
+		t.Fatal("a browser signed in with an app code")
+	}
+	token, err := service.PairFromApp(ctx, appCode, "Pixel")
+	if err != nil {
+		t.Fatalf("pair from the app: %v", err)
+	}
+	if session, signedIn := service.SessionOf(ctx, token); !signedIn || session.MemberID != owner.ID {
+		t.Fatalf("expected the owner's session, got %+v %v", session, signedIn)
+	}
+}

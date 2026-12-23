@@ -961,6 +961,14 @@ type AuthStatus struct {
 	Unreachable  string `json:"unreachable,omitempty"`
 }
 
+type ScreenTicket struct {
+	Ticket string `json:"ticket"`
+}
+
+type AppPairing struct {
+	Token string `json:"token"`
+}
+
 type PairRequest struct {
 	Code string `json:"code"`
 	Name string `json:"name"`
@@ -1010,6 +1018,37 @@ type Hosting struct {
 	StandaloneComputers bool        `json:"standaloneComputers"`
 	LocalMachine        bool        `json:"localMachine"`
 	RegisterPC          bool        `json:"registerPc"`
+	PhoneSharing        bool        `json:"phoneSharing"`
+}
+
+type TailscaleState string
+
+const (
+	TailscaleMissing    TailscaleState = "missing"
+	TailscaleStopped    TailscaleState = "stopped"
+	TailscaleNoMagicDNS TailscaleState = "no-magic-dns"
+	TailscaleReady      TailscaleState = "ready"
+)
+
+type SharingNetwork string
+
+const (
+	SharingHomeNetwork SharingNetwork = "home"
+	SharingTailscale   SharingNetwork = "tailscale"
+)
+
+type Sharing struct {
+	Network     SharingNetwork `json:"network"`
+	Tailscale   TailscaleState `json:"tailscale"`
+	HomeAddress string         `json:"homeAddress"`
+	On          bool           `json:"on"`
+	Address     string         `json:"address"`
+	Problem     string         `json:"problem"`
+}
+
+type SharingRequest struct {
+	On      bool           `json:"on"`
+	Network SharingNetwork `json:"network"`
 }
 
 type MemberLimits struct {

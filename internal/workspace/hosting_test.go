@@ -17,9 +17,9 @@ func installedOnly(commands ...string) func(string) bool {
 	}
 }
 
-func TestTheDesktopHasNoMembersDevicesOrStandaloneComputers(t *testing.T) {
+func TestTheDesktopSharesWithPhonesButHasNoMembersOrStandaloneComputers(t *testing.T) {
 	rules := hostingRules(true, true)
-	want := api.Hosting{Mode: api.HostingDesktop, LocalMachine: true}
+	want := api.Hosting{Mode: api.HostingDesktop, Devices: true, LocalMachine: true, PhoneSharing: true}
 	if rules != want {
 		t.Fatalf("rules = %+v, want %+v", rules, want)
 	}

@@ -27,6 +27,7 @@ function meFixture(patch: Partial<Me> = {}): Me {
       standaloneComputers: true,
       localMachine: false,
       registerPc: false,
+      phoneSharing: false,
     },
     ...patch,
   };

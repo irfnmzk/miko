@@ -3,19 +3,24 @@ import { XIcon } from "lucide-react";
 import type { PairingCode } from "~/api/types";
 import { Button } from "~/components/ui/button";
 import { QrCode } from "~/components/ui/qr-code";
-import { pairingExpiryText, pairingLink } from "~/features/auth/pairing-text";
+import { appPairingLink, pairingExpiryText, pairingLink } from "~/features/auth/pairing-text";
 import { CommandBox } from "~/features/setup/command-box";
 
 export function PairingBox({
   pairing,
+  appServer,
   message = "Scan this with the other device, or open the link there.",
   onClose,
 }: {
   pairing: PairingCode;
+  appServer?: string;
   message?: string;
   onClose: () => void;
 }) {
-  const link = pairingLink(location.origin, pairing.code);
+  const link =
+    appServer === undefined
+      ? pairingLink(location.origin, pairing.code)
+      : appPairingLink(appServer, pairing.code);
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-card/40 p-3">

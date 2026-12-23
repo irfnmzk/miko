@@ -5,6 +5,7 @@ import {
   isAuthSessionList,
   isAuthStatus,
   isPairingCode,
+  isSharing,
   isPushKey,
   isPushTestResult,
   isComputer,
@@ -92,6 +93,8 @@ import type {
   MoveBotRequest,
   PCJoin,
   PairingCode,
+  Sharing,
+  SharingRequest,
   PinEndpointModelRequest,
   PushKey,
   PushSubscription,
@@ -782,6 +785,14 @@ export async function revokeAuthSession(sessionId: string): Promise<void> {
 
 export function makePairingCode(): Promise<PairingCode> {
   return requestJson("/api/auth/pairing-codes", isPairingCode, { method: "POST" });
+}
+
+export function getSharing(): Promise<Sharing> {
+  return requestJson("/api/sharing", isSharing);
+}
+
+export function setSharing(body: SharingRequest): Promise<Sharing> {
+  return requestJson("/api/sharing", isSharing, { ...jsonBody(body), method: "PUT" });
 }
 
 export function getPushKey(): Promise<PushKey> {

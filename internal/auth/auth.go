@@ -23,6 +23,8 @@ const (
 	defaultName     = "Browser"
 )
 
+var errAppOnly = problem.New("This link is for the miko app. Scan it with the app on your phone.")
+
 var errWrongCode = problem.New("This pairing link was used already or has expired. Run miko pair on the server for a new one, or make one in Settings → Devices on a signed-in device.")
 
 type Options struct {
@@ -64,6 +66,10 @@ func (service *Service) NewDeviceCode(ctx context.Context, memberID string) (str
 	return service.newCode(ctx, store.PairingCode{MemberID: memberID})
 }
 
+func (service *Service) NewAppCode(ctx context.Context, memberID string) (string, time.Time, error) {
+	return service.newCode(ctx, store.PairingCode{MemberID: memberID, AppOnly: true})
+}
+
 func (service *Service) newCode(ctx context.Context, code store.PairingCode) (string, time.Time, error) {
 	text, err := randomText(20)
 	if err != nil {
@@ -78,6 +84,14 @@ func (service *Service) newCode(ctx context.Context, code store.PairingCode) (st
 }
 
 func (service *Service) Pair(ctx context.Context, code string, name string) (string, error) {
+	return service.pair(ctx, code, name, false)
+}
+
+func (service *Service) PairFromApp(ctx context.Context, code string, name string) (string, error) {
+	return service.pair(ctx, code, name, true)
+}
+
+func (service *Service) pair(ctx context.Context, code string, name string, fromApp bool) (string, error) {
 	if service.tooManyFailures() {
 		return "", problem.New("Too many wrong pairing codes. Wait a minute and try again.")
 	}
@@ -88,6 +102,9 @@ func (service *Service) Pair(ctx context.Context, code string, name string) (str
 	if !found {
 		service.noteFailure()
 		return "", errWrongCode
+	}
+	if taken.AppOnly && !fromApp {
+		return "", errAppOnly
 	}
 	memberID, err := service.memberFor(ctx, taken)
 	if err != nil {

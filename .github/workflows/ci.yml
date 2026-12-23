@@ -29,8 +29,11 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          cache-dependency-path: |
+            web/pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
       - run: make web-install
+      - run: make mobile-install
       - run: make check
       - run: make test
       - name: Find Go changes
@@ -45,3 +48,52 @@ jobs:
           fi
       - if: steps.go.outputs.changed == 'true'
         run: make test-race
+
+  app-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.app.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Find phone app changes
+        id: app
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          app_files='^(mobile/|web/src/(api|features|lib)/|Makefile$|\.github/workflows/ci\.yml$)'
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null && ! git diff --name-only "$BASE" HEAD | grep -qE "$app_files"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  android:
+    needs: app-changes
+    if: needs.app-changes.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          cache-provider: basic
+          cache-read-only: false
+      - run: make mobile-install
+      - run: make mobile-apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: miko-android
+          path: bin/miko-android.apk

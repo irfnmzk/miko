@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  appPairingLink,
   deviceName,
   pairingCodeFrom,
   pairingExpiryText,
@@ -14,6 +15,13 @@ describe("pairing", () => {
     expect(pairingCodeFrom(`https://miko.example.ts.net/pair#code=${code}`)).toBe(code);
     expect(pairingCodeFrom(`#code=${code}`)).toBe(code);
     expect(pairingCodeFrom(`  ${code} `)).toBe(code);
+  });
+
+  it("puts the server in the app link and keeps the code in the fragment", () => {
+    expect(appPairingLink("http://desk.tail.ts.net:7420", code)).toBe(
+      `miko://pair?server=http%3A%2F%2Fdesk.tail.ts.net%3A7420#code=${code}`,
+    );
+    expect(pairingCodeFrom(appPairingLink("http://desk.tail.ts.net:7420", code))).toBe(code);
   });
 
   it("ignores text that is not a code", () => {

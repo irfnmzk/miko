@@ -92,7 +92,7 @@ Long jobs run beside the chat. Pick up the result when it's ready.
 
 ### On your PC
 
-1. **Download miko** for Windows or Linux from the [releases page](https://github.com/irfnmzk/miko/releases/latest) and open it.
+1. **Download miko:** [Windows](https://github.com/irfnmzk/miko/releases/latest/download/miko-setup-windows-amd64.exe), or for Linux see the table below, then open it.
 2. **Sign in to your AI.** Pick Claude Code, Codex, Antigravity or Kiro and sign in with your subscription, or paste an API key.
 3. **Say hi to your first bot.** Give it a name and a job, and tell it what you need.
 
@@ -105,15 +105,38 @@ The desktop app runs miko in a window, only while it's open.
 
 | System | Download | Install |
 |---|---|---|
-| Windows 10 or 11 | `miko-setup-windows-amd64.exe` | Open it. Windows may show "Windows protected your PC" the first time, because the app isn't signed yet: choose More info, then Run anyway |
-| Debian 12+, Ubuntu 24.04+, Linux Mint 22+ | `miko-desktop_<version>_amd64.deb` | `sudo apt install ./miko-desktop_*_amd64.deb` |
-| Fedora | `miko-desktop-<version>.x86_64.rpm` | `sudo dnf install ./miko-desktop-*.x86_64.rpm` |
-| openSUSE Tumbleweed | `miko-desktop-<version>.x86_64.rpm` | `sudo zypper install ./miko-desktop-*.x86_64.rpm` |
-| Other Linux | `miko-desktop-linux-amd64.tar.gz` | Unpack it and run `miko-desktop`. It needs GTK 4 and WebKitGTK 6.0 |
+| Windows 10 or 11 | [`miko-setup-windows-amd64.exe`](https://github.com/irfnmzk/miko/releases/latest/download/miko-setup-windows-amd64.exe) | Open it. Windows may show "Windows protected your PC" the first time, because the app isn't signed yet: choose More info, then Run anyway |
+| Debian 12+, Ubuntu 24.04+, Linux Mint 22+ | `miko-desktop_<version>_amd64.deb` from the [latest release](https://github.com/irfnmzk/miko/releases/latest) | `sudo apt install ./miko-desktop_*_amd64.deb` |
+| Fedora | `miko-desktop-<version>.x86_64.rpm` from the [latest release](https://github.com/irfnmzk/miko/releases/latest) | `sudo dnf install ./miko-desktop-*.x86_64.rpm` |
+| openSUSE Tumbleweed | `miko-desktop-<version>.x86_64.rpm` from the [latest release](https://github.com/irfnmzk/miko/releases/latest) | `sudo zypper install ./miko-desktop-*.x86_64.rpm` |
+| Other Linux | [`miko-desktop-linux-amd64.tar.gz`](https://github.com/irfnmzk/miko/releases/latest/download/miko-desktop-linux-amd64.tar.gz) | Unpack it and run `miko-desktop`. It needs GTK 4 and WebKitGTK 6.0 |
 
 **Updating:** on Windows and with the tar.gz, the app tells you when a new version is out; open Settings → About and choose Update. The `.deb` and `.rpm` add miko's package repository, so new versions arrive with your system's updates. Uninstall on Windows from Settings → Apps.
 
 miko only listens on your own computer. Nobody else on your network can reach it unless you set that up.
+
+</details>
+
+### On your phone
+
+The miko app for Android opens your desktop's bots and any miko server, with chats, approvals, tasks and your bots' screens.
+
+> [!NOTE]
+> The Android app is in alpha: expect rough edges and missing screens, and report problems in [issues](https://github.com/irfnmzk/miko/issues).
+
+1. **Install the app:** download [`miko-android.apk`](https://github.com/irfnmzk/miko/releases/latest/download/miko-android.apk) on the phone and open it. Android asks once to allow installing apps from your browser.
+2. **Connect it to your desktop:** in miko on the PC, open Settings → Devices, pick Home network (same Wi-Fi) or Tailscale (from anywhere), turn on Phone access and choose Pair a phone. In the app, tap Add workspace → Scan QR code.
+3. **Or to a server:** in the server's miko, open Settings → Devices and add a device, then scan its QR code in the app. The app connects over HTTPS, or over plain HTTP on your home network.
+
+<details>
+<summary><b>More about the app</b></summary>
+
+<br>
+
+- **Several workspaces:** pair your desktop and your servers; the app lists all their bots together.
+- **Updating:** download the new `miko-android.apk` from the [latest release](https://github.com/irfnmzk/miko/releases/latest) and open it; it installs over the old one and keeps your workspaces.
+- **Privacy:** the app talks only to the workspaces you pair, directly, with no relay. Only the app can sign in through the desktop's Phone access, not a browser.
+- **iPhone:** not yet.
 
 </details>
 
