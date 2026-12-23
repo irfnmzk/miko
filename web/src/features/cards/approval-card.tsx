@@ -1,4 +1,4 @@
-import { MessagesSquareIcon } from "lucide-react";
+import { MessagesSquareIcon, SquareTerminalIcon } from "lucide-react";
 
 import type { Item } from "~/api/types";
 import { ApprovalCardActions } from "~/features/cards/approval-card-actions";
@@ -6,6 +6,8 @@ import { approvalCardStatus } from "~/features/cards/card-labels";
 import { CardShell } from "~/features/cards/card-shell";
 import { CardStatus } from "~/features/cards/card-status";
 import { CardButton } from "~/features/cards/card-button";
+import { CardCommand } from "~/features/cards/card-command";
+import { commandCardNote, commandCardTitle } from "~/features/cards/card-command-text";
 import { ToolArguments } from "~/features/cards/tool-arguments";
 import { ConnectionIcon } from "~/features/connections/connection-icon";
 import { useBotActivityStore } from "~/state/bot-activity-store";
@@ -16,6 +18,9 @@ import { useWaitingForOwner } from "~/features/cards/use-waiting-for-owner";
 function approvalIcon(card: Item) {
   if (card.card?.proposal === true) {
     return <MessagesSquareIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />;
+  }
+  if (card.card?.command) {
+    return <SquareTerminalIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />;
   }
   const tool = card.card?.tool ?? "";
   if (tool === "") return undefined;
@@ -29,12 +34,14 @@ export function ApprovalCard({ card }: { card: Item }) {
   const showActivity = useBotActivityStore((state) => state.show);
   const proposal = card.card?.proposal === true;
   const waiting = useWaitingForOwner(card.card?.botId ?? "");
+  const command = card.card?.command;
 
   return (
     <CardShell
       label={settled ? "Settled approval" : "Approval needed"}
       kind="approval"
-      text={card.text}
+      text={command ? commandCardTitle : card.text}
+      note={command ? commandCardNote(command) : undefined}
       settled={settled}
       icon={approvalIcon(card)}
       trailing={
@@ -45,7 +52,8 @@ export function ApprovalCard({ card }: { card: Item }) {
         ) : undefined
       }
     >
-      {showActivity && card.card?.arguments ? (
+      {command ? <CardCommand command={command} /> : null}
+      {!command && showActivity && card.card?.arguments ? (
         <ToolArguments arguments={card.card.arguments} />
       ) : null}
       {status === null ? null : <CardStatus kind={status.kind} text={status.text} />}

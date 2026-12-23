@@ -39,7 +39,8 @@ func (service *Service) ExpireTakeovers(ctx context.Context) {
 		}
 		if service.settleTakeover(ctx, request, api.TakeoverExpired) == nil {
 			service.publishSession(ctx, request.SessionID)
-			service.addNote(takeoverBotSession(request), formatNote(expiredTakeoverNote, request.Text))
+			note := formatNote(expiredTakeoverNote, request.Text)
+			service.wakeForCard(ctx, request.ID, CardAnswer{Note: note}, func() { service.addNote(takeoverBotSession(request), note) })
 		}
 	}
 }

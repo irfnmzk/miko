@@ -13,12 +13,13 @@ var ErrFileNotFound = errors.New("file not found")
 const ForegroundLimit = time.Minute
 
 type MachineCommand struct {
-	Line        string
-	Directory   string
-	Environment []string
-	Secrets     []string
-	WindowsLine string
-	Timeout     time.Duration
+	Line         string
+	Directory    string
+	Environment  []string
+	Secrets      []string
+	WindowsLine  string
+	Timeout      time.Duration
+	ApprovalWait time.Duration
 }
 
 type MachineProcess interface {

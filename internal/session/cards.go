@@ -39,9 +39,10 @@ type CardRequest struct {
 }
 
 type HeldToolCall struct {
-	Tool      string          `json:"tool"`
-	Arguments json.RawMessage `json:"arguments"`
-	Icon      string          `json:"icon,omitempty"`
+	Tool      string           `json:"tool"`
+	Arguments json.RawMessage  `json:"arguments"`
+	Icon      string           `json:"icon,omitempty"`
+	Command   *api.CardCommand `json:"command,omitempty"`
 }
 
 type ToolCallRunner func(ctx context.Context, botID string, call HeldToolCall) string
@@ -128,11 +129,22 @@ func (service *Service) AnswerCard(ctx context.Context, chatSessionID string, it
 	}
 	service.publishSession(ctx, chatSessionID)
 	if payload.State == api.CardAllowed && payload.ToolCall != nil {
-		go service.runHeldToolCall(card, payload)
+		service.allowHeldToolCall(ctx, card, payload)
 		return card, nil
 	}
-	service.continueWith(ctx, payload.BotSessionID, service.cardContinuation(ctx, card, payload))
+	service.wakeForCard(ctx, card.ID, CardAnswer{Note: cardAnswerNote(card.Text, payload)}, func() {
+		service.continueWith(context.WithoutCancel(ctx), payload.BotSessionID, service.cardContinuation(ctx, card, payload))
+	})
 	return card, nil
+}
+
+func (service *Service) allowHeldToolCall(ctx context.Context, card store.Item, payload cardPayload) {
+	runIt := func() { go service.runHeldToolCall(card, payload) }
+	if !service.waiterRunsCall(card.ID) {
+		runIt()
+		return
+	}
+	service.wakeForCard(ctx, card.ID, CardAnswer{Note: cardAnswerNote(card.Text, payload), Allowed: true}, runIt)
 }
 
 func (service *Service) SetToolCallRunner(runner ToolCallRunner) {
@@ -146,10 +158,26 @@ func (service *Service) runHeldToolCall(card store.Item, payload cardPayload) {
 		result = service.toolCallRunner(ctx, payload.BotID, *payload.ToolCall)
 	}
 	note := fmt.Sprintf("The user allowed: %s\nmiko ran it for you. The result:\n%s", card.Text, result)
-	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(payload.InitiatorID, note))
+	service.wakeWithNote(ctx, card, payload.BotSessionID, payload.InitiatorID, note)
 }
 
 func (service *Service) skipCardsAnsweredByWriting(ctx context.Context, chatSessionID string) []string {
+	return cardTexts(service.skipAnswerableCards(ctx, chatSessionID))
+}
+
+func (service *Service) skipAnswerableCards(ctx context.Context, chatSessionID string) []store.Item {
+	skipped := []store.Item{}
+	for _, item := range service.answerableCards(ctx, chatSessionID) {
+		item.Payload = skippedPayload(item)
+		item.UpdatedAt = service.options.Now()
+		if service.updateItem(ctx, item) == nil {
+			skipped = append(skipped, item)
+		}
+	}
+	return skipped
+}
+
+func (service *Service) answerableCards(ctx context.Context, chatSessionID string) []store.Item {
 	record, err := service.options.Store.Session(ctx, chatSessionID)
 	if err != nil || record.Location != LocationBot {
 		return nil
@@ -158,18 +186,21 @@ func (service *Service) skipCardsAnsweredByWriting(ctx context.Context, chatSess
 	if err != nil {
 		return nil
 	}
-	skipped := []string{}
+	answerable := []store.Item{}
 	for _, item := range items {
-		if !isPendingCard(item) || service.RequireCardActor(ctx, item) != nil {
-			continue
-		}
-		item.Payload = skippedPayload(item)
-		item.UpdatedAt = service.options.Now()
-		if service.updateItem(ctx, item) == nil {
-			skipped = append(skipped, item.Text)
+		if isPendingCard(item) && service.RequireCardActor(ctx, item) == nil {
+			answerable = append(answerable, item)
 		}
 	}
-	return skipped
+	return answerable
+}
+
+func cardTexts(cards []store.Item) []string {
+	texts := []string{}
+	for _, card := range cards {
+		texts = append(texts, card.Text)
+	}
+	return texts
 }
 
 func (service *Service) AnsweredByWritingSince(ctx context.Context, chatSessionID string, call HeldToolCall, since time.Time) bool {
@@ -342,6 +373,7 @@ func toAPICard(payload string) *api.Card {
 		card.Tool = decoded.ToolCall.Tool
 		card.Arguments = indentedArguments(decoded.ToolCall.Arguments)
 		card.Icon = decoded.ToolCall.Icon
+		card.Command = decoded.ToolCall.Command
 	}
 	return card
 }

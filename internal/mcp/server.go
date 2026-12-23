@@ -6,15 +6,18 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 )
 
 const (
 	latestProtocolVersion = "2025-06-18"
 	maxRequestBytes       = 1 << 20
+	streamAfter           = 10 * time.Second
+	progressEvery         = 30 * time.Second
+	progressMessage       = "Still working"
 )
 
 var supportedProtocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
@@ -45,12 +48,14 @@ type Toolbox interface {
 type Resolver func(token string) (Toolbox, bool)
 
 type Server struct {
-	name    string
-	resolve Resolver
+	name          string
+	resolve       Resolver
+	streamAfter   time.Duration
+	progressEvery time.Duration
 }
 
 func NewServer(name string, resolve Resolver) *Server {
-	return &Server{name: name, resolve: resolve}
+	return &Server{name: name, resolve: resolve, streamAfter: streamAfter, progressEvery: progressEvery}
 }
 
 type request struct {
@@ -90,6 +95,10 @@ func (server *Server) ServeHTTP(writer http.ResponseWriter, httpRequest *http.Re
 	}
 	if len(incoming.ID) == 0 {
 		writer.WriteHeader(http.StatusAccepted)
+		return
+	}
+	if token, found := progressToken(incoming); found && acceptsStream(httpRequest) {
+		server.answerWithProgress(writer, httpRequest.Context(), toolbox, incoming, token)
 		return
 	}
 	result, failure := server.handle(httpRequest.Context(), toolbox, incoming)
@@ -149,13 +158,8 @@ func toolResult(result Result, isError bool) map[string]any {
 }
 
 func writeResponse(writer http.ResponseWriter, method string, outgoing response) {
-	body, err := encodeResponse(outgoing)
-	if err != nil {
-		log.Printf("encode mcp response to %s with id %s: %v", method, outgoing.ID, err)
-		body = internalErrorResponse(outgoing.ID)
-	}
 	writer.Header().Set("Content-Type", "application/json")
-	writer.Write(body)
+	writer.Write(responseBody(method, outgoing))
 }
 
 func encodeResponse(outgoing response) ([]byte, error) {

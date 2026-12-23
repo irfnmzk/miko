@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/problem"
 	"github.com/irfnmzk/miko/internal/session"
@@ -69,10 +70,27 @@ func (guard pcGuard) Start(ctx context.Context, command harness.MachineCommand) 
 	if !risky || guard.userAllowedInWriting(ctx, command) {
 		return guard.machine.Start(ctx, command)
 	}
+	ctx, hold := session.WithCardHold(ctx)
 	if err := guard.holdForApproval(ctx, command, reason); err != nil {
 		return nil, err
 	}
-	return nil, problem.New(fmt.Sprintf("This command %s on the user's PC, so it needs their approval. %s If they allow it, miko runs it and sends you the result.", reason, cardEndTurn))
+	answer, answered := guard.awaitAnswer(ctx, hold, command.ApprovalWait)
+	if !answered {
+		return nil, problem.New(fmt.Sprintf("This command %s on the user's PC, so it needs their approval. %s If they allow it, miko runs it and sends you the result.", reason, cardEndTurn))
+	}
+	if answer.Allowed {
+		return guard.machine.Start(ctx, command)
+	}
+	return nil, problem.New(answer.Note)
+}
+
+func (guard pcGuard) awaitAnswer(ctx context.Context, hold *session.CardHold, limit time.Duration) (session.CardAnswer, bool) {
+	if limit <= 0 {
+		return guard.service.options.Sessions.AwaitCard(ctx, hold, true)
+	}
+	limited, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	return guard.service.options.Sessions.AwaitCard(limited, hold, true)
 }
 
 func (guard pcGuard) userAllowedInWriting(ctx context.Context, command harness.MachineCommand) bool {
@@ -97,6 +115,7 @@ func (guard pcGuard) holdForApproval(ctx context.Context, command harness.Machin
 	if err != nil {
 		return err
 	}
+	call.Command = &api.CardCommand{Line: command.Line, Directory: command.Directory, Reason: reason}
 	request := session.CardRequest{
 		ChatSessionID: guard.chatSessionID,
 		BotSessionID:  guard.chatSessionID,

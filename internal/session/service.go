@@ -61,6 +61,7 @@ type Service struct {
 	sideReplies     map[string]*sideReply
 	turnListener    TurnListener
 	toolCallRunner  ToolCallRunner
+	waiters         map[string]*cardWaiter
 	closing         bool
 }
 
@@ -77,6 +78,7 @@ func NewService(options Options) *Service {
 		idleCompactions: map[string]time.Time{},
 		notes:           map[string][]string{},
 		sideReplies:     map[string]*sideReply{},
+		waiters:         map[string]*cardWaiter{},
 	}
 }
 
@@ -121,6 +123,9 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 		return api.Item{}, err
 	}
 	viewerID := member.CurrentID(ctx)
+	if item, answered, err := service.answerHeldCardByWriting(ctx, record, text, attachments, viewerID); answered || err != nil {
+		return item, err
+	}
 	if current := service.runningTurn(sessionID); current != nil {
 		if len(attachments) == 0 && service.canSteer(record, current, viewerID) {
 			return service.steer(ctx, record, text)
@@ -131,7 +136,7 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 		if len(attachments) > 0 {
 			return api.Item{}, ErrTurnRunning
 		}
-		return service.queueUserMessage(ctx, record, text, viewerID)
+		return service.queueUserMessage(ctx, record, text, nil, viewerID)
 	}
 	current, err := service.beginTurn(ctx, sessionID, viewerID)
 	if errors.Is(err, ErrTurnRunning) && len(attachments) == 0 {
@@ -142,7 +147,7 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 		if service.turnStartedBy(current) == viewerID {
 			return api.Item{}, ErrTurnRunning
 		}
-		return service.queueUserMessage(ctx, record, text, viewerID)
+		return service.queueUserMessage(ctx, record, text, nil, viewerID)
 	}
 	if err != nil {
 		return api.Item{}, err
@@ -161,17 +166,17 @@ func (service *Service) SendMessage(ctx context.Context, sessionID string, reque
 	return toAPIItem(userMessage), nil
 }
 
-func (service *Service) queueUserMessage(ctx context.Context, record store.Session, text string, startedBy string) (api.Item, error) {
+func (service *Service) queueUserMessage(ctx context.Context, record store.Session, text string, attachments []api.Attachment, startedBy string) (api.Item, error) {
 	message := service.newItem(record.ID, store.ItemMessage)
 	message.Role = store.RoleUser
 	message.Text = text
-	message.Payload = encode(messagePayload{MemberID: startedBy})
+	message.Payload = encode(messagePayload{Attachments: attachments, MemberID: startedBy})
 	if err := service.addItem(ctx, message); err != nil {
 		return api.Item{}, err
 	}
 	skipped := service.skipCardsAnsweredByWriting(ctx, record.ID)
 	service.queueContinuation(record.ID, continuation{
-		trigger: TriggerUser, text: withSkippedCards(service.senderPromptFor(ctx, record, text, startedBy), skipped), startedBy: startedBy,
+		trigger: TriggerUser, text: withSkippedCards(service.senderPromptFor(ctx, record, text, startedBy), skipped), startedBy: startedBy, attachments: attachments,
 	})
 	service.publishSession(ctx, record.ID)
 	service.startQueuedContinuation(ctx, record.ID)
@@ -194,10 +199,10 @@ func (service *Service) senderPromptFor(ctx context.Context, record store.Sessio
 }
 
 func (service *Service) StartHiddenTurn(ctx context.Context, sessionID string, trigger string, text string) error {
-	return service.startHiddenTurn(ctx, sessionID, trigger, text, member.CurrentID(ctx))
+	return service.startHiddenTurn(ctx, sessionID, trigger, turnMessage{Text: text}, member.CurrentID(ctx))
 }
 
-func (service *Service) startHiddenTurn(ctx context.Context, sessionID string, trigger string, text string, startedBy string) error {
+func (service *Service) startHiddenTurn(ctx context.Context, sessionID string, trigger string, message turnMessage, startedBy string) error {
 	record, err := service.options.Store.Session(ctx, sessionID)
 	if err != nil {
 		return err
@@ -207,7 +212,7 @@ func (service *Service) startHiddenTurn(ctx context.Context, sessionID string, t
 		return err
 	}
 	service.publishSession(ctx, sessionID)
-	go service.runTurn(record, current, turnMessage{Text: text}, trigger, "")
+	go service.runTurn(record, current, message, trigger, "")
 	return nil
 }
 
@@ -226,6 +231,10 @@ func (service *Service) canSteer(record store.Session, current *turn, viewerID s
 
 func (service *Service) IsRunning(sessionID string) bool {
 	return service.isRunning(sessionID)
+}
+
+func (service *Service) IsWorking(sessionID string) bool {
+	return service.isRunning(sessionID) && !service.IsWaitingOnCard(sessionID)
 }
 
 func (service *Service) Cancel(ctx context.Context, sessionID string) error {
@@ -329,6 +338,7 @@ func (service *Service) addItem(ctx context.Context, record store.Item) error {
 	if err := service.options.Store.TouchSession(ctx, record.SessionID, record.UpdatedAt); err != nil {
 		return err
 	}
+	service.holdPostedCard(ctx, record)
 	item := toAPIItem(record)
 	service.options.Publisher.Publish(api.Event{Type: api.EventItemAdded, SessionID: record.SessionID, Item: &item})
 	return nil
@@ -395,6 +405,9 @@ func (service *Service) claimTurn(ctx context.Context, sessionID string) (*turn,
 func (service *Service) endTurn(ctx context.Context, sessionID string) {
 	service.turns.Lock()
 	defer service.turns.Unlock()
+	if current, found := service.running[sessionID]; found {
+		close(current.ended)
+	}
 	delete(service.running, sessionID)
 	service.options.Store.SetTurnRunning(ctx, sessionID, false)
 }
@@ -402,7 +415,13 @@ func (service *Service) endTurn(ctx context.Context, sessionID string) {
 func (service *Service) RunningTurns() int {
 	service.turns.Lock()
 	defer service.turns.Unlock()
-	return len(service.running)
+	working := 0
+	for _, current := range service.running {
+		if !current.isWaitingOnCard() {
+			working++
+		}
+	}
+	return working
 }
 
 func (service *Service) SetHooks(hooks Hooks) {
@@ -448,7 +467,7 @@ func (service *Service) toAPISession(record store.Session) api.Session {
 		Harness:      record.Harness,
 		Model:        record.Model,
 		ModelOptions: decodeOptions(record.ModelOptions),
-		Running:      service.isRunning(record.ID),
+		Running:      service.IsWorking(record.ID),
 		CanSteer:     service.CanSteer(record),
 		Background:   service.backgroundOf(record.ID),
 		CreatedAt:    record.CreatedAt.UTC().Format(time.RFC3339Nano),

@@ -67,7 +67,7 @@ func (service *Service) SettleComputerCard(ctx context.Context, itemID string, s
 		return card, nil
 	}
 	payload := decodeComputerCard(card.Payload)
-	service.continueWith(ctx, payload.BotSessionID, service.continuationWithNote(payload.InitiatorID, note))
+	service.wakeWithNote(ctx, card, payload.BotSessionID, payload.InitiatorID, note)
 	return card, nil
 }
 

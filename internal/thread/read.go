@@ -16,6 +16,7 @@ const (
 	readEndLine       = "\nThis is the end of the thread.\n"
 	runningNow        = "working on a turn right now"
 	notRunning        = "not working right now"
+	waitingOnUser     = "waiting for the user to answer its card"
 	readEmptyFormat   = "Thread for task %q (task %s), %s. It has no messages yet.\n"
 )
 
@@ -36,7 +37,9 @@ func (service *Service) Read(ctx context.Context, botID string, taskID string, c
 		return "", err
 	}
 	state := notRunning
-	if service.options.Sessions.IsRunning(thread.SessionID) {
+	if service.options.Sessions.IsWaitingOnCard(thread.SessionID) {
+		state = waitingOnUser
+	} else if service.options.Sessions.IsRunning(thread.SessionID) {
 		state = runningNow
 	}
 	if len(lines) == 0 {

@@ -405,7 +405,7 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		SharedWith:    sharedWith,
 		SharedWithAll: sharedWithAll,
 		Job:           toAPIJob(job),
-		Running:       service.options.Sessions.IsRunning(record.SessionID),
+		Running:       service.options.Sessions.IsWorking(record.SessionID),
 		Computer:      service.computerState(record.ID),
 		ComputerID:    service.computerID(ctx, record.ID),
 		Save:          service.saveState(ctx, record.ID),
@@ -437,7 +437,7 @@ func (service *Service) IsBusy(ctx context.Context, botID string) bool {
 	if err != nil {
 		return false
 	}
-	return service.options.Sessions.IsRunning(record.SessionID) || service.threadRunning(ctx, botID)
+	return service.options.Sessions.IsWorking(record.SessionID) || service.threadRunning(ctx, botID)
 }
 
 func (service *Service) workingIn(botID string) string {

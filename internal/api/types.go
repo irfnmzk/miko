@@ -112,15 +112,22 @@ const (
 )
 
 type Card struct {
-	State     CardState   `json:"state"`
-	Choices   []string    `json:"choices"`
-	Answer    string      `json:"answer"`
-	BotID     string      `json:"botId"`
-	Tool      string      `json:"tool,omitempty"`
-	Arguments string      `json:"arguments,omitempty"`
-	SignIn    *SignInLink `json:"signIn,omitempty"`
-	Icon      string      `json:"icon,omitempty"`
-	Proposal  bool        `json:"proposal,omitempty"`
+	State     CardState    `json:"state"`
+	Choices   []string     `json:"choices"`
+	Answer    string       `json:"answer"`
+	BotID     string       `json:"botId"`
+	Tool      string       `json:"tool,omitempty"`
+	Arguments string       `json:"arguments,omitempty"`
+	SignIn    *SignInLink  `json:"signIn,omitempty"`
+	Icon      string       `json:"icon,omitempty"`
+	Command   *CardCommand `json:"command,omitempty"`
+	Proposal  bool         `json:"proposal,omitempty"`
+}
+
+type CardCommand struct {
+	Line      string `json:"line"`
+	Directory string `json:"directory"`
+	Reason    string `json:"reason"`
 }
 
 type SignInLink struct {

@@ -9,7 +9,7 @@ import (
 
 const (
 	effortOptionID   = "reasoningEffort"
-	toolTimeoutSecs  = 3900
+	toolTimeoutSecs  = 2147483
 	approvalNever    = "never"
 	sandboxReadOnly  = "read-only"
 	reasoningSummary = "auto"

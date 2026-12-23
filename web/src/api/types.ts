@@ -217,7 +217,13 @@ export interface Card {
   arguments?: string;
   signIn?: SignInLink;
   icon?: string;
+  command?: CardCommand;
   proposal?: boolean;
+}
+export interface CardCommand {
+  line: string;
+  directory: string;
+  reason: string;
 }
 export interface SignInLink {
   service: string;

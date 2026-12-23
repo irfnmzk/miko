@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/store"
@@ -27,6 +28,8 @@ type turn struct {
 	aside            bool
 	replies          []store.Item
 	askedApproval    bool
+	waitingOnCard    atomic.Bool
+	ended            chan struct{}
 }
 
 func (current *turn) takeApproval() bool {
@@ -39,8 +42,22 @@ func (current *turn) takeApproval() bool {
 	return true
 }
 
+func (current *turn) releaseApproval() {
+	current.mutex.Lock()
+	defer current.mutex.Unlock()
+	current.askedApproval = false
+}
+
+func (current *turn) setWaitingOnCard(waiting bool) {
+	current.waitingOnCard.Store(waiting)
+}
+
+func (current *turn) isWaitingOnCard() bool {
+	return current.waitingOnCard.Load()
+}
+
 func newTurn(sessionID string) *turn {
-	return &turn{sessionID: sessionID, toolCalls: map[string]*store.Item{}}
+	return &turn{sessionID: sessionID, toolCalls: map[string]*store.Item{}, ended: make(chan struct{})}
 }
 
 func (current *turn) attach(harnessSessionID string) (cancelled bool) {

@@ -8,13 +8,17 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/irfnmzk/miko/internal/acp"
 	"github.com/irfnmzk/miko/internal/harness"
 )
 
-const methodShellType = "_kiro/terminal/shell_type"
+const (
+	methodShellType   = "_kiro/terminal/shell_type"
+	shellApprovalWait = 100 * time.Second
+)
 
 type terminal struct {
 	sessionID string
@@ -206,9 +210,10 @@ func (kiro *Kiro) createTerminal(ctx context.Context, params json.RawMessage) (a
 		return nil, err
 	}
 	process, err := machine.Start(ctx, harness.MachineCommand{
-		Line:        commandLine(request.Command, request.Args),
-		Directory:   request.Cwd,
-		Environment: environment(request.Env),
+		Line:         commandLine(request.Command, request.Args),
+		Directory:    request.Cwd,
+		Environment:  environment(request.Env),
+		ApprovalWait: shellApprovalWait,
 	})
 	if err != nil {
 		return nil, err
