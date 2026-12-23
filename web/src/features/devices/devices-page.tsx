@@ -47,6 +47,7 @@ export function DevicesPage() {
             error={phone.error}
             onCheck={() => void phone.check()}
             onTurn={(on) => void phone.turn(on)}
+            onChoose={(network) => void phone.choose(network)}
           />
         </SettingsGroup>
       ) : (

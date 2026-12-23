@@ -791,8 +791,7 @@ export function getSharing(): Promise<Sharing> {
   return requestJson("/api/sharing", isSharing);
 }
 
-export function setSharing(on: boolean): Promise<Sharing> {
-  const body: SharingRequest = { on };
+export function setSharing(body: SharingRequest): Promise<Sharing> {
   return requestJson("/api/sharing", isSharing, { ...jsonBody(body), method: "PUT" });
 }
 

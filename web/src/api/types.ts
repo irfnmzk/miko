@@ -946,14 +946,20 @@ export const TailscaleMissing: TailscaleState = "missing";
 export const TailscaleStopped: TailscaleState = "stopped";
 export const TailscaleNoMagicDNS: TailscaleState = "no-magic-dns";
 export const TailscaleReady: TailscaleState = "ready";
+export type SharingNetwork = string;
+export const SharingHomeNetwork: SharingNetwork = "home";
+export const SharingTailscale: SharingNetwork = "tailscale";
 export interface Sharing {
+  network: SharingNetwork;
   tailscale: TailscaleState;
+  homeAddress: string;
   on: boolean;
   address: string;
   problem: string;
 }
 export interface SharingRequest {
   on: boolean;
+  network: SharingNetwork;
 }
 export interface MemberLimits {
   spend: { [key: string]: number /* float64 */};

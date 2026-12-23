@@ -1,9 +1,16 @@
 import { SmartphoneIcon } from "lucide-react";
 
-import type { Sharing } from "~/api/types";
+import type { Sharing, SharingNetwork } from "~/api/types";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
-import { phoneSharingHelp, phoneSharingText } from "~/features/devices/phone-sharing-text";
+import { ToggleGroup } from "~/components/ui/toggle-group";
+import { ToggleGroupItem } from "~/components/ui/toggle-group-item";
+import {
+  networkReady,
+  phoneSharingHelp,
+  phoneSharingText,
+  sharingNetworks,
+} from "~/features/devices/phone-sharing-text";
 
 export function PhoneSharingRow({
   sharing,
@@ -11,15 +18,17 @@ export function PhoneSharingRow({
   error,
   onCheck,
   onTurn,
+  onChoose,
 }: {
   sharing: Sharing | null;
   busy: boolean;
   error: string;
   onCheck: () => void;
   onTurn: (on: boolean) => void;
+  onChoose: (network: SharingNetwork) => void;
 }) {
   const help = phoneSharingHelp(sharing);
-  const ready = sharing?.tailscale === "ready";
+  const ready = networkReady(sharing);
 
   return (
     <li className="flex min-w-0 flex-col gap-3 px-4 py-3">
@@ -53,6 +62,26 @@ export function PhoneSharingRow({
           </div>
         )}
       </div>
+      {sharing ? (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 ps-8">
+          <span className="text-label text-muted-foreground">Connect over</span>
+          <ToggleGroup
+            aria-label="Connect over"
+            value={[sharing.network]}
+            disabled={busy}
+            onValueChange={(value: unknown[]) => {
+              const chosen = sharingNetworks.find((choice) => choice.network === value[0]);
+              if (chosen) onChoose(chosen.network);
+            }}
+          >
+            {sharingNetworks.map((choice) => (
+              <ToggleGroupItem key={choice.network} value={choice.network}>
+                {choice.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="text-xs text-destructive-foreground">
           {error}

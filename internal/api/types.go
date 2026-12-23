@@ -1023,15 +1023,25 @@ const (
 	TailscaleReady      TailscaleState = "ready"
 )
 
+type SharingNetwork string
+
+const (
+	SharingHomeNetwork SharingNetwork = "home"
+	SharingTailscale   SharingNetwork = "tailscale"
+)
+
 type Sharing struct {
-	Tailscale TailscaleState `json:"tailscale"`
-	On        bool           `json:"on"`
-	Address   string         `json:"address"`
-	Problem   string         `json:"problem"`
+	Network     SharingNetwork `json:"network"`
+	Tailscale   TailscaleState `json:"tailscale"`
+	HomeAddress string         `json:"homeAddress"`
+	On          bool           `json:"on"`
+	Address     string         `json:"address"`
+	Problem     string         `json:"problem"`
 }
 
 type SharingRequest struct {
-	On bool `json:"on"`
+	On      bool           `json:"on"`
+	Network SharingNetwork `json:"network"`
 }
 
 type MemberLimits struct {

@@ -20,14 +20,15 @@ import (
 const (
 	CheckEvery    = 30 * time.Second
 	settingsFile  = "sharing.json"
-	listenProblem = "miko couldn't listen on this PC's Tailscale address: %v"
+	listenProblem = "miko couldn't listen on this PC's %s address: %v"
 )
 
 type Options struct {
-	Home   string
-	Port   string
-	Read   func(ctx context.Context) tailnet.Node
-	Listen func(address string) (net.Listener, error)
+	Home     string
+	Port     string
+	Read     func(ctx context.Context) tailnet.Node
+	ReadHome func() string
+	Listen   func(address string) (net.Listener, error)
 }
 
 type Service struct {
@@ -35,37 +36,53 @@ type Service struct {
 	mutex     sync.Mutex
 	handler   http.Handler
 	on        bool
+	network   api.SharingNetwork
 	node      tailnet.Node
+	home      string
 	listening string
+	hosts     []string
+	address   string
 	server    *http.Server
 	problem   string
 	closed    bool
 }
 
 type savedSettings struct {
-	On bool `json:"on"`
+	On      bool               `json:"on"`
+	Network api.SharingNetwork `json:"network,omitempty"`
 }
 
 func Open(options Options) *Service {
 	if options.Read == nil {
 		options.Read = tailnet.Read
 	}
+	if options.ReadHome == nil {
+		options.ReadHome = ReadHomeAddress
+	}
 	if options.Listen == nil {
 		options.Listen = func(address string) (net.Listener, error) { return net.Listen("tcp", address) }
 	}
-	return &Service{options: options, on: readSaved(options.Home).On}
+	saved := readSaved(options.Home)
+	return &Service{options: options, on: saved.On, network: saved.Network}
 }
 
 func readSaved(home string) savedSettings {
-	var saved savedSettings
 	content, err := os.ReadFile(settingsPath(home))
 	if err != nil {
-		return saved
+		return savedSettings{Network: api.SharingHomeNetwork}
 	}
+	saved := savedSettings{Network: api.SharingTailscale}
 	if err := json.Unmarshal(content, &saved); err != nil {
 		log.Printf("read %s: %v", settingsFile, err)
 	}
+	if !knownNetwork(saved.Network) {
+		saved.Network = api.SharingTailscale
+	}
 	return saved
+}
+
+func knownNetwork(network api.SharingNetwork) bool {
+	return network == api.SharingHomeNetwork || network == api.SharingTailscale
 }
 
 func settingsPath(home string) string {
@@ -84,13 +101,19 @@ func (service *Service) Status(ctx context.Context) api.Sharing {
 	return service.snapshot()
 }
 
-func (service *Service) Set(ctx context.Context, on bool) (api.Sharing, error) {
-	content, _ := json.Marshal(savedSettings{On: on})
+func (service *Service) Set(ctx context.Context, request api.SharingRequest) (api.Sharing, error) {
+	service.mutex.Lock()
+	network := service.network
+	service.mutex.Unlock()
+	if knownNetwork(request.Network) {
+		network = request.Network
+	}
+	content, _ := json.Marshal(savedSettings{On: request.On, Network: network})
 	if err := os.WriteFile(settingsPath(service.options.Home), content, 0o600); err != nil {
 		return api.Sharing{}, fmt.Errorf("save sharing: %w", err)
 	}
 	service.mutex.Lock()
-	service.on = on
+	service.on, service.network = request.On, network
 	service.mutex.Unlock()
 	return service.Status(ctx), nil
 }
@@ -101,7 +124,7 @@ func (service *Service) Hosts() []string {
 	if service.server == nil {
 		return nil
 	}
-	return []string{service.node.Name, service.node.IPv4}
+	return service.hosts
 }
 
 func (service *Service) Watch(ctx context.Context) {
@@ -124,38 +147,63 @@ func (service *Service) Close() {
 	service.stopListening()
 }
 
+type listenTarget struct {
+	ip    string
+	name  string
+	place string
+}
+
 func (service *Service) check(ctx context.Context) {
 	node := service.options.Read(ctx)
+	home := service.options.ReadHome()
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
-	service.node = node
-	if service.closed || !service.on || node.State != tailnet.Ready || service.handler == nil {
+	service.node, service.home = node, home
+	target, ready := service.target()
+	if service.closed || !service.on || !ready || service.handler == nil {
 		service.stopListening()
 		service.problem = ""
 		return
 	}
-	address := net.JoinHostPort(node.IPv4, service.options.Port)
-	if service.server != nil && service.listening == address {
+	listening := net.JoinHostPort(target.ip, service.options.Port)
+	if service.server != nil && service.listening == listening {
 		return
 	}
 	service.stopListening()
-	service.startListening(address)
+	service.startListening(listening, target)
 }
 
-func (service *Service) startListening(address string) {
-	listener, err := service.options.Listen(address)
+func (service *Service) target() (listenTarget, bool) {
+	if service.network == api.SharingTailscale {
+		node := service.node
+		return listenTarget{ip: node.IPv4, name: node.Name, place: "Tailscale"}, node.State == tailnet.Ready
+	}
+	return listenTarget{ip: service.home, name: service.home, place: "home network"}, service.home != ""
+}
+
+func (service *Service) startListening(listening string, target listenTarget) {
+	listener, err := service.options.Listen(listening)
 	if err != nil {
-		service.problem = fmt.Sprintf(listenProblem, err)
+		service.problem = fmt.Sprintf(listenProblem, target.place, err)
 		return
 	}
 	server := &http.Server{Handler: service.handler, ReadHeaderTimeout: 10 * time.Second}
-	service.server, service.listening, service.problem = server, address, ""
-	go serve(server, listener)
+	service.server, service.listening, service.problem = server, listening, ""
+	service.hosts = hostsOf(target)
+	service.address = "http://" + net.JoinHostPort(target.name, service.options.Port)
+	go serve(server, listener, target.place)
 }
 
-func serve(server *http.Server, listener net.Listener) {
+func hostsOf(target listenTarget) []string {
+	if target.name == target.ip {
+		return []string{target.ip}
+	}
+	return []string{target.name, target.ip}
+}
+
+func serve(server *http.Server, listener net.Listener, place string) {
 	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Printf("serve on the tailnet: %v", err)
+		log.Printf("serve phone access on the %s: %v", place, err)
 	}
 }
 
@@ -164,15 +212,18 @@ func (service *Service) stopListening() {
 		return
 	}
 	service.server.Close()
-	service.server, service.listening = nil, ""
+	service.server, service.listening, service.hosts, service.address = nil, "", nil, ""
 }
 
 func (service *Service) snapshot() api.Sharing {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
-	sharing := api.Sharing{Tailscale: api.TailscaleState(service.node.State), On: service.on, Problem: service.problem}
-	if service.server != nil {
-		sharing.Address = "http://" + net.JoinHostPort(service.node.Name, service.options.Port)
+	return api.Sharing{
+		Network:     service.network,
+		Tailscale:   api.TailscaleState(service.node.State),
+		HomeAddress: service.home,
+		On:          service.on,
+		Address:     service.address,
+		Problem:     service.problem,
 	}
-	return sharing
 }

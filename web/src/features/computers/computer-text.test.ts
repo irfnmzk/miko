@@ -34,7 +34,7 @@ function machineFixture(patch: Partial<Machine> = {}): Machine {
     kind: "ssh",
     host: "vps.example",
     port: 22,
-    user: "zuck",
+    user: "miko",
     runtime: "podman",
     fingerprint: "SHA256:abc",
     cpus: 8,
@@ -69,9 +69,9 @@ function computerFixture(patch: Partial<Computer> = {}): Computer {
 
 describe("machine text", () => {
   it("shows the sign-in address and leaves out the default port", () => {
-    expect(machineAddress(machineFixture())).toBe("Machine over SSH · zuck@vps.example · Podman");
+    expect(machineAddress(machineFixture())).toBe("Machine over SSH · miko@vps.example · Podman");
     expect(machineAddress(machineFixture({ port: 2222, runtime: "docker" }))).toBe(
-      "Machine over SSH · zuck@vps.example:2222 · Docker",
+      "Machine over SSH · miko@vps.example:2222 · Docker",
     );
     expect(machineAddress(machineFixture({ kind: "local", runtime: "docker" }))).toBe(
       "This machine · Docker",
@@ -212,7 +212,7 @@ describe("add machine form", () => {
       name: "vps-1",
       host: "vps.example",
       port: "22",
-      user: "zuck",
+      user: "miko",
       runtime: "docker" as const,
     };
     expect(isFormComplete(form)).toBe(true);

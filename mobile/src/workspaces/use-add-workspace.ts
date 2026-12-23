@@ -37,7 +37,7 @@ export function useAddWorkspace(onOpened: () => void) {
     } catch (failure) {
       setStatus("");
       setError(
-        `${describeError(failure, "Couldn't pair.")} Check that Tailscale is on, on this phone and the desktop.`,
+        `${describeError(failure, "Couldn't pair.")} Check that this phone and the PC are on the same network, or that Tailscale is on for both.`,
       );
     } finally {
       setBusy(false);

@@ -16,7 +16,7 @@ NFPM := github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1
 
 ifdef CI
 MOBILE_BUILD_LIMIT :=
-MOBILE_GRADLE_FLAGS :=
+MOBILE_GRADLE_FLAGS := --build-cache
 else
 MOBILE_BUILD_LIMIT := CMAKE_BUILD_PARALLEL_LEVEL=2 systemd-run --user --scope --quiet -p MemoryMax=6G -p CPUQuota=200% taskset -c 0,1 nice -n 19 ionice -c 3
 MOBILE_GRADLE_FLAGS := --no-daemon --max-workers=2

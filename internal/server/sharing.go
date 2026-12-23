@@ -20,7 +20,7 @@ func (server *Server) setSharing(writer http.ResponseWriter, request *http.Reque
 	if !readJSON(writer, request, &body) {
 		return
 	}
-	status, err := server.sharing.Set(request.Context(), body.On)
+	status, err := server.sharing.Set(request.Context(), body)
 	if err != nil {
 		writeError(writer, err)
 		return

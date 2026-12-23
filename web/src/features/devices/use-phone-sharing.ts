@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { Sharing } from "~/api/types";
+import {
+  SharingHomeNetwork,
+  type Sharing,
+  type SharingNetwork,
+  type SharingRequest,
+} from "~/api/types";
 import { describeError, getSharing, setSharing } from "~/api/client";
 
-const checkFailed = "Could not check Tailscale.";
+const checkFailed = "Could not check phone access.";
 
 export function usePhoneSharing(enabled: boolean) {
   const [sharing, setCurrent] = useState<Sharing | null>(null);
@@ -36,16 +41,24 @@ export function usePhoneSharing(enabled: boolean) {
     };
   }, [enabled]);
 
-  async function turn(on: boolean) {
+  async function change(request: SharingRequest) {
     setBusy(true);
     setError("");
     try {
-      setCurrent(await setSharing(on));
+      setCurrent(await setSharing(request));
     } catch (failure) {
       setError(describeError(failure, "Could not change phone access."));
     }
     setBusy(false);
   }
 
-  return { sharing, busy, error, check, turn };
+  function turn(on: boolean) {
+    return change({ on, network: sharing?.network ?? SharingHomeNetwork });
+  }
+
+  function choose(network: SharingNetwork) {
+    return change({ on: sharing?.on ?? false, network });
+  }
+
+  return { sharing, busy, error, check, turn, choose };
 }

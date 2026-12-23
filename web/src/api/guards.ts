@@ -325,7 +325,7 @@ export function isAppPairing(value: unknown): value is AppPairing {
 export function isSharing(value: unknown): value is Sharing {
   return (
     isRecord(value) &&
-    hasStrings(value, ["tailscale", "address", "problem"]) &&
+    hasStrings(value, ["network", "tailscale", "homeAddress", "address", "problem"]) &&
     hasBooleans(value, ["on"])
   );
 }

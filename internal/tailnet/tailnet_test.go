@@ -8,12 +8,12 @@ import (
 const runningStatus = `{
   "BackendState": "Running",
   "CurrentTailnet": {"MagicDNSEnabled": true},
-  "Self": {"DNSName": "Fedora.fin-dace.ts.net.", "TailscaleIPs": ["fd7a:115c:a1e0::6239:161e", "100.118.22.29"]}
+  "Self": {"DNSName": "Desk.tail1234.ts.net.", "TailscaleIPs": ["fd7a:115c:a1e0::6239:161e", "100.64.0.7"]}
 }`
 
 func TestARunningNodeWithMagicDNSIsReadyWithItsNameAndIPv4(t *testing.T) {
 	node := nodeOf([]byte(runningStatus))
-	if node != (Node{State: Ready, IPv4: "100.118.22.29", Name: "fedora.fin-dace.ts.net"}) {
+	if node != (Node{State: Ready, IPv4: "100.64.0.7", Name: "desk.tail1234.ts.net"}) {
 		t.Fatalf("node = %+v", node)
 	}
 }
