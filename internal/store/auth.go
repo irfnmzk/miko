@@ -23,12 +23,13 @@ type PairingCode struct {
 	CodeHash  string
 	MemberID  string
 	Role      string
+	AppOnly   bool
 	ExpiresAt time.Time
 }
 
 func (store *Store) CreatePairingCode(ctx context.Context, code PairingCode) error {
-	_, err := store.database.ExecContext(ctx, `INSERT INTO pairing_codes (code_hash, member_id, role, expires_at) VALUES (?, ?, ?, ?)`,
-		code.CodeHash, code.MemberID, code.Role, formatTime(code.ExpiresAt))
+	_, err := store.database.ExecContext(ctx, `INSERT INTO pairing_codes (code_hash, member_id, role, app_only, expires_at) VALUES (?, ?, ?, ?, ?)`,
+		code.CodeHash, code.MemberID, code.Role, code.AppOnly, formatTime(code.ExpiresAt))
 	if err != nil {
 		return fmt.Errorf("create pairing code: %w", err)
 	}
@@ -42,8 +43,8 @@ func (store *Store) TakePairingCode(ctx context.Context, codeHash string, now ti
 	code := PairingCode{CodeHash: codeHash}
 	var expiresAt string
 	err := store.database.QueryRowContext(ctx,
-		`DELETE FROM pairing_codes WHERE code_hash = ? RETURNING member_id, role, expires_at`, codeHash,
-	).Scan(&code.MemberID, &code.Role, &expiresAt)
+		`DELETE FROM pairing_codes WHERE code_hash = ? RETURNING member_id, role, app_only, expires_at`, codeHash,
+	).Scan(&code.MemberID, &code.Role, &code.AppOnly, &expiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return PairingCode{}, false, nil
 	}

@@ -6,3 +6,5 @@
 *.log
 .DS_Store
 /web/.tanstack/
+/mobile/node_modules/
+/mobile/dist/

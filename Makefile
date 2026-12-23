@@ -14,12 +14,39 @@ PACKAGE_VERSION := $(RELEASE_VERSION:v%=%)
 
 NFPM := github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.1
 
+ifdef CI
+MOBILE_BUILD_LIMIT :=
+MOBILE_GRADLE_FLAGS :=
+else
+MOBILE_BUILD_LIMIT := CMAKE_BUILD_PARALLEL_LEVEL=2 systemd-run --user --scope --quiet -p MemoryMax=6G -p CPUQuota=200% taskset -c 0,1 nice -n 19 ionice -c 3
+MOBILE_GRADLE_FLAGS := --no-daemon --max-workers=2
+endif
+
 WAILS_FOLDER = $(shell go list -m -f '{{.Dir}}' github.com/wailsapp/wails/v3)
 
-.PHONY: dev check test test-race gen build desktop desktop-dev web-install computer-image computer-image-publish release release-packages package-repository miko-image
+.PHONY: dev check test test-race gen build desktop desktop-dev web-install mobile-install mobile-apk mobile-dev-apk mobile-dev computer-image computer-image-publish release release-packages package-repository miko-image
 
 web-install:
 	cd web && pnpm install --frozen-lockfile
+
+mobile-install:
+	cd mobile && pnpm install --frozen-lockfile
+
+mobile-apk:
+	cd mobile && npx expo prebuild --clean --platform android --no-install
+	cd mobile/android && $(MOBILE_BUILD_LIMIT) ./gradlew assembleRelease $(MOBILE_GRADLE_FLAGS)
+	@mkdir -p bin
+	cp mobile/android/app/build/outputs/apk/release/app-release.apk bin/miko-android.apk
+
+mobile-dev-apk:
+	cd mobile && npx expo prebuild --clean --platform android --no-install
+	cd mobile/android && $(MOBILE_BUILD_LIMIT) ./gradlew assembleDebug $(MOBILE_GRADLE_FLAGS)
+	@mkdir -p bin
+	cp mobile/android/app/build/outputs/apk/debug/app-debug.apk bin/miko-android-dev.apk
+
+mobile-dev:
+	adb reverse tcp:8081 tcp:8081
+	cd mobile && EXPO_NO_TYPESCRIPT_SETUP=1 npx expo start --dev-client --localhost
 
 dev:
 	@mkdir -p $(DEV_HOME)
@@ -33,16 +60,18 @@ check:
 	go vet -tags $(DESKTOP_TAGS) ./...
 	go tool staticcheck ./...
 	go tool staticcheck -tags $(DESKTOP_TAGS) ./...
-	go run ./tools/nocomment cmd internal tools web/src
+	go run ./tools/nocomment cmd internal tools web/src mobile/src
 	go run ./tools/typescale web/src
 	go tool tygo generate
 	go run ./tools/imagetag
 	git diff --exit-code -- web/src/api internal/computer/image_tag.go
 	cd web && pnpm run check
+	cd mobile && pnpm run check
 
 test:
 	go test ./...
 	cd web && pnpm run test
+	cd mobile && pnpm run test
 
 test-race:
 	go test -race ./...

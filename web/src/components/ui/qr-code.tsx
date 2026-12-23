@@ -2,7 +2,7 @@ import { drawQr } from "~/lib/qr-path";
 
 export function QrCode({
   value,
-  size = 160,
+  size = 224,
   title,
   className,
 }: {
@@ -11,7 +11,7 @@ export function QrCode({
   title: string;
   className?: string;
 }) {
-  const drawing = drawQr(value, 2);
+  const drawing = drawQr(value, 4);
 
   return (
     <svg

@@ -11,10 +11,15 @@ var loopbackHosts = []string{"localhost", "127.0.0.1", "::1"}
 
 type guard struct {
 	allowedHosts map[string]bool
+	sharedHosts  func() []string
 	next         http.Handler
 }
 
-func newGuard(listenAddress string, extraHosts []string, next http.Handler) http.Handler {
+func noHosts() []string {
+	return nil
+}
+
+func newGuard(listenAddress string, extraHosts []string, next http.Handler, sharedHosts func() []string) http.Handler {
 	allowed := map[string]bool{}
 	for _, host := range loopbackHosts {
 		allowed[host] = true
@@ -27,11 +32,11 @@ func newGuard(listenAddress string, extraHosts []string, next http.Handler) http
 	if host, _, err := net.SplitHostPort(listenAddress); err == nil && host != "" && host != "0.0.0.0" && host != "::" {
 		allowed[strings.ToLower(host)] = true
 	}
-	return &guard{allowedHosts: allowed, next: next}
+	return &guard{allowedHosts: allowed, sharedHosts: sharedHosts, next: next}
 }
 
 func (guard *guard) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
-	if !guard.allowedHosts[hostname(request.Host)] {
+	if !guard.allows(hostname(request.Host)) {
 		http.Error(writer, "unknown host", http.StatusMisdirectedRequest)
 		return
 	}
@@ -68,4 +73,16 @@ func hostname(hostAndPort string) string {
 		return strings.ToLower(strings.Trim(host, "[]"))
 	}
 	return strings.ToLower(strings.Trim(hostAndPort, "[]"))
+}
+
+func (guard *guard) allows(host string) bool {
+	if guard.allowedHosts[host] {
+		return true
+	}
+	for _, shared := range guard.sharedHosts() {
+		if shared != "" && strings.EqualFold(shared, host) {
+			return true
+		}
+	}
+	return false
 }

@@ -11,7 +11,7 @@ var containerCommands = []string{"docker", "podman"}
 
 func hostingRules(desktop bool, localMachine bool) api.Hosting {
 	if desktop {
-		return api.Hosting{Mode: api.HostingDesktop, LocalMachine: localMachine}
+		return api.Hosting{Mode: api.HostingDesktop, Devices: true, LocalMachine: localMachine, PhoneSharing: true}
 	}
 	return api.Hosting{Mode: api.HostingServer, Members: true, Devices: true, StandaloneComputers: true, LocalMachine: localMachine, RegisterPC: true}
 }

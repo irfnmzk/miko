@@ -38,6 +38,7 @@ const unknownHosting: Hosting = {
   standaloneComputers: false,
   localMachine: false,
   registerPc: false,
+  phoneSharing: false,
 };
 
 export function useHosting(): Hosting {

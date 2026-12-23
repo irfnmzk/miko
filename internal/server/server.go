@@ -22,6 +22,7 @@ import (
 	"github.com/irfnmzk/miko/internal/section"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/setup"
+	"github.com/irfnmzk/miko/internal/sharing"
 	"github.com/irfnmzk/miko/internal/store"
 	"github.com/irfnmzk/miko/internal/thread"
 	"github.com/irfnmzk/miko/internal/usage"
@@ -50,6 +51,8 @@ type Server struct {
 	store         *store.Store
 	push          *push.Service
 	hosting       api.Hosting
+	sharing       *sharing.Service
+	screenTickets *screenTickets
 	cookie        sessionCookie
 	userInterface fs.FS
 }
@@ -78,12 +81,13 @@ type Dependencies struct {
 	Push          *push.Service
 	Screens       ScreenFinder
 	Hosting       api.Hosting
+	Sharing       *sharing.Service
 	SessionCookie string
 	UserInterface fs.FS
 }
 
 func New(dependencies Dependencies) http.Handler {
-	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, threads: dependencies.Threads, bots: dependencies.Bots, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, cliStatuses: dependencies.CLIStatuses, accounts: dependencies.Accounts, endpoints: dependencies.Endpoints, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, push: dependencies.Push, hosting: dependencies.Hosting, cookie: newSessionCookie(dependencies.SessionCookie), userInterface: dependencies.UserInterface}
+	server := &Server{routines: dependencies.Routines, watchers: dependencies.Watchers, threads: dependencies.Threads, bots: dependencies.Bots, sections: dependencies.Sections, connections: dependencies.Connections, vault: dependencies.Vault, fleet: dependencies.Fleet, setup: dependencies.Setup, usage: dependencies.Usage, cliStatuses: dependencies.CLIStatuses, accounts: dependencies.Accounts, endpoints: dependencies.Endpoints, sessions: dependencies.Sessions, screens: dependencies.Screens, auth: dependencies.Auth, members: dependencies.Members, store: dependencies.Store, push: dependencies.Push, hosting: dependencies.Hosting, sharing: dependencies.Sharing, screenTickets: newScreenTickets(), cookie: newSessionCookie(dependencies.SessionCookie), userInterface: dependencies.UserInterface}
 	hub := dependencies.Hub
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /api/sessions", server.listSessions)
@@ -102,6 +106,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("DELETE /api/sections/{id}", server.deleteSection)
 	routes.HandleFunc("GET /api/bots", server.listBots)
 	routes.HandleFunc("GET /api/bots/{id}/screen", server.guarded(server.ownBot, server.streamScreen))
+	routes.HandleFunc("POST /api/bots/{id}/screen-ticket", server.guarded(server.ownBot, server.newScreenTicket))
 	routes.HandleFunc("GET /api/bots/{id}/browser", server.guarded(server.ownBot, server.streamPCBrowser))
 	routes.HandleFunc("POST /api/bots/{id}/browser/start", server.guarded(server.ownBot, server.startPCBrowser))
 	routes.HandleFunc("POST /api/bots/{id}/browser/window", server.guarded(server.ownBot, server.showPCBrowser))
@@ -201,9 +206,13 @@ func New(dependencies Dependencies) http.Handler {
 	var handler http.Handler = routes
 	if dependencies.Auth != nil {
 		server.addAuthRoutes(routes)
-		handler = &gate{auth: dependencies.Auth, members: dependencies.Members, cookie: server.cookie, next: routes}
+		handler = &gate{auth: dependencies.Auth, members: dependencies.Members, cookie: server.cookie, appOnlyAway: server.hosting.PhoneSharing, screenTickets: server.screenTickets, next: routes}
 	}
-	return newGuard(dependencies.ListenAddress, dependencies.AllowedHosts, handler)
+	if server.sharing != nil {
+		server.addSharingRoutes(routes)
+		return newGuard(dependencies.ListenAddress, dependencies.AllowedHosts, handler, server.sharing.Hosts)
+	}
+	return newGuard(dependencies.ListenAddress, dependencies.AllowedHosts, handler, noHosts)
 }
 
 func (server *Server) listSessions(writer http.ResponseWriter, request *http.Request) {

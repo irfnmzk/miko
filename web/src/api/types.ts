@@ -896,6 +896,12 @@ export interface AuthStatus {
   desktopSetup: boolean;
   unreachable?: string;
 }
+export interface ScreenTicket {
+  ticket: string;
+}
+export interface AppPairing {
+  token: string;
+}
 export interface PairRequest {
   code: string;
   name: string;
@@ -933,6 +939,21 @@ export interface Hosting {
   standaloneComputers: boolean;
   localMachine: boolean;
   registerPc: boolean;
+  phoneSharing: boolean;
+}
+export type TailscaleState = string;
+export const TailscaleMissing: TailscaleState = "missing";
+export const TailscaleStopped: TailscaleState = "stopped";
+export const TailscaleNoMagicDNS: TailscaleState = "no-magic-dns";
+export const TailscaleReady: TailscaleState = "ready";
+export interface Sharing {
+  tailscale: TailscaleState;
+  on: boolean;
+  address: string;
+  problem: string;
+}
+export interface SharingRequest {
+  on: boolean;
 }
 export interface MemberLimits {
   spend: { [key: string]: number /* float64 */};

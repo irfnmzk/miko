@@ -36,6 +36,7 @@ import (
 	"github.com/irfnmzk/miko/internal/server"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/setup"
+	"github.com/irfnmzk/miko/internal/sharing"
 	"github.com/irfnmzk/miko/internal/store"
 	"github.com/irfnmzk/miko/internal/thread"
 	"github.com/irfnmzk/miko/internal/usage"
@@ -67,6 +68,7 @@ type Workspace struct {
 	sessions    *session.Service
 	fleet       *fleet.Service
 	connections *connection.Service
+	sharing     *sharing.Service
 	agents      []*kiro.Pool
 	releases    []func()
 }
@@ -113,6 +115,9 @@ func (workspace *Workspace) RunningTurns() int {
 }
 
 func (workspace *Workspace) Stop(ctx context.Context) error {
+	if workspace.sharing != nil {
+		workspace.sharing.Close()
+	}
 	workspace.httpServer.Shutdown(ctx)
 	workspace.toolsServer.Shutdown(ctx)
 	workspace.sessions.Close()
@@ -173,6 +178,9 @@ func (workspace *Workspace) start(settings Settings) error {
 		return err
 	}
 	workspace.httpServer = &http.Server{Handler: handler}
+	if workspace.sharing != nil {
+		workspace.sharing.Serve(handler)
+	}
 	workspace.toolsServer = &http.Server{Handler: toolsOnly(tools)}
 	go workspace.serve(workspace.httpServer, listener)
 	go workspace.serve(workspace.toolsServer, toolsListener)
@@ -366,6 +374,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	go accounts.WatchUsage(watchContext)
 	go endpoints.Run(watchContext)
 	go botAgent.WatchIdle(watchContext)
+	sharing := workspace.openSharing(settings, home, watchContext)
 	go sessions.WatchTakeovers(watchContext)
 	go sessions.WatchIdleBotChats(watchContext)
 	go bots.WatchTasks(watchContext)
@@ -393,6 +402,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 			Runtime:       containerCommand,
 		}),
 		Hosting:       hosting,
+		Sharing:       sharing,
 		SessionCookie: server.SessionCookieName(home),
 		CLIStatuses:   cliAgents.statuses(),
 		Usage:         usage.New(usage.Options{Agent: botAgent.Name(), Harness: botAgent.ID(), Read: botAgent.Usage, Accounts: accountsForUsage(accounts), Store: database}),
@@ -459,6 +469,19 @@ func accountsForUsage(accounts *account.Service) func(ctx context.Context, fresh
 		}
 		return listed
 	}
+}
+
+func (workspace *Workspace) openSharing(settings Settings, home string, watchContext context.Context) *sharing.Service {
+	if !settings.Desktop {
+		return nil
+	}
+	_, port, err := net.SplitHostPort(workspace.address)
+	if err != nil {
+		return nil
+	}
+	workspace.sharing = sharing.Open(sharing.Options{Home: home, Port: port})
+	go workspace.sharing.Watch(watchContext)
+	return workspace.sharing
 }
 
 func (workspace *Workspace) serve(httpServer *http.Server, listener net.Listener) {

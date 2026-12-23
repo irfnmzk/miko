@@ -1,0 +1,101 @@
+import { LegendList } from "@legendapp/list/react-native";
+import { useNavigation, type RouteProp, useRoute } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { ListChecks, Monitor } from "lucide-react-native";
+import { View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { Composer } from "@/chat/composer";
+import { RowView } from "@/chat/row-view";
+import { useChat } from "@/chat/use-chat";
+import { useBotTasksLoaded } from "@/tasks/use-bot-tasks";
+import type { Routes } from "@/navigation/routes";
+import { EmptyState } from "@/ui/empty-state";
+import { ErrorLine } from "@/ui/error-line";
+import { IconButton } from "@/ui/icon-button";
+import { ScreenFrame } from "@/ui/screen-frame";
+import { ServerProvider } from "@/workspaces/server-context";
+import { Spinner } from "@/ui/spinner";
+
+type Navigation = NativeStackNavigationProp<Routes, "Chat">;
+
+function BotButtons() {
+  const navigation = useNavigation<Navigation>();
+  const { params } = useRoute<RouteProp<Routes, "Chat">>();
+  const target = { server: params.server, botId: params.botId, name: params.title };
+  return (
+    <View className="flex-row">
+      <IconButton
+        icon={ListChecks}
+        label="Tasks"
+        variant="header"
+        onPress={() => navigation.navigate("Tasks", target)}
+      />
+      <IconButton
+        icon={Monitor}
+        label="Screen"
+        variant="header"
+        onPress={() => navigation.navigate("Screen", target)}
+      />
+    </View>
+  );
+}
+
+export function ChatScreen() {
+  const navigation = useNavigation<Navigation>();
+  const { params } = useRoute<RouteProp<Routes, "Chat">>();
+  return (
+    <ServerProvider server={params.server}>
+      <ScreenFrame title={params.title} onBack={() => navigation.goBack()} actions={<BotButtons />}>
+        <ChatBody />
+      </ScreenFrame>
+    </ServerProvider>
+  );
+}
+
+function ChatBody() {
+  const { params } = useRoute<RouteProp<Routes, "Chat">>();
+  const chat = useChat(params.sessionId);
+  useBotTasksLoaded(params.botId);
+
+  return (
+    <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" automaticOffset style={{ flex: 1 }}>
+        {chat.error ? (
+          <View className="px-4 py-2">
+            <ErrorLine message={chat.error} />
+          </View>
+        ) : null}
+        {chat.loaded ? (
+          <LegendList
+            data={chat.rows}
+            keyExtractor={(row) => row.id}
+            renderItem={({ item }) => (
+              <View className="px-3 py-1.5">
+                <RowView row={item} botName={params.title} onToggle={chat.toggle} />
+              </View>
+            )}
+            estimatedItemSize={80}
+            recycleItems={false}
+            alignItemsAtEnd
+            initialScrollAtEnd
+            maintainScrollAtEnd
+            maintainVisibleContentPosition
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={
+              <EmptyState title="Say hello" detail="Messages you send here go to this bot." />
+            }
+            contentContainerStyle={{ paddingTop: 8, paddingBottom: 16 }}
+            style={{ flex: 1 }}
+          />
+        ) : (
+          <View className="flex-1 items-center justify-center">
+            <Spinner />
+          </View>
+        )}
+        <Composer sessionId={params.sessionId} running={chat.running} />
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

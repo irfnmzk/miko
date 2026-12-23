@@ -12,6 +12,10 @@ export function pairingLink(origin: string, code: string): string {
   return `${origin}/pair#code=${code}`;
 }
 
+export function appPairingLink(server: string, code: string): string {
+  return `miko://pair?server=${encodeURIComponent(server)}#code=${code}`;
+}
+
 export function pairingExpiryText(expiresAt: string): string {
   const expiry = new Date(expiresAt);
   if (Number.isNaN(expiry.getTime())) return "Works once, for 10 minutes.";

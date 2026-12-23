@@ -10,6 +10,7 @@ const server: Hosting = {
   standaloneComputers: true,
   localMachine: false,
   registerPc: false,
+  phoneSharing: false,
 };
 
 const desktop: Hosting = { ...server, mode: "desktop", members: false, devices: false };

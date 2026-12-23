@@ -1,6 +1,7 @@
 import type {
   AboutResponse,
   AgentAccount,
+  AppPairing,
   Attachment,
   AuthSession,
   AuthStatus,
@@ -37,6 +38,8 @@ import type {
   ModelProvider,
   PCJoin,
   PairingCode,
+  ScreenTicket,
+  Sharing,
   PushKey,
   PushNotice,
   PushTestResult,
@@ -311,6 +314,22 @@ export function isPushNotice(value: unknown): value is PushNotice {
   return isRecord(value) && hasStrings(value, ["title", "body", "url", "tag"]);
 }
 
+export function isScreenTicket(value: unknown): value is ScreenTicket {
+  return isRecord(value) && hasStrings(value, ["ticket"]);
+}
+
+export function isAppPairing(value: unknown): value is AppPairing {
+  return isRecord(value) && hasStrings(value, ["token"]);
+}
+
+export function isSharing(value: unknown): value is Sharing {
+  return (
+    isRecord(value) &&
+    hasStrings(value, ["tailscale", "address", "problem"]) &&
+    hasBooleans(value, ["on"])
+  );
+}
+
 export function isPairingCode(value: unknown): value is PairingCode {
   return isRecord(value) && hasStrings(value, ["code", "expiresAt"]);
 }
@@ -475,7 +494,14 @@ function isHosting(value: unknown): value is Hosting {
   return (
     isRecord(value) &&
     hasStrings(value, ["mode"]) &&
-    hasBooleans(value, ["members", "devices", "standaloneComputers", "localMachine", "registerPc"])
+    hasBooleans(value, [
+      "members",
+      "devices",
+      "standaloneComputers",
+      "localMachine",
+      "registerPc",
+      "phoneSharing",
+    ])
   );
 }
 
