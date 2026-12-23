@@ -85,6 +85,8 @@ func TestConnectBotToolsDoesNotRetryOnceTheContextIsCanceled(t *testing.T) {
 			writer.WriteHeader(http.StatusAccepted)
 		case "tools/list":
 			cancel()
+		case "notifications/cancelled":
+			writer.WriteHeader(http.StatusAccepted)
 		default:
 			t.Errorf("unexpected MCP method %q", incoming.Method)
 		}
