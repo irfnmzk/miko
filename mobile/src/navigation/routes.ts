@@ -18,6 +18,5 @@ export type Routes = {
   Page: { server: string; url: string; kind: ViewerKind; title: string };
   Workspaces: undefined;
   AddWorkspace: undefined;
-  Pair: undefined;
   Appearance: undefined;
 };

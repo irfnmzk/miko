@@ -61,7 +61,7 @@ miko may be running while you work on it: the developer's live miko, and agents 
 | `make build` | Builds the web UI, embeds it, builds `bin/miko` |
 | `make mobile-install` | Installs the phone app's packages (`mobile/`); `make check` and `make test` need them |
 | `make mobile-apk` | Runs `expo prebuild` and builds `bin/miko-android.apk` (arm64, JavaScript bundled in). Locally it runs inside a systemd scope capped at 6 GB and 2 CPUs with two Gradle workers; in CI (`CI` set) it runs at full speed with the Gradle build cache. Needs JDK 21 (`JAVA_HOME`) and the Android SDK (`ANDROID_HOME`). With `MIKO_ANDROID_KEYSTORE_FILE` (and the password, alias and key password variables) it signs with the release key; with `MIKO_APP_VERSION` it sets the version. Never run it locally without the cap: an uncapped build can freeze the machine |
-| `make mobile-dev-apk` | Builds the development app `bin/miko-android-dev.apk` (Expo dev client, same caps as `mobile-apk`); install it once and rebuild only when native code or packages change |
+| `make mobile-dev-apk` | Builds the development app `bin/miko-android-dev.apk` (Expo dev client, same caps as `mobile-apk`), named miko dev with package `io.github.irfnmzk.miko.dev` so it installs beside the release app; install it once and rebuild only when native code or packages change |
 | `make mobile-dev` | Points the phone's port 8081 at this PC over adb and starts Metro, so the development app loads the JavaScript live; changes show in seconds |
 | `make desktop` | Builds the web UI and `bin/miko-desktop` (workspace and window in one process) |
 | `make desktop-dev` | Runs the desktop app on `./.dev` |

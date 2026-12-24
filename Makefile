@@ -39,14 +39,14 @@ mobile-apk:
 	cp mobile/android/app/build/outputs/apk/release/app-release.apk bin/miko-android.apk
 
 mobile-dev-apk:
-	cd mobile && npx expo prebuild --clean --platform android --no-install
+	cd mobile && MIKO_APP_VARIANT=development npx expo prebuild --clean --platform android --no-install
 	cd mobile/android && $(MOBILE_BUILD_LIMIT) ./gradlew assembleDebug $(MOBILE_GRADLE_FLAGS)
 	@mkdir -p bin
 	cp mobile/android/app/build/outputs/apk/debug/app-debug.apk bin/miko-android-dev.apk
 
 mobile-dev:
 	adb reverse tcp:8081 tcp:8081
-	cd mobile && EXPO_NO_TYPESCRIPT_SETUP=1 npx expo start --dev-client --localhost
+	cd mobile && MIKO_APP_VARIANT=development EXPO_NO_TYPESCRIPT_SETUP=1 npx expo start --dev-client --localhost
 
 dev:
 	@mkdir -p $(DEV_HOME)

@@ -24,7 +24,6 @@ import { TasksScreen } from "@/tasks/tasks-screen";
 import { DialogHost } from "@/ui/dialog";
 import { useDark } from "@/ui/use-dark";
 import { AddWorkspaceScreen } from "@/workspaces/add-workspace-screen";
-import { PairScreen } from "@/workspaces/pair-screen";
 import { WorkspacesScreen } from "@/workspaces/workspaces-screen";
 
 const Stack = createNativeStackNavigator<Routes>();
@@ -46,7 +45,6 @@ function Navigator() {
         <Stack.Screen name="Page" component={PageScreen} />
         <Stack.Screen name="Workspaces" component={WorkspacesScreen} />
         <Stack.Screen name="AddWorkspace" component={AddWorkspaceScreen} />
-        <Stack.Screen name="Pair" component={PairScreen} />
         <Stack.Screen name="Appearance" component={AppearanceScreen} />
       </Stack.Navigator>
     </NavigationContainer>

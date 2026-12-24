@@ -8,7 +8,10 @@ function versionCodeOf(version) {
   return major * 1_000_000 + minor * 1_000 + patch;
 }
 
-module.exports = ({ config }) => {
+const variantVariable = "MIKO_APP_VARIANT";
+const developmentSuffix = ".dev";
+
+function withVersion(config) {
   const version = process.env[versionVariable];
   if (!version) return config;
   return {
@@ -16,4 +19,16 @@ module.exports = ({ config }) => {
     version,
     android: { ...config.android, versionCode: versionCodeOf(version) },
   };
-};
+}
+
+function withVariant(config) {
+  if (process.env[variantVariable] !== "development") return config;
+  return {
+    ...config,
+    name: `${config.name} dev`,
+    android: { ...config.android, package: config.android.package + developmentSuffix },
+    ios: { ...config.ios, bundleIdentifier: config.ios.bundleIdentifier + developmentSuffix },
+  };
+}
+
+module.exports = ({ config }) => withVariant(withVersion(config));
