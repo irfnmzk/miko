@@ -1,13 +1,19 @@
+import { ArrowLeftIcon } from "lucide-react";
+
 import type { Me } from "~/api/types";
 import { MikoLogo } from "~/components/icons/miko-logo";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
 import { Spinner } from "~/components/ui/spinner";
+import { canGoBackFromOnboarding } from "~/features/auth/onboarding-text";
+import { sendWindowAction } from "~/features/desktop/desktop-bridge";
 import { useOnboardingForm } from "~/features/auth/use-onboarding-form";
 import { useVisualViewport } from "~/lib/use-visual-viewport";
+import { useDeviceStore } from "~/state/device-store";
 
 export function OnboardingScreen({ me }: { me: Me }) {
   const form = useOnboardingForm(me);
+  const device = useDeviceStore((store) => store.device);
   useVisualViewport();
 
   return (
@@ -51,7 +57,18 @@ export function OnboardingScreen({ me }: { me: Me }) {
               </InputGroup>
             </label>
           ) : null}
-          <div>
+          <div className="flex gap-2">
+            {canGoBackFromOnboarding(device) ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={form.saving}
+                onClick={() => sendWindowAction("leave-server")}
+              >
+                <ArrowLeftIcon />
+                Back
+              </Button>
+            ) : null}
             <Button type="submit" disabled={form.saving || !form.complete}>
               {form.saving ? <Spinner /> : null}
               Continue
