@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 
-import { describeError, updateComputer } from "~/api/client";
+import { describeError, renameComputer } from "~/api/client";
 import type { Computer } from "~/api/types";
 import { showRenamePC } from "~/state/computer-dialogs-store";
 
@@ -14,11 +14,7 @@ export function useRenamePC(computer: Computer) {
     setBusy(true);
     setError(null);
     try {
-      await updateComputer(computer.id, {
-        name: trimmed,
-        cpus: computer.cpus,
-        memoryMb: computer.memoryMb,
-      });
+      await renameComputer(computer.id, trimmed);
       showRenamePC(null);
     } catch (caught) {
       setError(describeError(caught, "Could not rename this PC."));

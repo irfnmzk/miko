@@ -105,16 +105,20 @@ func (server *Server) updateComputer(writer http.ResponseWriter, request *http.R
 	if !readJSON(writer, request, &body) {
 		return
 	}
-	if body.Name != nil {
-		updated, err := server.fleet.RenamePC(request.Context(), request.PathValue("id"), *body.Name)
-		if err != nil {
-			writeError(writer, err)
-			return
-		}
-		writeJSON(writer, http.StatusOK, updated)
+	updated, err := server.fleet.Resize(request.Context(), request.PathValue("id"), body.CPUs, body.MemoryMB)
+	if err != nil {
+		writeError(writer, err)
 		return
 	}
-	updated, err := server.fleet.Resize(request.Context(), request.PathValue("id"), body.CPUs, body.MemoryMB)
+	writeJSON(writer, http.StatusOK, updated)
+}
+
+func (server *Server) renameComputer(writer http.ResponseWriter, request *http.Request) {
+	var body api.RenameComputerRequest
+	if !readJSON(writer, request, &body) {
+		return
+	}
+	updated, err := server.fleet.RenamePC(request.Context(), request.PathValue("id"), body.Name)
 	if err != nil {
 		writeError(writer, err)
 		return

@@ -117,6 +117,26 @@ func TestARegisteredPCCanBeRenamed(t *testing.T) {
 	}
 }
 
+func TestARegisteredPCCannotBeRenamedToAUsedName(t *testing.T) {
+	test := newFixture(t, "docker")
+	ctx := test.addMember(t, "rina", store.RoleMember)
+	first, err := test.service.RegisterPC(ctx, "Windows PC")
+	if err != nil {
+		t.Fatalf("register first: %v", err)
+	}
+	second, err := test.service.RegisterPC(ctx, "Windows PC")
+	if err != nil {
+		t.Fatalf("register second: %v", err)
+	}
+
+	_, err = test.service.RenamePC(ctx, second.Computer.ID, first.Computer.Name)
+	stored, storedErr := test.store.Computer(ctx, second.Computer.ID)
+
+	if err == nil || !strings.Contains(err.Error(), "A computer named Windows PC already exists.") || storedErr != nil || stored.Name != second.Computer.Name {
+		t.Fatalf("rename err = %v; stored = %+v, %v", err, stored, storedErr)
+	}
+}
+
 func TestARegisteredPCJoinsAndRunsABotsCommandsInItsOwnFolder(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the test pc runs Linux commands")

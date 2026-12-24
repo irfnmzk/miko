@@ -214,7 +214,7 @@ func (service *Service) RegisterPC(ctx context.Context, name string) (api.PCJoin
 	if name == "" || utf8.RuneCountInString(name) > maxPCNameLength {
 		return api.PCJoin{}, problem.New("Name this PC in 1 to 40 characters.")
 	}
-	name, err := service.freeComputerName(ctx, name, "")
+	name, err := service.freeComputerName(ctx, name)
 	if err != nil {
 		return api.PCJoin{}, err
 	}
@@ -252,8 +252,7 @@ func (service *Service) RenamePC(ctx context.Context, computerID string, name st
 	if name == record.Name {
 		return service.summary(ctx, record)
 	}
-	name, err = service.freeComputerName(ctx, name, record.ID)
-	if err != nil {
+	if err := service.checkPCName(ctx, record.ID, name); err != nil {
 		return api.Computer{}, err
 	}
 	record.Name = name
@@ -265,15 +264,22 @@ func (service *Service) RenamePC(ctx context.Context, computerID string, name st
 	return service.summary(ctx, record)
 }
 
-func (service *Service) freeComputerName(ctx context.Context, name string, exceptID string) (string, error) {
+func (service *Service) checkPCName(ctx context.Context, computerID string, name string) error {
+	existing, err := service.options.Store.ComputerByName(ctx, name)
+	if errors.Is(err, store.ErrNotFound) || existing.ID == computerID {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return problem.New(fmt.Sprintf("A computer named %s already exists.", name))
+}
+
+func (service *Service) freeComputerName(ctx context.Context, name string) (string, error) {
 	candidate := name
 	for number := 2; number < 100; number++ {
-		existing, err := service.options.Store.ComputerByName(ctx, candidate)
-		if errors.Is(err, store.ErrNotFound) || (err == nil && existing.ID == exceptID) {
+		if _, err := service.options.Store.ComputerByName(ctx, candidate); errors.Is(err, store.ErrNotFound) {
 			return candidate, nil
-		}
-		if err != nil {
-			return "", err
 		}
 		candidate = fmt.Sprintf("%s %d", name, number)
 	}

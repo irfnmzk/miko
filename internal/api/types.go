@@ -645,9 +645,12 @@ type CreateComputerRequest struct {
 }
 
 type UpdateComputerRequest struct {
-	Name     *string `json:"name,omitempty"`
 	CPUs     float64 `json:"cpus"`
 	MemoryMB int     `json:"memoryMb"`
+}
+
+type RenameComputerRequest struct {
+	Name string `json:"name"`
 }
 
 type CreateStandaloneRequest struct {

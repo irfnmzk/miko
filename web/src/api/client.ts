@@ -623,6 +623,13 @@ export function updateComputer(
   });
 }
 
+export function renameComputer(computerId: string, name: string): Promise<Computer> {
+  return requestJson(`${computerPath(computerId)}/name`, isComputer, {
+    ...jsonBody({ name }),
+    method: "PATCH",
+  });
+}
+
 export async function removeComputer(computerId: string): Promise<void> {
   await send(computerPath(computerId), { method: "DELETE" });
 }
