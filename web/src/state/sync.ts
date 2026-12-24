@@ -23,6 +23,7 @@ import {
   loadedItemSessionIds,
   prependItems,
   replaceItems,
+  replaceSessions,
   setLoadingOlderItems,
   useSessionsStore,
 } from "~/state/sessions-store";

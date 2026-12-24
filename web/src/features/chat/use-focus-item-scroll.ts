@@ -22,7 +22,7 @@ export function useFocusItemScroll(
       });
       return;
     }
-    listRef.current?.scrollToIndex({ index, viewPosition: 0.5 });
+    void listRef.current?.scrollToIndex({ index, viewPosition: 0.5 });
     clearFocusItem();
   }, [itemId, listRef, loadItemsAround, rows, sessionId]);
 }

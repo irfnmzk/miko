@@ -29,6 +29,7 @@ import type {
   ItemPage,
   Job,
   Machine,
+  MachineAccess,
   MachineCheck,
   Me,
   Member,
