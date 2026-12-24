@@ -49,6 +49,38 @@ jobs:
       - if: steps.go.outputs.changed == 'true'
         run: make test-race
 
+  computer-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Find computer image changes
+        id: image
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null && ! git diff --name-only "$BASE" HEAD -- internal/computer/image_tag.go | grep -q .; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.image.outputs.changed == 'true'
+        name: Build the computer image
+        run: make computer-image
+      - if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: github.event_name == 'push'
+        name: Publish the computer image
+        run: make computer-image-publish
+
   app-changes:
     runs-on: ubuntu-latest
     outputs:
