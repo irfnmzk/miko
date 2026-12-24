@@ -642,6 +642,7 @@ export interface CreateComputerRequest {
   memoryMb: number /* int */;
 }
 export interface UpdateComputerRequest {
+  name?: string;
   cpus: number /* float64 */;
   memoryMb: number /* int */;
 }

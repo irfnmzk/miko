@@ -54,6 +54,7 @@ export function ComputerRow({
       <ComputerRowMenu
         name={computer.name}
         busy={row.busy}
+        onRename={computer.pc && mine ? row.rename : null}
         onResize={canResize(computer) ? row.resize : null}
         onJoinAgain={canJoinAgain(computer) ? row.joinAgain : null}
         onUpdateImage={needsImageUpdate(computer) ? row.updateImage : null}

@@ -105,6 +105,15 @@ func (server *Server) updateComputer(writer http.ResponseWriter, request *http.R
 	if !readJSON(writer, request, &body) {
 		return
 	}
+	if body.Name != nil {
+		updated, err := server.fleet.RenamePC(request.Context(), request.PathValue("id"), *body.Name)
+		if err != nil {
+			writeError(writer, err)
+			return
+		}
+		writeJSON(writer, http.StatusOK, updated)
+		return
+	}
 	updated, err := server.fleet.Resize(request.Context(), request.PathValue("id"), body.CPUs, body.MemoryMB)
 	if err != nil {
 		writeError(writer, err)

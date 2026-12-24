@@ -1,5 +1,12 @@
 import { Menu } from "@base-ui/react/menu";
-import { DownloadIcon, EllipsisIcon, GaugeIcon, TerminalIcon, Trash2Icon } from "lucide-react";
+import {
+  DownloadIcon,
+  EllipsisIcon,
+  GaugeIcon,
+  PencilIcon,
+  TerminalIcon,
+  Trash2Icon,
+} from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { MenuItem } from "~/components/ui/menu-item";
@@ -8,6 +15,7 @@ import { MenuPopup } from "~/components/ui/menu-popup";
 export function ComputerRowMenu({
   name,
   busy,
+  onRename,
   onResize,
   onJoinAgain,
   onUpdateImage,
@@ -15,12 +23,13 @@ export function ComputerRowMenu({
 }: {
   name: string;
   busy: boolean;
+  onRename: (() => void) | null;
   onResize: (() => void) | null;
   onJoinAgain: (() => void) | null;
   onUpdateImage: (() => void) | null;
   onDelete: (() => void) | null;
 }) {
-  if (!onResize && !onJoinAgain && !onUpdateImage && !onDelete) return null;
+  if (!onRename && !onResize && !onJoinAgain && !onUpdateImage && !onDelete) return null;
   return (
     <Menu.Root>
       <Menu.Trigger
@@ -31,6 +40,12 @@ export function ComputerRowMenu({
         <EllipsisIcon />
       </Menu.Trigger>
       <MenuPopup align="end">
+        {onRename ? (
+          <MenuItem onClick={onRename}>
+            <PencilIcon />
+            Rename
+          </MenuItem>
+        ) : null}
         {onResize ? (
           <MenuItem onClick={onResize}>
             <GaugeIcon />

@@ -101,6 +101,22 @@ func TestThisPCCannotBeDeletedOrResized(t *testing.T) {
 	}
 }
 
+func TestARegisteredPCCanBeRenamed(t *testing.T) {
+	test := newFixture(t, "docker")
+	ctx := test.addMember(t, "rina", store.RoleMember)
+	joined, err := test.service.RegisterPC(ctx, "Windows PC")
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+
+	renamed, err := test.service.RenamePC(ctx, joined.Computer.ID, "  Office PC  ")
+	stored, storedErr := test.store.Computer(ctx, joined.Computer.ID)
+
+	if err != nil || storedErr != nil || renamed.Name != "Office PC" || stored.Name != "Office PC" {
+		t.Fatalf("rename = %+v, %v; stored = %+v, %v", renamed, err, stored, storedErr)
+	}
+}
+
 func TestARegisteredPCJoinsAndRunsABotsCommandsInItsOwnFolder(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the test pc runs Linux commands")
