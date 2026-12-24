@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Me } from "~/api/types";
-import { asksForWorkspaceName, workspacePlaceholder } from "~/features/auth/onboarding-text";
+import {
+  canGoBackFromOnboarding,
+  asksForWorkspaceName,
+  workspacePlaceholder,
+} from "~/features/auth/onboarding-text";
+import type { DeviceState } from "~/state/device-store";
 
 function meFixture(patch: Partial<Me> = {}): Me {
   return {
@@ -33,6 +38,18 @@ function meFixture(patch: Partial<Me> = {}): Me {
   };
 }
 
+function deviceFixture(patch: Partial<DeviceState> = {}): DeviceState {
+  return {
+    mode: "local",
+    server: "",
+    servers: [],
+    appVersion: null,
+    update: null,
+    pcs: [],
+    ...patch,
+  };
+}
+
 describe("onboarding", () => {
   it("asks the owner to name a workspace that has no name yet", () => {
     expect(asksForWorkspaceName(meFixture())).toBe(true);
@@ -46,5 +63,11 @@ describe("onboarding", () => {
   it("suggests a workspace name from the person's name", () => {
     expect(workspacePlaceholder("Irfan")).toBe("Irfan's miko");
     expect(workspacePlaceholder("  ")).toBe("My miko");
+  });
+
+  it("offers Back only after the desktop connected to a server", () => {
+    expect(canGoBackFromOnboarding(null)).toBe(false);
+    expect(canGoBackFromOnboarding(deviceFixture())).toBe(false);
+    expect(canGoBackFromOnboarding(deviceFixture({ mode: "server" }))).toBe(true);
   });
 });
