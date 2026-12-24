@@ -23,6 +23,7 @@ import { TaskDraftScreen } from "@/tasks/task-draft-screen";
 import { TasksScreen } from "@/tasks/tasks-screen";
 import { DialogHost } from "@/ui/dialog";
 import { useDark } from "@/ui/use-dark";
+import { useUpdateCheck } from "@/updates/use-update-check";
 import { AddWorkspaceScreen } from "@/workspaces/add-workspace-screen";
 import { WorkspacesScreen } from "@/workspaces/workspaces-screen";
 
@@ -53,6 +54,7 @@ function Navigator() {
 
 function Root() {
   const ready = useAppReady();
+  useUpdateCheck();
   const dark = useDark();
   if (!ready) return <View className="flex-1 bg-header" />;
   return (
