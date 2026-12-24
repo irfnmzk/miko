@@ -1,6 +1,16 @@
 import { create } from "zustand";
 
-import type { Bot, Computer, HarnessCatalog, Item, Section, Session, Task } from "~/api/types";
+import type {
+  Bot,
+  Computer,
+  HarnessCatalog,
+  Item,
+  Routine,
+  Section,
+  Session,
+  Task,
+  Watcher,
+} from "~/api/types";
 
 export interface LiveWorkspace {
   myId: string;
@@ -11,6 +21,8 @@ export interface LiveWorkspace {
   sessions: Record<string, Session>;
   itemsBySession: Record<string, Item[]>;
   tasksByBot: Record<string, Task[]>;
+  routinesByBot: Record<string, Routine[]>;
+  watchersByBot: Record<string, Watcher[]>;
   connected: boolean;
   error: string;
 }
@@ -28,6 +40,8 @@ export const emptyWorkspace: LiveWorkspace = {
   sessions: {},
   itemsBySession: {},
   tasksByBot: {},
+  routinesByBot: {},
+  watchersByBot: {},
   connected: false,
   error: "",
 };
@@ -157,4 +171,16 @@ export function upsertTask(server: string, task: Task): void {
     const others = tasks.filter((known) => known.id !== task.id);
     return { tasksByBot: { ...workspace.tasksByBot, [task.botId]: [...others, task] } };
   });
+}
+
+export function replaceRoutines(server: string, botId: string, routines: Routine[]): void {
+  update(server, (workspace) => ({
+    routinesByBot: { ...workspace.routinesByBot, [botId]: routines },
+  }));
+}
+
+export function replaceWatchers(server: string, botId: string, watchers: Watcher[]): void {
+  update(server, (workspace) => ({
+    watchersByBot: { ...workspace.watchersByBot, [botId]: watchers },
+  }));
 }

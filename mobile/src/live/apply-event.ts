@@ -4,17 +4,21 @@ import {
   EventItemAdded,
   EventItemDelta,
   EventItemUpdated,
+  EventRoutinesChanged,
   EventSectionsChanged,
   EventSessionChanged,
   EventTasksChanged,
+  EventWatchersChanged,
   type Event,
 } from "~/api/types";
 
 import {
   appendItemText,
   removeBot,
+  replaceRoutines,
   replaceSections,
   replaceTasks,
+  replaceWatchers,
   upsertBot,
   upsertItem,
   upsertSession,
@@ -43,6 +47,14 @@ export function applyEvent(server: string, event: Event): void {
   }
   if (event.type === EventSectionsChanged) {
     replaceSections(server, event.sections ?? []);
+    return;
+  }
+  if (event.type === EventRoutinesChanged && event.botId) {
+    replaceRoutines(server, event.botId, event.routines ?? []);
+    return;
+  }
+  if (event.type === EventWatchersChanged && event.botId) {
+    replaceWatchers(server, event.botId, event.watchers ?? []);
     return;
   }
   if (event.type === EventTasksChanged && event.botId) {

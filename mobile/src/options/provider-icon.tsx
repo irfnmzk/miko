@@ -20,7 +20,9 @@ function ModelLogo(props: { logo: string; size: number; color: string }) {
   const xml = useLogoXml(logoUrl(useServer(), props.logo), props.color);
   return (
     <View style={{ width: props.size, height: props.size }}>
-      {xml === null ? null : <SvgXml xml={xml} width={props.size} height={props.size} />}
+      {xml === null ? null : (
+        <SvgXml xml={xml} width={props.size} height={props.size} color={props.color} />
+      )}
     </View>
   );
 }

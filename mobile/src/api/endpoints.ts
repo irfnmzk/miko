@@ -1,31 +1,37 @@
 import {
   isAttachment,
   isBotList,
+  isBotPageList,
   isComputerList,
   isHarnessCatalogList,
   isItem,
   isItemList,
   isMe,
+  isRoutineList,
   isScreenTicket,
   isSession,
   isSectionList,
   isSessionList,
   isTask,
   isTaskList,
+  isWatcherList,
 } from "~/api/guards";
 import type {
   AnswerCardRequest,
   Attachment,
   Bot,
+  BotPage,
   Computer,
   HarnessCatalog,
   Item,
   Me,
+  Routine,
   Section,
   SelectionRequest,
   SendMessageRequest,
   Session,
   Task,
+  Watcher,
 } from "~/api/types";
 
 import { type Connection, jsonBody, requestJson, send } from "@/api/connection";
@@ -165,6 +171,26 @@ export async function uploadAttachment(
   });
 }
 
+export function messageFileUrl(
+  connection: Connection,
+  sessionId: string,
+  itemId: string,
+  index: number,
+): string {
+  return `${connection.server}${sessionPath(sessionId)}/items/${encodeURIComponent(itemId)}/files/${index}`;
+}
+
+export function rawFileUrl(
+  connection: Connection,
+  sessionId: string,
+  path: string,
+  query: Record<string, string> = {},
+): string {
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  const search = new URLSearchParams(query).toString();
+  return `${connection.server}${sessionPath(sessionId)}/raw/${encoded}${search ? `?${search}` : ""}`;
+}
+
 export function attachmentUrl(connection: Connection, attachmentId: string): string {
   return `${connection.server}/api/attachments/${encodeURIComponent(attachmentId)}`;
 }
@@ -196,4 +222,52 @@ export async function holdScreen(
   held: boolean,
 ): Promise<void> {
   await send(connection, `${botPath(botId)}/screen-control`, jsonBody({ held }, "PUT"));
+}
+
+export function listRoutines(connection: Connection, botId: string): Promise<Routine[]> {
+  return requestJson(connection, `${botPath(botId)}/routines`, isRoutineList);
+}
+
+export async function setRoutinePaused(
+  connection: Connection,
+  routineId: string,
+  paused: boolean,
+): Promise<void> {
+  await send(
+    connection,
+    `/api/routines/${encodeURIComponent(routineId)}`,
+    jsonBody({ paused }, "PATCH"),
+  );
+}
+
+export async function runRoutineNow(connection: Connection, routineId: string): Promise<void> {
+  await send(connection, `/api/routines/${encodeURIComponent(routineId)}/run`, { method: "POST" });
+}
+
+export async function deleteRoutine(connection: Connection, routineId: string): Promise<void> {
+  await send(connection, `/api/routines/${encodeURIComponent(routineId)}`, { method: "DELETE" });
+}
+
+export function listWatchers(connection: Connection, botId: string): Promise<Watcher[]> {
+  return requestJson(connection, `${botPath(botId)}/watchers`, isWatcherList);
+}
+
+export async function setWatcherPaused(
+  connection: Connection,
+  watcherId: string,
+  paused: boolean,
+): Promise<void> {
+  await send(
+    connection,
+    `/api/watchers/${encodeURIComponent(watcherId)}`,
+    jsonBody({ paused }, "PATCH"),
+  );
+}
+
+export async function deleteWatcher(connection: Connection, watcherId: string): Promise<void> {
+  await send(connection, `/api/watchers/${encodeURIComponent(watcherId)}`, { method: "DELETE" });
+}
+
+export function listBotPages(connection: Connection, botId: string): Promise<BotPage[]> {
+  return requestJson(connection, `${botPath(botId)}/pages`, isBotPageList);
 }
