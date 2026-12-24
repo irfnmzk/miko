@@ -2,12 +2,11 @@ export const reservesSpaceSelector = "[data-composer-reserves-space]";
 
 interface VerticalBounds {
   top: number;
-  bottom: number;
 }
 
 export function coveredHeight(bounds: VerticalBounds, reservedTops: readonly number[]): number {
   const top = Math.min(bounds.top, ...reservedTops);
-  return Math.round(bounds.bottom - top);
+  return Math.max(0, Math.round(bounds.top - top));
 }
 
 export function measureCoveredHeight(element: HTMLElement): number {
