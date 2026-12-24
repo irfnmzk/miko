@@ -36,28 +36,19 @@ describe("paged chats", () => {
     upsertItem(item("s1", "live"));
     expect(isItemPageLoaded("s1")).toBe(false);
 
-    replaceItems(
-      "s1",
-      { items: [item("s1", "old"), item("s1", "live")], hasMore: true },
-    );
+    replaceItems("s1", { items: [item("s1", "old"), item("s1", "live")], hasMore: true });
     expect(isItemPageLoaded("s1")).toBe(true);
     expect(hasMoreItems("s1")).toBe(true);
   });
 
   it("adds older pages before live items without duplicating them", () => {
-    replaceItems(
-      "s1",
-      { items: [item("s1", "third"), item("s1", "fourth")], hasMore: true },
-    );
+    replaceItems("s1", { items: [item("s1", "third"), item("s1", "fourth")], hasMore: true });
     upsertItem(item("s1", "fifth"));
 
-    prependItems(
-      "s1",
-      {
-        items: [item("s1", "first"), item("s1", "second"), item("s1", "third")],
-        hasMore: false,
-      },
-    );
+    prependItems("s1", {
+      items: [item("s1", "first"), item("s1", "second"), item("s1", "third")],
+      hasMore: false,
+    });
 
     expect(useSessionsStore.getState().itemsBySession.s1?.map((known) => known.id)).toEqual([
       "first",
