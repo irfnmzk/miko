@@ -10,6 +10,7 @@ import type { Routes } from "@/navigation/routes";
 import { appearanceLabels, useAppearanceStore } from "@/settings/appearance-store";
 import { ListRow } from "@/ui/list-row";
 import { ListSection } from "@/ui/list-section";
+import { UpdateRow } from "@/updates/update-row";
 import { useWorkspacesStore } from "@/workspaces/workspaces-store";
 
 type Navigation = NativeStackNavigationProp<Routes, "Home">;
@@ -41,6 +42,7 @@ export function SettingsPane() {
         />
       </ListSection>
       <ListSection title="About">
+        <UpdateRow />
         <ListRow icon={Info} label="Version" value={Constants.expoConfig?.version ?? ""} />
       </ListSection>
     </ScrollView>

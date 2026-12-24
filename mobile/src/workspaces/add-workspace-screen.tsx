@@ -1,6 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { QrCode } from "lucide-react-native";
 import { useState } from "react";
 import { ScrollView, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -11,7 +10,9 @@ import { Button } from "@/ui/button";
 import { ErrorLine } from "@/ui/error-line";
 import { ScreenFrame } from "@/ui/screen-frame";
 import { useTokenColor } from "@/ui/use-token-color";
+import { ScanCard } from "@/workspaces/scan-card";
 import { useAddWorkspace } from "@/workspaces/use-add-workspace";
+import { useQrScanner } from "@/workspaces/use-qr-scanner";
 
 type Navigation = NativeStackNavigationProp<Routes, "AddWorkspace">;
 
@@ -20,6 +21,7 @@ export function AddWorkspaceScreen() {
   const [link, setLink] = useState("");
   const placeholder = useTokenColor("text-muted-foreground");
   const adding = useAddWorkspace(() => navigation.popTo("Home"));
+  const scanner = useQrScanner(adding.add);
 
   return (
     <ScreenFrame title="Add workspace" onBack={() => navigation.goBack()}>
@@ -28,16 +30,11 @@ export function AddWorkspaceScreen() {
           contentContainerClassName="gap-6 px-4 pt-6 pb-10"
           keyboardShouldPersistTaps="handled"
         >
-          <AppText className="px-1 text-sm text-muted-foreground">
-            On your desktop, open Settings → Devices, turn on Phone access and tap Pair a phone.
-          </AppText>
-          <Button
-            label="Scan QR code"
-            icon={QrCode}
-            tone="primary"
-            fullWidth
-            disabled={adding.busy}
-            onPress={() => navigation.navigate("Pair")}
+          <ScanCard
+            cameraActive={scanner.cameraActive}
+            hint="On your desktop, open Settings → Devices, turn on Phone access and tap Pair a phone."
+            onScanPress={() => void scanner.start()}
+            onScan={scanner.scan}
           />
           <View className="gap-3">
             <AppText className="px-1 text-label font-medium text-muted-foreground">
