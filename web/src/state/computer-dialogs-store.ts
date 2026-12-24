@@ -12,6 +12,7 @@ interface ComputerDialogsState {
   addingStandalone: boolean;
   join: StandaloneJoin | null;
   resizingId: string | null;
+  renamingId: string | null;
   imageUpdate: ShownImageUpdate | null;
 }
 
@@ -20,6 +21,7 @@ export const useComputerDialogsStore = create<ComputerDialogsState>(() => ({
   addingStandalone: false,
   join: null,
   resizingId: null,
+  renamingId: null,
   imageUpdate: null,
 }));
 
@@ -37,6 +39,10 @@ export function showJoin(join: StandaloneJoin | null) {
 
 export function showResize(resizingId: string | null) {
   useComputerDialogsStore.setState({ resizingId });
+}
+
+export function showRenamePC(renamingId: string | null) {
+  useComputerDialogsStore.setState({ renamingId });
 }
 
 export function showImageUpdate(imageUpdate: ShownImageUpdate | null) {

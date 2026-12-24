@@ -1,7 +1,12 @@
 import { useState } from "react";
 
 import { describeError, imageUpdate, newJoinToken, removeComputer } from "~/api/client";
-import { showImageUpdate, showJoin, showResize } from "~/state/computer-dialogs-store";
+import {
+  showImageUpdate,
+  showJoin,
+  showRenamePC,
+  showResize,
+} from "~/state/computer-dialogs-store";
 
 export function useComputerRow(computerId: string, name: string) {
   const [error, setError] = useState<string | null>(null);
@@ -37,5 +42,13 @@ export function useComputerRow(computerId: string, name: string) {
     );
   }
 
-  return { error, busy, remove, joinAgain, updateImage, resize: () => showResize(computerId) };
+  return {
+    error,
+    busy,
+    remove,
+    joinAgain,
+    updateImage,
+    rename: () => showRenamePC(computerId),
+    resize: () => showResize(computerId),
+  };
 }

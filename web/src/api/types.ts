@@ -651,6 +651,9 @@ export interface UpdateComputerRequest {
   cpus: number /* float64 */;
   memoryMb: number /* int */;
 }
+export interface RenameComputerRequest {
+  name: string;
+}
 export interface CreateStandaloneRequest {
   name: string;
 }

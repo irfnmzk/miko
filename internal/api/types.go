@@ -656,6 +656,10 @@ type UpdateComputerRequest struct {
 	MemoryMB int     `json:"memoryMb"`
 }
 
+type RenameComputerRequest struct {
+	Name string `json:"name"`
+}
+
 type CreateStandaloneRequest struct {
 	Name string `json:"name"`
 }
