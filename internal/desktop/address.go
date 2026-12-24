@@ -15,11 +15,12 @@ import (
 const settingsFile = "desktop.json"
 
 type savedSettings struct {
-	Port    int              `json:"port"`
-	Mode    string           `json:"mode,omitempty"`
-	Server  string           `json:"server,omitempty"`
-	Servers []string         `json:"servers,omitempty"`
-	Updates savedUpdateCheck `json:"updates,omitzero"`
+	Port            int              `json:"port"`
+	Mode            string           `json:"mode,omitempty"`
+	Server          string           `json:"server,omitempty"`
+	Servers         []string         `json:"servers,omitempty"`
+	Updates         savedUpdateCheck `json:"updates,omitzero"`
+	DismissedUpdate string           `json:"dismissedUpdate,omitempty"`
 }
 
 func (saved *savedSettings) remember(server string) {

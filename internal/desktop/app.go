@@ -104,16 +104,26 @@ func Run(settings workspace.Settings) error {
 	})
 	opened.navigate = func(address string) { window.SetURL(address) }
 	opened.announce = func(state deviceState) { window.ExecJS(deviceStateScript(state)) }
+	updateNotice := &updateNotices{file: opened.file}
+	offerUpdate := func(update availableUpdate) {
+		opened.offerUpdate(update)
+		updateNotice.offer(update, func() {
+			flow := updateFlow{app: app, window: window, opened: opened, installer: installer, executable: install.executable, confirmed: &quitConfirmed, ctx: updateChecks}
+			showUpdateNotice(app, window, update, updateNotice, flow)
+		})
+	}
 	window.RegisterHook(events.Common.WindowClosing, confirmQuitWhileWorking(app, window, opened, &quitConfirmed))
 	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		window.ExecJS(windowKeyScript(windowKey))
 		opener.windowReady(window)
 		go opened.announceState()
+		checker := newUpdateChecker(opened, install)
+		checker.found = offerUpdate
+		go checker.watch(updateChecks)
 	})
 	reportMaximisedChanges(window)
 	go quitWhenTheWorkspaceFails(app, opened)
 	go opened.watchServer(serverCheckEvery)
-	go newUpdateChecker(opened, install).watch(updateChecks)
 	go quitOnSignal(app)
 	return app.Run()
 }
