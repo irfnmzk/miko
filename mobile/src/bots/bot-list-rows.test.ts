@@ -1,36 +1,68 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import type { Bot } from "~/api/types";
 import { botFixture } from "~/features/bots/bot-fixture";
 
-import { botListRows, workspaceStatus } from "@/bots/bot-list-rows";
-import { emptyWorkspace } from "@/live/live-store";
+import { type BotListRow, botListRows, workspaceStatus } from "@/bots/bot-list-rows";
+import { emptyWorkspace, type LiveWorkspace } from "@/live/live-store";
 
-function bot(id: string, lastReplyAt: string) {
-  return botFixture({ id, name: id, lastReplyAt, updatedAt: lastReplyAt });
+function bot(id: string, patch: Partial<Bot> = {}) {
+  return botFixture({ id, name: id, ownerId: "me", ...patch });
+}
+
+function live(bots: Bot[], patch: Partial<LiveWorkspace> = {}): LiveWorkspace {
+  return { ...emptyWorkspace, connected: true, myId: "me", bots, ...patch };
+}
+
+function labels(rows: BotListRow[]): string[] {
+  return rows.map((row) => {
+    if (row.kind === "bot") return row.bot.id;
+    if (row.kind === "heading") return `# ${row.label}`;
+    return row.name;
+  });
 }
 
 describe("botListRows", () => {
-  it("puts each workspace's bots under its name, newest reply first", () => {
+  it("keeps each workspace's saved order, whatever replied last", () => {
     const rows = botListRows(
       [
         { server: "http://a", name: "a" },
         { server: "http://b", name: "b" },
       ],
       {
-        "http://a": {
-          ...emptyWorkspace,
-          connected: true,
-          bots: [bot("old", "1"), bot("new", "2")],
-        },
-        "http://b": { ...emptyWorkspace, connected: true, bots: [bot("solo", "1")] },
+        "http://a": live([
+          bot("second", { position: 1, lastReplyAt: "2026-12-24T00:00:00Z" }),
+          bot("first", { position: 0 }),
+        ]),
+        "http://b": live([bot("solo")]),
       },
     );
-    expect(rows.map((row) => (row.kind === "bot" ? row.bot.id : row.name))).toEqual([
+    expect(labels(rows)).toEqual(["a", "first", "second", "b", "solo"]);
+  });
+
+  it("groups bots like the web: pinned, sections, other, then shared", () => {
+    const rows = botListRows([{ server: "http://a", name: "a" }], {
+      "http://a": live(
+        [
+          bot("loose"),
+          bot("starred", { pinned: true }),
+          bot("docs", { sectionId: "website" }),
+          bot("hidden", { hidden: true }),
+          bot("theirs", { ownerId: "rina", shared: true }),
+        ],
+        { sections: [{ id: "website", name: "Website", createdAt: "2026-12-01T00:00:00Z" }] },
+      ),
+    });
+    expect(labels(rows)).toEqual([
       "a",
-      "new",
-      "old",
-      "b",
-      "solo",
+      "# Pinned",
+      "starred",
+      "# Website",
+      "docs",
+      "# Other",
+      "loose",
+      "# Shared with you",
+      "theirs",
     ]);
   });
 

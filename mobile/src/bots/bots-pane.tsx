@@ -33,6 +33,14 @@ function WorkspaceHeader(props: { name: string; status: string }) {
   );
 }
 
+function GroupHeading(props: { label: string }) {
+  return (
+    <AppText numberOfLines={1} className="px-4 pt-3 pb-1 text-xs text-muted-foreground">
+      {props.label}
+    </AppText>
+  );
+}
+
 function NoWorkspaces() {
   const navigation = useNavigation<Navigation>();
   return (
@@ -64,6 +72,7 @@ export function BotsPane() {
 
   function renderRow(row: BotListRow) {
     if (row.kind === "workspace") return <WorkspaceHeader name={row.name} status={row.status} />;
+    if (row.kind === "heading") return <GroupHeading label={row.label} />;
     const { server, bot } = row;
     return (
       <BotRow

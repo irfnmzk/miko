@@ -6,12 +6,16 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { BotScreen } from "@/bot/bot-screen";
 import { ChatScreen } from "@/chat/chat-screen";
 import { HomeScreen } from "@/home/home-screen";
 import { LiveWorkspaces } from "@/live/live-workspaces";
 import type { Routes } from "@/navigation/routes";
 import { useAppReady } from "@/navigation/use-app-ready";
 import { useNavigationTheme } from "@/navigation/use-navigation-theme";
+import { ComputerScreen } from "@/options/computer-screen";
+import { ModelScreen } from "@/options/model-screen";
+import { PageScreen } from "@/pages/page-screen";
 import { usePairingLinks } from "@/navigation/use-pairing-links";
 import { ScreenScreen } from "@/screen/screen-screen";
 import { AppearanceScreen } from "@/settings/appearance-screen";
@@ -36,6 +40,10 @@ function Navigator() {
         <Stack.Screen name="Tasks" component={TasksScreen} />
         <Stack.Screen name="TaskDraft" component={TaskDraftScreen} />
         <Stack.Screen name="Screen" component={ScreenScreen} />
+        <Stack.Screen name="Bot" component={BotScreen} />
+        <Stack.Screen name="Model" component={ModelScreen} />
+        <Stack.Screen name="Computer" component={ComputerScreen} />
+        <Stack.Screen name="Page" component={PageScreen} />
         <Stack.Screen name="Workspaces" component={WorkspacesScreen} />
         <Stack.Screen name="AddWorkspace" component={AddWorkspaceScreen} />
         <Stack.Screen name="Pair" component={PairScreen} />

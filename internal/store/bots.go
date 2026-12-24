@@ -21,6 +21,7 @@ type Bot struct {
 	Pinned       bool
 	Hidden       bool
 	SectionID    string
+	Position     int
 	ArchivedAt   time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
@@ -34,12 +35,12 @@ type Job struct {
 	CreatedAt time.Time
 }
 
-const botColumns = `id, owner_id, name, picture_shape, picture_color, picture_eyes, picture_mouth, label, session_id, pinned, hidden, section_id, archived_at, created_at, updated_at`
+const botColumns = `id, owner_id, name, picture_shape, picture_color, picture_eyes, picture_mouth, label, session_id, pinned, hidden, section_id, position, archived_at, created_at, updated_at`
 
 func (store *Store) CreateBot(ctx context.Context, bot Bot) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO bots (`+botColumns+`, computer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')`,
-		bot.ID, bot.OwnerID, bot.Name, bot.PictureShape, bot.PictureColor, bot.PictureEyes, bot.PictureMouth, bot.Label, bot.SessionID, bot.Pinned, bot.Hidden, bot.SectionID,
+		`INSERT INTO bots (`+botColumns+`, computer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')`,
+		bot.ID, bot.OwnerID, bot.Name, bot.PictureShape, bot.PictureColor, bot.PictureEyes, bot.PictureMouth, bot.Label, bot.SessionID, bot.Pinned, bot.Hidden, bot.SectionID, bot.Position,
 		optionalTime(bot.ArchivedAt), formatTime(bot.CreatedAt), formatTime(bot.UpdatedAt),
 	)
 	if err != nil {
@@ -161,7 +162,7 @@ func (store *Store) CurrentJob(ctx context.Context, botID string) (Job, error) {
 func scanBot(row rowScanner) (Bot, error) {
 	var bot Bot
 	var archivedAt, createdAt, updatedAt string
-	err := row.Scan(&bot.ID, &bot.OwnerID, &bot.Name, &bot.PictureShape, &bot.PictureColor, &bot.PictureEyes, &bot.PictureMouth, &bot.Label, &bot.SessionID, &bot.Pinned, &bot.Hidden, &bot.SectionID, &archivedAt, &createdAt, &updatedAt)
+	err := row.Scan(&bot.ID, &bot.OwnerID, &bot.Name, &bot.PictureShape, &bot.PictureColor, &bot.PictureEyes, &bot.PictureMouth, &bot.Label, &bot.SessionID, &bot.Pinned, &bot.Hidden, &bot.SectionID, &bot.Position, &archivedAt, &createdAt, &updatedAt)
 	if err != nil {
 		return Bot{}, err
 	}

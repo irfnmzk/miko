@@ -61,6 +61,7 @@ import type {
   AuthSession,
   AuthStatus,
   Bot,
+  BotOrderRequest,
   BotPage,
   BrowserWindowRequest,
   CLIStatus,
@@ -448,6 +449,10 @@ export async function createFirstBot(request: CreateBotRequest): Promise<Bot | n
 
 export function updateBot(botId: string, request: UpdateBotRequest): Promise<Bot> {
   return requestJson(botPath(botId), isBot, { ...jsonBody(request), method: "PATCH" });
+}
+
+export async function orderBots(order: BotOrderRequest): Promise<void> {
+  await send("/api/bots/order", { ...jsonBody(order), method: "PUT" });
 }
 
 export async function deleteBot(botId: string): Promise<void> {

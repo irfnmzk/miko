@@ -3,6 +3,7 @@ import { EnrichedMarkdownText, type MarkdownStyle } from "react-native-enriched-
 
 import { findTask, taskIdOfHref } from "~/features/tasks/task-link";
 
+import { keepInlineCodeTogether } from "@/chat/inline-code";
 import { useLive } from "@/live/use-live";
 import { useOpenTask } from "@/tasks/use-open-task";
 import { useServer } from "@/workspaces/server-context";
@@ -40,7 +41,7 @@ function useMarkdownStyle(): MarkdownStyle {
         },
       },
     },
-    code: { color: text, backgroundColor: muted },
+    code: { color: text, backgroundColor: muted, borderColor: "transparent" },
     codeBlock: { color: text, backgroundColor: muted, fontSize: 13 },
   };
 }
@@ -63,7 +64,7 @@ export function MarkdownText(props: { text: string }) {
 
   return (
     <EnrichedMarkdownText
-      markdown={props.text}
+      markdown={keepInlineCodeTogether(props.text)}
       flavor="github"
       markdownStyle={markdownStyle}
       onLinkPress={(event) => openLink(event.url)}

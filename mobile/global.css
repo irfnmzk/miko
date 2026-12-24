@@ -89,6 +89,7 @@
 
 @theme {
   --font-sans: "Inter";
+  --font-mono: "monospace";
   --text-xs: 12px;
   --text-xs--line-height: 16px;
   --text-sm: 14px;

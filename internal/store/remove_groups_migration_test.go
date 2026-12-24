@@ -20,7 +20,7 @@ func TestRemoveGroupsMigrationUpgradesPopulatedGroupAndTaskThread(t *testing.T) 
 			t.Fatalf("create %s: %v", id, err)
 		}
 	}
-	if err := store.CreateBot(ctx, Bot{ID: "bot", OwnerID: "owner", Name: "Bot", SessionID: "bot-session", CreatedAt: moment, UpdatedAt: moment}); err != nil {
+	if _, err := store.database.ExecContext(ctx, `INSERT INTO bots (id, owner_id, name, session_id, created_at, updated_at) VALUES ('bot', 'owner', 'Bot', 'bot-session', ?, ?)`, formatTime(moment), formatTime(moment)); err != nil {
 		t.Fatalf("create bot: %v", err)
 	}
 	if _, err := store.database.ExecContext(ctx, `INSERT INTO groups (id, name, session_id, created_at, updated_at) VALUES ('group', 'Group', 'group-session', ?, ?)`, formatTime(moment), formatTime(moment)); err != nil {

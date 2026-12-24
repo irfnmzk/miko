@@ -1,3 +1,5 @@
+import type { ViewerKind } from "@/pages/viewer-kind";
+
 export interface BotTarget {
   server: string;
   botId: string;
@@ -10,6 +12,10 @@ export type Routes = {
   Tasks: BotTarget;
   TaskDraft: { server: string; botId: string; taskId: string; title: string };
   Screen: BotTarget;
+  Bot: BotTarget;
+  Model: { server: string; sessionId: string };
+  Computer: { server: string; botId: string };
+  Page: { server: string; url: string; kind: ViewerKind; title: string };
   Workspaces: undefined;
   AddWorkspace: undefined;
   Pair: undefined;

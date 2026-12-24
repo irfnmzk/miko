@@ -17,14 +17,3 @@ export function botLine(bot: Bot): string {
   if (bot.running && bot.workingIn) return bot.workingIn;
   return bot.lastReply || bot.label;
 }
-
-export function sortedBots(bots: Bot[]): Bot[] {
-  return bots
-    .filter((bot) => !bot.hidden)
-    .toSorted((left, right) => {
-      if (left.pinned !== right.pinned) return left.pinned ? -1 : 1;
-      return (right.lastReplyAt || right.updatedAt).localeCompare(
-        left.lastReplyAt || left.updatedAt,
-      );
-    });
-}

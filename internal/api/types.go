@@ -231,6 +231,7 @@ type Bot struct {
 	Pinned        bool          `json:"pinned"`
 	Hidden        bool          `json:"hidden"`
 	SectionID     string        `json:"sectionId"`
+	Position      int           `json:"position"`
 	Shared        bool          `json:"shared"`
 	SharedWith    []string      `json:"sharedWith,omitempty"`
 	SharedWithAll bool          `json:"sharedWithAll"`
@@ -273,6 +274,12 @@ type UpdateBotRequest struct {
 	SectionID    *string     `json:"sectionId,omitempty"`
 	ShareWith    []string    `json:"shareWith,omitempty"`
 	ShareWithAll *bool       `json:"shareWithAll,omitempty"`
+}
+
+type BotOrderRequest struct {
+	Pinned    bool     `json:"pinned"`
+	SectionID string   `json:"sectionId"`
+	BotIDs    []string `json:"botIds"`
 }
 
 type BotMemory struct {

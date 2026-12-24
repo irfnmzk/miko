@@ -23,6 +23,12 @@ export function hiddenBots(bots: readonly Bot[], query: string): Bot[] {
   return bots.filter((bot) => bot.hidden && matchesQuery(bot, query)).toSorted(newestFirst);
 }
 
+function inSavedOrder(left: Bot, right: Bot): number {
+  if (left.pinned !== right.pinned) return left.pinned ? -1 : 1;
+  const byPosition = left.position - right.position;
+  return byPosition === 0 ? newestFirst(left, right) : byPosition;
+}
+
 export function firstBot(bots: readonly Bot[]): Bot | null {
-  return sidebarBots(bots, "")[0] ?? null;
+  return bots.filter((bot) => !bot.hidden).toSorted(inSavedOrder)[0] ?? null;
 }

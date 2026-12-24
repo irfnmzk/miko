@@ -95,9 +95,16 @@ export function connectWorkspace(connection: Connection, options: SocketOptions)
   };
 }
 
-export function startLive(connection: Connection, onOpen: () => void): () => void {
+export function startLive(
+  connection: Connection,
+  onOpen: () => void,
+  onEvent: (event: Event) => void,
+): () => void {
   return connectWorkspace(connection, {
     onOpen,
-    onEvent: (event) => applyEvent(connection.server, event),
+    onEvent: (event) => {
+      applyEvent(connection.server, event);
+      onEvent(event);
+    },
   });
 }

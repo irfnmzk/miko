@@ -1,12 +1,28 @@
 import { create } from "zustand";
 
-import type { Bot, Item, Session, Task } from "~/api/types";
+import type {
+  Bot,
+  Computer,
+  HarnessCatalog,
+  Item,
+  Routine,
+  Section,
+  Session,
+  Task,
+  Watcher,
+} from "~/api/types";
 
 export interface LiveWorkspace {
+  myId: string;
   bots: Bot[];
+  sections: Section[];
+  harnesses: HarnessCatalog[];
+  computers: Computer[];
   sessions: Record<string, Session>;
   itemsBySession: Record<string, Item[]>;
   tasksByBot: Record<string, Task[]>;
+  routinesByBot: Record<string, Routine[]>;
+  watchersByBot: Record<string, Watcher[]>;
   connected: boolean;
   error: string;
 }
@@ -16,10 +32,16 @@ interface LiveState {
 }
 
 export const emptyWorkspace: LiveWorkspace = {
+  myId: "",
   bots: [],
+  sections: [],
+  harnesses: [],
+  computers: [],
   sessions: {},
   itemsBySession: {},
   tasksByBot: {},
+  routinesByBot: {},
+  watchersByBot: {},
   connected: false,
   error: "",
 };
@@ -57,6 +79,22 @@ export function setLiveError(server: string, error: string): void {
 
 export function replaceBots(server: string, bots: Bot[]): void {
   update(server, () => ({ bots }));
+}
+
+export function setMyId(server: string, myId: string): void {
+  update(server, () => ({ myId }));
+}
+
+export function replaceSections(server: string, sections: Section[]): void {
+  update(server, () => ({ sections }));
+}
+
+export function replaceHarnesses(server: string, harnesses: HarnessCatalog[]): void {
+  update(server, () => ({ harnesses }));
+}
+
+export function replaceComputers(server: string, computers: Computer[]): void {
+  update(server, () => ({ computers }));
 }
 
 export function upsertBot(server: string, bot: Bot): void {
@@ -133,4 +171,16 @@ export function upsertTask(server: string, task: Task): void {
     const others = tasks.filter((known) => known.id !== task.id);
     return { tasksByBot: { ...workspace.tasksByBot, [task.botId]: [...others, task] } };
   });
+}
+
+export function replaceRoutines(server: string, botId: string, routines: Routine[]): void {
+  update(server, (workspace) => ({
+    routinesByBot: { ...workspace.routinesByBot, [botId]: routines },
+  }));
+}
+
+export function replaceWatchers(server: string, botId: string, watchers: Watcher[]): void {
+  update(server, (workspace) => ({
+    watchersByBot: { ...workspace.watchersByBot, [botId]: watchers },
+  }));
 }

@@ -11,6 +11,7 @@ export function botFixture(patch: Partial<Bot> = {}): Bot {
     pinned: false,
     hidden: false,
     sectionId: "",
+    position: 0,
     shared: false,
     sharedWithAll: false,
     job: { version: 0, text: "", source: "", createdAt: "" },

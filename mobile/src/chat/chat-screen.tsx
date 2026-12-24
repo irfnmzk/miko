@@ -1,7 +1,7 @@
 import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation, type RouteProp, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { ListChecks, Monitor } from "lucide-react-native";
+import { Info, ListChecks, Monitor } from "lucide-react-native";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -37,6 +37,12 @@ function BotButtons() {
         label="Screen"
         variant="header"
         onPress={() => navigation.navigate("Screen", target)}
+      />
+      <IconButton
+        icon={Info}
+        label="Bot"
+        variant="header"
+        onPress={() => navigation.navigate("Bot", target)}
       />
     </View>
   );
@@ -94,7 +100,7 @@ function ChatBody() {
             <Spinner />
           </View>
         )}
-        <Composer sessionId={params.sessionId} running={chat.running} />
+        <Composer sessionId={params.sessionId} botId={params.botId} running={chat.running} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

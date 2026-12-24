@@ -166,6 +166,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/tasks/{id}/stop", server.guarded(server.ownTask, server.stopTask))
 	routes.HandleFunc("POST /api/bots", server.createBot)
 	routes.HandleFunc("POST /api/bots/first", server.createFirstBot)
+	routes.HandleFunc("PUT /api/bots/order", server.orderBots)
 	routes.HandleFunc("PATCH /api/bots/{id}", server.updateBot)
 	routes.HandleFunc("DELETE /api/bots/{id}", server.archiveBot)
 	routes.HandleFunc("GET /api/bots/{id}/jobs", server.listJobs)

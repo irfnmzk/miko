@@ -12,6 +12,7 @@ import {
   WorkingRow,
 } from "@/chat/small-rows";
 import { TakeoverRow } from "@/chat/takeover-row";
+import { ThreadEventRow } from "@/chat/thread-event-row";
 import { UserRow } from "@/chat/user-row";
 import { WorkRow } from "@/chat/work-row";
 
@@ -48,9 +49,10 @@ export function RowView(props: {
       return <TakeoverRow item={row.item} botName={props.botName} />;
     case "card":
       return <CardRow item={row.item} />;
+    case "thread":
+      return row.item.thread ? <ThreadEventRow item={row.item} thread={row.item.thread} /> : null;
     case "handoff":
     case "bot-message":
-    case "thread":
       return <TextBubbleRow text={row.item.text} />;
     case "time":
       return <TimeRow date={row.date} />;
