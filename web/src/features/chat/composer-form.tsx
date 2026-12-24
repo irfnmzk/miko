@@ -1,5 +1,6 @@
 import type { DragEvent, ReactNode } from "react";
 
+import { backgroundDrawerPosition } from "~/features/chat/background-drawer-position";
 import { ComposerHost } from "~/features/chat/composer-host";
 import { ComposerShell } from "~/features/chat/composer-shell";
 import { composerMainSurfaceClassName } from "~/features/chat/composer-surface-classes";
@@ -11,6 +12,7 @@ import { ComposerPromptEditor } from "~/features/composer/composer-prompt-editor
 import { ProviderModelPicker } from "~/features/composer/provider-model-picker";
 import { type ComposerInput, composerPlaceholder } from "~/features/composer/use-composer-input";
 import type { ComposerModelPicker } from "~/features/composer/use-provider-model-picker";
+import { cn } from "~/lib/utils";
 
 interface ComposerFormProps {
   input: ComposerInput;
@@ -59,7 +61,10 @@ export function ComposerForm({
         </div>
       ) : drawer ? (
         <div
-          className="pointer-events-auto absolute inset-x-(--chat-composer-drawer-inset) bottom-[calc(100%-1rem-1px)] z-0 flex flex-col"
+          className={cn(
+            "pointer-events-auto absolute inset-x-(--chat-composer-drawer-inset) z-0 flex flex-col",
+            backgroundDrawerPosition,
+          )}
           data-composer-drawer-layer="true"
           data-composer-reserves-space="true"
         >
