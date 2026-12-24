@@ -32,7 +32,7 @@ export function ChatCanvas({
   leading?: ReactNode;
 }) {
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1" data-chat-canvas>
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-chat-canvas>
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background">
         {itemsLoaded ? (
           <MessagesTimeline
@@ -51,7 +51,7 @@ export function ChatCanvas({
       </div>
       <div
         ref={composerOverlay.measureRef}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
+        className="pointer-events-none z-20 shrink-0 pt-1.5 sm:pt-2"
         data-chat-composer-overlay="true"
       >
         <div className="chat-composer-lane w-full">
