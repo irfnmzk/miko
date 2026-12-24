@@ -94,7 +94,7 @@ function ChatBody() {
             <Spinner />
           </View>
         )}
-        <Composer sessionId={params.sessionId} running={chat.running} />
+        <Composer sessionId={params.sessionId} botId={params.botId} running={chat.running} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

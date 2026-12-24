@@ -4,6 +4,7 @@ import {
   EventItemAdded,
   EventItemDelta,
   EventItemUpdated,
+  EventSectionsChanged,
   EventSessionChanged,
   EventTasksChanged,
   type Event,
@@ -12,6 +13,7 @@ import {
 import {
   appendItemText,
   removeBot,
+  replaceSections,
   replaceTasks,
   upsertBot,
   upsertItem,
@@ -37,6 +39,10 @@ function applyBotEvent(server: string, event: Event): void {
 export function applyEvent(server: string, event: Event): void {
   if (event.type === EventSessionChanged && event.session) {
     upsertSession(server, event.session);
+    return;
+  }
+  if (event.type === EventSectionsChanged) {
+    replaceSections(server, event.sections ?? []);
     return;
   }
   if (event.type === EventTasksChanged && event.botId) {

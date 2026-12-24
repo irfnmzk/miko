@@ -12,6 +12,8 @@ import { LiveWorkspaces } from "@/live/live-workspaces";
 import type { Routes } from "@/navigation/routes";
 import { useAppReady } from "@/navigation/use-app-ready";
 import { useNavigationTheme } from "@/navigation/use-navigation-theme";
+import { ComputerScreen } from "@/options/computer-screen";
+import { ModelScreen } from "@/options/model-screen";
 import { usePairingLinks } from "@/navigation/use-pairing-links";
 import { ScreenScreen } from "@/screen/screen-screen";
 import { AppearanceScreen } from "@/settings/appearance-screen";
@@ -36,6 +38,8 @@ function Navigator() {
         <Stack.Screen name="Tasks" component={TasksScreen} />
         <Stack.Screen name="TaskDraft" component={TaskDraftScreen} />
         <Stack.Screen name="Screen" component={ScreenScreen} />
+        <Stack.Screen name="Model" component={ModelScreen} />
+        <Stack.Screen name="Computer" component={ComputerScreen} />
         <Stack.Screen name="Workspaces" component={WorkspacesScreen} />
         <Stack.Screen name="AddWorkspace" component={AddWorkspaceScreen} />
         <Stack.Screen name="Pair" component={PairScreen} />

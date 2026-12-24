@@ -59,6 +59,18 @@ func (server *Server) updateBot(writer http.ResponseWriter, request *http.Reques
 	writeJSON(writer, http.StatusOK, updated)
 }
 
+func (server *Server) orderBots(writer http.ResponseWriter, request *http.Request) {
+	var body api.BotOrderRequest
+	if !readJSON(writer, request, &body) {
+		return
+	}
+	if err := server.bots.Order(request.Context(), body); err != nil {
+		writeError(writer, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}
+
 func (server *Server) archiveBot(writer http.ResponseWriter, request *http.Request) {
 	if err := server.bots.Archive(request.Context(), request.PathValue("id")); err != nil {
 		writeError(writer, err)

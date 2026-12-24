@@ -110,7 +110,11 @@ func (service *Service) Create(ctx context.Context, request api.CreateBotRequest
 		return api.Bot{}, err
 	}
 	now := service.options.Now()
-	record := store.Bot{ID: id, OwnerID: ownerID, Name: name, SessionID: chat.ID, CreatedAt: now, UpdatedAt: now}
+	top, err := service.options.Store.TopBotPosition(ctx, ownerID)
+	if err != nil {
+		return api.Bot{}, err
+	}
+	record := store.Bot{ID: id, OwnerID: ownerID, Name: name, SessionID: chat.ID, Position: top, CreatedAt: now, UpdatedAt: now}
 	setPicture(&record, picture)
 	if err := service.options.Store.CreateBot(ctx, record); err != nil {
 		return api.Bot{}, err
@@ -401,6 +405,7 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		Pinned:        record.Pinned,
 		Hidden:        record.Hidden,
 		SectionID:     record.SectionID,
+		Position:      record.Position,
 		Shared:        len(shares) > 0,
 		SharedWith:    sharedWith,
 		SharedWithAll: sharedWithAll,

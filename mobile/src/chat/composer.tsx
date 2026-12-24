@@ -2,7 +2,9 @@ import { ArrowUp, Camera, Folder, Image as ImageIcon, Plus, Square } from "lucid
 import { TextInput, View } from "react-native";
 
 import { AttachmentStrip } from "@/chat/attachment-strip";
+import { BackgroundDrawer } from "@/chat/background-drawer";
 import { useComposer } from "@/chat/use-composer";
+import { ComposerOptionsRow } from "@/options/composer-options-row";
 import { ErrorLine } from "@/ui/error-line";
 import { IconButton } from "@/ui/icon-button";
 import { MenuButton } from "@/ui/menu-button";
@@ -15,13 +17,15 @@ const attachActions: MenuAction[] = [
   { id: "files", title: "Choose file", icon: Folder },
 ];
 
-export function Composer(props: { sessionId: string; running: boolean }) {
+export function Composer(props: { sessionId: string; botId: string; running: boolean }) {
   const composer = useComposer(props.sessionId);
   const placeholder = useTokenColor("text-muted-foreground");
   const empty = composer.text.trim() === "" && composer.attachments.length === 0;
   const showStop = props.running && empty;
   return (
     <View className="gap-2 border-t border-border bg-background px-3 pb-2 pt-2">
+      <BackgroundDrawer sessionId={props.sessionId} />
+      <ComposerOptionsRow sessionId={props.sessionId} botId={props.botId} />
       <AttachmentStrip attachments={composer.attachments} onRemove={composer.remove} />
       <View className="flex-row items-end gap-1 rounded-3xl border border-border bg-card py-1 pl-1 pr-1">
         <MenuButton

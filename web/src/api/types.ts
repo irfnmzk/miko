@@ -307,6 +307,7 @@ export interface Bot {
   pinned: boolean;
   hidden: boolean;
   sectionId: string;
+  position: number /* int */;
   shared: boolean;
   sharedWith?: string[];
   sharedWithAll: boolean;
@@ -346,6 +347,11 @@ export interface UpdateBotRequest {
   sectionId?: string;
   shareWith?: string[];
   shareWithAll?: boolean;
+}
+export interface BotOrderRequest {
+  pinned: boolean;
+  sectionId: string;
+  botIds: string[];
 }
 export interface BotMemory {
   text: string;

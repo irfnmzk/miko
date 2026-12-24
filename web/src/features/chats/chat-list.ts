@@ -24,12 +24,10 @@ export function entryId(entry: ChatEntry): string {
   return `bot:${entry.bot.id}`;
 }
 
-function entryActivity(entry: ChatEntry): number {
-  return Date.parse(entry.bot.lastReplyAt || entry.bot.createdAt);
-}
-
-function newestFirst(left: ChatEntry, right: ChatEntry): number {
-  return entryActivity(right) - entryActivity(left);
+function inSavedOrder(left: ChatEntry, right: ChatEntry): number {
+  const byPosition = left.bot.position - right.bot.position;
+  if (byPosition !== 0) return byPosition;
+  return Date.parse(right.bot.createdAt) - Date.parse(left.bot.createdAt);
 }
 
 function isPinned(entry: ChatEntry): boolean {
@@ -82,7 +80,7 @@ export function buildChatList(
 ): ChatList {
   const shown = entries
     .filter((entry) => matchesQuery(entry, filter.query) && hasTag(entry, filter.tag))
-    .toSorted(newestFirst);
+    .toSorted(inSavedOrder);
   const pinned = shown.filter(isPinned);
   const rest = shown.filter((entry) => !isPinned(entry));
   const sectionParts = sections

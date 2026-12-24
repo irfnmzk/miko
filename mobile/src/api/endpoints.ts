@@ -1,9 +1,14 @@
 import {
   isAttachment,
   isBotList,
+  isComputerList,
+  isHarnessCatalogList,
   isItem,
   isItemList,
+  isMe,
   isScreenTicket,
+  isSession,
+  isSectionList,
   isSessionList,
   isTask,
   isTaskList,
@@ -12,7 +17,12 @@ import type {
   AnswerCardRequest,
   Attachment,
   Bot,
+  Computer,
+  HarnessCatalog,
   Item,
+  Me,
+  Section,
+  SelectionRequest,
   SendMessageRequest,
   Session,
   Task,
@@ -36,6 +46,51 @@ export function listBots(connection: Connection): Promise<Bot[]> {
   return requestJson(connection, "/api/bots", isBotList);
 }
 
+export function getMe(connection: Connection): Promise<Me> {
+  return requestJson(connection, "/api/me", isMe);
+}
+
+export function listSections(connection: Connection): Promise<Section[]> {
+  return requestJson(connection, "/api/sections", isSectionList);
+}
+
+export function listHarnesses(connection: Connection): Promise<HarnessCatalog[]> {
+  return requestJson(connection, "/api/harnesses", isHarnessCatalogList);
+}
+
+export function listComputers(connection: Connection): Promise<Computer[]> {
+  return requestJson(connection, "/api/computers", isComputerList);
+}
+
+export function setSessionSelection(
+  connection: Connection,
+  sessionId: string,
+  selection: SelectionRequest,
+): Promise<Session> {
+  return requestJson(
+    connection,
+    `${sessionPath(sessionId)}/selection`,
+    isSession,
+    jsonBody(selection, "PUT"),
+  );
+}
+
+export async function moveBot(
+  connection: Connection,
+  botId: string,
+  computerId: string,
+): Promise<void> {
+  await send(connection, `${botPath(botId)}/computer`, jsonBody({ computerId }, "PUT"));
+}
+
+export async function releaseComputer(connection: Connection, botId: string): Promise<void> {
+  await send(connection, `${botPath(botId)}/computer`, { method: "DELETE" });
+}
+
+export async function dismissMove(connection: Connection, botId: string): Promise<void> {
+  await send(connection, `${botPath(botId)}/computer/move`, { method: "DELETE" });
+}
+
 export function listSessions(connection: Connection): Promise<Session[]> {
   return requestJson(connection, "/api/sessions", isSessionList);
 }
@@ -52,6 +107,15 @@ export function sendMessage(
 ): Promise<Item> {
   const body: SendMessageRequest = { text, attachmentIds };
   return requestJson(connection, `${sessionPath(sessionId)}/messages`, isItem, jsonBody(body));
+}
+
+export async function stopBackgroundCommand(
+  connection: Connection,
+  sessionId: string,
+  commandId: string,
+): Promise<void> {
+  const path = `${sessionPath(sessionId)}/background/${encodeURIComponent(commandId)}/stop`;
+  await send(connection, path, { method: "POST" });
 }
 
 export async function cancelTurn(connection: Connection, sessionId: string): Promise<void> {

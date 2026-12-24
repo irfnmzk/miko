@@ -43,9 +43,10 @@ describe("hiddenBots", () => {
 });
 
 describe("firstBot", () => {
-  it("is the top of the sidebar: pinned first, then newest", () => {
+  it("is the top of the sidebar: pinned first, then the saved order", () => {
     expect(firstBot([older, newer, pinned, hidden])?.id).toBe("pinned");
     expect(firstBot([older, newer])?.id).toBe("newer");
+    expect(firstBot([{ ...older, position: -1 }, newer])?.id).toBe("older");
   });
 
   it("is nothing when every bot is hidden or there are none", () => {

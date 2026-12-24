@@ -1,9 +1,13 @@
 import { create } from "zustand";
 
-import type { Bot, Item, Session, Task } from "~/api/types";
+import type { Bot, Computer, HarnessCatalog, Item, Section, Session, Task } from "~/api/types";
 
 export interface LiveWorkspace {
+  myId: string;
   bots: Bot[];
+  sections: Section[];
+  harnesses: HarnessCatalog[];
+  computers: Computer[];
   sessions: Record<string, Session>;
   itemsBySession: Record<string, Item[]>;
   tasksByBot: Record<string, Task[]>;
@@ -16,7 +20,11 @@ interface LiveState {
 }
 
 export const emptyWorkspace: LiveWorkspace = {
+  myId: "",
   bots: [],
+  sections: [],
+  harnesses: [],
+  computers: [],
   sessions: {},
   itemsBySession: {},
   tasksByBot: {},
@@ -57,6 +65,22 @@ export function setLiveError(server: string, error: string): void {
 
 export function replaceBots(server: string, bots: Bot[]): void {
   update(server, () => ({ bots }));
+}
+
+export function setMyId(server: string, myId: string): void {
+  update(server, () => ({ myId }));
+}
+
+export function replaceSections(server: string, sections: Section[]): void {
+  update(server, () => ({ sections }));
+}
+
+export function replaceHarnesses(server: string, harnesses: HarnessCatalog[]): void {
+  update(server, () => ({ harnesses }));
+}
+
+export function replaceComputers(server: string, computers: Computer[]): void {
+  update(server, () => ({ computers }));
 }
 
 export function upsertBot(server: string, bot: Bot): void {
