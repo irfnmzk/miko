@@ -21,10 +21,7 @@ export function SortableChatEntry({
         transform: CSS.Translate.toString(sortable.transform),
         transition: sortable.transition,
       }}
-      className={cn(
-        "relative list-none",
-        sortable.isDragging && "z-10 rounded-lg bg-sidebar shadow-lg",
-      )}
+      className={cn("relative list-none", sortable.isDragging && "opacity-40")}
       {...sortable.listeners}
     >
       <ul role="presentation" className="flex flex-col gap-0.5">
