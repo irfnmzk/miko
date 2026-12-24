@@ -111,7 +111,7 @@ The desktop app runs miko in a window, only while it's open.
 | openSUSE Tumbleweed | `miko-desktop-<version>.x86_64.rpm` from the [latest release](https://github.com/irfnmzk/miko/releases/latest) | `sudo zypper install ./miko-desktop-*.x86_64.rpm` |
 | Other Linux | [`miko-desktop-linux-amd64.tar.gz`](https://github.com/irfnmzk/miko/releases/latest/download/miko-desktop-linux-amd64.tar.gz) | Unpack it and run `miko-desktop`. It needs GTK 4 and WebKitGTK 6.0 |
 
-**Updating:** on Windows and with the tar.gz, the app tells you when a new version is out; open Settings → About and choose Update. The `.deb` and `.rpm` add miko's package repository, so new versions arrive with your system's updates. Uninstall on Windows from Settings → Apps.
+**Updating:** on Windows and with the tar.gz, the app opens an Update / Not now dialog when a new version is out, even when it is connected to another workspace. You can also update from Settings → About. The `.deb` and `.rpm` add miko's package repository, so new versions arrive with your system's updates. Uninstall on Windows from Settings → Apps.
 
 miko only listens on your own computer. Nobody else on your network can reach it unless you set that up.
 
