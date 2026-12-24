@@ -27,6 +27,7 @@ import type {
   ItemPage,
   Me,
   Routine,
+  Section,
   SelectionRequest,
   SendMessageRequest,
   Session,
