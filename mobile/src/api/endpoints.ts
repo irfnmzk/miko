@@ -5,7 +5,7 @@ import {
   isComputerList,
   isHarnessCatalogList,
   isItem,
-  isItemList,
+  isItemPage,
   isMe,
   isRoutineList,
   isScreenTicket,
@@ -24,9 +24,9 @@ import type {
   Computer,
   HarnessCatalog,
   Item,
+  ItemPage,
   Me,
   Routine,
-  Section,
   SelectionRequest,
   SendMessageRequest,
   Session,
@@ -101,8 +101,20 @@ export function listSessions(connection: Connection): Promise<Session[]> {
   return requestJson(connection, "/api/sessions", isSessionList);
 }
 
-export function listItems(connection: Connection, sessionId: string): Promise<Item[]> {
-  return requestJson(connection, `${sessionPath(sessionId)}/items`, isItemList);
+export interface ItemPageRequest {
+  before?: string;
+  around?: string;
+}
+
+export function listItems(
+  connection: Connection,
+  sessionId: string,
+  request: ItemPageRequest = {},
+): Promise<ItemPage> {
+  let query = "";
+  if (request.before !== undefined) query = `?before=${encodeURIComponent(request.before)}`;
+  else if (request.around !== undefined) query = `?around=${encodeURIComponent(request.around)}`;
+  return requestJson(connection, `${sessionPath(sessionId)}/items${query}`, isItemPage);
 }
 
 export function sendMessage(

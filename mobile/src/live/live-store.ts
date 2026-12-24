@@ -129,6 +129,23 @@ export function replaceItems(server: string, sessionId: string, items: Item[]): 
   }));
 }
 
+export function prependItems(server: string, sessionId: string, items: Item[]): void {
+  update(server, (workspace) => {
+    const loaded = workspace.itemsBySession[sessionId] ?? [];
+    const loadedByID = new Map(loaded.map((item) => [item.id, item]));
+    const known = new Set(items.map((item) => item.id));
+    return {
+      itemsBySession: {
+        ...workspace.itemsBySession,
+        [sessionId]: [
+          ...items.map((item) => loadedByID.get(item.id) ?? item),
+          ...loaded.filter((item) => !known.has(item.id)),
+        ],
+      },
+    };
+  });
+}
+
 export function withItem(items: Item[], item: Item): Item[] {
   const index = items.findIndex((known) => known.id === item.id);
   if (index === -1) return [...items, item];

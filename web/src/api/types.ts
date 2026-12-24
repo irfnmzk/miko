@@ -16,6 +16,14 @@ export interface JoinComputerResponse {
 }
 
 //////////
+// source: items.go
+
+export interface ItemPage {
+  items: Item[];
+  hasMore: boolean;
+}
+
+//////////
 // source: page.go
 
 export interface BotPage {

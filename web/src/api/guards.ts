@@ -26,9 +26,9 @@ import type {
   Hosting,
   ImageUpdate,
   Item,
+  ItemPage,
   Job,
   Machine,
-  MachineAccess,
   MachineCheck,
   Me,
   Member,
@@ -102,6 +102,15 @@ export function isSessionList(value: unknown): value is Session[] {
 
 export function isItemList(value: unknown): value is Item[] {
   return Array.isArray(value) && value.every(isItem);
+}
+
+export function isItemPage(value: unknown): value is ItemPage {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.items) &&
+    value.items.every(isItem) &&
+    typeof value.hasMore === "boolean"
+  );
 }
 
 function isHarnessChoice(value: unknown): value is HarnessChoice {

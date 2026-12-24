@@ -326,6 +326,12 @@ export function rowItemId(row: TimelineRow): string | undefined {
   return "item" in row ? row.item.id : undefined;
 }
 
+export function rowIncludesItem(row: TimelineRow, itemId: string): boolean {
+  if (rowItemId(row) === itemId) return true;
+  if (row.kind === "work") return row.entries.some((item) => item.id === itemId);
+  return row.kind === "assistant" && row.taskLines?.some((item) => item.id === itemId) === true;
+}
+
 export function timelineRowSpacing(row: TimelineRow): string {
   if (row.kind === "replying") return "pb-2";
   if (row.kind === "turn-fold" || row.kind === "working") return "pb-1.5";

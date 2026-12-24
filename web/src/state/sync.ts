@@ -1,11 +1,11 @@
 import {
   getMe,
   listBots,
-  listMembers,
-  listComputers,
-  listMachines,
   listConnections,
+  listComputers,
   listItems,
+  listMachines,
+  listMembers,
   listSections,
   listSessions,
   getVault,
@@ -17,7 +17,15 @@ import { replaceMe } from "~/state/me-store";
 import { replaceMembers } from "~/state/members-store";
 import { replaceSections } from "~/state/sections-store";
 import { replaceVault } from "~/state/vault-store";
-import { loadedItemSessionIds, replaceItems, replaceSessions } from "~/state/sessions-store";
+import {
+  hasMoreItems,
+  isLoadingOlderItems,
+  loadedItemSessionIds,
+  prependItems,
+  replaceItems,
+  setLoadingOlderItems,
+  useSessionsStore,
+} from "~/state/sessions-store";
 
 export async function refreshSessions() {
   replaceSessions(await listSessions());
@@ -40,12 +48,12 @@ export async function refreshComputers() {
   replaceComputers(machines, computers);
 }
 
-export async function refreshMe() {
-  replaceMe(await getMe());
-}
-
 export async function refreshMembers() {
   replaceMembers(await listMembers());
+}
+
+export async function refreshMe() {
+  replaceMe(await getMe());
 }
 
 export async function refreshVault() {
@@ -54,6 +62,22 @@ export async function refreshVault() {
 
 export async function refreshItems(sessionId: string) {
   replaceItems(sessionId, await listItems(sessionId));
+}
+
+export async function loadOlderItems(sessionId: string) {
+  const state = useSessionsStore.getState();
+  const items = state.itemsBySession[sessionId] ?? [];
+  if (!hasMoreItems(sessionId) || isLoadingOlderItems(sessionId) || items.length === 0) return;
+  setLoadingOlderItems(sessionId, true);
+  try {
+    prependItems(sessionId, await listItems(sessionId, { before: items[0]?.id }));
+  } finally {
+    setLoadingOlderItems(sessionId, false);
+  }
+}
+
+export async function loadItemsAround(sessionId: string, itemId: string) {
+  replaceItems(sessionId, await listItems(sessionId, { around: itemId }));
 }
 
 export async function refreshEverything() {

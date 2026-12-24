@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { Item } from "~/api/types";
-import { isFullyLoaded, replaceItems, upsertItem, useSessionsStore } from "~/state/sessions-store";
+import {
+  hasMoreItems,
+  isItemPageLoaded,
+  prependItems,
+  replaceItems,
+  upsertItem,
+  useSessionsStore,
+} from "~/state/sessions-store";
 
 function item(sessionId: string, id: string): Item {
   return {
@@ -15,16 +22,38 @@ function item(sessionId: string, id: string): Item {
   };
 }
 
-describe("fully loaded chats", () => {
+describe("paged chats", () => {
   beforeEach(() => {
-    useSessionsStore.setState({ itemsBySession: {}, fullyLoaded: {} });
+    useSessionsStore.setState({
+      itemsBySession: {},
+      itemPagesLoaded: {},
+      hasMoreItems: {},
+      loadingOlderItems: {},
+    });
   });
 
-  it("counts a chat as loaded only after its whole history arrived", () => {
+  it("counts a chat as loaded after its first page arrives", () => {
     upsertItem(item("s1", "live"));
-    expect(isFullyLoaded("s1")).toBe(false);
+    expect(isItemPageLoaded("s1")).toBe(false);
 
-    replaceItems("s1", [item("s1", "old"), item("s1", "live")]);
-    expect(isFullyLoaded("s1")).toBe(true);
+    replaceItems("s1", { items: [item("s1", "old"), item("s1", "live")], hasMore: true });
+    expect(isItemPageLoaded("s1")).toBe(true);
+    expect(hasMoreItems("s1")).toBe(true);
+  });
+
+  it("adds older pages before live items without duplicating them", () => {
+    replaceItems("s1", { items: [item("s1", "third"), item("s1", "fourth")], hasMore: true });
+    upsertItem(item("s1", "fifth"));
+
+    prependItems("s1", { items: [item("s1", "first"), item("s1", "second"), item("s1", "third")], hasMore: false });
+
+    expect(useSessionsStore.getState().itemsBySession.s1?.map((known) => known.id)).toEqual([
+      "first",
+      "second",
+      "third",
+      "fourth",
+      "fifth",
+    ]);
+    expect(hasMoreItems("s1")).toBe(false);
   });
 });

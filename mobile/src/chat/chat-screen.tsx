@@ -88,6 +88,8 @@ function ChatBody() {
             initialScrollAtEnd
             maintainScrollAtEnd
             maintainVisibleContentPosition
+            onStartReached={chat.loadOlder}
+            onStartReachedThreshold={0.2}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <EmptyState title="Say hello" detail="Messages you send here go to this bot." />

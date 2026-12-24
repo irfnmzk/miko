@@ -33,7 +33,7 @@ async function reloadOpenChats(connection: Connection): Promise<void> {
   const open = Object.keys(liveOf(connection.server).itemsBySession);
   const loaded = await Promise.all(open.map((sessionId) => listItems(connection, sessionId)));
   open.forEach((sessionId, index) =>
-    replaceItems(connection.server, sessionId, loaded[index] ?? []),
+    replaceItems(connection.server, sessionId, loaded[index]?.items ?? []),
   );
 }
 

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Item } from "~/api/types";
 import { buildTimelineRows } from "~/features/chat/timeline-rows";
 
 import { describeError } from "@/api/connection";
 import { listItems } from "@/api/endpoints";
-import { replaceItems } from "@/live/live-store";
+import { prependItems, replaceItems } from "@/live/live-store";
 import { useLive } from "@/live/use-live";
 import { useConnection } from "@/workspaces/server-context";
 
@@ -16,15 +16,18 @@ export function useChat(sessionId: string) {
   const items = useLive((live) => live.itemsBySession[sessionId] ?? noItems);
   const running = useLive((live) => live.sessions[sessionId]?.running === true);
   const [loaded, setLoaded] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState("");
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
+  const loadingOlder = useRef(false);
 
   useEffect(() => {
     let current = true;
     listItems(connection, sessionId)
-      .then((loadedItems) => {
+      .then((page) => {
         if (!current) return;
-        replaceItems(connection.server, sessionId, loadedItems);
+        replaceItems(connection.server, sessionId, page.items);
+        setHasMore(page.hasMore);
         setLoaded(true);
       })
       .catch((failure: unknown) => {
@@ -40,6 +43,23 @@ export function useChat(sessionId: string) {
     [items, running, expandedIds],
   );
 
+  const loadOlder = useCallback(() => {
+    const before = items[0]?.id;
+    if (!hasMore || before === undefined || loadingOlder.current) return;
+    loadingOlder.current = true;
+    listItems(connection, sessionId, { before })
+      .then((page) => {
+        prependItems(connection.server, sessionId, page.items);
+        setHasMore(page.hasMore);
+      })
+      .catch((failure: unknown) => {
+        setError(describeError(failure, "Couldn't load older messages."));
+      })
+      .finally(() => {
+        loadingOlder.current = false;
+      });
+  }, [connection, hasMore, items, sessionId]);
+
   function toggle(id: string): void {
     setExpandedIds((current) => {
       const next = new Set(current);
@@ -49,5 +69,5 @@ export function useChat(sessionId: string) {
     });
   }
 
-  return { rows, running, loaded, error, toggle };
+  return { rows, running, loaded, error, toggle, loadOlder };
 }

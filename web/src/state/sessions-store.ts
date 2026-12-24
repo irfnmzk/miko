@@ -1,13 +1,15 @@
 import { create } from "zustand";
 
-import type { Item, Session } from "~/api/types";
+import type { Item, ItemPage, Session } from "~/api/types";
 
 export interface SessionsState {
   sessions: Session[];
   botSessions: Record<string, Session>;
   sessionsLoaded: boolean;
   itemsBySession: Record<string, Item[]>;
-  fullyLoaded: Record<string, true>;
+  itemPagesLoaded: Record<string, true>;
+  hasMoreItems: Record<string, true>;
+  loadingOlderItems: Record<string, true>;
   errorBySession: Record<string, string>;
 }
 
@@ -16,7 +18,9 @@ export const useSessionsStore = create<SessionsState>(() => ({
   botSessions: {},
   sessionsLoaded: false,
   itemsBySession: {},
-  fullyLoaded: {},
+  itemPagesLoaded: {},
+  hasMoreItems: {},
+  loadingOlderItems: {},
   errorBySession: {},
 }));
 
@@ -59,15 +63,53 @@ export function upsertSession(session: Session) {
   });
 }
 
-export function replaceItems(sessionId: string, items: Item[]) {
+function itemWindow(items: Item[], added: Item[]): Item[] {
+  const addedByID = new Map(added.map((item) => [item.id, item]));
+  const merged = items.map((item) => addedByID.get(item.id) ?? item);
+  const known = new Set(items.map((item) => item.id));
+  return [...merged, ...added.filter((item) => !known.has(item.id))];
+}
+
+export function replaceItems(sessionId: string, page: ItemPage) {
   useSessionsStore.setState((state) => ({
-    itemsBySession: { ...state.itemsBySession, [sessionId]: items },
-    fullyLoaded: { ...state.fullyLoaded, [sessionId]: true },
+    itemsBySession: { ...state.itemsBySession, [sessionId]: page.items },
+    itemPagesLoaded: { ...state.itemPagesLoaded, [sessionId]: true },
+    hasMoreItems: page.hasMore
+      ? { ...state.hasMoreItems, [sessionId]: true }
+      : withoutKey(state.hasMoreItems, sessionId),
   }));
 }
 
-export function isFullyLoaded(sessionId: string): boolean {
-  return useSessionsStore.getState().fullyLoaded[sessionId] === true;
+export function prependItems(sessionId: string, page: ItemPage) {
+  useSessionsStore.setState((state) => ({
+    itemsBySession: {
+      ...state.itemsBySession,
+      [sessionId]: itemWindow(page.items, state.itemsBySession[sessionId] ?? []),
+    },
+    hasMoreItems: page.hasMore
+      ? { ...state.hasMoreItems, [sessionId]: true }
+      : withoutKey(state.hasMoreItems, sessionId),
+  }));
+}
+
+export function isItemPageLoaded(sessionId: string): boolean {
+  return useSessionsStore.getState().itemPagesLoaded[sessionId] === true;
+}
+
+export function hasMoreItems(sessionId: string): boolean {
+  return useSessionsStore.getState().hasMoreItems[sessionId] === true;
+}
+
+export function isLoadingOlderItems(sessionId: string): boolean {
+  return useSessionsStore.getState().loadingOlderItems[sessionId] === true;
+}
+
+export function setLoadingOlderItems(sessionId: string, loading: boolean) {
+  useSessionsStore.setState((state) => ({
+    loadingOlderItems: loading
+      ? { ...state.loadingOlderItems, [sessionId]: true }
+      : withoutKey(state.loadingOlderItems, sessionId),
+  }));
 }
 
 function withItem(items: Item[], item: Item): Item[] {
