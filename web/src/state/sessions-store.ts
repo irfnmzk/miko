@@ -80,7 +80,7 @@ export function replaceItems(sessionId: string, page: ItemPage) {
   }));
 }
 
-export function prependItems(sessionId: string, page: ItemPage) {
+function mergeItemPage(sessionId: string, page: ItemPage) {
   useSessionsStore.setState((state) => ({
     itemsBySession: {
       ...state.itemsBySession,
@@ -90,6 +90,14 @@ export function prependItems(sessionId: string, page: ItemPage) {
       ? { ...state.hasMoreItems, [sessionId]: true }
       : withoutKey(state.hasMoreItems, sessionId),
   }));
+}
+
+export function prependItems(sessionId: string, page: ItemPage) {
+  mergeItemPage(sessionId, page);
+}
+
+export function mergeItemsAround(sessionId: string, page: ItemPage) {
+  mergeItemPage(sessionId, page);
 }
 
 export function isItemPageLoaded(sessionId: string): boolean {

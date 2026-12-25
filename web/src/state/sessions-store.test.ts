@@ -4,6 +4,7 @@ import type { Item } from "~/api/types";
 import {
   hasMoreItems,
   isItemPageLoaded,
+  mergeItemsAround,
   prependItems,
   replaceItems,
   upsertItem,
@@ -39,6 +40,26 @@ describe("paged chats", () => {
     replaceItems("s1", { items: [item("s1", "old"), item("s1", "live")], hasMore: true });
     expect(isItemPageLoaded("s1")).toBe(true);
     expect(hasMoreItems("s1")).toBe(true);
+  });
+
+  it("keeps the newest and live items when loading around an older item", () => {
+    replaceItems("s1", { items: [item("s1", "third"), item("s1", "fourth")], hasMore: true });
+    upsertItem(item("s1", "fifth"));
+
+    mergeItemsAround("s1", {
+      items: [item("s1", "first"), item("s1", "second"), item("s1", "third")],
+      hasMore: false,
+    });
+
+    expect(useSessionsStore.getState().itemsBySession.s1?.map((known) => known.id)).toEqual([
+      "first",
+      "second",
+      "third",
+      "fourth",
+      "fifth",
+    ]);
+    expect(isItemPageLoaded("s1")).toBe(true);
+    expect(hasMoreItems("s1")).toBe(false);
   });
 
   it("adds older pages before live items without duplicating them", () => {

@@ -33,7 +33,13 @@ export interface WorkTimelineRow {
 
 export type TimelineRow =
   | { kind: "user"; id: string; item: Item }
-  | { kind: "turn-fold"; id: string; durationMs: number; expanded: boolean }
+  | {
+      kind: "turn-fold";
+      id: string;
+      durationMs: number;
+      expanded: boolean;
+      itemIds: string[];
+    }
   | { kind: "working"; id: string; startedAt: string }
   | { kind: "replying"; id: string; activity: string; step: string; place: string }
   | { kind: "assistant"; id: string; item: Item; taskLines?: Item[] }
@@ -232,7 +238,7 @@ function settledTurnRows(turn: Turn, prompt: Item, context: TurnContext): Timeli
   const visibleItems = expanded ? turn.items : turn.items.filter((item) => !folded.has(item.id));
   const durationMs = turnDurationMs(prompt, turn.items);
   return [
-    { kind: "turn-fold", id: foldId, durationMs, expanded },
+    { kind: "turn-fold", id: foldId, durationMs, expanded, itemIds: [...folded] },
     ...itemRows(visibleItems, context),
   ];
 }

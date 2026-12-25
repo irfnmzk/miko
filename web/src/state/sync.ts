@@ -1,11 +1,11 @@
 import {
   getMe,
   listBots,
-  listConnections,
-  listComputers,
-  listItems,
-  listMachines,
   listMembers,
+  listComputers,
+  listMachines,
+  listConnections,
+  listItems,
   listSections,
   listSessions,
   getVault,
@@ -21,6 +21,7 @@ import {
   hasMoreItems,
   isLoadingOlderItems,
   loadedItemSessionIds,
+  mergeItemsAround,
   prependItems,
   replaceItems,
   replaceSessions,
@@ -49,12 +50,12 @@ export async function refreshComputers() {
   replaceComputers(machines, computers);
 }
 
-export async function refreshMembers() {
-  replaceMembers(await listMembers());
-}
-
 export async function refreshMe() {
   replaceMe(await getMe());
+}
+
+export async function refreshMembers() {
+  replaceMembers(await listMembers());
 }
 
 export async function refreshVault() {
@@ -78,7 +79,7 @@ export async function loadOlderItems(sessionId: string) {
 }
 
 export async function loadItemsAround(sessionId: string, itemId: string) {
-  replaceItems(sessionId, await listItems(sessionId, { around: itemId }));
+  mergeItemsAround(sessionId, await listItems(sessionId, { around: itemId }));
 }
 
 export async function refreshEverything() {

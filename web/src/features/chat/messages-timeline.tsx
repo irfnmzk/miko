@@ -33,12 +33,12 @@ export function MessagesTimeline({
   leading,
 }: MessagesTimelineProps) {
   const listRef = useRef<LegendListRef>(null);
-  const { expandedIds, toggle } = useExpandedIds();
+  const { expandedIds, expand, toggle } = useExpandedIds();
   const rows = withTimeMarkers(
     buildTimelineRows({ items, running, error, expandedIds, showActivity }),
   );
   const pages = pageView(items, pageVersion(items, running));
-  useFocusItemScroll(listRef, sessionId, rows, loadItemsAround);
+  useFocusItemScroll(listRef, sessionId, rows, expand, loadItemsAround);
 
   if (rows.length === 0 && leading === undefined) {
     return <EmptyTimeline bottomInset={bottomInset} running={running} />;
