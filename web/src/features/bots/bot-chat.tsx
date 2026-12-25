@@ -12,7 +12,6 @@ import { ChatCanvas } from "~/features/chat/chat-canvas";
 import { ChatComposer } from "~/features/chat/chat-composer";
 import { useElementHeight } from "~/features/chat/use-element-height";
 import { SidePanelSlot } from "~/features/panel/side-panel-slot";
-import { useVisualViewport } from "~/lib/use-visual-viewport";
 import { useSidePanelSlot } from "~/features/panel/use-side-panel-slot";
 import { TaskDraftPane } from "~/features/tasks/task-draft-pane";
 import { ThreadPane } from "~/features/threads/thread-pane";
@@ -56,7 +55,6 @@ export function BotChat({
   const computerOpen = useBotComputerStore((state) => state.openBotId === bot.id);
 
   useCloseComputerOnLeave(bot.id);
-  useVisualViewport();
 
   return (
     <SidebarInset className="h-[var(--visual-viewport-height,100svh)] min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
