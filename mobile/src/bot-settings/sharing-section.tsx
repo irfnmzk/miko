@@ -9,8 +9,8 @@ import { View } from "react-native";
 export function SharingSection(props: { bot: Bot; myId: string }) {
   const sharing = useBotSharing(props.bot, props.myId, true);
   if (!sharing.shown && sharing.error === "") return null;
-  const everyone = props.bot.sharedWithAll;
-  const shared = new Set(props.bot.sharedWith ?? []);
+  const everyone = sharing.everyone;
+  const shared = new Set(sharing.sharedWith);
   return (
     <ListSection
       title="Share with"

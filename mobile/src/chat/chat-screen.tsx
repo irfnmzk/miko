@@ -77,7 +77,7 @@ function ChatBody() {
           <LegendList
             data={chat.rows}
             keyExtractor={(row) => row.id}
-            getItemType={(row) => row.kind}
+            getItemType={(row) => row.main.kind}
             renderItem={({ item }) => (
               <View className="px-3 py-1.5">
                 <RowView row={item} botName={params.title} onToggle={chat.toggle} />

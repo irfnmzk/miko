@@ -44,9 +44,8 @@ function IdentitySection(props: { bot: Bot; settings: Settings }) {
         label="Name"
         value={bot.name}
         maxLength={60}
-        onSave={(name) => {
-          if (name !== "") void settings.update({ name });
-        }}
+        required
+        onSave={(name) => void settings.update({ name })}
       />
       <TextFieldRow
         key={`label:${bot.label}`}

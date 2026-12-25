@@ -9,6 +9,7 @@ export function TextFieldRow(props: {
   value: string;
   placeholder?: string;
   maxLength?: number;
+  required?: boolean;
   onSave: (value: string) => void;
 }) {
   const [draft, setDraft] = useState(props.value);
@@ -16,6 +17,11 @@ export function TextFieldRow(props: {
 
   function save() {
     const next = draft.trim();
+    if (next === "" && props.required) {
+      setDraft(props.value);
+      return;
+    }
+    setDraft(next);
     if (next === props.value) return;
     props.onSave(next);
   }
@@ -27,7 +33,6 @@ export function TextFieldRow(props: {
         value={draft}
         onChangeText={setDraft}
         onEndEditing={save}
-        onSubmitEditing={save}
         placeholder={props.placeholder}
         placeholderTextColor={placeholder}
         maxLength={props.maxLength}

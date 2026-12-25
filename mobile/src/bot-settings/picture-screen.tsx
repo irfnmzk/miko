@@ -2,6 +2,7 @@ import { useNavigation, type RouteProp, useRoute } from "@react-navigation/nativ
 import { Dices } from "lucide-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 
+import type { BotPicture } from "~/api/types";
 import {
   type Mascot,
   mascotColorNames,
@@ -22,6 +23,7 @@ import { cn } from "@/ui/cn";
 import { ErrorLine } from "@/ui/error-line";
 import { ListSection } from "@/ui/list-section";
 import { ScreenFrame } from "@/ui/screen-frame";
+import { useLatestSave } from "@/ui/use-latest-save";
 import { ServerProvider } from "@/workspaces/server-context";
 
 type Part = "shape" | "eyes" | "mouth";
@@ -97,9 +99,12 @@ function ColorGrid(props: { mascot: Mascot; onChange: (mascot: Mascot) => void }
 
 function PictureBody(props: { botId: string }) {
   const settings = useBotSettings(props.botId);
-  if (settings.bot === undefined) return null;
-  const mascot = toMascot(settings.bot.picture);
-  const choose = (next: Mascot) => void settings.update({ picture: next });
+  const picture = useLatestSave<BotPicture | undefined>(settings.bot?.picture, (next) =>
+    settings.update({ picture: next }),
+  );
+  if (settings.bot === undefined || picture.value === undefined) return null;
+  const mascot = toMascot(picture.value);
+  const choose = (next: Mascot) => void picture.change(next);
   return (
     <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
       <View className="items-center gap-4">

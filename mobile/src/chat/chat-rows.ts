@@ -1,15 +1,10 @@
 import type { TimelineRow } from "~/features/chat/timeline-rows";
 
-export type FoldTimelineRow = Extract<TimelineRow, { kind: "turn-fold" }>;
-
-export interface FoldGroupRow {
-  kind: "fold-group";
+export interface ChatRow {
   id: string;
-  fold: FoldTimelineRow;
-  rows: TimelineRow[];
+  main: TimelineRow;
+  steps: TimelineRow[];
 }
-
-export type ChatRow = TimelineRow | FoldGroupRow;
 
 const foldPrefix = "turn-fold:";
 
@@ -21,21 +16,15 @@ export function groupFoldedRows(
   expandedRows: TimelineRow[],
   collapsedRows: TimelineRow[],
 ): ChatRow[] {
-  const outside = new Set(collapsedRows.map((row) => row.id));
+  const shownWhenClosed = new Set(collapsedRows.map((row) => row.id));
   const grouped: ChatRow[] = [];
-  let group: FoldGroupRow | null = null;
   for (const row of expandedRows) {
-    if (row.kind === "turn-fold" && row.expanded) {
-      group = { kind: "fold-group", id: row.id, fold: row, rows: [] };
-      grouped.push(group);
+    const previous = grouped.at(-1);
+    if (previous !== undefined && !shownWhenClosed.has(row.id)) {
+      previous.steps.push(row);
       continue;
     }
-    if (group !== null && !outside.has(row.id)) {
-      group.rows.push(row);
-      continue;
-    }
-    group = null;
-    grouped.push(row);
+    grouped.push({ id: row.id, main: row, steps: [] });
   }
   return grouped;
 }

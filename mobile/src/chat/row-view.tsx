@@ -3,7 +3,7 @@ import { View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { AssistantRow } from "@/chat/assistant-row";
-import type { ChatRow, FoldGroupRow } from "@/chat/chat-rows";
+import type { ChatRow } from "@/chat/chat-rows";
 import { CardRow } from "@/chat/card-row";
 import {
   ErrorRow,
@@ -20,32 +20,22 @@ import { ThreadEventRow } from "@/chat/thread-event-row";
 import { UserRow } from "@/chat/user-row";
 import { WorkRow } from "@/chat/work-row";
 
-function FoldGroup(props: { row: FoldGroupRow; botName: string; onToggle: (id: string) => void }) {
-  const { row } = props;
+export function RowView(props: { row: ChatRow; botName: string; onToggle: (id: string) => void }) {
+  const { row, botName, onToggle } = props;
   return (
     <View className="gap-3">
-      <FoldRow durationMs={row.fold.durationMs} expanded onToggle={() => props.onToggle(row.id)} />
-      <Animated.View entering={FadeIn.duration(140)}>
-        <View className="gap-3">
-          {row.rows.map((inner) => (
-            <TimelineRowView
-              key={inner.id}
-              row={inner}
-              botName={props.botName}
-              onToggle={props.onToggle}
-            />
-          ))}
-        </View>
-      </Animated.View>
+      <TimelineRowView row={row.main} botName={botName} onToggle={onToggle} />
+      {row.steps.length > 0 ? (
+        <Animated.View entering={FadeIn.duration(140)}>
+          <View className="gap-3">
+            {row.steps.map((step) => (
+              <TimelineRowView key={step.id} row={step} botName={botName} onToggle={onToggle} />
+            ))}
+          </View>
+        </Animated.View>
+      ) : null}
     </View>
   );
-}
-
-export function RowView(props: { row: ChatRow; botName: string; onToggle: (id: string) => void }) {
-  if (props.row.kind === "fold-group") {
-    return <FoldGroup row={props.row} botName={props.botName} onToggle={props.onToggle} />;
-  }
-  return <TimelineRowView row={props.row} botName={props.botName} onToggle={props.onToggle} />;
 }
 
 function TimelineRowView(props: {

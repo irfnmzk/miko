@@ -5,7 +5,13 @@ import type { Bot, Member } from "~/api/types";
 import { describeError } from "@/api/connection";
 import { getMe, listMembers, updateBot } from "@/api/endpoints";
 import { upsertBot } from "@/live/live-store";
+import { useLatestSave } from "@/ui/use-latest-save";
 import { useConnection } from "@/workspaces/server-context";
+
+interface Sharing {
+  shareWith: string[];
+  shareWithAll: boolean;
+}
 
 export function useBotSharing(bot: Bot, myId: string, owner: boolean) {
   const connection = useConnection();
@@ -28,30 +34,34 @@ export function useBotSharing(bot: Bot, myId: string, owner: boolean) {
     };
   }, [connection, myId, owner]);
 
-  async function save(shareWith: string[], shareWithAll: boolean): Promise<void> {
+  async function save(next: Sharing): Promise<void> {
     setError("");
     try {
-      const updated = await updateBot(connection, bot.id, { shareWith, shareWithAll });
-      upsertBot(connection.server, updated);
+      upsertBot(connection.server, await updateBot(connection, bot.id, next));
     } catch (failure) {
       setError(describeError(failure, "Couldn't update sharing."));
     }
   }
 
+  const stored: Sharing = { shareWith: bot.sharedWith ?? [], shareWithAll: bot.sharedWithAll };
+  const sharing = useLatestSave(stored, save);
+  const { shareWith, shareWithAll } = sharing.value;
+
   function toggleMember(memberId: string): void {
-    const current = bot.sharedWith ?? [];
-    const next = current.includes(memberId)
-      ? current.filter((id) => id !== memberId)
-      : [...current, memberId];
-    void save(next, bot.sharedWithAll);
+    const next = shareWith.includes(memberId)
+      ? shareWith.filter((id) => id !== memberId)
+      : [...shareWith, memberId];
+    void sharing.change({ shareWith: next, shareWithAll });
   }
 
   return {
     members: members ?? [],
     shown: members !== null && members.length > 0,
     unavailable: bot.computer === "pc",
+    everyone: shareWithAll,
+    sharedWith: shareWith,
     error,
-    setEveryone: (everyone: boolean) => void save(bot.sharedWith ?? [], everyone),
+    setEveryone: (everyone: boolean) => void sharing.change({ shareWith, shareWithAll: everyone }),
     toggleMember,
   };
 }
