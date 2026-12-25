@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import type { Item, Session } from "~/api/types";
-import { isFullyLoaded, useSessionsStore } from "~/state/sessions-store";
+import { isItemPageLoaded, useSessionsStore } from "~/state/sessions-store";
 import { refreshItems } from "~/state/sync";
 
 const noItems: Item[] = [];
@@ -21,7 +21,7 @@ export function useSessionChat(sessionId: string): SessionChat {
   const error = useSessionsStore((state) => state.errorBySession[sessionId] ?? null);
 
   useEffect(() => {
-    if (isFullyLoaded(sessionId)) return;
+    if (isItemPageLoaded(sessionId)) return;
     refreshItems(sessionId).catch((loadError: unknown) => {
       console.error("Could not load the session.", loadError);
     });

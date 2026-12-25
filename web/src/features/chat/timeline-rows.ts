@@ -33,7 +33,13 @@ export interface WorkTimelineRow {
 
 export type TimelineRow =
   | { kind: "user"; id: string; item: Item }
-  | { kind: "turn-fold"; id: string; durationMs: number; expanded: boolean }
+  | {
+      kind: "turn-fold";
+      id: string;
+      durationMs: number;
+      expanded: boolean;
+      itemIds: string[];
+    }
   | { kind: "working"; id: string; startedAt: string }
   | { kind: "replying"; id: string; activity: string; step: string; place: string }
   | { kind: "assistant"; id: string; item: Item; taskLines?: Item[] }
@@ -233,7 +239,7 @@ function settledTurnRows(turn: Turn, prompt: Item, context: TurnContext): Timeli
   const visibleItems = expanded ? turn.items : turn.items.filter((item) => !folded.has(item.id));
   const durationMs = turnDurationMs(prompt, turn.items);
   return [
-    { kind: "turn-fold", id: foldId, durationMs, expanded },
+    { kind: "turn-fold", id: foldId, durationMs, expanded, itemIds: [...folded] },
     ...itemRows(visibleItems, context),
   ];
 }
@@ -242,17 +248,20 @@ function promptRow(prompt: Item): TimelineRow {
   return { kind: "user", id: prompt.id, item: prompt };
 }
 
+function workingRow(startedAt: string): TimelineRow {
+  return { kind: "working", id: "working-indicator-row", startedAt };
+}
+
 function turnRows(turn: Turn, context: TurnContext): TimelineRow[] {
   const prompt = turn.prompt;
-  if (prompt === null) return itemRows(turn.items, context);
+  if (prompt === null) {
+    const rows = itemRows(turn.items, context);
+    const first = turn.items[0];
+    return context.live && first !== undefined ? [workingRow(first.createdAt), ...rows] : rows;
+  }
   const userRow = promptRow(prompt);
   if (!context.live) return [userRow, ...settledTurnRows(turn, prompt, context)];
-  const workingRow: TimelineRow = {
-    kind: "working",
-    id: "working-indicator-row",
-    startedAt: prompt.createdAt,
-  };
-  return [userRow, workingRow, ...itemRows(turn.items, context)];
+  return [userRow, workingRow(prompt.createdAt), ...itemRows(turn.items, context)];
 }
 
 function isThreadChangeLine(item: Item): boolean {
@@ -341,8 +350,30 @@ function showComputerStep(rows: TimelineRow[], computerStep: string) {
   rows[index] = replying;
 }
 
+export function timelineIsLive(running: boolean, hasNewer: boolean): boolean {
+  return running && !hasNewer;
+}
+
+export function timelineNeedsOlderItems(
+  items: Item[],
+  running: boolean,
+  rows: TimelineRow[],
+): boolean {
+  if (items.length === 0) return false;
+  if (rows.length === 0) return true;
+  if (!running) return false;
+  const turns = splitTurns(arrangeTaskLines(items).items);
+  return turns.at(-1)?.prompt === null;
+}
+
 export function rowItemId(row: TimelineRow): string | undefined {
   return "item" in row ? row.item.id : undefined;
+}
+
+export function rowIncludesItem(row: TimelineRow, itemId: string): boolean {
+  if (rowItemId(row) === itemId) return true;
+  if (row.kind === "work") return row.entries.some((item) => item.id === itemId);
+  return row.kind === "assistant" && row.taskLines?.some((item) => item.id === itemId) === true;
 }
 
 export function timelineRowSpacing(row: TimelineRow): string {

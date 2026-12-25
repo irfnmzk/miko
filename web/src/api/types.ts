@@ -16,6 +16,15 @@ export interface JoinComputerResponse {
 }
 
 //////////
+// source: items.go
+
+export interface ItemPage {
+  items: Item[];
+  hasOlder: boolean;
+  hasNewer: boolean;
+}
+
+//////////
 // source: page.go
 
 export interface BotPage {

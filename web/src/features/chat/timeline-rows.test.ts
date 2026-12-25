@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Item, ToolCall } from "~/api/types";
-import { buildTimelineRows, rowItemId, timelineRowSpacing } from "~/features/chat/timeline-rows";
+import {
+  buildTimelineRows,
+  rowItemId,
+  timelineIsLive,
+  timelineNeedsOlderItems,
+  timelineRowSpacing,
+} from "~/features/chat/timeline-rows";
 
 let nextSecond = 0;
 
@@ -48,6 +54,13 @@ function botRowKinds(items: Item[], running: boolean, showActivity: boolean) {
     showActivity,
   }).map((row) => row.kind);
 }
+
+describe("timeline live edge", () => {
+  it("does not apply running state to a historical window", () => {
+    expect(timelineIsLive(true, true)).toBe(false);
+    expect(timelineIsLive(true, false)).toBe(true);
+  });
+});
 
 describe("buildTimelineRows", () => {
   it("folds a finished turn's work behind the turn fold", () => {
@@ -112,6 +125,51 @@ describe("buildTimelineRows", () => {
     ];
     expect(rowKinds(items)).toEqual(["user", "turn-fold", "work", "notice", "error"]);
   });
+
+  it("requests older items when a finished page has only hidden work", () => {
+    const items = [
+      item("thought", { text: "planning" }),
+      item("tool_call", { toolCall: toolCall("completed") }),
+    ];
+    const rows = buildTimelineRows({
+      items,
+      running: false,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: false,
+    });
+
+    expect(rows).toEqual([]);
+    expect(timelineNeedsOlderItems(items, false, rows)).toBe(true);
+  });
+
+  it("keeps a running line while loading the prompt from an older page", () => {
+    const work = [
+      item("thought", { text: "planning" }),
+      item("tool_call", { toolCall: toolCall("in_progress") }),
+    ];
+    const partialRows = buildTimelineRows({
+      items: work,
+      running: true,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: true,
+    });
+
+    expect(partialRows.map((row) => row.kind)).toEqual(["working", "work"]);
+    expect(timelineNeedsOlderItems(work, true, partialRows)).toBe(true);
+
+    const complete = [item("message", { role: "user", text: "run it" }), ...work];
+    const completeRows = buildTimelineRows({
+      items: complete,
+      running: true,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: true,
+    });
+    expect(completeRows.map((row) => row.kind)).toEqual(["user", "working", "work"]);
+    expect(timelineNeedsOlderItems(complete, true, completeRows)).toBe(false);
+  });
 });
 
 function botTurn(): Item[] {
@@ -128,6 +186,23 @@ function botTurn(): Item[] {
 }
 
 describe("buildTimelineRows with bot activity hidden", () => {
+  it("loads the prompt behind a running tool-only page", () => {
+    const items = [
+      item("thought", { text: "planning" }),
+      item("tool_call", { toolCall: toolCall("in_progress") }),
+    ];
+    const rows = buildTimelineRows({
+      items,
+      running: true,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: false,
+    });
+
+    expect(rows.map((row) => row.kind)).toEqual(["replying"]);
+    expect(timelineNeedsOlderItems(items, true, rows)).toBe(true);
+  });
+
   it("shows only the messages of a finished turn", () => {
     expect(botRowKinds(botTurn(), false, false)).toEqual(["user", "assistant", "assistant"]);
   });

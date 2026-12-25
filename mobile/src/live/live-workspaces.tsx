@@ -14,12 +14,13 @@ import {
   listSessions,
 } from "@/api/endpoints";
 import {
+  captureItemRefreshRequest,
   dropLive,
   liveOf,
   replaceBots,
   replaceComputers,
   replaceHarnesses,
-  replaceItems,
+  refreshItemPage,
   replaceSections,
   replaceSessions,
   resetLive,
@@ -31,10 +32,18 @@ import { useWorkspacesStore } from "@/workspaces/workspaces-store";
 
 async function reloadOpenChats(connection: Connection): Promise<void> {
   const open = Object.keys(liveOf(connection.server).itemsBySession);
-  const loaded = await Promise.all(open.map((sessionId) => listItems(connection, sessionId)));
-  open.forEach((sessionId, index) =>
-    replaceItems(connection.server, sessionId, loaded[index] ?? []),
-  );
+  const requests = open.map((sessionId) => ({
+    sessionId,
+    request: captureItemRefreshRequest(connection.server, sessionId),
+    response: listItems(connection, sessionId),
+  }));
+  const loaded = await Promise.all(requests.map((request) => request.response));
+  requests.forEach((request, index) => {
+    const page = loaded[index];
+    if (page !== undefined) {
+      refreshItemPage(connection.server, request.sessionId, page, request.request);
+    }
+  });
 }
 
 async function refreshHarnesses(connection: Connection): Promise<void> {

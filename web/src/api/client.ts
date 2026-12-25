@@ -36,7 +36,7 @@ import {
   isBotList,
   isHarnessCatalogList,
   isItem,
-  isItemList,
+  isItemPage,
   isMe,
   isMemberList,
   isRoutineList,
@@ -84,6 +84,7 @@ import type {
   HoldScreenRequest,
   ImageUpdate,
   Item,
+  ItemPage,
   Machine,
   MachineAccess,
   MachineCheck,
@@ -206,8 +207,18 @@ export function listSessions(): Promise<Session[]> {
   return requestJson("/api/sessions", isSessionList);
 }
 
-export function listItems(sessionId: string): Promise<Item[]> {
-  return requestJson(`${sessionPath(sessionId)}/items`, isItemList);
+export interface ItemPageRequest {
+  before?: string;
+  after?: string;
+  around?: string;
+}
+
+export function listItems(sessionId: string, request: ItemPageRequest = {}): Promise<ItemPage> {
+  const query = new URLSearchParams({ limit: "200" });
+  if (request.before !== undefined) query.set("before", request.before);
+  else if (request.after !== undefined) query.set("after", request.after);
+  else if (request.around !== undefined) query.set("around", request.around);
+  return requestJson(`${sessionPath(sessionId)}/items?${query.toString()}`, isItemPage);
 }
 
 export function sendMessage(

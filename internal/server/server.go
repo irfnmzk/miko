@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/irfnmzk/miko/internal/account"
@@ -226,13 +227,63 @@ func (server *Server) listSessions(writer http.ResponseWriter, request *http.Req
 	writeJSON(writer, http.StatusOK, sessions)
 }
 
+const itemPageSize = 200
+const maximumItemPageSize = 500
+
 func (server *Server) listItems(writer http.ResponseWriter, request *http.Request) {
-	items, err := server.sessions.Items(request.Context(), request.PathValue("id"))
+	if !itemPageRequested(request) {
+		items, err := server.sessions.Items(request.Context(), request.PathValue("id"))
+		if err != nil {
+			writeError(writer, err)
+			return
+		}
+		writeJSON(writer, http.StatusOK, items)
+		return
+	}
+	limit, valid := itemPageLimit(request.URL.Query().Get("limit"))
+	if !valid {
+		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: "invalid item limit"})
+		return
+	}
+	beforeID := request.URL.Query().Get("before")
+	afterID := request.URL.Query().Get("after")
+	aroundID := request.URL.Query().Get("around")
+	if itemCursorCount(beforeID, afterID, aroundID) > 1 {
+		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: "before, after and around cannot be combined"})
+		return
+	}
+	items, err := server.sessions.ItemPage(request.Context(), request.PathValue("id"), beforeID, afterID, aroundID, limit)
 	if err != nil {
 		writeError(writer, err)
 		return
 	}
 	writeJSON(writer, http.StatusOK, items)
+}
+
+func itemPageRequested(request *http.Request) bool {
+	query := request.URL.Query()
+	return query.Has("limit") || query.Has("before") || query.Has("after") || query.Has("around")
+}
+
+func itemCursorCount(cursors ...string) int {
+	count := 0
+	for _, cursor := range cursors {
+		if cursor != "" {
+			count++
+		}
+	}
+	return count
+}
+
+func itemPageLimit(value string) (int, bool) {
+	if value == "" {
+		return itemPageSize, true
+	}
+	limit, err := strconv.Atoi(value)
+	if err != nil || limit < 1 || limit > maximumItemPageSize {
+		return 0, false
+	}
+	return limit, true
 }
 
 func (server *Server) cancelTurn(writer http.ResponseWriter, request *http.Request) {

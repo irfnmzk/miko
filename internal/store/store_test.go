@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -57,6 +58,89 @@ func TestItemsKeepTheOrderTheyWereAdded(t *testing.T) {
 	if len(items) != 2 || items[0].Text != "hello there" || items[1].Kind != ItemToolCall {
 		t.Fatalf("unexpected items %+v", items)
 	}
+}
+
+func TestItemPagesStartWithTheNewestItems(t *testing.T) {
+	store := openTestStore(t)
+	ctx := context.Background()
+	moment := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
+	store.CreateSession(ctx, Session{ID: "session", Location: "bot", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
+	for _, id := range []string{"first", "second", "third", "fourth", "fifth"} {
+		if err := store.AddItem(ctx, Item{ID: id, SessionID: "session", Kind: ItemMessage, CreatedAt: moment, UpdatedAt: moment}); err != nil {
+			t.Fatalf("add %s: %v", id, err)
+		}
+	}
+
+	latest, err := store.ItemPage(ctx, "session", "", "", "", 2)
+	if err != nil {
+		t.Fatalf("list latest items: %v", err)
+	}
+	if ids := itemIDs(latest.Items); !slices.Equal(ids, []string{"fourth", "fifth"}) || !latest.HasOlder || latest.HasNewer {
+		t.Fatalf("unexpected latest page: %+v", latest)
+	}
+
+	older, err := store.ItemPage(ctx, "session", latest.Items[0].ID, "", "", 2)
+	if err != nil {
+		t.Fatalf("list older items: %v", err)
+	}
+	if ids := itemIDs(older.Items); !slices.Equal(ids, []string{"second", "third"}) || !older.HasOlder || !older.HasNewer {
+		t.Fatalf("unexpected older page: %+v", older)
+	}
+
+	newer, err := store.ItemPage(ctx, "session", "", older.Items[0].ID, "", 2)
+	if err != nil {
+		t.Fatalf("list newer items: %v", err)
+	}
+	if ids := itemIDs(newer.Items); !slices.Equal(ids, []string{"third", "fourth"}) || !newer.HasOlder || !newer.HasNewer {
+		t.Fatalf("unexpected newer page: %+v", newer)
+	}
+}
+
+func TestItemPageAroundIncludesTheFocusedItem(t *testing.T) {
+	store := openTestStore(t)
+	ctx := context.Background()
+	moment := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
+	store.CreateSession(ctx, Session{ID: "session", Location: "bot", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment})
+	for _, id := range []string{"first", "second", "third", "fourth", "fifth"} {
+		if err := store.AddItem(ctx, Item{ID: id, SessionID: "session", Kind: ItemMessage, CreatedAt: moment, UpdatedAt: moment}); err != nil {
+			t.Fatalf("add %s: %v", id, err)
+		}
+	}
+
+	page, err := store.ItemPage(ctx, "session", "", "", "third", 4)
+	if err != nil {
+		t.Fatalf("list items around focus: %v", err)
+	}
+	if ids := itemIDs(page.Items); !slices.Equal(ids, []string{"first", "second", "third", "fourth"}) || page.HasOlder || !page.HasNewer {
+		t.Fatalf("unexpected focused page: %+v", page)
+	}
+}
+
+func TestItemPageRejectsAnItemFromAnotherSession(t *testing.T) {
+	store := openTestStore(t)
+	ctx := context.Background()
+	moment := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
+	for _, id := range []string{"first", "second"} {
+		if err := store.CreateSession(ctx, Session{ID: id, Location: "bot", Cwd: "/tmp", CreatedAt: moment, UpdatedAt: moment}); err != nil {
+			t.Fatalf("create %s: %v", id, err)
+		}
+	}
+	if err := store.AddItem(ctx, Item{ID: "item", SessionID: "second", Kind: ItemMessage, CreatedAt: moment, UpdatedAt: moment}); err != nil {
+		t.Fatalf("add item: %v", err)
+	}
+
+	_, err := store.ItemPage(ctx, "first", "item", "", "", 2)
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected not found, got %v", err)
+	}
+}
+
+func itemIDs(items []Item) []string {
+	ids := make([]string, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item.ID)
+	}
+	return ids
 }
 
 func TestRunningTurnsAreRemembered(t *testing.T) {
