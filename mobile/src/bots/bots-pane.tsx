@@ -6,14 +6,24 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { type BotListRow, botListRows } from "@/bots/bot-list-rows";
+import type { Bot } from "~/api/types";
+
+import { gapOffset, type PlacedRow } from "@/bots/bot-drag-layout";
+import { BotDragPreview } from "@/bots/bot-drag-preview";
+import { ownChatList } from "@/bots/bot-list-rows";
+import { moveActions } from "@/bots/bot-order";
 import { BotRow } from "@/bots/bot-row";
+import { DraggableBotRow } from "@/bots/draggable-bot-row";
+import { ShiftingRow } from "@/bots/shifting-row";
+import { useBotDrag } from "@/bots/use-bot-drag";
+import { useBotOrder } from "@/bots/use-bot-order";
 import { tabBarClearance } from "@/home/home-tabs";
 import { useLiveStore } from "@/live/live-store";
 import type { Routes } from "@/navigation/routes";
 import { AppText } from "@/ui/app-text";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
+import { ErrorLine } from "@/ui/error-line";
 import { useWorkspacesStore } from "@/workspaces/workspaces-store";
 
 type Navigation = NativeStackNavigationProp<Routes, "Home">;
@@ -61,44 +71,94 @@ function NoWorkspaces() {
   );
 }
 
-export function BotsPane() {
+function EmptyGroup() {
+  return <AppText className="px-4 pb-3 text-xs text-muted-foreground">Drag chats here</AppText>;
+}
+
+function BotList() {
   const navigation = useNavigation<Navigation>();
   const insets = useSafeAreaInsets();
-  const workspaces = useWorkspacesStore((state) => state.workspaces);
   const byServer = useLiveStore((state) => state.byServer);
-  const rows = useMemo(() => botListRows(workspaces, byServer), [workspaces, byServer]);
+  const clearance = tabBarClearance(insets.bottom);
+  const order = useBotOrder();
+  const drag = useBotDrag({ coveredBottom: clearance, onDrop: order.moveTo });
+  const lists = useMemo(
+    () => new Map(Object.entries(byServer).map(([server, live]) => [server, ownChatList(live)])),
+    [byServer],
+  );
 
-  if (workspaces.length === 0) return <NoWorkspaces />;
+  function openChat(server: string, bot: Bot) {
+    navigation.navigate("Chat", {
+      server,
+      sessionId: bot.sessionId,
+      botId: bot.id,
+      title: bot.name,
+    });
+  }
 
-  function renderRow(row: BotListRow) {
+  function renderRow(placed: PlacedRow) {
+    const { row } = placed;
     if (row.kind === "workspace") return <WorkspaceHeader name={row.name} status={row.status} />;
     if (row.kind === "heading") return <GroupHeading label={row.label} />;
+    if (row.kind === "empty") return <EmptyGroup />;
     const { server, bot } = row;
+    const list = lists.get(server);
+    if (row.groupId === null || list === undefined) {
+      return <BotRow bot={bot} onPress={() => openChat(server, bot)} />;
+    }
     return (
-      <BotRow
+      <DraggableBotRow
         bot={bot}
-        onPress={() =>
-          navigation.navigate("Chat", {
-            server,
-            sessionId: bot.sessionId,
-            botId: bot.id,
-            title: bot.name,
-          })
-        }
+        moves={moveActions(list, bot.id)}
+        onPress={() => openChat(server, bot)}
+        onMoveAction={(action) => order.moveBy(server, bot.id, action)}
+        {...drag.handlersOf(placed)}
       />
     );
   }
 
   return (
-    <LegendList
-      data={rows}
-      keyExtractor={(row) => row.key}
-      getItemType={(row) => row.kind}
-      renderItem={({ item }) => renderRow(item)}
-      estimatedItemSize={64}
-      recycleItems={false}
-      contentContainerStyle={{ paddingBottom: tabBarClearance(insets.bottom) }}
-      style={{ flex: 1 }}
-    />
+    <View className="flex-1">
+      {order.error ? (
+        <View className="px-4 pt-4">
+          <ErrorLine message={order.error} />
+        </View>
+      ) : null}
+      <View className="flex-1 overflow-hidden" onLayout={drag.onLayout}>
+        <LegendList
+          ref={drag.list}
+          data={drag.rows}
+          extraData={[drag.source, drag.insertion]}
+          keyExtractor={({ row }) => row.key}
+          getItemType={({ row }) => row.kind}
+          getFixedItemSize={({ height }) => height}
+          renderItem={({ item }) => (
+            <ShiftingRow
+              height={item.height}
+              offset={gapOffset(item.offset, drag.source, drag.insertion)}
+              dragging={drag.source !== null}
+              lifted={item.row.key === drag.source?.row.key}
+            >
+              {renderRow(item)}
+            </ShiftingRow>
+          )}
+          alwaysRender={drag.source ? { keys: [drag.source.row.key] } : undefined}
+          scrollEnabled={drag.source === null}
+          onScroll={drag.onScroll}
+          scrollEventThrottle={16}
+          recycleItems={false}
+          contentContainerStyle={{ paddingBottom: clearance }}
+          style={{ flex: 1 }}
+        />
+        {drag.source && drag.bot ? (
+          <BotDragPreview bot={drag.bot} height={drag.source.height} top={drag.previewTop} />
+        ) : null}
+      </View>
+    </View>
   );
+}
+
+export function BotsPane() {
+  const connected = useWorkspacesStore((state) => state.workspaces.length > 0);
+  return connected ? <BotList /> : <NoWorkspaces />;
 }
