@@ -39,7 +39,6 @@ type Kiro struct {
 	toolServers  map[string]bool
 	replaying    map[string]bool
 	configs      map[string]*sessionConfig
-	setups       map[string]harness.Setup
 	steers       map[string]map[string]string
 	shells       map[string]string
 	catalogMutex sync.Mutex
@@ -67,7 +66,6 @@ func New(options Options) *Kiro {
 		shells:      map[string]string{},
 		replaying:   map[string]bool{},
 		configs:     map[string]*sessionConfig{},
-		setups:      map[string]harness.Setup{},
 		steers:      map[string]map[string]string{},
 		terminals:   newTerminals(),
 		marks:       newSteeringMarks(),
@@ -85,7 +83,6 @@ func (kiro *Kiro) NewSession(ctx context.Context, setup harness.Setup) (string, 
 	if err := connection.Call(ctx, acp.MethodSessionNew, params, &result); err != nil {
 		return "", fmt.Errorf("kiro new session: %w", err)
 	}
-	kiro.rememberSetup(result.SessionID, setup)
 	kiro.rememberShell(result.SessionID, shell)
 	kiro.configFor(result.SessionID).replace(result.ConfigOptions)
 	kiro.rememberToolServers(setup.ToolServers)
@@ -94,7 +91,6 @@ func (kiro *Kiro) NewSession(ctx context.Context, setup harness.Setup) (string, 
 }
 
 func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, setup harness.Setup) error {
-	kiro.rememberSetup(harnessSessionID, setup)
 	connection, err := kiro.connection(ctx)
 	if err != nil {
 		return err
@@ -123,21 +119,6 @@ func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, se
 func (kiro *Kiro) Prompt(ctx context.Context, harnessSessionID string, prompt harness.Prompt) (harness.StopReason, error) {
 	kiro.activity.begin()
 	defer kiro.activity.end()
-	defer kiro.forgetSetup(harnessSessionID)
-	stopReason, err := kiro.prompt(ctx, harnessSessionID, prompt)
-	if errors.Is(err, acp.ErrConnectionClosed) {
-		if resumeErr := kiro.resumeAfterConnectionClosed(ctx, harnessSessionID); resumeErr != nil {
-			err = resumeErr
-		}
-	}
-	kiro.releaseHeldText(harnessSessionID)
-	if err != nil {
-		return "", promptError(err)
-	}
-	return stopReason, nil
-}
-
-func (kiro *Kiro) prompt(ctx context.Context, harnessSessionID string, prompt harness.Prompt) (harness.StopReason, error) {
 	connection, err := kiro.connection(ctx)
 	if err != nil {
 		return "", err
@@ -148,18 +129,12 @@ func (kiro *Kiro) prompt(ctx context.Context, harnessSessionID string, prompt ha
 	}
 	params := acp.PromptParams{SessionID: harnessSessionID, Prompt: blocks}
 	var result acp.PromptResult
-	if err := connection.Call(ctx, acp.MethodSessionPrompt, params, &result); err != nil {
-		return "", err
+	err = connection.Call(ctx, acp.MethodSessionPrompt, params, &result)
+	kiro.releaseHeldText(harnessSessionID)
+	if err != nil {
+		return "", promptError(err)
 	}
 	return harness.StopReason(result.StopReason), nil
-}
-
-func (kiro *Kiro) resumeAfterConnectionClosed(ctx context.Context, harnessSessionID string) error {
-	setup, found := kiro.sessionSetup(harnessSessionID)
-	if !found {
-		return acp.ErrConnectionClosed
-	}
-	return kiro.ResumeSession(ctx, harnessSessionID, setup)
 }
 
 func (kiro *Kiro) releaseHeldText(harnessSessionID string) {
@@ -334,25 +309,6 @@ func (kiro *Kiro) forgetResumedSessions() {
 	kiro.resumed = map[string]bool{}
 	kiro.toolServers = map[string]bool{}
 	kiro.configs = map[string]*sessionConfig{}
-}
-
-func (kiro *Kiro) rememberSetup(harnessSessionID string, setup harness.Setup) {
-	kiro.state.Lock()
-	defer kiro.state.Unlock()
-	kiro.setups[harnessSessionID] = setup
-}
-
-func (kiro *Kiro) sessionSetup(harnessSessionID string) (harness.Setup, bool) {
-	kiro.state.Lock()
-	defer kiro.state.Unlock()
-	setup, found := kiro.setups[harnessSessionID]
-	return setup, found
-}
-
-func (kiro *Kiro) forgetSetup(harnessSessionID string) {
-	kiro.state.Lock()
-	defer kiro.state.Unlock()
-	delete(kiro.setups, harnessSessionID)
 }
 
 func (kiro *Kiro) setReplaying(harnessSessionID string, replaying bool) {

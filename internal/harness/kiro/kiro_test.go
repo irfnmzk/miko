@@ -21,6 +21,7 @@ import (
 
 const (
 	fakeAgentVariable       = "MIKO_FAKE_ACP_AGENT"
+	fakeBlockPromptVariable = "MIKO_FAKE_BLOCK_PROMPT"
 	fakeClosePromptVariable = "MIKO_FAKE_CLOSE_PROMPT_FILE"
 	fakePromptLogVariable   = "MIKO_FAKE_PROMPT_LOG"
 	skipToolsVariable       = "MIKO_FAKE_SKIPS_TOOLS"
@@ -122,9 +123,16 @@ func runFakeAgent() {
 				recordPrompt(block.Text)
 			}
 			sessionID := message.Params.SessionID
+			if os.Getenv(fakeBlockPromptVariable) == "1" {
+				fmt.Fprintln(os.Stderr, "prompt blocked")
+				for {
+					time.Sleep(time.Hour)
+				}
+			}
 			if closeOnFirstPrompt() {
 				chunk(sessionID, "Partial")
-				return
+				os.Stdout.Close()
+				continue
 			}
 			if os.Getenv("KIRO_API_KEY") == spentKey {
 				write(map[string]any{"jsonrpc": "2.0", "id": message.ID, "error": map[string]any{"code": -32603, "message": "The monthly usage limit has been reached"}})
@@ -360,7 +368,7 @@ func TestPromptStreamsTheAgentsReply(t *testing.T) {
 	}
 }
 
-func TestPromptResumesWithoutResendingAfterTheAgentConnectionCloses(t *testing.T) {
+func TestTheNextResumeRecoversAClosedConnectionWithALiveProcess(t *testing.T) {
 	temp := t.TempDir()
 	promptLog := filepath.Join(temp, "prompts")
 	t.Setenv(fakeClosePromptVariable, filepath.Join(temp, "prompt-closed"))
@@ -379,8 +387,8 @@ func TestPromptResumesWithoutResendingAfterTheAgentConnectionCloses(t *testing.T
 	if !errors.Is(err, acp.ErrConnectionClosed) {
 		t.Fatalf("expected the interrupted turn to fail with a closed connection, got %v", err)
 	}
-	if kiro.process == initialProcess || !kiro.isResumed(sessionID) {
-		t.Fatal("expected the process to restart and reload the interrupted session")
+	if kiro.process != initialProcess || hasExited(initialProcess) {
+		t.Fatal("expected the disconnected process to remain until the next resume")
 	}
 	if events.text(harness.EventTextDelta) != "Partial" {
 		t.Fatalf("expected the partial reply once, got %q", events.text(harness.EventTextDelta))
@@ -388,12 +396,12 @@ func TestPromptResumesWithoutResendingAfterTheAgentConnectionCloses(t *testing.T
 	if prompts := readFile(t, promptLog); prompts != "hi\n" {
 		t.Fatalf("expected the original prompt once, got %q", prompts)
 	}
-	if _, found := kiro.sessionSetup(sessionID); found {
-		t.Fatal("expected the interrupted prompt setup to be forgotten")
-	}
 
 	if err := kiro.ResumeSession(ctx, sessionID, setup); err != nil {
 		t.Fatalf("resume session for the next turn: %v", err)
+	}
+	if kiro.process == initialProcess || !hasExited(initialProcess) {
+		t.Fatal("expected resume to replace the disconnected process")
 	}
 	stopReason, err := kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "next"})
 	if err != nil {
@@ -405,8 +413,41 @@ func TestPromptResumesWithoutResendingAfterTheAgentConnectionCloses(t *testing.T
 	if prompts := readFile(t, promptLog); prompts != "hi\nnext\n" {
 		t.Fatalf("expected one prompt per turn, got %q", prompts)
 	}
-	if _, found := kiro.sessionSetup(sessionID); found {
-		t.Fatal("expected the completed prompt setup to be forgotten")
+}
+
+func TestCloseDuringAPromptDoesNotRestartTheProcess(t *testing.T) {
+	t.Setenv(fakeBlockPromptVariable, "1")
+	kiro, _, logs := startFakeKiro(t)
+	ctx := context.Background()
+	sessionID, err := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatalf("new session: %v", err)
+	}
+	promptDone := make(chan error, 1)
+	go func() {
+		_, err := kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "hi"})
+		promptDone <- err
+	}()
+	waitForLog(t, logs, "prompt blocked")
+	process := kiro.process
+
+	if err := kiro.Close(ctx); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+
+	select {
+	case err := <-promptDone:
+		if !errors.Is(err, acp.ErrConnectionClosed) {
+			t.Fatalf("expected the blocked prompt to fail with a closed connection, got %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the blocked prompt did not finish after close")
+	}
+	if kiro.process != nil {
+		t.Fatal("expected no process after close")
+	}
+	if !hasExited(process) {
+		t.Fatal("expected the closed process to exit")
 	}
 }
 
