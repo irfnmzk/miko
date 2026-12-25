@@ -42,7 +42,12 @@ export function useFocusItemScroll(
   sessionId: string,
   rows: TimelineRow[],
   expand: (id: string) => void,
-  loadItemsAround: (sessionId: string, itemId: string) => Promise<void>,
+  loadItemsAround: (
+    sessionId: string,
+    itemId: string,
+    requestIsCurrent: () => boolean,
+  ) => Promise<boolean>,
+  cancelItemsAround: (sessionId: string) => void,
 ) {
   const itemId = useFocusItemStore((state) => state.itemId);
   const attemptRef = useRef<FocusLoadAttempt | null>(null);
@@ -53,41 +58,58 @@ export function useFocusItemScroll(
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (attemptRef.current === null) return;
+      attemptRef.current = null;
+      cancelItemsAround(sessionId);
     };
-  }, []);
+  }, [cancelItemsAround, sessionId]);
 
   useEffect(() => {
-    if (itemId === null) {
+    function cancelAttempt() {
+      if (attemptRef.current === null) return;
       attemptRef.current = null;
+      cancelItemsAround(sessionId);
+    }
+
+    if (itemId === null) {
+      cancelAttempt();
       return;
     }
     const action = nextFocusItemAction(rows, sessionId, itemId, attemptRef.current);
     if (action.kind === "scroll") {
+      cancelAttempt();
       void listRef.current?.scrollToIndex({ index: action.index, viewPosition: 0.5 });
       clearFocusItem();
       return;
     }
     if (action.kind === "expand") {
+      cancelAttempt();
       expand(action.id);
       return;
     }
     if (action.kind === "clear") {
+      cancelAttempt();
       clearFocusItem();
       return;
     }
     if (action.kind === "wait") return;
     const attempt: FocusLoadAttempt = { key: action.key, complete: false };
     attemptRef.current = attempt;
-    loadItemsAround(sessionId, itemId)
-      .then(() => {
-        if (!mountedRef.current || attemptRef.current !== attempt) return;
+    const requestIsCurrent = () =>
+      mountedRef.current &&
+      attemptRef.current === attempt &&
+      useFocusItemStore.getState().itemId === itemId;
+    loadItemsAround(sessionId, itemId, requestIsCurrent)
+      .then((applied) => {
+        if (!applied || !requestIsCurrent()) return;
         attempt.complete = true;
         setLoadVersion((version) => version + 1);
       })
       .catch((error: unknown) => {
-        if (!mountedRef.current || attemptRef.current !== attempt) return;
+        if (!requestIsCurrent()) return;
+        attemptRef.current = null;
         console.error("Could not load the focused item.", error);
         clearFocusItem();
       });
-  }, [expand, itemId, listRef, loadItemsAround, rows, sessionId]);
+  }, [cancelItemsAround, expand, itemId, listRef, loadItemsAround, rows, sessionId]);
 }

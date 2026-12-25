@@ -20,14 +20,18 @@ import {
   replaceTasks,
   replaceWatchers,
   upsertBot,
+  updateItem,
   upsertItem,
   upsertSession,
 } from "@/live/live-store";
 
 function applyItemEvent(server: string, event: Event): void {
-  const isItemChange = event.type === EventItemAdded || event.type === EventItemUpdated;
-  if (isItemChange && event.item) {
+  if (event.type === EventItemAdded && event.item) {
     upsertItem(server, event.item);
+    return;
+  }
+  if (event.type === EventItemUpdated && event.item) {
+    updateItem(server, event.item);
     return;
   }
   if (event.type === EventItemDelta && event.sessionId && event.itemId && event.text) {

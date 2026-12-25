@@ -109,11 +109,11 @@ func (service *Service) Items(ctx context.Context, sessionID string) ([]api.Item
 	return items, nil
 }
 
-func (service *Service) ItemPage(ctx context.Context, sessionID string, beforeID string, aroundID string, limit int) (api.ItemPage, error) {
+func (service *Service) ItemPage(ctx context.Context, sessionID string, beforeID string, afterID string, aroundID string, limit int) (api.ItemPage, error) {
 	if _, err := service.options.Store.Session(ctx, sessionID); err != nil {
 		return api.ItemPage{}, err
 	}
-	page, err := service.options.Store.ItemPage(ctx, sessionID, beforeID, aroundID, limit)
+	page, err := service.options.Store.ItemPage(ctx, sessionID, beforeID, afterID, aroundID, limit)
 	if err != nil {
 		return api.ItemPage{}, err
 	}
@@ -121,7 +121,7 @@ func (service *Service) ItemPage(ctx context.Context, sessionID string, beforeID
 	for _, record := range page.Items {
 		items = append(items, toAPIItem(record))
 	}
-	return api.ItemPage{Items: items, HasMore: page.HasMore}, nil
+	return api.ItemPage{Items: items, HasOlder: page.HasOlder, HasNewer: page.HasNewer}, nil
 }
 
 func (service *Service) SendMessage(ctx context.Context, sessionID string, request api.SendMessageRequest) (api.Item, error) {

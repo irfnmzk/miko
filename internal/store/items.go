@@ -47,8 +47,9 @@ type Item struct {
 }
 
 type ItemPage struct {
-	Items   []Item
-	HasMore bool
+	Items    []Item
+	HasOlder bool
+	HasNewer bool
 }
 
 type itemRow struct {
@@ -97,9 +98,12 @@ func (store *Store) Items(ctx context.Context, sessionID string) ([]Item, error)
 	return itemsOf(rows), nil
 }
 
-func (store *Store) ItemPage(ctx context.Context, sessionID string, beforeID string, aroundID string, limit int) (ItemPage, error) {
+func (store *Store) ItemPage(ctx context.Context, sessionID string, beforeID string, afterID string, aroundID string, limit int) (ItemPage, error) {
 	if aroundID != "" {
 		return store.itemsAround(ctx, sessionID, aroundID, limit)
+	}
+	if afterID != "" {
+		return store.itemsAfter(ctx, sessionID, afterID, limit)
 	}
 	return store.itemsBefore(ctx, sessionID, beforeID, limit)
 }
@@ -122,6 +126,21 @@ func (store *Store) itemsBefore(ctx context.Context, sessionID string, beforeID 
 		return ItemPage{}, fmt.Errorf("list items of session %s: %w", sessionID, err)
 	}
 	reverseItemRows(rows)
+	return store.itemPage(ctx, sessionID, rows)
+}
+
+func (store *Store) itemsAfter(ctx context.Context, sessionID string, afterID string, limit int) (ItemPage, error) {
+	afterRowID, err := store.itemRowID(ctx, sessionID, afterID)
+	if err != nil {
+		return ItemPage{}, err
+	}
+	rows, err := store.itemRows(ctx,
+		`SELECT rowid, id, session_id, kind, role, text, payload, created_at, updated_at FROM items WHERE session_id = ? AND rowid > ? ORDER BY rowid LIMIT ?`,
+		sessionID, afterRowID, limit,
+	)
+	if err != nil {
+		return ItemPage{}, fmt.Errorf("list newer items of session %s: %w", sessionID, err)
+	}
 	return store.itemPage(ctx, sessionID, rows)
 }
 
@@ -180,8 +199,13 @@ func (store *Store) itemPage(ctx context.Context, sessionID string, rows []itemR
 	}
 	if err := store.database.QueryRowContext(ctx,
 		`SELECT EXISTS(SELECT 1 FROM items WHERE session_id = ? AND rowid < ?)`, sessionID, rows[0].rowID,
-	).Scan(&page.HasMore); err != nil {
+	).Scan(&page.HasOlder); err != nil {
 		return ItemPage{}, fmt.Errorf("check older items of session %s: %w", sessionID, err)
+	}
+	if err := store.database.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM items WHERE session_id = ? AND rowid > ?)`, sessionID, rows[len(rows)-1].rowID,
+	).Scan(&page.HasNewer); err != nil {
+		return ItemPage{}, fmt.Errorf("check newer items of session %s: %w", sessionID, err)
 	}
 	return page, nil
 }

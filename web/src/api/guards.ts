@@ -110,7 +110,8 @@ export function isItemPage(value: unknown): value is ItemPage {
     isRecord(value) &&
     Array.isArray(value.items) &&
     value.items.every(isItem) &&
-    typeof value.hasMore === "boolean"
+    typeof value.hasOlder === "boolean" &&
+    typeof value.hasNewer === "boolean"
   );
 }
 

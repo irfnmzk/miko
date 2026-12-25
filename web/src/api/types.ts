@@ -20,7 +20,8 @@ export interface JoinComputerResponse {
 
 export interface ItemPage {
   items: Item[];
-  hasMore: boolean;
+  hasOlder: boolean;
+  hasNewer: boolean;
 }
 
 //////////

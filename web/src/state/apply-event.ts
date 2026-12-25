@@ -31,12 +31,15 @@ import {
   refreshMembers,
   refreshVault,
 } from "~/state/sync";
-import { appendItemText, upsertItem, upsertSession } from "~/state/sessions-store";
+import { appendItemText, updateItem, upsertItem, upsertSession } from "~/state/sessions-store";
 
 function applyItemEvent(event: Event) {
-  const isItemChange = event.type === EventItemAdded || event.type === EventItemUpdated;
-  if (isItemChange && event.item) {
+  if (event.type === EventItemAdded && event.item) {
     upsertItem(event.item);
+    return;
+  }
+  if (event.type === EventItemUpdated && event.item) {
+    updateItem(event.item);
     return;
   }
   if (event.type === EventItemDelta && event.sessionId && event.itemId && event.text) {

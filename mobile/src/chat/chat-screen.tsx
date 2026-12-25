@@ -11,6 +11,7 @@ import { RowView } from "@/chat/row-view";
 import { useChat } from "@/chat/use-chat";
 import { useBotTasksLoaded } from "@/tasks/use-bot-tasks";
 import type { Routes } from "@/navigation/routes";
+import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
 import { ErrorLine } from "@/ui/error-line";
 import { IconButton } from "@/ui/icon-button";
@@ -69,8 +70,11 @@ function ChatBody() {
     <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
       <KeyboardAvoidingView behavior="padding" automaticOffset style={{ flex: 1 }}>
         {chat.error ? (
-          <View className="px-4 py-2">
+          <View className="gap-2 px-4 py-2">
             <ErrorLine message={chat.error} />
+            {chat.historyLoadFailed ? (
+              <Button compact label="Retry" onPress={chat.retryOlder} />
+            ) : null}
           </View>
         ) : null}
         {chat.loaded ? (
@@ -89,10 +93,17 @@ function ChatBody() {
             maintainScrollAtEnd
             maintainVisibleContentPosition
             onStartReached={chat.loadOlder}
+            onEndReached={chat.loadNewer}
             onStartReachedThreshold={0.2}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
-              <EmptyState title="Say hello" detail="Messages you send here go to this bot." />
+              chat.loadingHistory ? (
+                <View className="items-center py-8">
+                  <Spinner />
+                </View>
+              ) : (
+                <EmptyState title="Say hello" detail="Messages you send here go to this bot." />
+              )
             }
             contentContainerStyle={{ paddingTop: 8, paddingBottom: 16 }}
             style={{ flex: 1 }}

@@ -206,14 +206,16 @@ export function listSessions(): Promise<Session[]> {
 
 export interface ItemPageRequest {
   before?: string;
+  after?: string;
   around?: string;
 }
 
 export function listItems(sessionId: string, request: ItemPageRequest = {}): Promise<ItemPage> {
-  let query = "";
-  if (request.before !== undefined) query = `?before=${encodeURIComponent(request.before)}`;
-  else if (request.around !== undefined) query = `?around=${encodeURIComponent(request.around)}`;
-  return requestJson(`${sessionPath(sessionId)}/items${query}`, isItemPage);
+  const query = new URLSearchParams({ limit: "200" });
+  if (request.before !== undefined) query.set("before", request.before);
+  else if (request.after !== undefined) query.set("after", request.after);
+  else if (request.around !== undefined) query.set("around", request.around);
+  return requestJson(`${sessionPath(sessionId)}/items?${query.toString()}`, isItemPage);
 }
 
 export function sendMessage(

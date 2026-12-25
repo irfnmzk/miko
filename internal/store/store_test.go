@@ -71,20 +71,28 @@ func TestItemPagesStartWithTheNewestItems(t *testing.T) {
 		}
 	}
 
-	latest, err := store.ItemPage(ctx, "session", "", "", 2)
+	latest, err := store.ItemPage(ctx, "session", "", "", "", 2)
 	if err != nil {
 		t.Fatalf("list latest items: %v", err)
 	}
-	if ids := itemIDs(latest.Items); !slices.Equal(ids, []string{"fourth", "fifth"}) || !latest.HasMore {
+	if ids := itemIDs(latest.Items); !slices.Equal(ids, []string{"fourth", "fifth"}) || !latest.HasOlder || latest.HasNewer {
 		t.Fatalf("unexpected latest page: %+v", latest)
 	}
 
-	older, err := store.ItemPage(ctx, "session", latest.Items[0].ID, "", 2)
+	older, err := store.ItemPage(ctx, "session", latest.Items[0].ID, "", "", 2)
 	if err != nil {
 		t.Fatalf("list older items: %v", err)
 	}
-	if ids := itemIDs(older.Items); !slices.Equal(ids, []string{"second", "third"}) || !older.HasMore {
+	if ids := itemIDs(older.Items); !slices.Equal(ids, []string{"second", "third"}) || !older.HasOlder || !older.HasNewer {
 		t.Fatalf("unexpected older page: %+v", older)
+	}
+
+	newer, err := store.ItemPage(ctx, "session", "", older.Items[0].ID, "", 2)
+	if err != nil {
+		t.Fatalf("list newer items: %v", err)
+	}
+	if ids := itemIDs(newer.Items); !slices.Equal(ids, []string{"third", "fourth"}) || !newer.HasOlder || !newer.HasNewer {
+		t.Fatalf("unexpected newer page: %+v", newer)
 	}
 }
 
@@ -99,11 +107,11 @@ func TestItemPageAroundIncludesTheFocusedItem(t *testing.T) {
 		}
 	}
 
-	page, err := store.ItemPage(ctx, "session", "", "third", 4)
+	page, err := store.ItemPage(ctx, "session", "", "", "third", 4)
 	if err != nil {
 		t.Fatalf("list items around focus: %v", err)
 	}
-	if ids := itemIDs(page.Items); !slices.Equal(ids, []string{"first", "second", "third", "fourth"}) || page.HasMore {
+	if ids := itemIDs(page.Items); !slices.Equal(ids, []string{"first", "second", "third", "fourth"}) || page.HasOlder || !page.HasNewer {
 		t.Fatalf("unexpected focused page: %+v", page)
 	}
 }
@@ -121,7 +129,7 @@ func TestItemPageRejectsAnItemFromAnotherSession(t *testing.T) {
 		t.Fatalf("add item: %v", err)
 	}
 
-	_, err := store.ItemPage(ctx, "first", "item", "", 2)
+	_, err := store.ItemPage(ctx, "first", "item", "", "", 2)
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected not found, got %v", err)
 	}

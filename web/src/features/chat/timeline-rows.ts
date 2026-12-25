@@ -247,17 +247,20 @@ function promptRow(prompt: Item): TimelineRow {
   return { kind: "user", id: prompt.id, item: prompt };
 }
 
+function workingRow(startedAt: string): TimelineRow {
+  return { kind: "working", id: "working-indicator-row", startedAt };
+}
+
 function turnRows(turn: Turn, context: TurnContext): TimelineRow[] {
   const prompt = turn.prompt;
-  if (prompt === null) return itemRows(turn.items, context);
+  if (prompt === null) {
+    const rows = itemRows(turn.items, context);
+    const first = turn.items[0];
+    return context.live && first !== undefined ? [workingRow(first.createdAt), ...rows] : rows;
+  }
   const userRow = promptRow(prompt);
   if (!context.live) return [userRow, ...settledTurnRows(turn, prompt, context)];
-  const workingRow: TimelineRow = {
-    kind: "working",
-    id: "working-indicator-row",
-    startedAt: prompt.createdAt,
-  };
-  return [userRow, workingRow, ...itemRows(turn.items, context)];
+  return [userRow, workingRow(prompt.createdAt), ...itemRows(turn.items, context)];
 }
 
 function isThreadChangeLine(item: Item): boolean {
@@ -326,6 +329,22 @@ export function buildTimelineRows(input: TimelineInput): TimelineRow[] {
   });
   if (input.error) rows.push({ kind: "error", id: "turn-error-row", error: input.error });
   return rows;
+}
+
+export function timelineIsLive(running: boolean, hasNewer: boolean): boolean {
+  return running && !hasNewer;
+}
+
+export function timelineNeedsOlderItems(
+  items: Item[],
+  running: boolean,
+  rows: TimelineRow[],
+): boolean {
+  if (items.length === 0) return false;
+  if (rows.length === 0) return true;
+  if (!running) return false;
+  const turns = splitTurns(arrangeTaskLines(items).items);
+  return turns.at(-1)?.prompt === null;
 }
 
 export function rowItemId(row: TimelineRow): string | undefined {

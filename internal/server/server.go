@@ -231,23 +231,48 @@ const itemPageSize = 200
 const maximumItemPageSize = 500
 
 func (server *Server) listItems(writer http.ResponseWriter, request *http.Request) {
+	if !itemPageRequested(request) {
+		items, err := server.sessions.Items(request.Context(), request.PathValue("id"))
+		if err != nil {
+			writeError(writer, err)
+			return
+		}
+		writeJSON(writer, http.StatusOK, items)
+		return
+	}
 	limit, valid := itemPageLimit(request.URL.Query().Get("limit"))
 	if !valid {
 		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: "invalid item limit"})
 		return
 	}
 	beforeID := request.URL.Query().Get("before")
+	afterID := request.URL.Query().Get("after")
 	aroundID := request.URL.Query().Get("around")
-	if beforeID != "" && aroundID != "" {
-		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: "before and around cannot be combined"})
+	if itemCursorCount(beforeID, afterID, aroundID) > 1 {
+		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: "before, after and around cannot be combined"})
 		return
 	}
-	items, err := server.sessions.ItemPage(request.Context(), request.PathValue("id"), beforeID, aroundID, limit)
+	items, err := server.sessions.ItemPage(request.Context(), request.PathValue("id"), beforeID, afterID, aroundID, limit)
 	if err != nil {
 		writeError(writer, err)
 		return
 	}
 	writeJSON(writer, http.StatusOK, items)
+}
+
+func itemPageRequested(request *http.Request) bool {
+	query := request.URL.Query()
+	return query.Has("limit") || query.Has("before") || query.Has("after") || query.Has("around")
+}
+
+func itemCursorCount(cursors ...string) int {
+	count := 0
+	for _, cursor := range cursors {
+		if cursor != "" {
+			count++
+		}
+	}
+	return count
 }
 
 func itemPageLimit(value string) (int, bool) {
