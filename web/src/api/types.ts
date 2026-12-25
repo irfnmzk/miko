@@ -316,6 +316,8 @@ export interface Bot {
   computer: ComputerState;
   computerId: string;
   move?: BotMove;
+  computerStep: string;
+  computerProblem: string;
   save: BotSave;
   lastReply: string;
   lastReplyAt: string;
@@ -631,6 +633,8 @@ export const ComputerArchived: ComputerStatus = "archived";
 export const ComputerWaiting: ComputerStatus = "waiting";
 export const ComputerOnline: ComputerStatus = "online";
 export const ComputerOffline: ComputerStatus = "offline";
+export const ComputerAsleep: ComputerStatus = "asleep";
+export const ComputerStarting: ComputerStatus = "starting";
 export interface Computer {
   id: string;
   ownerId: string;
@@ -643,6 +647,7 @@ export interface Computer {
   status: ComputerStatus;
   outdated: boolean;
   problem: string;
+  step: string;
   botIds: string[];
   createdAt: string;
 }

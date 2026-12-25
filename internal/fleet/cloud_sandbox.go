@@ -21,6 +21,8 @@ type sandboxes struct {
 	failedJoins map[string]time.Time
 	seen        map[string]bool
 	setups      map[string]*sync.Mutex
+	steps       map[string]string
+	problems    map[string]string
 }
 
 type openSandbox struct {
@@ -57,8 +59,12 @@ func (service *Service) OpenSandbox(ctx context.Context, computerID string) (*co
 		open.closeHost()
 	}
 	if open.host == nil {
+		if !service.isConnected(computerID) && service.cloudStateOf(computerID).Step == "" {
+			service.setCloudStep(computerID, wakingStep)
+		}
 		host, err := service.sandboxHost(ctx, computerID, &open.gone)
 		if err != nil {
+			service.finishCloudWake(computerID, err)
 			return nil, nil, err
 		}
 		open.host = host
@@ -89,10 +95,12 @@ func (service *Service) sandboxHost(ctx context.Context, computerID string, gone
 			return host, err
 		}
 		log.Printf("computer %s: its sandbox is gone, starting a new one", computerID)
+		service.tellBotsSandboxLost(ctx, computerID)
 		if record, err = service.forgetSandbox(ctx, record); err != nil {
 			return nil, err
 		}
 	}
+	service.setCloudStep(computerID, newSandboxStep)
 	if record, err = service.addSandbox(ctx, record); err != nil {
 		return nil, err
 	}

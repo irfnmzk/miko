@@ -39,7 +39,7 @@ func (host *Host) StartAgent(ctx context.Context, wanted AgentContainer, progres
 			return false, fmt.Errorf("replace computer: %w", err)
 		}
 	}
-	progress("Starting…")
+	progress("Starting the computer…")
 	if _, err := target.docker(ctx, nil, wanted.runArguments()...); err != nil {
 		return false, fmt.Errorf("create computer: %w", err)
 	}
@@ -55,7 +55,7 @@ func (computer *Computer) startStopped(ctx context.Context, state containerState
 	if state.running {
 		return nil
 	}
-	progress("Starting…")
+	progress("Starting the computer…")
 	if _, err := computer.docker(ctx, nil, "start", computer.options.Name); err != nil {
 		return fmt.Errorf("start computer: %w", err)
 	}

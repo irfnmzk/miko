@@ -30,7 +30,6 @@ var (
 	errCloudFixedSize    = problem.New("A Kiro cloud computer's size can't be changed.")
 	errNoSharedHost      = problem.New("Each Kiro cloud computer has its own sandbox.")
 	errCloudNeedsAddress = problem.New("Kiro cloud computers connect to miko over the internet, so miko needs a public https address. Start miko with --url https://…, then try again.")
-	errCloudNotJoinedYet = fmt.Errorf("%w: %w", computer.ErrOffline, problem.New("The Kiro sandbox started, but its computer couldn't connect to miko's address."))
 )
 
 type Cloud struct {
@@ -78,7 +77,15 @@ func (service *Service) cloudOptions(record store.Computer) (computer.Options, e
 	}
 	options.Connected = func() bool { return service.isConnected(record.ID) }
 	options.Wake = func(ctx context.Context, progress computer.Progress) error {
-		return service.wakeCloudComputer(ctx, record.ID, progress)
+		if service.isConnected(record.ID) {
+			return nil
+		}
+		err := service.wakeCloudComputer(ctx, record.ID, func(step string) {
+			service.setCloudStep(record.ID, step)
+			progress(step)
+		})
+		service.finishCloudWake(record.ID, err)
+		return err
 	}
 	options.IdleAfter = cloudIdleAfter
 	options.BeforeStop = func(ctx context.Context) bool { return service.readyToSleep(ctx, record.ID) }
@@ -95,9 +102,11 @@ func (service *Service) wakeCloudComputer(ctx context.Context, computerID string
 		return errCloudNeedsAddress
 	}
 	if service.failedToJoinRecently(computerID) {
-		return errCloudNotJoinedYet
+		return notJoinedProblem(server)
 	}
-	progress("Starting the Kiro sandbox…")
+	if service.cloudStateOf(computerID).Step == "" {
+		progress(wakingStep)
+	}
 	host, release, err := service.OpenSandbox(ctx, computerID)
 	if err != nil {
 		return err
@@ -118,7 +127,7 @@ func (service *Service) wakeCloudComputer(ctx context.Context, computerID string
 		}
 	}
 	service.rememberFailedJoin(computerID)
-	return errCloudNotJoinedYet
+	return notJoinedProblem(server)
 }
 
 func (service *Service) addSandbox(ctx context.Context, record store.Computer) (store.Computer, error) {

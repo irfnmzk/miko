@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -17,6 +18,8 @@ import (
 	"github.com/irfnmzk/miko/internal/agent"
 	"github.com/irfnmzk/miko/internal/api"
 	"github.com/irfnmzk/miko/internal/computer"
+	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
 )
 
@@ -225,7 +228,7 @@ func TestAComputerThatJustFailedToConnectFailsFastUntilItIsTimeToRetry(t *testin
 	*test.clock = test.clock.Add(cloudRetryAfter)
 	test.service.wakeCloudComputer(t.Context(), record.ID, func(string) {})
 
-	if !errors.Is(soon, errCloudNotJoinedYet) || dialedSoon != 0 {
+	if !strings.Contains(describe(soon), "couldn't reach miko at https://miko.example.com") || dialedSoon != 0 {
 		t.Fatalf("got %v after %d dials", soon, dialedSoon)
 	}
 	if fake.dialed() == 0 {
@@ -504,5 +507,123 @@ func TestACloudComputerGetsFullDockerAndTheBotIsToldSo(t *testing.T) {
 	}
 	if err != nil || !strings.Contains(described, "Docker with docker compose ready") {
 		t.Fatalf("got %q, %v", described, err)
+	}
+}
+
+func TestAWakeShowsItsStepsAndAFailureStaysVisibleUntilTheNextWake(t *testing.T) {
+	test, fake, computerID := newRunningCloudComputer(t)
+	test.addBotOn(t, "bot1", "irfan", computerID)
+	test.service.dropTunnel(computerID)
+	steps := []string{}
+	fake.mutex.Lock()
+	fake.dialErr = errors.New("network down")
+	fake.mutex.Unlock()
+	opened, _ := test.service.computer(t.Context(), computerID)
+
+	err := opened.EnsureWithProgress(t.Context(), func(step string) {
+		steps = append(steps, test.service.CloudStateOfBot(t.Context(), "bot1").Step)
+	})
+	failed := test.service.CloudStateOfBot(t.Context(), "bot1")
+	summary, _ := test.service.summary(t.Context(), mustComputer(t, test, computerID))
+
+	if err == nil || len(steps) == 0 || steps[0] != "Waking the computer…" {
+		t.Fatalf("got %v with steps %v", err, steps)
+	}
+	if failed.Step != "" || !strings.Contains(failed.Problem, "network down") || summary.Problem != failed.Problem || summary.Status != api.ComputerAsleep {
+		t.Fatalf("got %+v and %+v", failed, summary)
+	}
+}
+
+func TestBotsAreToldWhenTheirSandboxWasLost(t *testing.T) {
+	test, fake, computerID := newRunningCloudComputer(t)
+	test.addBotOn(t, "bot1", "irfan", computerID)
+	test.service.SetSessions(session.NewService(session.Options{Store: test.store, Publisher: quietPublisher{}, Harnesses: []harness.Harness{idleHarness{}}}))
+	fake.lose("box-1")
+
+	_, release, err := test.service.OpenSandbox(t.Context(), computerID)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	release()
+
+	if !strings.Contains(test.noticesOf(t, "bot1"), "starting a new one") {
+		t.Fatalf("got notices %q", test.noticesOf(t, "bot1"))
+	}
+}
+
+func mustComputer(t *testing.T, test savingFixture, computerID string) store.Computer {
+	t.Helper()
+	record, err := test.store.Computer(t.Context(), computerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return record
+}
+
+type quietPublisher struct{}
+
+func (quietPublisher) Publish(api.Event) {}
+
+func (test savingFixture) noticesOf(t *testing.T, botID string) string {
+	t.Helper()
+	bot, err := test.store.Bot(t.Context(), botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := test.store.Items(t.Context(), bot.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notices := []string{}
+	for _, item := range items {
+		if item.Kind == store.ItemNotice {
+			notices = append(notices, item.Text)
+		}
+	}
+	return strings.Join(notices, " | ")
+}
+
+type idleHarness struct{}
+
+func (idleHarness) ID() string                              { return "idle" }
+func (idleHarness) CostUnit() string                        { return harness.UnitCredits }
+func (idleHarness) Catalog(context.Context) harness.Catalog { return harness.Catalog{ID: "idle"} }
+func (idleHarness) NewSession(context.Context, harness.Setup) (string, error) {
+	return "", errors.New("idle harness")
+}
+func (idleHarness) ResumeSession(context.Context, string, harness.Setup) error { return nil }
+func (idleHarness) Configure(context.Context, string, harness.Selection) error { return nil }
+func (idleHarness) Prompt(context.Context, string, harness.Prompt) (harness.StopReason, error) {
+	return harness.StopEndTurn, nil
+}
+func (idleHarness) CanSteer() bool                                   { return false }
+func (idleHarness) Steer(context.Context, string, string) error      { return nil }
+func (idleHarness) TakeBackSteers(context.Context, string) []string  { return nil }
+func (idleHarness) RunCommand(context.Context, string, string) error { return nil }
+func (idleHarness) Cancel(string) error                              { return nil }
+func (idleHarness) Close(context.Context) error                      { return nil }
+
+func TestANewSandboxIsNamedAsSuchAndNotHiddenBehindAGeneralWakeStep(t *testing.T) {
+	test, fake, computerID := newRunningCloudComputer(t)
+	test.addBotOn(t, "bot1", "irfan", computerID)
+	test.service.dropTunnel(computerID)
+	fake.lose("box-1")
+	seen := []string{}
+	test.service.SetBotHooks(func(context.Context, string) bool { return false }, func(ctx context.Context, botID string) {
+		if step := test.service.CloudStateOfBot(ctx, botID).Step; step != "" && (len(seen) == 0 || seen[len(seen)-1] != step) {
+			seen = append(seen, step)
+		}
+	})
+
+	_, release, err := test.service.OpenSandbox(t.Context(), computerID)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	release()
+	opened, _ := test.service.computer(t.Context(), computerID)
+	opened.Ensure(t.Context())
+
+	if len(seen) < 2 || seen[0] != wakingStep || seen[1] != newSandboxStep || slices.Contains(seen[2:], wakingStep) {
+		t.Fatalf("got steps %v", seen)
 	}
 }

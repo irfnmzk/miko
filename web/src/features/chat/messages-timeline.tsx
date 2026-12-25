@@ -11,6 +11,7 @@ import { useFocusItemScroll } from "~/features/chat/use-focus-item-scroll";
 import { withTimeMarkers } from "~/features/chat/time-markers";
 import { useExpandedIds } from "~/features/chat/use-expanded-ids";
 import { useFollowEnd } from "~/features/chat/use-follow-end";
+import { useBotOfSession } from "~/state/bots-store";
 
 interface MessagesTimelineProps {
   sessionId: string;
@@ -33,8 +34,9 @@ export function MessagesTimeline({
 }: MessagesTimelineProps) {
   const { scrollRef, handleScroll, stopFollowing } = useFollowEnd(sessionId);
   const { expandedIds, toggle } = useExpandedIds();
+  const computerStep = useBotOfSession(sessionId)?.computerStep ?? "";
   const rows = withTimeMarkers(
-    buildTimelineRows({ items, running, error, expandedIds, showActivity }),
+    buildTimelineRows({ items, running, error, expandedIds, showActivity, computerStep }),
   );
   const pages = pageView(items, pageVersion(items, running));
   useFocusItemScroll(scrollRef, rows.length, stopFollowing);

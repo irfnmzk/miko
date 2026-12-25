@@ -58,9 +58,17 @@ func (service *Service) summary(ctx context.Context, record store.Computer) (api
 		ID: record.ID, OwnerID: record.OwnerID, Name: record.Name, MachineID: record.MachineID, Standalone: record.Standalone(), PC: record.PC(),
 		CPUs: record.CPUs, MemoryMB: record.MemoryMB, Status: service.status(record),
 		Outdated: record.Standalone() && record.AgentImage != "" && record.AgentImage != service.imageTag(),
-		Problem:  service.refusal(record.ID),
+		Problem:  service.problemOf(record),
+		Step:     service.cloudStateOf(record.ID).Step,
 		BotIDs:   botIDs, CreatedAt: record.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}, nil
+}
+
+func (service *Service) problemOf(record store.Computer) string {
+	if problem := service.cloudStateOf(record.ID).Problem; problem != "" {
+		return problem
+	}
+	return service.refusal(record.ID)
 }
 
 func (service *Service) status(record store.Computer) api.ComputerStatus {
@@ -69,6 +77,9 @@ func (service *Service) status(record store.Computer) api.ComputerStatus {
 	}
 	if record.PC() {
 		return service.pcStatus(record)
+	}
+	if onCloud(record) && !record.Released() {
+		return service.cloudStatus(record)
 	}
 	if !record.Standalone() {
 		if record.Released() {

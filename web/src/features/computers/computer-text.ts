@@ -2,9 +2,11 @@ import type { Bot, Computer } from "~/api/types";
 import {
   ComputerActive,
   ComputerArchived,
+  ComputerAsleep,
   ComputerOffline,
   ComputerOnline,
   ComputerReleased,
+  ComputerStarting,
   ComputerWaiting,
 } from "~/api/types";
 import { cloudMachineId, limitsText } from "~/features/computers/machine-text";
@@ -23,9 +25,12 @@ const statusTexts: Record<string, string> = {
   [ComputerOnline]: "Online",
   [ComputerOffline]: "Offline",
   [ComputerArchived]: "Archived",
+  [ComputerAsleep]: "Asleep",
+  [ComputerStarting]: "Waking up",
 };
 
 export function computerStatusText(computer: Computer): string {
+  if (computer.status === ComputerStarting && computer.step) return computer.step.replace(/…$/, "");
   const text = statusTexts[computer.status] ?? computer.status;
   return computer.outdated ? `${text} · image outdated` : text;
 }
