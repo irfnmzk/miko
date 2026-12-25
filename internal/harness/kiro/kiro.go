@@ -234,7 +234,15 @@ func (kiro *Kiro) connection(ctx context.Context) (*acp.Connection, error) {
 	defer kiro.starting.Unlock()
 	kiro.activity.touch()
 	if kiro.process != nil && !hasExited(kiro.process) {
-		return kiro.process.Connection, nil
+		select {
+		case <-kiro.process.Connection.Done():
+			kiro.stopProcess(ctx)
+		default:
+			return kiro.process.Connection, nil
+		}
+	}
+	if kiro.process != nil {
+		kiro.stopProcess(ctx)
 	}
 	kiro.forgetResumedSessions()
 	if kiro.options.BeforeStart != nil {
