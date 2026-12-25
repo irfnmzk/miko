@@ -1,6 +1,9 @@
 import type { TimelineRow } from "~/features/chat/timeline-rows";
+import { View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 import { AssistantRow } from "@/chat/assistant-row";
+import type { ChatRow, FoldGroupRow } from "@/chat/chat-rows";
 import { CardRow } from "@/chat/card-row";
 import {
   ErrorRow,
@@ -9,6 +12,7 @@ import {
   PlanRow,
   TextBubbleRow,
   TimeRow,
+  WorkingForRow,
   WorkingRow,
 } from "@/chat/small-rows";
 import { TakeoverRow } from "@/chat/takeover-row";
@@ -16,7 +20,35 @@ import { ThreadEventRow } from "@/chat/thread-event-row";
 import { UserRow } from "@/chat/user-row";
 import { WorkRow } from "@/chat/work-row";
 
-export function RowView(props: {
+function FoldGroup(props: { row: FoldGroupRow; botName: string; onToggle: (id: string) => void }) {
+  const { row } = props;
+  return (
+    <View className="gap-3">
+      <FoldRow durationMs={row.fold.durationMs} expanded onToggle={() => props.onToggle(row.id)} />
+      <Animated.View entering={FadeIn.duration(140)}>
+        <View className="gap-3">
+          {row.rows.map((inner) => (
+            <TimelineRowView
+              key={inner.id}
+              row={inner}
+              botName={props.botName}
+              onToggle={props.onToggle}
+            />
+          ))}
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
+export function RowView(props: { row: ChatRow; botName: string; onToggle: (id: string) => void }) {
+  if (props.row.kind === "fold-group") {
+    return <FoldGroup row={props.row} botName={props.botName} onToggle={props.onToggle} />;
+  }
+  return <TimelineRowView row={props.row} botName={props.botName} onToggle={props.onToggle} />;
+}
+
+function TimelineRowView(props: {
   row: TimelineRow;
   botName: string;
   onToggle: (id: string) => void;
@@ -38,7 +70,7 @@ export function RowView(props: {
         />
       );
     case "working":
-      return <WorkingRow label="Working…" />;
+      return <WorkingForRow startedAt={row.startedAt} />;
     case "replying":
       return <WorkingRow label={[`${row.activity}…`, row.step].filter(Boolean).join(" · ")} />;
     case "plan":

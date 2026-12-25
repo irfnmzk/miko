@@ -1,5 +1,6 @@
 import {
   isAttachment,
+  isBot,
   isBotList,
   isBotPageList,
   isComputerList,
@@ -7,6 +8,7 @@ import {
   isItem,
   isItemList,
   isMe,
+  isMemberList,
   isRoutineList,
   isScreenTicket,
   isSession,
@@ -14,6 +16,7 @@ import {
   isSessionList,
   isTask,
   isTaskList,
+  isVault,
   isWatcherList,
 } from "~/api/guards";
 import type {
@@ -25,12 +28,15 @@ import type {
   HarnessCatalog,
   Item,
   Me,
+  Member,
   Routine,
   Section,
   SelectionRequest,
   SendMessageRequest,
   Session,
   Task,
+  UpdateBotRequest,
+  Vault,
   Watcher,
 } from "~/api/types";
 
@@ -50,6 +56,38 @@ function taskPath(taskId: string): string {
 
 export function listBots(connection: Connection): Promise<Bot[]> {
   return requestJson(connection, "/api/bots", isBotList);
+}
+
+export function updateBot(
+  connection: Connection,
+  botId: string,
+  request: UpdateBotRequest,
+): Promise<Bot> {
+  return requestJson(connection, botPath(botId), isBot, jsonBody(request, "PATCH"));
+}
+
+export async function deleteBot(connection: Connection, botId: string): Promise<void> {
+  await send(connection, botPath(botId), { method: "DELETE" });
+}
+
+export function listMembers(connection: Connection): Promise<Member[]> {
+  return requestJson(connection, "/api/members", isMemberList);
+}
+
+export function getVault(connection: Connection): Promise<Vault> {
+  return requestJson(connection, "/api/vault", isVault);
+}
+
+export async function setAlwaysAllowSecrets(
+  connection: Connection,
+  botId: string,
+  alwaysAllow: boolean,
+): Promise<void> {
+  await send(
+    connection,
+    `/api/vault/bots/${encodeURIComponent(botId)}`,
+    jsonBody({ alwaysAllow }, "PUT"),
+  );
 }
 
 export function getMe(connection: Connection): Promise<Me> {

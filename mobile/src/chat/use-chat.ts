@@ -4,9 +4,11 @@ import type { Item } from "~/api/types";
 import { buildTimelineRows } from "~/features/chat/timeline-rows";
 
 import { describeError } from "@/api/connection";
+import { groupFoldedRows, withoutFolds } from "@/chat/chat-rows";
 import { listItems } from "@/api/endpoints";
 import { replaceItems } from "@/live/live-store";
 import { useLive } from "@/live/use-live";
+import { useBotActivityStore } from "@/settings/bot-activity-store";
 import { useConnection } from "@/workspaces/server-context";
 
 const noItems: Item[] = [];
@@ -17,6 +19,7 @@ export function useChat(sessionId: string) {
   const running = useLive((live) => live.sessions[sessionId]?.running === true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const showActivity = useBotActivityStore((state) => state.show);
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
@@ -35,10 +38,12 @@ export function useChat(sessionId: string) {
     };
   }, [connection, sessionId]);
 
-  const rows = useMemo(
-    () => buildTimelineRows({ items, running, error: null, expandedIds, showActivity: false }),
-    [items, running, expandedIds],
-  );
+  const rows = useMemo(() => {
+    const input = { items, running, error: null, showActivity };
+    const expanded = buildTimelineRows({ ...input, expandedIds });
+    const collapsed = buildTimelineRows({ ...input, expandedIds: withoutFolds(expandedIds) });
+    return groupFoldedRows(expanded, collapsed);
+  }, [items, running, expandedIds, showActivity]);
 
   function toggle(id: string): void {
     setExpandedIds((current) => {
