@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Item } from "~/api/types";
+import { CardPending } from "~/api/types";
 import { buildTimelineRows } from "~/features/chat/timeline-rows";
 
 import { type ChatRow, groupFoldedRows, withoutFolds } from "@/chat/chat-rows";
@@ -82,6 +83,22 @@ describe("chat rows", () => {
   it("keeps no steps in rows while folds are closed", () => {
     const rows = chatRows([prompt, step("s1"), item("reply", {})], new Set());
     expect(rows.every((row) => row.steps.length === 0)).toBe(true);
+  });
+
+  it("keeps MCP approval cards visible when activity is hidden", () => {
+    const approval = item("approval", {
+      kind: "approval",
+      card: { state: CardPending, choices: [], answer: "", botId: "bot-1" },
+    });
+    const rows = buildTimelineRows({
+      items: [approval],
+      running: false,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: false,
+    });
+
+    expect(rows).toMatchObject([{ kind: "card", id: "approval", item: approval }]);
   });
 
   it("drops only fold ids when building the closed rows", () => {

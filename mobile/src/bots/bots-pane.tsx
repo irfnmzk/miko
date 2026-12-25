@@ -2,13 +2,16 @@ import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Plus } from "lucide-react-native";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Bot } from "~/api/types";
 
+import { botIsUnread } from "~/features/bots/bot-unread";
+
 import { gapOffset, type PlacedRow } from "@/bots/bot-drag-layout";
+import { rememberBots, useBotSeenStore } from "@/bots/bot-seen-store";
 import { BotDragPreview } from "@/bots/bot-drag-preview";
 import { ownChatList } from "@/bots/bot-list-rows";
 import { moveActions } from "@/bots/bot-order";
@@ -79,6 +82,7 @@ function BotList() {
   const navigation = useNavigation<Navigation>();
   const insets = useSafeAreaInsets();
   const byServer = useLiveStore((state) => state.byServer);
+  const seenByServer = useBotSeenStore((state) => state.seenByServer);
   const clearance = tabBarClearance(insets.bottom);
   const order = useBotOrder();
   const drag = useBotDrag({ coveredBottom: clearance, onDrop: order.moveTo });
@@ -86,6 +90,10 @@ function BotList() {
     () => new Map(Object.entries(byServer).map(([server, live]) => [server, ownChatList(live)])),
     [byServer],
   );
+
+  useEffect(() => {
+    for (const [server, live] of Object.entries(byServer)) void rememberBots(server, live.bots);
+  }, [byServer]);
 
   function openChat(server: string, bot: Bot) {
     navigation.navigate("Chat", {
@@ -102,13 +110,15 @@ function BotList() {
     if (row.kind === "heading") return <GroupHeading label={row.label} />;
     if (row.kind === "empty") return <EmptyGroup />;
     const { server, bot } = row;
+    const recent = botIsUnread(bot, seenByServer[server] ?? {}, null);
     const list = lists.get(server);
     if (row.groupId === null || list === undefined) {
-      return <BotRow bot={bot} onPress={() => openChat(server, bot)} />;
+      return <BotRow bot={bot} recent={recent} onPress={() => openChat(server, bot)} />;
     }
     return (
       <DraggableBotRow
         bot={bot}
+        recent={recent}
         moves={moveActions(list, bot.id)}
         onPress={() => openChat(server, bot)}
         onMoveAction={(action) => order.moveBy(server, bot.id, action)}
