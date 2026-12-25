@@ -70,6 +70,9 @@ func (kiro *Kiro) ID() string {
 }
 
 func (kiro *Kiro) Catalog(ctx context.Context) harness.Catalog {
+	if kiro.options.CatalogFrom != nil {
+		return kiro.options.CatalogFrom(ctx)
+	}
 	kiro.catalogMutex.Lock()
 	defer kiro.catalogMutex.Unlock()
 	if kiro.catalog != nil && time.Since(kiro.catalogAt) < catalogLifetime {
@@ -100,12 +103,17 @@ func (kiro *Kiro) loadCatalog(ctx context.Context) harness.Catalog {
 		Available:     true,
 		SlashCommands: []harness.SlashCommand{{Name: "compact", Description: "Summarize the conversation to free up context"}},
 	}
+	defer kiro.check()()
+	wasRunning := kiro.isRunning()
 	list, err := kiro.listModels(ctx)
 	if err != nil {
 		catalog.Available = false
 		catalog.Problem = err.Error()
 	}
 	agents := kiro.agentOption(ctx)
+	if !wasRunning {
+		kiro.stopAfterCheck(ctx)
+	}
 	catalog.Models = buildModels(list, agents)
 	return catalog
 }
@@ -212,5 +220,6 @@ func (kiro *Kiro) RunCommand(ctx context.Context, harnessSessionID string, comma
 	if err != nil {
 		return err
 	}
+	defer kiro.saveChatLater(harnessSessionID)
 	return connection.Call(ctx, compactMethod, acp.SessionIDParams{SessionID: harnessSessionID}, nil)
 }

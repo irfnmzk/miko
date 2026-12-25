@@ -135,7 +135,7 @@ func (service *Service) ArchiveAllOf(ctx context.Context, ownerID string) error 
 
 func (service *Service) archive(ctx context.Context, record store.Computer) error {
 	if !record.Standalone() && !record.PC() && !record.Released() {
-		if err := service.removeContainer(ctx, record.ID); err != nil {
+		if err := service.removeForRelease(ctx, record); err != nil {
 			return err
 		}
 		service.forget(record.ID)

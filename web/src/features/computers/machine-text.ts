@@ -1,11 +1,18 @@
 import type { Machine } from "~/api/types";
-import { MachineLocal } from "~/api/types";
+import { MachineCloud, MachineLocal } from "~/api/types";
+
+export const cloudMachineId = "cloud";
+
+export function isCloud(machine: Machine | undefined): boolean {
+  return machine?.kind === MachineCloud;
+}
 
 export function runtimeLabel(runtime: string): string {
   return runtime === "podman" ? "Podman" : "Docker";
 }
 
 export function machineAddress(machine: Machine): string {
+  if (isCloud(machine)) return "Each computer gets its own Kiro sandbox";
   if (machine.kind === MachineLocal) return `This machine · ${runtimeLabel(machine.runtime)}`;
   const port = machine.port === 22 ? "" : `:${machine.port}`;
   return `Machine over SSH · ${machine.user}@${machine.host}${port} · ${runtimeLabel(machine.runtime)}`;
@@ -51,6 +58,7 @@ export function freeText(machine: Machine): string {
 
 export function roomText(machine: Machine | undefined, extraCpus = 0, extraMemoryMb = 0): string {
   if (machine === undefined) return "";
+  if (isCloud(machine)) return "This computer gets its own Kiro sandbox.";
   if (machine.cpus === 0) return `miko hasn't checked ${machine.name}'s size yet.`;
   const cpus = Math.round((machine.roomCpus + extraCpus) * 10) / 10;
   const memory = gigabytes(machine.roomMemoryMb + extraMemoryMb);

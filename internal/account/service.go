@@ -88,6 +88,18 @@ func (service *Service) Find(ctx context.Context, accountID string) (harness.Cre
 	return harness.Credential{}, false
 }
 
+func (service *Service) Credential(ctx context.Context, accountID string) (harness.Credential, bool) {
+	if accountID == "" {
+		return harness.Credential{}, true
+	}
+	account, err := service.options.Store.AgentAccount(ctx, accountID)
+	if err != nil {
+		return harness.Credential{}, false
+	}
+	credential, err := service.credential(account)
+	return credential, err == nil
+}
+
 func (service *Service) MarkOutOfCredits(ctx context.Context, accountID string) {
 	account, err := service.options.Store.AgentAccount(ctx, accountID)
 	if err != nil {

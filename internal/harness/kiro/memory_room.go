@@ -80,6 +80,9 @@ func (pool *Pool) quietAgentsOldestFirst() []*Kiro {
 	pool.mutex.Lock()
 	agents := make([]*Kiro, 0, len(pool.agents))
 	for _, agent := range pool.agents {
+		if agent.isRemote() {
+			continue
+		}
 		agents = append(agents, agent)
 	}
 	pool.mutex.Unlock()

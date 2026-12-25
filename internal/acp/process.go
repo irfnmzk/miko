@@ -15,6 +15,7 @@ type Process struct {
 	command    *exec.Cmd
 	Connection *Connection
 	exited     chan struct{}
+	stop       func()
 }
 
 func StartProcess(name string, arguments []string, directory string, environment []string, handler Handler, logs io.Writer) (*Process, error) {
@@ -59,6 +60,11 @@ func (process *Process) Exited() <-chan struct{} {
 }
 
 func (process *Process) Stop(ctx context.Context) {
+	if process.stop != nil {
+		process.stop()
+		<-process.exited
+		return
+	}
 	processtree.Interrupt(process.command)
 	select {
 	case <-process.exited:

@@ -1,17 +1,23 @@
-import { MonitorIcon, ServerIcon } from "lucide-react";
+import { CloudIcon, MonitorIcon, ServerIcon } from "lucide-react";
 
 import type { Machine } from "~/api/types";
 import { MachineLocal } from "~/api/types";
 import { MachineRowMenu } from "~/features/computers/machine-row-menu";
 import { MachineStatusLabel } from "~/features/computers/machine-status-label";
-import { capacityText, isOverAssigned, machineAddress } from "~/features/computers/machine-text";
+import {
+  capacityText,
+  isCloud,
+  isOverAssigned,
+  machineAddress,
+} from "~/features/computers/machine-text";
 import { useMachineRow } from "~/features/computers/use-machine-row";
 import { cn } from "~/lib/utils";
 
 export function MachineRow({ machine, manage }: { machine: Machine; manage: boolean }) {
   const row = useMachineRow(machine.id, manage);
   const local = machine.kind === MachineLocal;
-  const Icon = local ? MonitorIcon : ServerIcon;
+  const cloud = isCloud(machine);
+  const Icon = cloud ? CloudIcon : local ? MonitorIcon : ServerIcon;
   const problem = row.check?.online === false ? row.check.message : "";
 
   return (
@@ -21,10 +27,14 @@ export function MachineRow({ machine, manage }: { machine: Machine; manage: bool
         <span className="truncate text-sm font-medium text-foreground">{machine.name}</span>
         <span className="truncate text-xs text-muted-foreground">
           {machineAddress(machine)}
-          {" · "}
-          <span className={cn(isOverAssigned(machine) && "text-warning")}>
-            {capacityText(machine)}
-          </span>
+          {cloud ? null : (
+            <>
+              {" · "}
+              <span className={cn(isOverAssigned(machine) && "text-warning")}>
+                {capacityText(machine)}
+              </span>
+            </>
+          )}
         </span>
         {problem || row.note || row.error ? (
           <span
@@ -40,7 +50,7 @@ export function MachineRow({ machine, manage }: { machine: Machine; manage: bool
         ) : null}
       </span>
       {manage ? <MachineStatusLabel check={row.check} local={local} /> : null}
-      {manage ? (
+      {manage && !cloud ? (
         <MachineRowMenu
           name={machine.name}
           busy={row.busy}

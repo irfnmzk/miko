@@ -298,9 +298,11 @@ func (service *Service) prepareHarnessSession(ctx context.Context, record store.
 	agent := service.sessionHarness(record)
 	setup := service.setupFor(ctx, record)
 	if record.HarnessSessionID != "" && !service.startsFreshAfterIdle(record) {
-		if err := agent.ResumeSession(ctx, record.HarnessSessionID, setup); err == nil {
+		err := agent.ResumeSession(ctx, record.HarnessSessionID, setup)
+		if err == nil {
 			return record.HarnessSessionID, false, "", nil
 		}
+		log.Printf("chat %s starts a new agent session: %v", record.ID, err)
 	}
 	harnessSessionID, err := agent.NewSession(ctx, setup)
 	if err != nil {

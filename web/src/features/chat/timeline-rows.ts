@@ -54,6 +54,7 @@ interface TimelineInput {
   error: string | null;
   expandedIds: ReadonlySet<string>;
   showActivity: boolean;
+  computerStep?: string;
 }
 
 interface Turn {
@@ -318,8 +319,26 @@ export function buildTimelineRows(input: TimelineInput): TimelineRow[] {
     const context = turnContext(turn, live, input.expandedIds, arranged.attached);
     return input.showActivity ? turnRows(turn, context) : messageTurnRows(turn, context);
   });
+  if (input.running && input.computerStep) showComputerStep(rows, input.computerStep);
   if (input.error) rows.push({ kind: "error", id: "turn-error-row", error: input.error });
   return rows;
+}
+
+function showComputerStep(rows: TimelineRow[], computerStep: string) {
+  const activity = computerStep.replace(/…$/, "");
+  const index = rows.findIndex((row) => row.kind === "replying");
+  const replying: TimelineRow = {
+    kind: "replying",
+    id: "replying-indicator-row",
+    activity,
+    step: "",
+    place: "",
+  };
+  if (index === -1) {
+    rows.push(replying);
+    return;
+  }
+  rows[index] = replying;
 }
 
 export function rowItemId(row: TimelineRow): string | undefined {

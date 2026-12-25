@@ -2,6 +2,7 @@ package computer
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 )
@@ -32,7 +33,7 @@ func (computer *Computer) hasRunningCommands() bool {
 }
 
 func (computer *Computer) isIdle() bool {
-	return !computer.options.Standalone && !computer.hasRunningCommands() && computer.idleFor() >= computer.options.IdleAfter
+	return !computer.IsStandalone() && !computer.hasRunningCommands() && computer.idleFor() >= computer.options.IdleAfter
 }
 
 func (computer *Computer) stopIfIdle(ctx context.Context) bool {
@@ -47,9 +48,20 @@ func (computer *Computer) stopIfIdle(ctx context.Context) bool {
 	if !computer.isIdle() {
 		return false
 	}
-	if err := computer.stopContainer(ctx); err != nil {
+	if err := computer.fallAsleep(ctx); err != nil {
 		return false
 	}
 	computer.replaceAwake(nil, computer.options.Now())
 	return true
+}
+
+func (computer *Computer) fallAsleep(ctx context.Context) error {
+	if computer.options.Sleep == nil {
+		return computer.stopContainer(ctx)
+	}
+	computer.ready = false
+	if _, err := computer.inside(ctx, nil, execution{root: true}, "kill", "1"); err != nil && !IsOffline(err) && computer.isConnected() {
+		return fmt.Errorf("stop the cloud computer: %w", err)
+	}
+	return computer.options.Sleep(ctx)
 }

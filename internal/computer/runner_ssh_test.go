@@ -137,3 +137,10 @@ func TestMissingDockerOnTheOtherMachineIsReportedAsOffline(t *testing.T) {
 		t.Fatalf("expected docker missing, got %v", err)
 	}
 }
+
+func TestLeadingArgumentsComeBeforeEachCommand(t *testing.T) {
+	remote := newSSHRunner(SSHTarget{}, "/usr/bin/docker", "--host", "unix:///run/docker.sock")
+	if line := remote.commandLine([]string{"ps"}); line != "'/usr/bin/docker' '--host' 'unix:///run/docker.sock' 'ps'" {
+		t.Fatalf("got %s", line)
+	}
+}

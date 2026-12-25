@@ -103,7 +103,7 @@ func (service *Service) checkCreate(ctx context.Context, input ComputerRequestIn
 	if err != nil {
 		return store.ComputerRequest{}, "", err
 	}
-	request := NewComputer{OwnerID: ownerID, Name: strings.TrimSpace(input.Name), MachineID: machine.ID, CPUs: orDefault(input.CPUs, DefaultCPUs), MemoryMB: memoryOf(input.MemoryGB)}
+	request := NewComputer{OwnerID: ownerID, Name: strings.TrimSpace(input.Name), MachineID: machine.ID, CPUs: orDefault(input.CPUs, DefaultCPUs), MemoryMB: memoryOf(input.MemoryGB)}.sized()
 	if _, err := service.CheckNewComputer(ctx, request); err != nil {
 		return store.ComputerRequest{}, "", errors.New(describe(err))
 	}
@@ -166,6 +166,9 @@ func (service *Service) checkResize(ctx context.Context, input ComputerRequestIn
 	}
 	if current.PC() {
 		return store.ComputerRequest{}, "", errors.New("your computer is a pc; it has no limits to resize")
+	}
+	if onCloud(*current) {
+		return store.ComputerRequest{}, "", errors.New(describe(errCloudFixedSize))
 	}
 	cpus := orDefault(input.CPUs, current.CPUs)
 	memory := current.MemoryMB

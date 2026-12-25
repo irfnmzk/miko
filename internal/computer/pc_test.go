@@ -92,7 +92,7 @@ func TestKillingARunOnAPCStopsItsWholeProcessTree(t *testing.T) {
 
 func TestAPCHasNoSavedHome(t *testing.T) {
 	pc, _, _ := newTestPC(t)
-	if err := pc.SaveHome(context.Background(), pcTestBot, nil, nil); !errors.Is(err, ErrNotOnPC) {
+	if err := pc.SaveHome(context.Background(), pcTestBot, nil, 0, nil); !errors.Is(err, ErrNotOnPC) {
 		t.Fatalf("save err = %v", err)
 	}
 }

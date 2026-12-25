@@ -10,6 +10,7 @@ import { cn } from "~/lib/utils";
 export function ComputerSleeping({ bot, className }: { bot: Bot; className?: string }) {
   const { requested, error, wake } = useWakeComputer(bot.id);
   const waking = requested || bot.computer === ComputerWaking;
+  const problem = error ?? (waking ? null : bot.computerProblem || null);
 
   return (
     <div
@@ -20,15 +21,15 @@ export function ComputerSleeping({ bot, className }: { bot: Bot; className?: str
     >
       <MoonIcon aria-hidden className="size-5 text-muted-foreground" />
       <p className="text-sm text-muted-foreground">
-        {waking ? "Waking up the computer…" : "The computer is sleeping"}
+        {waking ? bot.computerStep || "Waking up the computer…" : "The computer is sleeping"}
       </p>
       <Button size="compact" variant="outline" disabled={waking} onClick={() => void wake()}>
         {waking ? <Spinner size="xs" /> : null}
         {waking ? "Waking up" : "Wake up"}
       </Button>
-      {error ? (
+      {problem ? (
         <p role="alert" className="text-xs text-destructive-foreground">
-          {error}
+          {problem}
         </p>
       ) : null}
     </div>

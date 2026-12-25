@@ -36,6 +36,7 @@ type Options struct {
 	Image        string
 	LocalImage   bool
 	PublicURL    string
+	Cloud        *Cloud
 	IdleAfter    time.Duration
 	Now          func() time.Time
 }
@@ -47,6 +48,7 @@ type Service struct {
 	computers map[string]*computer.Computer
 	moves     map[string]api.BotMove
 	tunnels   tunnels
+	sandboxes sandboxes
 	refusals  map[string]string
 	hooks     hooks
 	saves     saves
@@ -73,7 +75,7 @@ func New(options Options) *Service {
 		options.LocalCommand = "docker"
 	}
 	watching, stopWatch := context.WithCancel(context.Background())
-	return &Service{options: options, computers: map[string]*computer.Computer{}, moves: map[string]api.BotMove{}, tunnels: tunnels{waiting: map[string]*tunnel{}}, refusals: map[string]string{}, saves: newSaves(), watching: watching, stopWatch: stopWatch}
+	return &Service{options: options, computers: map[string]*computer.Computer{}, moves: map[string]api.BotMove{}, tunnels: tunnels{waiting: map[string]*tunnel{}}, sandboxes: sandboxes{open: map[string]*openSandbox{}, failedJoins: map[string]time.Time{}, seen: map[string]bool{}, setups: map[string]*sync.Mutex{}, steps: map[string]string{}, problems: map[string]string{}}, refusals: map[string]string{}, saves: newSaves(), watching: watching, stopWatch: stopWatch}
 }
 
 func (service *Service) SetSessions(sessions *session.Service) {
@@ -108,6 +110,11 @@ func (service *Service) SetBotStopper(stop func(ctx context.Context, botID strin
 func (service *Service) Open(ctx context.Context) error {
 	if service.options.ThisPC {
 		if err := service.options.Store.EnsureThisPC(ctx, service.options.Now()); err != nil {
+			return err
+		}
+	}
+	if service.cloudOn() {
+		if err := service.options.Store.EnsureCloudMachine(ctx, service.options.Now()); err != nil {
 			return err
 		}
 	}
@@ -149,6 +156,9 @@ func (service *Service) workingComputer(ctx context.Context, botID string) (*com
 	if err != nil {
 		return nil, err
 	}
+	if err := service.ensureCloudAwake(ctx, computerID, target); err != nil {
+		return nil, err
+	}
 	if err := service.ensureRestored(ctx, botID, computerID, target); err != nil {
 		return nil, err
 	}
@@ -183,6 +193,9 @@ func (service *Service) computerOptions(ctx context.Context, record store.Comput
 	}
 	if record.Standalone() {
 		return service.standaloneOptions(record)
+	}
+	if onCloud(record) {
+		return service.cloudOptions(record)
 	}
 	machine, err := service.options.Store.Machine(ctx, record.MachineID)
 	if err != nil {

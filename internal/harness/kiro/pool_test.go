@@ -35,6 +35,12 @@ func (fake *fakeAccounts) accounts() Accounts {
 			credential, found := fake.usable[accountID]
 			return credential, found
 		},
+		Keep: func(ctx context.Context, accountID string) (harness.Credential, bool) {
+			fake.mutex.Lock()
+			defer fake.mutex.Unlock()
+			credential, found := fake.usable[accountID]
+			return credential, found || accountID == ""
+		},
 		Exhausted: func(ctx context.Context, accountID string) {
 			fake.mutex.Lock()
 			defer fake.mutex.Unlock()

@@ -61,11 +61,40 @@ function computerFixture(patch: Partial<Computer> = {}): Computer {
     status: "active",
     outdated: false,
     problem: "",
+    step: "",
     botIds: [],
     createdAt: "",
     ...patch,
   };
 }
+
+describe("cloud computers", () => {
+  it("say when they sleep and show each wake step", () => {
+    expect(computerStatusText(computerFixture({ machineId: "cloud", status: "asleep" }))).toBe(
+      "Asleep",
+    );
+    const waking = computerFixture({
+      machineId: "cloud",
+      status: "starting",
+      step: "Starting Docker…",
+    });
+    expect(computerStatusText(waking)).toBe("Starting Docker");
+    expect(computerStatusText(computerFixture({ status: "starting" }))).toBe("Waking up");
+  });
+
+  const cloud = machineFixture({ id: "cloud", name: "Kiro cloud", kind: "cloud", cpus: 0 });
+
+  it("have no size to pick or change", () => {
+    const computer = computerFixture({ machineId: "cloud", cpus: 0, memoryMb: 0 });
+    expect(computerSize(computer)).toBe("Kiro sandbox");
+    expect(canResize(computer)).toBe(false);
+  });
+
+  it("say that each one gets its own sandbox", () => {
+    expect(machineAddress(cloud)).toBe("Each computer gets its own Kiro sandbox");
+    expect(roomText(cloud)).toBe("This computer gets its own Kiro sandbox.");
+  });
+});
 
 describe("machine text", () => {
   it("shows the sign-in address and leaves out the default port", () => {

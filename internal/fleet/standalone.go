@@ -108,14 +108,8 @@ func (service *Service) joinFor(ctx context.Context, record store.Computer, serv
 	if err != nil {
 		return api.StandaloneJoin{}, err
 	}
-	token, err := randomToken()
+	token, err := service.newJoinToken(ctx, record)
 	if err != nil {
-		return api.StandaloneJoin{}, err
-	}
-	record.JoinHash = hashToken(token)
-	record.JoinExpiresAt = service.options.Now().Add(joinLifetime)
-	record.UpdatedAt = service.options.Now()
-	if err := service.options.Store.UpdateComputer(ctx, record); err != nil {
 		return api.StandaloneJoin{}, err
 	}
 	summary, err := service.summary(ctx, record)
@@ -124,9 +118,20 @@ func (service *Service) joinFor(ctx context.Context, record store.Computer, serv
 	}
 	launch := service.launchFor(record, server, token)
 	return api.StandaloneJoin{
-		Computer: summary, JoinToken: token, ExpiresAt: record.JoinExpiresAt.UTC().Format(time.RFC3339),
+		Computer: summary, JoinToken: token, ExpiresAt: service.options.Now().Add(joinLifetime).UTC().Format(time.RFC3339),
 		Docker: launch.docker(), Podman: launch.podman(), Kubernetes: launch.kubernetes(),
 	}, nil
+}
+
+func (service *Service) newJoinToken(ctx context.Context, record store.Computer) (string, error) {
+	token, err := randomToken()
+	if err != nil {
+		return "", err
+	}
+	record.JoinHash = hashToken(token)
+	record.JoinExpiresAt = service.options.Now().Add(joinLifetime)
+	record.UpdatedAt = service.options.Now()
+	return token, service.options.Store.UpdateComputer(ctx, record)
 }
 
 func (service *Service) launchFor(record store.Computer, server string, token string) launchSettings {
@@ -212,7 +217,9 @@ func (service *Service) Join(ctx context.Context, request api.JoinComputerReques
 		return api.JoinComputerResponse{}, err
 	}
 	service.dropTunnel(record.ID)
-	service.forget(record.ID)
+	if !onCloud(record) {
+		service.forget(record.ID)
+	}
 	service.publishChanged()
 	return api.JoinComputerResponse{ComputerID: record.ID, Token: token, ServerKey: serverKey}, nil
 }
@@ -236,7 +243,7 @@ func (service *Service) ComputerOfToken(ctx context.Context, token string, repor
 	if report.Protocol != agent.Protocol {
 		return "", ErrOldAgent
 	}
-	if !record.PC() && (report.CPUs <= 0 || report.MemoryMB <= 0) {
+	if !record.PC() && !onCloud(record) && (report.CPUs <= 0 || report.MemoryMB <= 0) {
 		service.refuse(record.ID, ErrNoLimits.Error())
 		return "", ErrNoLimits
 	}
@@ -298,7 +305,11 @@ func (service *Service) ServeComputer(ctx context.Context, computerID string, co
 	if previous != nil {
 		previous.close()
 	}
-	service.forget(computerID)
+	if service.isCloudComputer(computerID) {
+		go service.watchCloudComputer(computerID)
+	} else {
+		service.forget(computerID)
+	}
 	service.publishChanged()
 	go service.holdPCConnection(computerID)
 	select {

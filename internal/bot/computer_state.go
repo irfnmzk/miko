@@ -5,13 +5,14 @@ import (
 	"errors"
 
 	"github.com/irfnmzk/miko/internal/api"
+	"github.com/irfnmzk/miko/internal/fleet"
 )
 
 func (service *Service) computerState(botID string) api.ComputerState {
 	service.mutex.Lock()
 	waking := service.waking[botID]
 	service.mutex.Unlock()
-	if waking {
+	if waking || service.cloudState(context.Background(), botID).Step != "" {
 		return api.ComputerWaking
 	}
 	if service.options.Computers != nil && service.options.Computers.OnPC(context.Background(), botID) {
@@ -21,6 +22,13 @@ func (service *Service) computerState(botID string) api.ComputerState {
 		return api.ComputerAwake
 	}
 	return api.ComputerSleeping
+}
+
+func (service *Service) cloudState(ctx context.Context, botID string) fleet.CloudState {
+	if service.options.Computers == nil {
+		return fleet.CloudState{}
+	}
+	return service.options.Computers.CloudStateOfBot(ctx, botID)
 }
 
 func (service *Service) WakeComputer(ctx context.Context, botID string) error {

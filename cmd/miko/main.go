@@ -88,6 +88,7 @@ func run(settings configuration) error {
 		ComputerImage:         settings.computerImage,
 		PublicURL:             settings.address,
 		AllowLocalConnections: settings.allowLocalConnections,
+		CloudComputers:        os.Getenv(workspace.CloudComputersVariable) == "1",
 	})
 	if err != nil {
 		return err

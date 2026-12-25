@@ -22,6 +22,7 @@ function computer(patch: Partial<Computer> = {}): Computer {
     status: "active",
     outdated: false,
     problem: "",
+    step: "",
     botIds: [],
     createdAt: "",
     ...patch,

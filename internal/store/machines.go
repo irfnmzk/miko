@@ -8,7 +8,10 @@ import (
 	"time"
 )
 
-const LocalMachineID = "local"
+const (
+	LocalMachineID = "local"
+	CloudMachineID = "cloud"
+)
 
 type Machine struct {
 	ID        string
@@ -75,6 +78,18 @@ func (store *Store) EnsureLocalMachine(ctx context.Context, runtime string, now 
 	)
 	if err != nil {
 		return fmt.Errorf("add this machine: %w", err)
+	}
+	return nil
+}
+
+func (store *Store) EnsureCloudMachine(ctx context.Context, now time.Time) error {
+	_, err := store.database.ExecContext(ctx,
+		`INSERT INTO machines (id, name, kind, created_at, updated_at) VALUES (?, 'Kiro cloud', 'cloud', ?, ?)
+		 ON CONFLICT DO NOTHING`,
+		CloudMachineID, formatTime(now), formatTime(now),
+	)
+	if err != nil {
+		return fmt.Errorf("add the cloud machine: %w", err)
 	}
 	return nil
 }

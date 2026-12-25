@@ -383,6 +383,7 @@ func (service *Service) PublishBotOfSession(ctx context.Context, sessionID strin
 }
 
 func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
+	cloud := service.cloudState(ctx, record.ID)
 	job, _ := service.options.Store.CurrentJob(ctx, record.ID)
 	reply := service.lastReply(ctx, record)
 	waiting := service.waitingFor(ctx, record)
@@ -397,32 +398,34 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		sharedWith = append(sharedWith, memberID)
 	}
 	return api.Bot{
-		ID:            record.ID,
-		OwnerID:       record.OwnerID,
-		Name:          record.Name,
-		Picture:       pictureOf(record),
-		Label:         record.Label,
-		SessionID:     record.SessionID,
-		Pinned:        record.Pinned,
-		Hidden:        record.Hidden,
-		SectionID:     record.SectionID,
-		Position:      record.Position,
-		Shared:        len(shares) > 0,
-		SharedWith:    sharedWith,
-		SharedWithAll: sharedWithAll,
-		Job:           toAPIJob(job),
-		Running:       service.options.Sessions.IsWorking(record.SessionID),
-		Computer:      service.computerState(record.ID),
-		ComputerID:    service.computerID(ctx, record.ID),
-		Save:          service.saveState(ctx, record.ID),
-		Move:          service.moveState(record.ID),
-		LastReply:     reply.text,
-		LastReplyAt:   reply.at,
-		WorkingIn:     service.workingIn(record.ID),
-		NeedsYou:      len(waiting) > 0,
-		Waiting:       waiting,
-		CreatedAt:     record.CreatedAt.UTC().Format(time.RFC3339Nano),
-		UpdatedAt:     record.UpdatedAt.UTC().Format(time.RFC3339Nano),
+		ID:              record.ID,
+		OwnerID:         record.OwnerID,
+		Name:            record.Name,
+		Picture:         pictureOf(record),
+		Label:           record.Label,
+		SessionID:       record.SessionID,
+		Pinned:          record.Pinned,
+		Hidden:          record.Hidden,
+		SectionID:       record.SectionID,
+		Position:        record.Position,
+		Shared:          len(shares) > 0,
+		SharedWith:      sharedWith,
+		SharedWithAll:   sharedWithAll,
+		Job:             toAPIJob(job),
+		Running:         service.options.Sessions.IsWorking(record.SessionID),
+		Computer:        service.computerState(record.ID),
+		ComputerID:      service.computerID(ctx, record.ID),
+		Save:            service.saveState(ctx, record.ID),
+		Move:            service.moveState(record.ID),
+		ComputerStep:    cloud.Step,
+		ComputerProblem: cloud.Problem,
+		LastReply:       reply.text,
+		LastReplyAt:     reply.at,
+		WorkingIn:       service.workingIn(record.ID),
+		NeedsYou:        len(waiting) > 0,
+		Waiting:         waiting,
+		CreatedAt:       record.CreatedAt.UTC().Format(time.RFC3339Nano),
+		UpdatedAt:       record.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 
