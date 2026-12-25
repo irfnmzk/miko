@@ -43,6 +43,7 @@ export function useChat(sessionId: string) {
   const [olderLoadAttempt, setOlderLoadAttempt] = useState<OlderPageLoadAttempt | null>(null);
   const [loadingNewer, setLoadingNewer] = useState(false);
   const olderLoadAttemptRef = useRef<OlderPageLoadAttempt | null>(null);
+  const olderLoadScope = JSON.stringify([connection.server, sessionId]);
 
   useEffect(() => {
     let current = true;
@@ -78,9 +79,13 @@ export function useChat(sessionId: string) {
     (retry: boolean) => {
       const before = items[0]?.id;
       if (!page.hasOlder || before === undefined) return;
-      const boundary = olderPageBoundary(sessionId, before);
+      const boundary = olderPageBoundary(olderLoadScope, before);
       if (!canStartOlderPageLoad(olderLoadAttemptRef.current, boundary, retry)) return;
-      const attempt: OlderPageLoadAttempt = { boundary, status: "loading" };
+      const attempt: OlderPageLoadAttempt = {
+        scope: olderLoadScope,
+        boundary,
+        status: "loading",
+      };
       const request = captureItemPageRequest(connection.server, sessionId);
       updateOlderLoadAttempt(attempt);
       setError("");
@@ -100,7 +105,7 @@ export function useChat(sessionId: string) {
           updateOlderLoadAttempt({ ...attempt, status: "failed" });
         });
     },
-    [connection, items, page.hasOlder, sessionId, updateOlderLoadAttempt],
+    [connection, items, olderLoadScope, page.hasOlder, sessionId, updateOlderLoadAttempt],
   );
 
   const loadOlder = useCallback(() => requestOlder(false), [requestOlder]);
@@ -124,14 +129,16 @@ export function useChat(sessionId: string) {
   }, [connection, items, loadingNewer, page.hasNewer, sessionId]);
 
   const needsOlder = timelineNeedsOlderItems(items, timelineRunning, timeline.expanded);
-  const currentOlderBoundary = olderPageBoundary(sessionId, items[0]?.id);
+  const currentOlderBoundary = olderPageBoundary(olderLoadScope, items[0]?.id);
   const currentOlderStatus = olderPageLoadStatus(olderLoadAttempt, currentOlderBoundary);
 
   useEffect(
     () => () => {
-      olderLoadAttemptRef.current = null;
+      if (olderLoadAttemptRef.current?.scope === olderLoadScope) {
+        olderLoadAttemptRef.current = null;
+      }
     },
-    [connection.server, sessionId],
+    [olderLoadScope],
   );
 
   useEffect(() => {

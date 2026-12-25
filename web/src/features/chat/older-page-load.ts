@@ -1,12 +1,13 @@
 export type OlderPageLoadStatus = "idle" | "loading" | "complete" | "failed";
 
 export interface OlderPageLoadAttempt {
+  scope: string;
   boundary: string;
   status: Exclude<OlderPageLoadStatus, "idle">;
 }
 
-export function olderPageBoundary(sessionId: string, firstItemId: string | undefined): string {
-  return JSON.stringify([sessionId, firstItemId]);
+export function olderPageBoundary(scope: string, firstItemId: string | undefined): string {
+  return JSON.stringify([scope, firstItemId]);
 }
 
 export function olderPageLoadStatus(

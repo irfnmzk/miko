@@ -77,7 +77,7 @@ export function MessagesTimeline({
       if (!hasOlder || loadingOlder || before === undefined) return;
       const boundary = olderPageBoundary(sessionId, before);
       if (!canStartOlderPageLoad(olderLoadAttemptRef.current, boundary, retry)) return;
-      const attempt: OlderPageLoadAttempt = { boundary, status: "loading" };
+      const attempt: OlderPageLoadAttempt = { scope: sessionId, boundary, status: "loading" };
       updateOlderLoadAttempt(attempt);
       void loadOlderItems(sessionId)
         .then((applied) => {
@@ -99,7 +99,9 @@ export function MessagesTimeline({
 
   useEffect(
     () => () => {
-      olderLoadAttemptRef.current = null;
+      if (olderLoadAttemptRef.current?.scope === sessionId) {
+        olderLoadAttemptRef.current = null;
+      }
     },
     [sessionId],
   );

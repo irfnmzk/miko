@@ -12,14 +12,14 @@ describe("older chat page loading", () => {
   const boundary = olderPageBoundary("session", "first");
 
   it("shares one loading attempt between automatic and scroll loading", () => {
-    const attempt: OlderPageLoadAttempt = { boundary, status: "loading" };
+    const attempt: OlderPageLoadAttempt = { scope: "session", boundary, status: "loading" };
 
     expect(canStartOlderPageLoad(attempt, boundary, false)).toBe(false);
     expect(canStartOlderPageLoad(attempt, boundary, true)).toBe(false);
   });
 
   it("stops automatic loading after failure and allows a deliberate retry", () => {
-    const attempt: OlderPageLoadAttempt = { boundary, status: "failed" };
+    const attempt: OlderPageLoadAttempt = { scope: "session", boundary, status: "failed" };
 
     expect(canStartOlderPageLoad(attempt, boundary, false)).toBe(false);
     expect(canStartOlderPageLoad(attempt, boundary, true)).toBe(true);
@@ -27,7 +27,7 @@ describe("older chat page loading", () => {
   });
 
   it("starts automatically when the loaded boundary advances", () => {
-    const attempt: OlderPageLoadAttempt = { boundary, status: "complete" };
+    const attempt: OlderPageLoadAttempt = { scope: "session", boundary, status: "complete" };
     const nextBoundary = olderPageBoundary("session", "older");
 
     expect(olderPageLoadStatus(attempt, nextBoundary)).toBe("idle");
