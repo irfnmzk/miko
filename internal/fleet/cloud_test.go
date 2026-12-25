@@ -149,7 +149,16 @@ func newRunningCloudComputer(t *testing.T) (savingFixture, *fakeCloud, string) {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
+	waitUntil(t, "the cloud computer is up", func() bool { return test.service.isCloudUp(created.ID) })
 	return test, fake, created.ID
+}
+
+func (service *Service) isCloudUp(computerID string) bool {
+	return service.isConnected(computerID) && service.cloudStateOf(computerID).Step == ""
+}
+
+func (service *Service) hasCloudProblem(computerID string) bool {
+	return service.cloudStateOf(computerID).Problem != ""
 }
 
 func TestACloudComputerStartsInItsOwnSandboxWithoutLimits(t *testing.T) {
@@ -248,21 +257,37 @@ func TestDeletingACloudComputerDeletesItsSandbox(t *testing.T) {
 	}
 }
 
-func TestACloudComputerThatCannotStartLeavesNoSandboxBehind(t *testing.T) {
+func TestACloudComputerThatCannotStartStaysWithItsProblemAndLeavesNoSandbox(t *testing.T) {
 	test, fake := newCloudFixture(t)
 	fake.dialErr = errors.New("no way in")
 
-	_, err := test.createCloudComputer(t)
+	created, err := test.createCloudComputer(t)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	waitUntil(t, "the failure is shown", func() bool { return test.service.hasCloudProblem(created.ID) })
 
-	if err == nil || !strings.Contains(describe(err), "Kiro cloud isn't available") {
-		t.Fatalf("got %v", err)
+	summary, _ := test.service.summary(t.Context(), mustComputer(t, test, created.ID))
+	if !strings.Contains(summary.Problem, "Kiro cloud isn't available") {
+		t.Fatalf("got %+v", summary)
 	}
 	if fake.deletedSandboxes() != "team-01/box-1" {
 		t.Fatalf("deleted %q", fake.deletedSandboxes())
 	}
-	if _, err := test.store.ComputerByName(t.Context(), "builds"); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("expected no computer left, got %v", err)
+}
+
+func TestCreatingACloudComputerAnswersAtOnceAndFinishesInTheBackground(t *testing.T) {
+	test, _ := newCloudFixture(t)
+	test.joinWhenStarted(t)
+	requestContext, endRequest := context.WithCancel(t.Context())
+
+	created, err := test.service.CreateComputer(requestContext, NewComputer{OwnerID: "irfan", Name: "quick", MachineID: store.CloudMachineID}, func(string) {})
+	endRequest()
+
+	if err != nil {
+		t.Fatalf("create: %v", err)
 	}
+	waitUntil(t, "the computer is up although the request ended", func() bool { return test.service.isCloudUp(created.ID) })
 }
 
 func TestACloudComputerNeedsMikosPublicAddress(t *testing.T) {

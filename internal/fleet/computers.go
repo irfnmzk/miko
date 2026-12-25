@@ -129,6 +129,8 @@ func (service *Service) CheckNewComputer(ctx context.Context, request NewCompute
 		if err := checkLimits(request.CPUs, request.MemoryMB); err != nil {
 			return store.Machine{}, err
 		}
+	} else if _, err := checkServer(service.options.PublicURL); err != nil {
+		return store.Machine{}, errCloudNeedsAddress
 	}
 	quota := quotaChange{ownerID: request.OwnerID, cpus: request.CPUs, memoryMB: request.MemoryMB, addsComputer: true}
 	if err := service.checkQuota(ctx, quota); err != nil {
@@ -146,6 +148,11 @@ func (service *Service) CreateComputer(ctx context.Context, request NewComputer,
 	record := store.Computer{ID: newID(), OwnerID: request.OwnerID, Name: request.Name, MachineID: request.MachineID, CPUs: request.CPUs, MemoryMB: request.MemoryMB, CreatedAt: now, UpdatedAt: now}
 	if err := service.options.Store.CreateComputer(ctx, record); err != nil {
 		return api.Computer{}, err
+	}
+	if onCloud(record) {
+		service.publishChanged()
+		go service.bringUpCloud(record.ID)
+		return service.summary(ctx, record)
 	}
 	if err := service.bringUp(ctx, record.ID, progress); err != nil {
 		service.undoCreate(ctx, record.ID)

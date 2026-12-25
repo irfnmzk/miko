@@ -13,6 +13,7 @@ const (
 	cloudIdleAfter  = 10 * time.Minute
 	cloudSleepLimit = 10 * time.Second
 	cloudWarmLimit  = 5 * time.Minute
+	cloudFirstStart = 10 * time.Minute
 )
 
 func (service *Service) computerToUse(ctx context.Context, botID string) (*computer.Computer, error) {
@@ -111,5 +112,13 @@ func (service *Service) WarmUp(computerID string) {
 	}
 	if err != nil {
 		log.Printf("wake cloud computer %s: %s", computerID, describe(err))
+	}
+}
+
+func (service *Service) bringUpCloud(computerID string) {
+	ctx, cancel := context.WithTimeout(service.watching, cloudFirstStart)
+	defer cancel()
+	if err := service.bringUp(ctx, computerID, func(string) {}); err != nil {
+		log.Printf("start cloud computer %s: %s", computerID, describe(err))
 	}
 }
