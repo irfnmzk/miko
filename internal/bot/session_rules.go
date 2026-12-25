@@ -47,6 +47,7 @@ Your job and this task:
 `
 
 const githubRule = `- GitHub: use the gh CLI on your computer by default, for cloning (gh repo clone), pull requests, issues, reviews, Actions and releases; install it if it's missing and sign in as below. Reach GitHub through find_tools and use_tool only when gh can't do it.
+- Watching CI: never check in a loop or say you will look later. After a push, start "sleep 15 && gh pr checks <number> --watch" with run_in_background and end your turn; miko wakes you when the checks are done. "no checks reported" means CI has not started or the pull request has a conflict: look with gh pr view <number> --json mergeable,headRefOid, fix a conflict, then watch again. Before you report the result, make sure it is for your latest commit. When a check failed, read it with gh run view <run id> --log-failed.
 `
 
 const teammateRules = `

@@ -257,3 +257,11 @@ func TestBotsLearnWhatIsSavedBeforeMakingSomethingToKeep(t *testing.T) {
 		t.Fatalf("saving skill on a pc: %q", onPC)
 	}
 }
+
+func TestBotsWatchCIInTheBackgroundInEveryChat(t *testing.T) {
+	for _, inThread := range []bool{false, true} {
+		if !strings.Contains(rulesFor(rulesInput{inThread: inThread}), "gh pr checks <number> --watch\" with run_in_background and end your turn") {
+			t.Fatalf("the rules don't say how to watch CI (in a thread: %v)", inThread)
+		}
+	}
+}

@@ -20,7 +20,7 @@ const (
 )
 
 const runInBackgroundDescription = `Start a shell command in the background and get its job id.
-- A command that finishes but may take over a minute (tests, builds, installs, long downloads): end your turn after starting it, unless other work does not need its result. miko wakes you with the exit code and last lines when it ends.
+- A command that finishes but may take over a minute (tests, builds, installs, long downloads, watching CI): end your turn after starting it, unless other work does not need its result. miko wakes you with the exit code and last lines when it ends.
 - A server, or anything that keeps running: set ready_port or ready_text. The call returns when it is ready, or with its last lines when it failed or is not ready in time, and you go on in the same turn. It never ends, so nothing wakes you later.
 - Start each server with its own call, and let it print instead of sending its output to a file, so ready_text and read_background can see it.
 - Do not use nohup or & for this: miko cannot track, show or stop those.
