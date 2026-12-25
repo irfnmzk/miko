@@ -811,9 +811,11 @@ const (
 )
 
 type BotMove struct {
-	ComputerID string   `json:"computerId"`
-	Step       MoveStep `json:"step"`
-	Error      string   `json:"error"`
+	ComputerID  string   `json:"computerId"`
+	Step        MoveStep `json:"step"`
+	CopiedBytes int64    `json:"copiedBytes"`
+	TotalBytes  int64    `json:"totalBytes"`
+	Error       string   `json:"error"`
 }
 
 type MoveBotRequest struct {

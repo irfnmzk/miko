@@ -52,6 +52,7 @@ type Service struct {
 	refusals  map[string]string
 	hooks     hooks
 	saves     saves
+	copies    copies
 	watching  context.Context
 	stopWatch context.CancelFunc
 }
@@ -75,7 +76,7 @@ func New(options Options) *Service {
 		options.LocalCommand = "docker"
 	}
 	watching, stopWatch := context.WithCancel(context.Background())
-	return &Service{options: options, computers: map[string]*computer.Computer{}, moves: map[string]api.BotMove{}, tunnels: tunnels{waiting: map[string]*tunnel{}}, sandboxes: sandboxes{open: map[string]*openSandbox{}, failedJoins: map[string]time.Time{}, seen: map[string]bool{}, setups: map[string]*sync.Mutex{}, steps: map[string]string{}, problems: map[string]string{}}, refusals: map[string]string{}, saves: newSaves(), watching: watching, stopWatch: stopWatch}
+	return &Service{options: options, computers: map[string]*computer.Computer{}, moves: map[string]api.BotMove{}, tunnels: tunnels{waiting: map[string]*tunnel{}}, sandboxes: sandboxes{open: map[string]*openSandbox{}, failedJoins: map[string]time.Time{}, seen: map[string]bool{}, setups: map[string]*sync.Mutex{}, steps: map[string]string{}, problems: map[string]string{}}, refusals: map[string]string{}, saves: newSaves(), copies: newCopies(), watching: watching, stopWatch: stopWatch}
 }
 
 func (service *Service) SetSessions(sessions *session.Service) {

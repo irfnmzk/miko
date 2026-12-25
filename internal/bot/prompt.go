@@ -36,6 +36,7 @@ type promptInput struct {
 	OnPC           bool
 	Storage        string
 	StorageWarning bool
+	Unsaved        string
 	Computer       string
 }
 
@@ -59,6 +60,7 @@ func sessionBlock(input promptInput) string {
 	if input.Storage != "" {
 		builder.WriteString(input.Storage + "\n")
 	}
+	builder.WriteString(unsavedLine(input.Unsaved))
 	builder.WriteString("\nYour connections:\n" + listOrNone(input.Connections))
 	builder.WriteString("\nYour routines:\n" + listOrNone(input.Routines))
 	builder.WriteString("\nYour watchers:\n" + listOrNone(input.Watchers))
@@ -85,6 +87,7 @@ func turnBlock(input promptInput, jobChanged bool) string {
 	if input.StorageWarning {
 		builder.WriteString(input.Storage + "\n")
 	}
+	builder.WriteString(unsavedLine(input.Unsaved))
 	builder.WriteString(textingReminder)
 	if jobChanged {
 		builder.WriteString("Your job was changed:\n")
@@ -107,6 +110,13 @@ func offlineLine(reason string, noComputer bool) string {
 		return computerWorksLine
 	}
 	return fmt.Sprintf("Your computer is offline (%s): no shell, files or browser this turn. Use your connections, or tell the user what you could not do.\n", reason)
+}
+
+func unsavedLine(unsaved string) string {
+	if unsaved == "" {
+		return ""
+	}
+	return unsaved + "\n"
 }
 
 func jobSection(version int, job string) string {

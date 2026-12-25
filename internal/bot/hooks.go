@@ -67,6 +67,7 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 	input.BackOnline = service.cameBackOnline(botID, input.Offline != "" || input.NoComputer)
 	if !input.NoComputer {
 		input.Storage, input.StorageWarning = service.storageText(ctx, record)
+		input.Unsaved = service.unsavedText(botID, input)
 	}
 	if turn.Fresh || !service.knowsJob(botID) {
 		service.addSelfKnowledge(ctx, botID, &input)
@@ -94,7 +95,7 @@ func (service *Service) AfterTurn(ctx context.Context, record store.Session) {
 		service.options.Threads.TurnEnded(ctx, record.ID)
 	}
 	service.PublishBotOfSession(ctx, record.ID)
-	go service.recordHistory(context.WithoutCancel(ctx), record.BotID)
+	go service.finishInHome(context.WithoutCancel(ctx), record.BotID)
 }
 
 func (service *Service) knowsJob(botID string) bool {

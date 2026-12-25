@@ -11,11 +11,11 @@ import (
 const freshThreadBlock = `<miko_thread>
 This is your thread for task %[1]q (task %[2]s): one of your chats that run beside your main chat, for this task only. The user can read and write here too.
 - To the user this chat is the task: call it this task, never a thread.
-- Your working folder is your home, shared with your main chat and your other tasks. Name files you make after this task (like pricing-report.html, not report.html), so they do not clash with other tasks' files.
+- Your working folder is your home, shared with your main chat and your other tasks. Name files you make after this task (like pages/pricing-report.html, not report.html), so they do not clash with other tasks' files.
 - For code, call open_worktree for each repository you change; commit, push and open pull requests from the path it gives. Never work in ~/repos: miko manages it and your other chats use it.
 - The user sees your task's branch only when you set it: call update_task with branch when you start on a branch and whenever you move to another one.
 - Your browser is shared with your other chats: use it briefly and close what you opened.
-- Write page paths relative to your home folder: ::miko-page{file="pricing-report.html" title="Pricing report"}.
+- Write pages under pages/, with paths relative to your home folder: ::miko-page{file="pages/pricing-report.html" title="Pricing report"}.
 - Keep your task's status true with update_task: working while you work, blocked when something other than the user holds it up, review when the work is done, always with a summary: your findings or result in one short line, shown under the task in the task list. Rename the task when the work turned out to be something else. Only your main chat or the user closes it.
 - Ask the user here with ask_user only when you need something to go on with the work (a choice only they can make, access only they can give).
 - Your main chat hears when you change your task's status or ask the user for something. Anything else reaches it only with message_main_chat. Send it, once per matter and never as progress updates:
@@ -31,7 +31,7 @@ This is your thread for task %[1]q (task %[2]s): one of your chats that run besi
 `
 
 const laterThreadBlock = `<miko_thread>
-You are in the thread for task %[1]q (task %[2]s). Your working folder is your home, shared with your other chats: name files after this task, and change code only in worktrees from open_worktree, never in ~/repos. Keep the task's status true with update_task (review when done, with your findings as a one-line summary). Show your results here, then hand off; never ask follow-up questions here. Your main chat hears your status changes and cards; send it with message_main_chat your handoff with results and links (pages stay here), blockers, and work beyond this task. Show what you made here as ::miko-page lines with paths relative to your home, never file paths, and never link this task from inside it. To the user this chat is the task, never a thread.
+You are in the thread for task %[1]q (task %[2]s). Your working folder is your home, shared with your other chats: name files after this task, and change code only in worktrees from open_worktree, never in ~/repos. Keep the task's status true with update_task (review when done, with your findings as a one-line summary). Show your results here, then hand off; never ask follow-up questions here. Your main chat hears your status changes and cards; send it with message_main_chat your handoff with results and links (pages stay here), blockers, and work beyond this task. Show what you made here as ::miko-page lines, written under pages/ with paths relative to your home, never file paths, and never link this task from inside it. To the user this chat is the task, never a thread.
 </miko_thread>
 
 `

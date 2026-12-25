@@ -2,6 +2,7 @@ package home
 
 import (
 	"archive/tar"
+	"compress/gzip"
 	"fmt"
 	"io"
 	"os"
@@ -12,10 +13,12 @@ import (
 
 const restoredRoot = "home/"
 
-func WriteRestore(output io.Writer, savedFolder string, manifest Manifest, saveNumber int) error {
-	archive := tar.NewWriter(output)
+func WriteRestore(output io.Writer, savedFolder string, manifest Manifest, saveNumber int, progress Progress) error {
+	compressed := gzip.NewWriter(output)
+	archive := tar.NewWriter(compressed)
+	counter := newCopyCounter(manifest.Bytes(), progress)
 	for _, each := range manifest.sortedPaths() {
-		if err := addRestored(archive, savedFolder, manifest[each]); err != nil {
+		if err := addRestored(archive, savedFolder, manifest[each], counter); err != nil {
 			return err
 		}
 	}
@@ -27,10 +30,13 @@ func WriteRestore(output io.Writer, savedFolder string, manifest Manifest, saveN
 	if _, err := archive.Write(marker); err != nil {
 		return fmt.Errorf("pack the restore: %w", err)
 	}
-	return archive.Close()
+	if err := archive.Close(); err != nil {
+		return fmt.Errorf("pack the restore: %w", err)
+	}
+	return compressed.Close()
 }
 
-func addRestored(archive *tar.Writer, savedFolder string, entry Entry) error {
+func addRestored(archive *tar.Writer, savedFolder string, entry Entry, counter *copyCounter) error {
 	header := &tar.Header{Name: restoredRoot + entry.Path, Mode: int64(entry.Mode), ModTime: time.Unix(0, entry.ModTime), Format: tar.FormatPAX}
 	if entry.Link != "" {
 		header.Typeflag = tar.TypeSymlink
@@ -51,7 +57,7 @@ func addRestored(archive *tar.Writer, savedFolder string, entry Entry) error {
 	if err := archive.WriteHeader(header); err != nil {
 		return fmt.Errorf("pack %s: %w", entry.Path, err)
 	}
-	if _, err := io.CopyN(archive, file, info.Size()); err != nil {
+	if _, err := io.CopyN(io.MultiWriter(archive, counter), file, info.Size()); err != nil {
 		return fmt.Errorf("pack %s: %w", entry.Path, err)
 	}
 	return nil

@@ -110,16 +110,16 @@ func TestAFileWrittenInATurnIsSavedAfterFiveQuietMinutesAndNotBefore(t *testing.
 	test := newSavingFixture(t)
 	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
 	test.work(t, "bot1")
-	test.writeHome(t, store.BuiltInComputerID, "bot1", "notes.md", "draft")
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/notes.md", "draft")
 
 	test.later(4 * time.Minute)
 	test.service.SaveQuietBots(context.Background())
-	early := test.saved("bot1", "notes.md")
+	early := test.saved("bot1", "pages/notes.md")
 	test.later(2 * time.Minute)
 	test.service.SaveQuietBots(context.Background())
 
-	if early != "" || test.saved("bot1", "notes.md") != "draft" {
-		t.Fatalf("expected the file saved only after 5 quiet minutes, got %q then %q", early, test.saved("bot1", "notes.md"))
+	if early != "" || test.saved("bot1", "pages/notes.md") != "draft" {
+		t.Fatalf("expected the file saved only after 5 quiet minutes, got %q then %q", early, test.saved("bot1", "pages/notes.md"))
 	}
 	record, _ := test.store.BotSave(context.Background(), "bot1")
 	if record.SaveNumber != 1 || record.Files != 1 || test.readHome(store.BuiltInComputerID, "bot1", ".miko-saved") != "1\n" {
@@ -143,14 +143,14 @@ func TestAThousandSmallFilesAreSavedInOneExec(t *testing.T) {
 	test := newSavingFixture(t)
 	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
 	for index := 0; index < 1000; index++ {
-		test.writeHome(t, store.BuiltInComputerID, "bot1", fmt.Sprintf("notes/%04d.md", index), "x")
+		test.writeHome(t, store.BuiltInComputerID, "bot1", fmt.Sprintf("pages/notes/%04d.md", index), "x")
 	}
 
 	if err := test.service.SaveBot(context.Background(), "bot1"); err != nil {
 		t.Fatalf("save: %v", err)
 	}
 
-	if test.callsWith("miko-save /") != 1 || test.saved("bot1", "notes/0999.md") != "x" {
+	if test.callsWith("miko-save /") != 1 || test.saved("bot1", "pages/notes/0999.md") != "x" {
 		t.Fatalf("expected one save exec for 1000 files, got %d", test.callsWith("miko-save /"))
 	}
 }
@@ -161,18 +161,18 @@ func TestShutdownAndIdleStopSaveDirtyBotsFirst(t *testing.T) {
 	test.addBotOn(t, "bot2", "irfan", store.BuiltInComputerID)
 	test.work(t, "bot1")
 	test.work(t, "bot2")
-	test.writeHome(t, store.BuiltInComputerID, "bot1", "a.txt", "one")
-	test.writeHome(t, store.BuiltInComputerID, "bot2", "b.txt", "two")
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/a.txt", "one")
+	test.writeHome(t, store.BuiltInComputerID, "bot2", "pages/b.txt", "two")
 
 	stopAllowed := test.service.saveDirtyOn(context.Background(), store.BuiltInComputerID)
-	test.writeHome(t, store.BuiltInComputerID, "bot1", "a.txt", "one more")
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/a.txt", "one more")
 	test.work(t, "bot1")
 	shutdown := test.service.SaveDirtyBots(context.Background())
 
-	if !stopAllowed || test.saved("bot2", "b.txt") != "two" {
+	if !stopAllowed || test.saved("bot2", "pages/b.txt") != "two" {
 		t.Fatal("expected the idle stop to save both bots first")
 	}
-	if shutdown != nil || test.saved("bot1", "a.txt") != "one more" {
+	if shutdown != nil || test.saved("bot1", "pages/a.txt") != "one more" {
 		t.Fatalf("expected shutdown to save the newest change, got %v", shutdown)
 	}
 }
@@ -180,13 +180,13 @@ func TestShutdownAndIdleStopSaveDirtyBotsFirst(t *testing.T) {
 func TestReleasingSavesFirstAndKeepsTheVolume(t *testing.T) {
 	test := newSavingFixture(t)
 	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
-	test.writeHome(t, store.BuiltInComputerID, "bot1", "work.txt", "unpushed")
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/work.txt", "unpushed")
 
 	if err := test.service.Release(context.Background(), "bot1"); err != nil {
 		t.Fatalf("release: %v", err)
 	}
 
-	if test.saved("bot1", "work.txt") != "unpushed" || test.callsWith("volume rm") != 0 {
+	if test.saved("bot1", "pages/work.txt") != "unpushed" || test.callsWith("volume rm") != 0 {
 		t.Fatal("expected the home saved and the volume kept")
 	}
 }
@@ -194,14 +194,14 @@ func TestReleasingSavesFirstAndKeepsTheVolume(t *testing.T) {
 func TestAFreshComputerGetsTheHomeBackBeforeTheBotWorks(t *testing.T) {
 	test := newSavingFixture(t)
 	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
-	test.writeHome(t, store.BuiltInComputerID, "bot1", "work.txt", "kept")
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/work.txt", "kept")
 	test.service.SaveBot(context.Background(), "bot1")
 	os.RemoveAll(filepath.Join(test.state, test.containerOf(store.BuiltInComputerID), "box"))
 	test.service.forgetRestored("bot1")
 
 	test.work(t, "bot1")
 
-	if test.readHome(store.BuiltInComputerID, "bot1", "work.txt") != "kept" || test.readHome(store.BuiltInComputerID, "bot1", ".miko-saved") != "1\n" {
+	if test.readHome(store.BuiltInComputerID, "bot1", "pages/work.txt") != "kept" || test.readHome(store.BuiltInComputerID, "bot1", ".miko-saved") != "1\n" {
 		t.Fatal("expected the home restored with its marker before the command")
 	}
 }
@@ -209,13 +209,13 @@ func TestAFreshComputerGetsTheHomeBackBeforeTheBotWorks(t *testing.T) {
 func TestAComputerWithTheSameMarkerIsLeftAloneAndAStaleOneIsReplaced(t *testing.T) {
 	test := newSavingFixture(t)
 	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
-	test.writeHome(t, store.BuiltInComputerID, "bot1", "work.txt", "v1")
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/work.txt", "v1")
 	test.service.SaveBot(context.Background(), "bot1")
 	test.service.forgetRestored("bot1")
 	test.work(t, "bot1")
 	untouched := test.callsWith("miko-import")
 
-	test.writeHome(t, store.BuiltInComputerID, "bot1", "work.txt", "stale")
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/work.txt", "stale")
 	test.writeHome(t, store.BuiltInComputerID, "bot1", ".miko-saved", "0")
 	test.service.forgetRestored("bot1")
 	test.work(t, "bot1")
@@ -223,22 +223,22 @@ func TestAComputerWithTheSameMarkerIsLeftAloneAndAStaleOneIsReplaced(t *testing.
 	if untouched != 0 {
 		t.Fatal("a computer with the same marker must not be restored")
 	}
-	if test.readHome(store.BuiltInComputerID, "bot1", "work.txt") != "v1" {
-		t.Fatalf("expected the stale home replaced, got %q", test.readHome(store.BuiltInComputerID, "bot1", "work.txt"))
+	if test.readHome(store.BuiltInComputerID, "bot1", "pages/work.txt") != "v1" {
+		t.Fatalf("expected the stale home replaced, got %q", test.readHome(store.BuiltInComputerID, "bot1", "pages/work.txt"))
 	}
 }
 
 func TestASaveNeverRunsOnAComputerThatWasNotRestored(t *testing.T) {
 	test := newSavingFixture(t)
 	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
-	test.writeHome(t, store.BuiltInComputerID, "bot1", "work.txt", "precious")
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/work.txt", "precious")
 	test.service.SaveBot(context.Background(), "bot1")
 	os.RemoveAll(filepath.Join(test.state, test.containerOf(store.BuiltInComputerID), "box"))
 	test.service.forgetRestored("bot1")
 
 	test.service.SaveBot(context.Background(), "bot1")
 
-	if test.saved("bot1", "work.txt") != "precious" {
+	if test.saved("bot1", "pages/work.txt") != "precious" {
 		t.Fatal("an empty fresh home must be restored, not saved over the backup")
 	}
 }
@@ -247,11 +247,11 @@ func TestMovingSavesOnTheOldComputerAndRestoresOnTheNewOne(t *testing.T) {
 	test := newSavingFixture(t)
 	test.addLocalComputer(t, "second", "irfan")
 	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
-	test.writeHome(t, store.BuiltInComputerID, "bot1", "repo/.git/HEAD", "ref: main")
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/repo/.git/HEAD", "ref: main")
 
 	err := test.service.MoveAndWait(context.Background(), "bot1", "second", func(string) {})
 
-	if err != nil || test.readHome("second", "bot1", "repo/.git/HEAD") != "ref: main" {
+	if err != nil || test.readHome("second", "bot1", "pages/repo/.git/HEAD") != "ref: main" {
 		t.Fatalf("expected the home on the new computer, got %v", err)
 	}
 }
@@ -261,14 +261,14 @@ func TestAMoveRestoresTheLastSaveWhenTheOldComputerIsGone(t *testing.T) {
 	laptop := test.addUnreachableComputer(t)
 	test.addLocalComputer(t, "second", "irfan")
 	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
-	test.writeHome(t, store.BuiltInComputerID, "bot1", "work.txt", "saved before")
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/work.txt", "saved before")
 	test.service.SaveBot(context.Background(), "bot1")
 	test.store.SetBotComputer(context.Background(), "bot1", laptop)
 
 	test.service.Move(context.Background(), "bot1", "second")
 	finished := waitForMove(t, test.service, "bot1")
 
-	if finished != nil || test.readHome("second", "bot1", "work.txt") != "saved before" {
+	if finished != nil || test.readHome("second", "bot1", "pages/work.txt") != "saved before" {
 		t.Fatalf("expected the last save restored, got %+v", finished)
 	}
 }
@@ -280,8 +280,8 @@ func TestOverTheStorageLimitSavingStopsButTheOwnerHasNoLimit(t *testing.T) {
 	test.addBotOn(t, "scout", "rina", store.BuiltInComputerID)
 	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
 	big := strings.Repeat("x", 2<<20)
-	test.writeHome(t, store.BuiltInComputerID, "scout", "big.bin", big)
-	test.writeHome(t, store.BuiltInComputerID, "bot1", "big.bin", big)
+	test.writeHome(t, store.BuiltInComputerID, "scout", "pages/big.bin", big)
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/big.bin", big)
 
 	memberErr := test.service.SaveBot(context.Background(), "scout")
 	ownerErr := test.service.SaveBot(context.Background(), "bot1")
@@ -291,7 +291,7 @@ func TestOverTheStorageLimitSavingStopsButTheOwnerHasNoLimit(t *testing.T) {
 	if !errors.Is(memberErr, errOverStorage) || record.Error != "Not saved: over the storage limit" || record.SaveNumber != 0 {
 		t.Fatalf("expected Rina's save refused, got %v and %+v", memberErr, record)
 	}
-	if ownerErr != nil || test.saved("bot1", "big.bin") != big {
+	if ownerErr != nil || test.saved("bot1", "pages/big.bin") != big {
 		t.Fatalf("expected the owner's save without a limit, got %v", ownerErr)
 	}
 	if !strings.HasPrefix(use.Line(), "Home: 0 B of 1 MB saved for all your bots.") {
@@ -310,5 +310,61 @@ func TestDeletingAComputerRemovesItsVolume(t *testing.T) {
 
 	if test.callsWith("volume rm --force miko-computer-spare-home") != 1 {
 		t.Fatal("expected the volume removed with the computer")
+	}
+}
+
+func TestTheBotHearsWhatIsNotKeptUntilItMoves(t *testing.T) {
+	test := newSavingFixture(t)
+	test.addLocalComputer(t, "second", "irfan")
+	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/report.html", "kept")
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "scraper/main.py", strings.Repeat("x", 12<<20))
+
+	err := test.service.CheckUnsaved(context.Background(), "bot1")
+	line := test.service.UnsavedLine("bot1")
+	moveErr := test.service.MoveAndWait(context.Background(), "bot1", "second", func(string) {})
+
+	if err != nil || !strings.HasPrefix(line, "Not kept: `~/scraper/` (12 MB).") {
+		t.Fatalf("unexpected line %q, %v", line, err)
+	}
+	if moveErr != nil || test.service.UnsavedLine("bot1") != "" || test.readHome("second", "bot1", "scraper/main.py") != "" {
+		t.Fatalf("expected the unlisted folder left behind and forgotten, got %v", moveErr)
+	}
+}
+
+func TestAMoveTellsHowMuchOfTheHomeIsCopied(t *testing.T) {
+	test := newSavingFixture(t)
+	test.addLocalComputer(t, "second", "irfan")
+	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/big.bin", strings.Repeat("x", 3<<20))
+	steps := []string{}
+
+	err := test.service.MoveAndWait(context.Background(), "bot1", "second", func(step string) { steps = append(steps, step) })
+
+	finished := 0
+	for _, step := range steps {
+		if step == "Copying the home folder: 3 MB of 3 MB" {
+			finished++
+		}
+	}
+	if err != nil || finished != 2 {
+		t.Fatalf("expected the save and the restore to report 3 MB of 3 MB, got %v, %v", steps, err)
+	}
+}
+
+func TestARestoreOutsideAMoveShowsItsProgressAndClearsIt(t *testing.T) {
+	test := newSavingFixture(t)
+	test.addBotOn(t, "bot1", "irfan", store.BuiltInComputerID)
+	test.writeHome(t, store.BuiltInComputerID, "bot1", "pages/big.bin", strings.Repeat("x", 3<<20))
+	test.service.SaveBot(context.Background(), "bot1")
+	os.RemoveAll(filepath.Join(test.state, test.containerOf(store.BuiltInComputerID), "box"))
+	test.service.forgetRestored("bot1")
+	steps := []string{}
+	test.service.SetBotHooks(nil, func(_ context.Context, botID string) { steps = append(steps, test.service.RestoreStep(botID)) })
+
+	test.work(t, "bot1")
+
+	if !strings.Contains(strings.Join(steps, "|"), "Copying the home folder: 3 MB of 3 MB…") || steps[len(steps)-1] != "" {
+		t.Fatalf("expected the progress shown and cleared, got %v", steps)
 	}
 }
