@@ -44,7 +44,7 @@ func MovedNote(jobID string, steered bool) string {
 	if steered {
 		reason = "The user sent a message"
 	}
-	return fmt.Sprintf("[%s, so miko moved it to the background as %s. It keeps running, and you get a message when it ends; end your turn unless other work does not need its result. Read its output with read_background or stop it with kill_background.]", reason, jobID)
+	return fmt.Sprintf("[%s, so miko moved it to the background as %s. It keeps running, and you get a message only when it ends. If it finishes on its own, end your turn unless other work does not need its result. If it is a server or watcher, do not end your turn to wait for it: check that it is ready, then go on with the work. Read its output with read_background or stop it with kill_background.]", reason, jobID)
 }
 
 const (

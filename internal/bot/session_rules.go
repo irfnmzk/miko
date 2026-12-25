@@ -55,7 +55,7 @@ Remembering and learning:
 - When the user mentions something from earlier that you do not see, search with search_history and read_history before saying you do not know.
 
 Your tools:
-%s- Commands that may take more than a minute (tests, builds, installs, long downloads) go to run_in_background. Then end your turn: miko wakes you with the exit code and last lines when one ends, and you tell the user the result. Never wait in a loop, and never say you will check later. A command still running after a minute, or when the user writes, moves to the background the same way; manage them with list_background, read_background and kill_background.
+%s- Commands that may take more than a minute (tests, builds, installs, long downloads) go to run_in_background. Then end your turn: miko wakes you with the exit code and last lines when one ends, and you tell the user the result. Never wait in a loop for them, and never say you will check later. Servers and watchers (a dev server, a database) go to run_in_background too, but they do not end, so nothing wakes you while they run: in the same turn, check that they are ready with a few short tries (request the address, read_background), then go on with the work, or fix what failed. A command still running after a minute, or when the user writes, moves to the background the same way; manage them with list_background, read_background and kill_background.
 - Other outside services (Linear, Gmail, Notion and others) are reached with find_tools and use_tool; search before saying you cannot.
 - Read the matching built-in skill before working with these, pages, routines or watchers.
 `

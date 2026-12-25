@@ -91,6 +91,18 @@ func TestAThreadsBackgroundCommandRunsInTheBotsHomeAndWakesThatThread(t *testing
 	}
 }
 
+func TestStartingABackgroundCommandTellsTheBotNotToWaitForAServer(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	withBackground(test)
+
+	result, err := callAs(t, test, toolOwner{botID: created.ID}, "run_in_background", map[string]any{"command": "npm run dev"})
+
+	if err != nil || !strings.Contains(result.Text, "server or watcher, do not end your turn to wait for it") {
+		t.Fatalf("got %q, %v", result.Text, err)
+	}
+}
+
 func TestTheBotListsReadsAndKillsItsBackgroundCommands(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)

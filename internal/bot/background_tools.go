@@ -47,7 +47,7 @@ var killBackgroundSchema = json.RawMessage(`{
 
 func backgroundTools() []mcp.Tool {
 	return []mcp.Tool{
-		{Name: "run_in_background", Description: "Run a shell command on your computer in the background and get its job id at once. Use it for anything that may take more than a minute: tests, builds, installs, long downloads. miko sends you a message with the exit code and last lines when it ends, so end your turn instead of waiting or checking in a loop. It may run up to 4 hours; a miko restart stops it.", InputSchema: runInBackgroundSchema},
+		{Name: "run_in_background", Description: "Run a shell command on your computer in the background and get its job id at once. Use it for anything that may take more than a minute: tests, builds, installs, long downloads, and for servers. miko sends you a message with the exit code and last lines only when it ends, so for a command that finishes, end your turn instead of waiting or checking in a loop. A server or watcher does not end and sends no message while it runs: in the same turn, check that it is ready and go on with the work. It may run up to 4 hours; a miko restart stops it.", InputSchema: runInBackgroundSchema},
 		{Name: "list_background", Description: "List your background commands, running and recently ended, with their job ids.", InputSchema: json.RawMessage(`{"type": "object", "properties": {}}`)},
 		{Name: "read_background", Description: "Read the last lines of a background command's output, while it runs or after it ended.", InputSchema: readBackgroundSchema},
 		{Name: "kill_background", Description: "Stop a running background command and everything it started. You get no message for a command you stopped.", InputSchema: killBackgroundSchema},
@@ -106,7 +106,7 @@ func (box toolbox) runInBackground(ctx context.Context, command string, label st
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Started %s (%s). You get a message when it ends; end your turn now unless other work does not need its result.", job.ID, job.Label), nil
+	return fmt.Sprintf("Started %s (%s). You get a message only when it ends. If it finishes on its own, end your turn now unless other work does not need its result. If it is a server or watcher, do not end your turn to wait for it: check that it is ready, then go on with the work.", job.ID, job.Label), nil
 }
 
 func (box toolbox) chatSession(ctx context.Context) (string, error) {
