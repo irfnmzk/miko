@@ -123,9 +123,12 @@ func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, se
 func (kiro *Kiro) Prompt(ctx context.Context, harnessSessionID string, prompt harness.Prompt) (harness.StopReason, error) {
 	kiro.activity.begin()
 	defer kiro.activity.end()
+	defer kiro.forgetSetup(harnessSessionID)
 	stopReason, err := kiro.prompt(ctx, harnessSessionID, prompt)
 	if errors.Is(err, acp.ErrConnectionClosed) {
-		stopReason, err = kiro.resumeAndPrompt(ctx, harnessSessionID, prompt)
+		if resumeErr := kiro.resumeAfterConnectionClosed(ctx, harnessSessionID); resumeErr != nil {
+			err = resumeErr
+		}
 	}
 	kiro.releaseHeldText(harnessSessionID)
 	if err != nil {
@@ -151,15 +154,12 @@ func (kiro *Kiro) prompt(ctx context.Context, harnessSessionID string, prompt ha
 	return harness.StopReason(result.StopReason), nil
 }
 
-func (kiro *Kiro) resumeAndPrompt(ctx context.Context, harnessSessionID string, prompt harness.Prompt) (harness.StopReason, error) {
+func (kiro *Kiro) resumeAfterConnectionClosed(ctx context.Context, harnessSessionID string) error {
 	setup, found := kiro.sessionSetup(harnessSessionID)
 	if !found {
-		return "", acp.ErrConnectionClosed
+		return acp.ErrConnectionClosed
 	}
-	if err := kiro.ResumeSession(ctx, harnessSessionID, setup); err != nil {
-		return "", err
-	}
-	return kiro.prompt(ctx, harnessSessionID, prompt)
+	return kiro.ResumeSession(ctx, harnessSessionID, setup)
 }
 
 func (kiro *Kiro) releaseHeldText(harnessSessionID string) {
@@ -347,6 +347,12 @@ func (kiro *Kiro) sessionSetup(harnessSessionID string) (harness.Setup, bool) {
 	defer kiro.state.Unlock()
 	setup, found := kiro.setups[harnessSessionID]
 	return setup, found
+}
+
+func (kiro *Kiro) forgetSetup(harnessSessionID string) {
+	kiro.state.Lock()
+	defer kiro.state.Unlock()
+	delete(kiro.setups, harnessSessionID)
 }
 
 func (kiro *Kiro) setReplaying(harnessSessionID string, replaying bool) {

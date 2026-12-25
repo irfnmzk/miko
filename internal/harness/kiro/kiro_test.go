@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -14,12 +15,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/irfnmzk/miko/internal/acp"
 	"github.com/irfnmzk/miko/internal/harness"
 )
 
 const (
 	fakeAgentVariable       = "MIKO_FAKE_ACP_AGENT"
 	fakeClosePromptVariable = "MIKO_FAKE_CLOSE_PROMPT_FILE"
+	fakePromptLogVariable   = "MIKO_FAKE_PROMPT_LOG"
 	skipToolsVariable       = "MIKO_FAKE_SKIPS_TOOLS"
 	spentKey                = "spent-key"
 )
@@ -69,6 +72,7 @@ func runFakeAgent() {
 				MCPServers   []fakeToolServer `json:"mcpServers"`
 				Prompt       []struct {
 					Type     string `json:"type"`
+					Text     string `json:"text"`
 					MimeType string `json:"mimeType"`
 				} `json:"prompt"`
 			} `json:"params"`
@@ -114,10 +118,14 @@ func runFakeAgent() {
 			chunk(message.Params.SessionID, "replayed history")
 			reply(map[string]any{})
 		case "session/prompt":
-			if closeOnFirstPrompt() {
-				return
+			for _, block := range message.Params.Prompt {
+				recordPrompt(block.Text)
 			}
 			sessionID := message.Params.SessionID
+			if closeOnFirstPrompt() {
+				chunk(sessionID, "Partial")
+				return
+			}
 			if os.Getenv("KIRO_API_KEY") == spentKey {
 				write(map[string]any{"jsonrpc": "2.0", "id": message.ID, "error": map[string]any{"code": -32603, "message": "The monthly usage limit has been reached"}})
 				continue
@@ -166,6 +174,28 @@ func closeOnFirstPrompt() bool {
 	}
 	file.Close()
 	return true
+}
+
+func recordPrompt(text string) {
+	path := os.Getenv(fakePromptLogVariable)
+	if path == "" {
+		return
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+	fmt.Fprintln(file, text)
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	return string(content)
 }
 
 type fakeToolServer struct {
@@ -330,25 +360,53 @@ func TestPromptStreamsTheAgentsReply(t *testing.T) {
 	}
 }
 
-func TestPromptRetriesAfterTheAgentConnectionCloses(t *testing.T) {
-	t.Setenv(fakeClosePromptVariable, filepath.Join(t.TempDir(), "prompt-closed"))
+func TestPromptResumesWithoutResendingAfterTheAgentConnectionCloses(t *testing.T) {
+	temp := t.TempDir()
+	promptLog := filepath.Join(temp, "prompts")
+	t.Setenv(fakeClosePromptVariable, filepath.Join(temp, "prompt-closed"))
+	t.Setenv(fakePromptLogVariable, promptLog)
 	kiro, events, _ := startFakeKiro(t)
 	ctx := context.Background()
-	sessionID, err := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
+	setup := harness.Setup{Cwd: temp}
+	sessionID, err := kiro.NewSession(ctx, setup)
 	if err != nil {
 		t.Fatalf("new session: %v", err)
 	}
+	initialProcess := kiro.process
 
-	stopReason, err := kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "hi"})
+	_, err = kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "hi"})
 
+	if !errors.Is(err, acp.ErrConnectionClosed) {
+		t.Fatalf("expected the interrupted turn to fail with a closed connection, got %v", err)
+	}
+	if kiro.process == initialProcess || !kiro.isResumed(sessionID) {
+		t.Fatal("expected the process to restart and reload the interrupted session")
+	}
+	if events.text(harness.EventTextDelta) != "Partial" {
+		t.Fatalf("expected the partial reply once, got %q", events.text(harness.EventTextDelta))
+	}
+	if prompts := readFile(t, promptLog); prompts != "hi\n" {
+		t.Fatalf("expected the original prompt once, got %q", prompts)
+	}
+	if _, found := kiro.sessionSetup(sessionID); found {
+		t.Fatal("expected the interrupted prompt setup to be forgotten")
+	}
+
+	if err := kiro.ResumeSession(ctx, sessionID, setup); err != nil {
+		t.Fatalf("resume session for the next turn: %v", err)
+	}
+	stopReason, err := kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "next"})
 	if err != nil {
-		t.Fatalf("prompt: %v", err)
+		t.Fatalf("next prompt: %v", err)
 	}
 	if stopReason != harness.StopEndTurn {
 		t.Fatalf("expected end_turn, got %q", stopReason)
 	}
-	if events.text(harness.EventTextDelta) != "Hello" {
-		t.Fatalf("expected the retried prompt reply, got %q", events.text(harness.EventTextDelta))
+	if prompts := readFile(t, promptLog); prompts != "hi\nnext\n" {
+		t.Fatalf("expected one prompt per turn, got %q", prompts)
+	}
+	if _, found := kiro.sessionSetup(sessionID); found {
+		t.Fatal("expected the completed prompt setup to be forgotten")
 	}
 }
 
