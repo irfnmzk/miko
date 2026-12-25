@@ -32,10 +32,11 @@ type saves struct {
 	locks    map[string]*sync.Mutex
 	restored map[string]string
 	warned   map[string]bool
+	unsaved  map[string]string
 }
 
 func newSaves() saves {
-	return saves{dirty: map[string]time.Time{}, locks: map[string]*sync.Mutex{}, restored: map[string]string{}, warned: map[string]bool{}}
+	return saves{dirty: map[string]time.Time{}, locks: map[string]*sync.Mutex{}, restored: map[string]string{}, warned: map[string]bool{}, unsaved: map[string]string{}}
 }
 
 func (service *Service) SavedFolder(botID string) string {
@@ -255,7 +256,7 @@ func (service *Service) streamSave(ctx context.Context, botID string, target *co
 		writer.CloseWithError(err)
 		saved <- err
 	}()
-	current, applyErr := home.Apply(reader, service.SavedFolder(botID), previous, maxBytes)
+	current, applyErr := home.Apply(reader, service.SavedFolder(botID), previous, maxBytes, service.saveProgress(ctx, botID))
 	reader.CloseWithError(applyErr)
 	saveErr := <-saved
 	if applyErr != nil {

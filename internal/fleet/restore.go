@@ -25,6 +25,7 @@ func (service *Service) forgetRestored(botID string) {
 	service.saves.mutex.Lock()
 	defer service.saves.mutex.Unlock()
 	delete(service.saves.restored, botID)
+	delete(service.saves.unsaved, botID)
 }
 
 func (service *Service) ensureRestored(ctx context.Context, botID string, computerID string, target *computer.Computer) error {
@@ -66,9 +67,11 @@ func (service *Service) restoreOn(ctx context.Context, botID string, target *com
 	if err != nil {
 		return err
 	}
+	progress := service.restoreProgress(ctx, botID)
+	defer service.finishRestore(ctx, botID)
 	reader, writer := io.Pipe()
 	go func() {
-		writer.CloseWithError(home.WriteRestore(writer, service.SavedFolder(botID), manifest, saveNumber))
+		writer.CloseWithError(home.WriteRestore(writer, service.SavedFolder(botID), manifest, saveNumber, progress))
 	}()
 	err = target.ImportBotHome(ctx, botID, reader)
 	reader.CloseWithError(err)

@@ -159,6 +159,7 @@ func (service *Service) carryOut(ctx context.Context, job move, progress compute
 }
 
 func (service *Service) bringHome(ctx context.Context, job move, destination *computer.Computer, progress computer.Progress) error {
+	defer service.listenToCopy(job.botID, progress)()
 	if err := service.saveBeforeLeaving(ctx, job, progress); err != nil {
 		return err
 	}
@@ -192,6 +193,7 @@ func (service *Service) setMoveStep(ctx context.Context, botID string, step api.
 	service.mutex.Lock()
 	state := service.moves[botID]
 	state.Step = step
+	state.CopiedBytes, state.TotalBytes = 0, 0
 	service.moves[botID] = state
 	service.mutex.Unlock()
 	service.botChanged(ctx, botID)

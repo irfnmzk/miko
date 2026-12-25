@@ -7,9 +7,9 @@ description: "Use when a chart, table, diagram or report is clearer than text, o
 A page is a file you show inside the chat.
 
 ## Steps
-1. Write one self-contained file (.html, .svg, .md or an image), under 512 KB, with a unique name such as sales-chart-2026-12.html.
-2. Put this line on its own line in your reply where the page should appear: `::miko-page{file="sales-chart-2026-12.html" title="Sales by month"}`
-3. The file path is relative to your home folder, which every chat of yours shares, so a page opens the same from your main chat and your tasks.
+1. Write one self-contained file (.html, .svg, .md or an image), under 512 KB, under pages/ in your home, with a unique name such as pages/sales-chart-2026-12.html.
+2. Put this line on its own line in your reply where the page should appear: `::miko-page{file="pages/sales-chart-2026-12.html" title="Sales by month"}`
+3. The file path is relative to your home folder, which every chat of yours shares, so a page opens the same from your main chat and your tasks. Pages outside pages/ are not saved when you move.
 4. To change a page, update the same file and show it again with the same line.
 
 ## Styling HTML

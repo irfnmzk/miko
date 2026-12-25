@@ -3,12 +3,14 @@ package computer
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/irfnmzk/miko/internal/agent/home"
 )
@@ -17,10 +19,14 @@ const (
 	saveHomeScript    = `mkdir -p "$1" && exec miko-computer-agent save-home "$1"`
 	readMarkerScript  = `cat "$1" 2>/dev/null || true`
 	guardedSaveScript = `[ "$(cat "$2" 2>/dev/null || echo 0)" -ge "$3" ] || exit 9; exec miko-computer-agent save-home "$1"`
+	unsavedScript     = `command -v miko-unsaved >/dev/null && [ -d "$1" ] || { echo "[]"; exit 0; }; exec miko-unsaved "$1"`
 	writeMarkerScript = `printf '%s\n' "$2" > "$1"`
 )
 
-const missingSaveExitCode = 9
+const (
+	missingSaveExitCode = 9
+	unsavedTimeout      = time.Minute
+)
 
 var ErrHomeNotRestored = errors.New("the computer doesn't hold the bot's last save")
 
@@ -49,6 +55,26 @@ func (computer *Computer) SaveHome(ctx context.Context, botID string, previousLi
 		return fmt.Errorf("save the bot's home: %w", err)
 	}
 	return nil
+}
+
+func (computer *Computer) UnsavedItems(ctx context.Context, botID string) ([]home.UnsavedItem, error) {
+	if computer.options.PC {
+		return nil, ErrNotOnPC
+	}
+	if !botIDPattern.MatchString(botID) {
+		return nil, errors.New("invalid bot id")
+	}
+	ctx, cancel := context.WithTimeout(ctx, unsavedTimeout)
+	defer cancel()
+	output, err := computer.inside(ctx, nil, execution{}, "bash", "-c", unsavedScript, "miko-unsaved", BotHome(botID))
+	if err != nil {
+		return nil, fmt.Errorf("list what isn't saved: %w", err)
+	}
+	items := []home.UnsavedItem{}
+	if err := json.Unmarshal(output, &items); err != nil {
+		return nil, fmt.Errorf("list what isn't saved: %w", err)
+	}
+	return items, nil
 }
 
 func (computer *Computer) SavedNumber(ctx context.Context, botID string) (int, error) {

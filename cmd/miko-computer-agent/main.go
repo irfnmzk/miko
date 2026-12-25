@@ -28,6 +28,12 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) == 3 && os.Args[1] == "unsaved-home" {
+		if err := home.WriteUnsaved(os.Stdout, os.Args[2]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	settings := agent.Settings{
 		Server:      os.Getenv("MIKO_SERVER"),
 		JoinToken:   os.Getenv("MIKO_JOIN_TOKEN"),

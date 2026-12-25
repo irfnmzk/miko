@@ -24,6 +24,11 @@ history() { git --git-dir=.miko-history --work-tree=. -c user.name=miko -c user.
 history add -A
 if ! history diff --cached --quiet 2>/dev/null; then history commit -q -m "after a turn"; fi`
 
+func (service *Service) finishInHome(ctx context.Context, botID string) {
+	service.recordHistory(ctx, botID)
+	service.checkUnsaved(ctx, botID)
+}
+
 func (service *Service) recordHistory(ctx context.Context, botID string) {
 	if service.options.Machine == nil {
 		return

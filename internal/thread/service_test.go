@@ -494,7 +494,7 @@ func TestTheThreadBlockTellsTheThreadToHandOffToItsMainChat(t *testing.T) {
 	fresh := test.service.PromptBlock(context.Background(), thread, true)
 	later := test.service.PromptBlock(context.Background(), thread, false)
 
-	for _, want := range []string{"task a1b2c3d4", "Only your main chat or the user closes it", "ask_user", "Your main chat hears when you change your task's status or ask the user for something", "your handoff when the work is done, after setting review", "a blocker it can help with", "update_task", "open_worktree", "Never work in ~/repos", `file="pricing-report.html"`, "Name files you make after this task", "a change to your soul, job or skills you propose", "Show pages as ::miko-page lines, never file paths.", "Never link this task from inside it", "Do not ask the user here whether it needs changes or whether to close it"} {
+	for _, want := range []string{"task a1b2c3d4", "Only your main chat or the user closes it", "ask_user", "Your main chat hears when you change your task's status or ask the user for something", "your handoff when the work is done, after setting review", "a blocker it can help with", "update_task", "open_worktree", "Never work in ~/repos", `file="pages/pricing-report.html"`, "Name files you make after this task", "a change to your soul, job or skills you propose", "Show pages as ::miko-page lines, never file paths.", "Never link this task from inside it", "Do not ask the user here whether it needs changes or whether to close it"} {
 		if !strings.Contains(fresh, want) {
 			t.Fatalf("expected the first thread block to mention %q, got %q", want, fresh)
 		}

@@ -17,7 +17,7 @@ func TestDeletingYourOwnComputerSavesItsBotsAndTakesThemOff(t *testing.T) {
 	rina := test.addMember(t, "rina", store.RoleMember)
 	test.addLocalComputer(t, "spare", "rina")
 	test.addBotOn(t, "scout", "rina", "spare")
-	test.writeHome(t, "spare", "scout", "notes.md", "unpushed")
+	test.writeHome(t, "spare", "scout", "pages/notes.md", "unpushed")
 
 	if err := test.service.DeleteComputer(rina, "spare", DeleteOptions{}); err != nil {
 		t.Fatalf("delete: %v", err)
@@ -27,7 +27,7 @@ func TestDeletingYourOwnComputerSavesItsBotsAndTakesThemOff(t *testing.T) {
 	if computerID != "" {
 		t.Fatalf("expected the bot to have no computer, got %q", computerID)
 	}
-	if test.saved("scout", "notes.md") != "unpushed" {
+	if test.saved("scout", "pages/notes.md") != "unpushed" {
 		t.Fatal("expected the bot's files saved before the computer went")
 	}
 }
@@ -40,7 +40,7 @@ func TestDeletingAComputerWhoseContainerIsGoneBringsItBackToSaveTheBots(t *testi
 	if err := test.service.SaveBot(context.Background(), "scout"); err != nil {
 		t.Fatalf("first save: %v", err)
 	}
-	test.writeHome(t, "spare", "scout", "notes.md", "unpushed")
+	test.writeHome(t, "spare", "scout", "pages/notes.md", "unpushed")
 	container := test.containerOf("spare")
 	os.Remove(filepath.Join(test.state, container+".container"))
 	os.WriteFile(filepath.Join(test.state, container+".gone"), nil, 0o600)
@@ -49,7 +49,7 @@ func TestDeletingAComputerWhoseContainerIsGoneBringsItBackToSaveTheBots(t *testi
 		t.Fatalf("delete: %v", err)
 	}
 
-	if test.saved("scout", "notes.md") != "unpushed" {
+	if test.saved("scout", "pages/notes.md") != "unpushed" {
 		t.Fatal("expected the container brought back and the bot's files saved")
 	}
 }

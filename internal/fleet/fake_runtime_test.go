@@ -2,6 +2,7 @@ package fleet
 
 import (
 	"archive/tar"
+	"compress/gzip"
 	"errors"
 	"fmt"
 	"io"
@@ -100,6 +101,13 @@ func fakeExec(state string, arguments []string) int {
 		}
 		return 0
 	}
+	if rest := at("miko-unsaved"); rest != nil {
+		if err := home.WriteUnsaved(os.Stdout, boxPath(state, rest[0])); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
+	}
 	if rest := at("miko-marker"); rest != nil {
 		target := boxPath(state, rest[0])
 		if len(rest) == 2 {
@@ -119,7 +127,12 @@ func fakeExec(state string, arguments []string) int {
 
 func fakeImport(folder string) int {
 	os.RemoveAll(filepath.Join(folder, "home"))
-	archive := tar.NewReader(os.Stdin)
+	compressed, err := gzip.NewReader(os.Stdin)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	archive := tar.NewReader(compressed)
 	for {
 		header, err := archive.Next()
 		if errors.Is(err, io.EOF) {

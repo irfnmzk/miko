@@ -30,16 +30,33 @@ const bazzite: Computer = {
 
 describe("move progress", () => {
   it("says the first setup can take a while", () => {
-    const text = moveProgressText({ computerId: "bazzite", step: "preparing", error: "" }, [
-      bazzite,
-    ]);
+    const text = moveProgressText(
+      { computerId: "bazzite", step: "preparing", copiedBytes: 0, totalBytes: 0, error: "" },
+      [bazzite],
+    );
     expect(text).toContain("Moving to Bazzite: setting it up");
     expect(text).toContain("a few minutes");
   });
 
   it("says when the files are being copied", () => {
-    const text = moveProgressText({ computerId: "bazzite", step: "copying", error: "" }, [bazzite]);
-    expect(text).toBe("Moving to Bazzite: copying the home folder.");
+    const text = moveProgressText(
+      { computerId: "bazzite", step: "copying", copiedBytes: 0, totalBytes: 0, error: "" },
+      [bazzite],
+    );
+    expect(text).toBe("Moving to Bazzite. Copying the home folder.");
+  });
+
+  it("says how much of the home folder is copied", () => {
+    const megabyte = 1024 * 1024;
+    const move = { computerId: "bazzite", step: "copying", error: "" };
+    const known = { ...move, copiedBytes: 40 * megabyte, totalBytes: 100 * megabyte };
+    const unknown = { ...move, copiedBytes: 40 * megabyte, totalBytes: 0 };
+    expect(moveProgressText(known, [bazzite])).toBe(
+      "Moving to Bazzite. Copying the home folder: 40 MB of 100 MB",
+    );
+    expect(moveProgressText(unknown, [bazzite])).toBe(
+      "Moving to Bazzite. Copying the home folder: 40 MB",
+    );
   });
 });
 
@@ -58,7 +75,7 @@ describe("composer computer chip", () => {
   it("says where the bot is moving and freezes the composer", () => {
     const moving = botFixture({
       name: "Tomang",
-      move: { computerId: "bazzite", step: "copying", error: "" },
+      move: { computerId: "bazzite", step: "copying", copiedBytes: 0, totalBytes: 0, error: "" },
     });
     expect(computerChipText(moving, [builtIn, bazzite])).toBe("Moving to Bazzite…");
     expect(movingPlaceholder(moving)).toBe("Tomang is moving to another computer…");
@@ -66,7 +83,13 @@ describe("composer computer chip", () => {
 
   it("does not freeze the composer after a failed move", () => {
     const failed = botFixture({
-      move: { computerId: "bazzite", step: "failed", error: "offline" },
+      move: {
+        computerId: "bazzite",
+        step: "failed",
+        copiedBytes: 0,
+        totalBytes: 0,
+        error: "offline",
+      },
     });
     expect(computerChipText(failed, [builtIn, bazzite])).toBe("This machine");
     expect(movingPlaceholder(failed)).toBeNull();

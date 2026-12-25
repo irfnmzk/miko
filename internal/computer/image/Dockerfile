@@ -79,7 +79,7 @@ RUN case "$TARGETARCH" in \
  && chmod 0755 /usr/local/bin/yq
 
 COPY --from=agent --chmod=0755 /miko-computer-agent /usr/local/bin/miko-computer-agent
-COPY --chmod=0755 internal/computer/image/miko-computer-init internal/computer/image/miko-desktop internal/computer/image/miko-screen internal/computer/image/browser internal/computer/image/miko-git-credential internal/computer/image/miko-open /usr/local/bin/
+COPY --chmod=0755 internal/computer/image/miko-computer-init internal/computer/image/miko-desktop internal/computer/image/miko-screen internal/computer/image/browser internal/computer/image/miko-git-credential internal/computer/image/miko-open internal/computer/image/miko-unsaved /usr/local/bin/
 COPY --chmod=0755 internal/computer/image/fbsetbg /usr/bin/fbsetbg
 COPY --chmod=0644 internal/computer/image/fluxbox-init /etc/miko/fluxbox/init
 COPY --chmod=0644 internal/computer/image/fluxbox-apps /etc/miko/fluxbox/apps

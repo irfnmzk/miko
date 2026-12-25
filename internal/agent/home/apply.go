@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -21,16 +22,18 @@ type applying struct {
 	written     map[string]int64
 	total       int64
 	maxBytes    int64
+	progress    *copyCounter
 }
 
-func Apply(stream io.Reader, savedFolder string, previous Manifest, maxBytes int64) (Manifest, error) {
+func Apply(stream io.Reader, savedFolder string, previous Manifest, maxBytes int64, progress Progress) (Manifest, error) {
 	compressed, err := gzip.NewReader(stream)
 	if err != nil {
 		return nil, fmt.Errorf("read the save: %w", err)
 	}
 	defer compressed.Close()
 	archive := tar.NewReader(compressed)
-	state := &applying{savedFolder: savedFolder, written: map[string]int64{}, maxBytes: maxBytes}
+	expected, _ := strconv.ParseInt(compressed.Comment, 10, 64)
+	state := &applying{savedFolder: savedFolder, written: map[string]int64{}, maxBytes: maxBytes, progress: newCopyCounter(expected, progress)}
 	var current Manifest
 	for {
 		header, err := archive.Next()
@@ -85,7 +88,7 @@ func (state *applying) applyFile(archive *tar.Reader, header *tar.Header) error 
 	if err != nil {
 		return fmt.Errorf("save %s: %w", header.Name, err)
 	}
-	copied, copyErr := io.Copy(temporary, state.limited(archive))
+	copied, copyErr := io.Copy(io.MultiWriter(temporary, state.progress), state.limited(archive))
 	closeErr := temporary.Close()
 	if err := errors.Join(copyErr, closeErr); err != nil {
 		os.Remove(temporary.Name())
