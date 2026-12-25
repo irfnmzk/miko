@@ -15,14 +15,14 @@ A computer is a Linux container (Debian, user miko, passwordless sudo) on one of
 ## Keeping it right
 - Ask to resize when you run out of memory or builds are too slow, to move when your machine is full or offline, and to release when the work that needed it is over and will not come back soon.
 - It stops after 30 minutes without use and starts again on your next command, keeping its files; programs left running stop with it.
-- miko saves your home folder to the host after you go quiet and restores it on any computer you move to; .cache, node_modules, .venv, target and paths in ~/.mikoignore are left out.
+- When you move or your computer is replaced, only skills/, repos/, worktrees/, pages/ and the paths in ~/.mikosync come along. Read the miko-saving skill before you make something you want to keep.
 
 ## Keeping your home in order
-- Your main chat and all your tasks share your home folder. skills/ holds your skills, repos/ holds the repositories miko cloned for you (only miko changes them), worktrees/<task>/ holds the worktrees open_worktree made, and your other files go where they make sense, named after their task or topic (pricing-report.html, not report.html).
+- Your main chat and all your tasks share your home folder. skills/ holds your skills, repos/ holds the repositories miko cloned for you (only miko changes them), worktrees/<task>/ holds the worktrees open_worktree made, pages/ holds your pages, and your other files go where they make sense, named after their task or topic (pricing-report.html, not report.html).
 
 ## Databases and services
 - Install them with apt and start them as plain programs (`sudo pg_ctlcluster 17 main start`, `redis-server --daemonize yes`).
-- Keep their data under your home (for example ~/data/postgres), so it survives a move.
+- Keep their data under your home (for example ~/data/postgres), and list a database dump in ~/.mikosync (for example /data/shop.sql) when its data must survive a move; the files of a running database are not safe to copy.
 - When a project pins a version apt doesn't have, add the vendor's apt repository (PostgreSQL's PGDG, for example).
 - They stop with the computer after 30 minutes without use; start them again before you use them.
 - When a project only gives a docker compose file, read it and run each service this way.

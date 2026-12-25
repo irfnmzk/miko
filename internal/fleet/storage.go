@@ -73,10 +73,10 @@ func (use StorageUse) Line() string {
 	}
 	line := fmt.Sprintf("Home: %s of %s saved for all your bots.", sizeText(use.Used), sizeText(use.Limit))
 	if use.Used > use.Limit {
-		return line + " Not saved: over the storage limit. Your work on the computer goes on, but it is not backed up: delete old clones and build folders, or list paths in ~/.mikoignore."
+		return line + " Not saved: over the storage limit. Your work on the computer goes on, but it is not backed up: delete old clones and close finished worktrees, or take paths out of ~/.mikosync."
 	}
 	if use.Limit > 0 && use.Used*100 >= use.Limit*storageWarnPercent {
-		return line + " Close to the limit: delete old clones and build folders, or list paths in ~/.mikoignore (gitignore syntax) to keep them out of the save."
+		return line + " Close to the limit: delete old clones and close finished worktrees, or take paths out of ~/.mikosync."
 	}
 	return line
 }

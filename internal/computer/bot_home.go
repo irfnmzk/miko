@@ -18,7 +18,7 @@ mkdir -p "$1"
 chown miko:miko "$2" "$1"
 cd "$1"
 rm -rf home
-tar -xf -
+tar -xzf -
 find home -name node_modules -prune -o -type f -name HEAD -print | while IFS= read -r head; do
   repository=${head%/HEAD}
   if [ -f "$repository/config" ]; then

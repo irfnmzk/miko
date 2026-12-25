@@ -772,6 +772,8 @@ export const MoveFailed: MoveStep = "failed";
 export interface BotMove {
   computerId: string;
   step: MoveStep;
+  copiedBytes: number /* int64 */;
+  totalBytes: number /* int64 */;
   error: string;
 }
 export interface MoveBotRequest {

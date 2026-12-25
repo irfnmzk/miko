@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 )
 
@@ -23,13 +24,11 @@ func Save(root string, previousList io.Reader, output io.Writer) error {
 		return fmt.Errorf("scan the home: %w", err)
 	}
 	compressed := gzip.NewWriter(output)
+	compressed.Comment = strconv.FormatInt(bytesToSend(current, previous), 10)
 	archive := tar.NewWriter(compressed)
 	for _, each := range current.sortedPaths() {
 		entry := current[each]
-		if old, found := previous[each]; found && old.sameAs(entry) {
-			continue
-		}
-		if entry.Link != "" {
+		if !mustSend(entry, previous) {
 			continue
 		}
 		kept, err := addFile(archive, root, entry)
@@ -46,6 +45,21 @@ func Save(root string, previousList io.Reader, output io.Writer) error {
 		return fmt.Errorf("finish the save: %w", err)
 	}
 	return compressed.Close()
+}
+
+func mustSend(entry Entry, previous Manifest) bool {
+	old, found := previous[entry.Path]
+	return entry.Link == "" && !(found && old.sameAs(entry))
+}
+
+func bytesToSend(current Manifest, previous Manifest) int64 {
+	var total int64
+	for _, entry := range current {
+		if mustSend(entry, previous) {
+			total += entry.Size
+		}
+	}
+	return total
 }
 
 const vanished = -1

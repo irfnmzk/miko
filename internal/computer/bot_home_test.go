@@ -3,6 +3,7 @@ package computer
 import (
 	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,11 +13,13 @@ import (
 func homeArchive(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	var archive bytes.Buffer
-	writer := tar.NewWriter(&archive)
+	compressed := gzip.NewWriter(&archive)
+	writer := tar.NewWriter(compressed)
 	writer.WriteHeader(&tar.Header{Name: "home/", Typeflag: tar.TypeDir, Mode: 0o755})
 	writer.WriteHeader(&tar.Header{Name: "home/notes.md", Mode: 0o644, Size: 5})
 	writer.Write([]byte("hello"))
 	writer.Close()
+	compressed.Close()
 	return &archive
 }
 
@@ -58,13 +61,15 @@ func TestARestoredGitRepositoryGetsItsEmptyFoldersBack(t *testing.T) {
 		t.Fatalf("git init: %v: %s", err, output)
 	}
 	var archive bytes.Buffer
-	writer := tar.NewWriter(&archive)
+	compressed := gzip.NewWriter(&archive)
+	writer := tar.NewWriter(compressed)
 	for _, name := range []string{"HEAD", "config"} {
 		content, _ := os.ReadFile(filepath.Join(source, name))
 		writer.WriteHeader(&tar.Header{Name: "home/project/.git/" + name, Mode: 0o644, Size: int64(len(content))})
 		writer.Write(content)
 	}
 	writer.Close()
+	compressed.Close()
 	root, tools := t.TempDir(), t.TempDir()
 	os.WriteFile(filepath.Join(tools, "chown"), []byte("#!/bin/sh\n"), 0o755)
 	command := exec.Command("bash", "-c", importHomeScript, "miko-import", filepath.Join(root, "bot1"), root)

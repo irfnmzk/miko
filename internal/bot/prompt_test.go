@@ -20,7 +20,7 @@ func readSkill(t *testing.T, name string) string {
 
 func TestThePagesSkillTellsTheBotHowToShowAPage(t *testing.T) {
 	skill := readSkill(t, "miko-pages")
-	for _, rule := range []string{`::miko-page{file="`, "under 512 KB", "var(--background, #fff)", "100vh", "update the same file"} {
+	for _, rule := range []string{`::miko-page{file="pages/`, "under 512 KB", "var(--background, #fff)", "100vh", "update the same file"} {
 		if !strings.Contains(skill, rule) {
 			t.Fatalf("expected the pages skill to mention %q", rule)
 		}
@@ -44,7 +44,7 @@ func TestTheComputerSkillPrefersAReleasedComputerBeforeCreatingOne(t *testing.T)
 
 func TestEveryBuiltInSkillIsListedWithItsDescription(t *testing.T) {
 	index := builtinSkillsIndex()
-	for _, name := range []string{"miko-browser", "miko-computer", "miko-connections", "miko-pages", "miko-routines-and-watchers", "miko-skills"} {
+	for _, name := range []string{"miko-browser", "miko-computer", "miko-connections", "miko-pages", "miko-routines-and-watchers", "miko-saving", "miko-skills"} {
 		if !strings.Contains(index, "- "+name+": Use when") {
 			t.Fatalf("expected %s in the index:\n%s", name, index)
 		}
@@ -198,5 +198,27 @@ func TestAPCIsListedAsTheUsersOwnPCWithoutAMachineOrSize(t *testing.T) {
 	line := test.bots.computerLine(context.Background(), pc, map[string]string{}, created.ID)
 	if line != "Windows PC (the user's own PC, active) · bots: you" {
 		t.Fatalf("line = %q", line)
+	}
+}
+
+func TestEveryTurnListsWhatIsNotKept(t *testing.T) {
+	input := promptInput{Name: "Miko", Now: time.Now(), Trigger: "user", Unsaved: "Not kept: `~/scraper/` (12 MB)."}
+	for _, block := range []string{sessionBlock(input), turnBlock(input, false)} {
+		if !strings.Contains(block, "Not kept: `~/scraper/` (12 MB).") {
+			t.Fatalf("expected the unsaved items:\n%s", block)
+		}
+	}
+	if strings.Contains(turnBlock(promptInput{Name: "Miko"}, false), "Not kept") {
+		t.Fatal("expected nothing when everything is kept")
+	}
+}
+
+func TestBotsLearnWhatIsSavedBeforeMakingSomethingToKeep(t *testing.T) {
+	if !strings.Contains(rulesFor(false), "read the miko-saving skill before you create anything you want to keep") {
+		t.Fatal("the rules don't point at the saving skill")
+	}
+	onPC, _ := readMikoSkill("miko-saving", true)
+	if !strings.Contains(readSkill(t, "miko-saving"), "~/.mikosync") || !strings.Contains(onPC, "keeps no copy") {
+		t.Fatalf("saving skill on a pc: %q", onPC)
 	}
 }
