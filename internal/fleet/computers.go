@@ -46,7 +46,7 @@ func (service *Service) Computers(ctx context.Context) ([]api.Computer, error) {
 }
 
 func (service *Service) hiddenMachines() map[string]bool {
-	return map[string]bool{store.LocalMachineID: service.options.LocalOff}
+	return map[string]bool{store.LocalMachineID: service.options.LocalOff, store.CloudMachineID: !service.cloudOn()}
 }
 
 func (service *Service) summary(ctx context.Context, record store.Computer) (api.Computer, error) {
@@ -93,6 +93,13 @@ type NewComputer struct {
 	MemoryMB  int
 }
 
+func (request NewComputer) sized() NewComputer {
+	if request.MachineID == store.CloudMachineID {
+		request.CPUs, request.MemoryMB = 0, 0
+	}
+	return request
+}
+
 func (service *Service) CheckNewComputer(ctx context.Context, request NewComputer) (store.Machine, error) {
 	if err := checkComputerName(request.Name); err != nil {
 		return store.Machine{}, err
@@ -100,15 +107,17 @@ func (service *Service) CheckNewComputer(ctx context.Context, request NewCompute
 	if _, err := service.options.Store.ComputerByName(ctx, request.Name); err == nil {
 		return store.Machine{}, problem.New(fmt.Sprintf("A computer named %s already exists.", request.Name))
 	}
-	if err := checkLimits(request.CPUs, request.MemoryMB); err != nil {
-		return store.Machine{}, err
-	}
 	machine, err := service.options.Store.Machine(ctx, request.MachineID)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && machine.Kind == string(api.MachineLocal) && service.options.LocalOff) {
+	if errors.Is(err, store.ErrNotFound) || (err == nil && service.machineOff(machine)) {
 		return store.Machine{}, problem.New("That machine doesn't exist.")
 	}
 	if err != nil {
 		return store.Machine{}, err
+	}
+	if machine.ID != store.CloudMachineID {
+		if err := checkLimits(request.CPUs, request.MemoryMB); err != nil {
+			return store.Machine{}, err
+		}
 	}
 	quota := quotaChange{ownerID: request.OwnerID, cpus: request.CPUs, memoryMB: request.MemoryMB, addsComputer: true}
 	if err := service.checkQuota(ctx, quota); err != nil {
@@ -118,6 +127,7 @@ func (service *Service) CheckNewComputer(ctx context.Context, request NewCompute
 }
 
 func (service *Service) CreateComputer(ctx context.Context, request NewComputer, progress computer.Progress) (api.Computer, error) {
+	request = request.sized()
 	if _, err := service.CheckNewComputer(ctx, request); err != nil {
 		return api.Computer{}, err
 	}
@@ -126,17 +136,30 @@ func (service *Service) CreateComputer(ctx context.Context, request NewComputer,
 	if err := service.options.Store.CreateComputer(ctx, record); err != nil {
 		return api.Computer{}, err
 	}
-	opened, err := service.computer(ctx, record.ID)
-	if err == nil {
-		err = opened.EnsureWithProgress(ctx, progress)
-	}
-	if err != nil {
-		service.forget(record.ID)
-		service.options.Store.DeleteComputer(ctx, record.ID)
+	if err := service.bringUp(ctx, record.ID, progress); err != nil {
+		service.undoCreate(ctx, record.ID)
 		return api.Computer{}, err
 	}
 	service.publishChanged()
 	return service.summary(ctx, record)
+}
+
+func (service *Service) bringUp(ctx context.Context, computerID string, progress computer.Progress) error {
+	opened, err := service.computer(ctx, computerID)
+	if err != nil {
+		return err
+	}
+	return opened.EnsureWithProgress(ctx, progress)
+}
+
+func (service *Service) undoCreate(ctx context.Context, computerID string) {
+	ctx = context.WithoutCancel(ctx)
+	if record, err := service.options.Store.Computer(ctx, computerID); err == nil {
+		service.dropSandbox(ctx, record)
+	}
+	service.forget(computerID)
+	service.dropTunnel(computerID)
+	service.options.Store.DeleteComputer(ctx, computerID)
 }
 
 func checkComputerName(name string) error {
@@ -166,6 +189,9 @@ func (service *Service) Resize(ctx context.Context, computerID string, cpus floa
 	}
 	if record.PC() {
 		return api.Computer{}, errPCHasNoLimits
+	}
+	if onCloud(record) {
+		return api.Computer{}, errCloudFixedSize
 	}
 	if err := checkLimits(cpus, memoryMB); err != nil {
 		return api.Computer{}, err
@@ -204,13 +230,16 @@ func (service *Service) checkMachineRoom(ctx context.Context, record store.Compu
 }
 
 func (service *Service) removeContainerAndVolume(ctx context.Context, record store.Computer) error {
+	if onCloud(record) {
+		return service.removeSandbox(ctx, record)
+	}
 	if !record.Released() {
 		if err := service.removeContainer(ctx, record.ID); err != nil {
 			return err
 		}
 	}
 	opened, err := service.computer(ctx, record.ID)
-	if errors.Is(err, errLocalOff) {
+	if isMachineOff(err) {
 		return nil
 	}
 	if err != nil {
@@ -222,9 +251,20 @@ func (service *Service) removeContainerAndVolume(ctx context.Context, record sto
 	return nil
 }
 
+func (service *Service) removeForRelease(ctx context.Context, record store.Computer) error {
+	if !onCloud(record) {
+		return service.removeContainer(ctx, record.ID)
+	}
+	if err := service.removeSandbox(ctx, record); err != nil {
+		return err
+	}
+	service.dropTunnel(record.ID)
+	return nil
+}
+
 func (service *Service) removeContainer(ctx context.Context, computerID string) error {
 	opened, err := service.computer(ctx, computerID)
-	if errors.Is(err, errLocalOff) {
+	if isMachineOff(err) {
 		return nil
 	}
 	if err != nil {
@@ -271,10 +311,11 @@ func (service *Service) retireIfEmpty(ctx context.Context, computerID string) er
 	if err != nil || len(remaining) > 0 || record.Standalone() || record.PC() {
 		return err
 	}
-	if err := service.removeContainer(ctx, computerID); err != nil {
+	if err := service.removeForRelease(ctx, record); err != nil {
 		return err
 	}
 	service.forget(computerID)
+	record.SandboxID = ""
 	record.ReleasedAt = service.options.Now()
 	record.UpdatedAt = record.ReleasedAt
 	return service.options.Store.UpdateComputer(ctx, record)
@@ -328,6 +369,9 @@ func (service *Service) Describe(ctx context.Context, computerID string) (string
 }
 
 func LimitsText(cpus float64, memoryMB int) string {
+	if cpus == 0 && memoryMB == 0 {
+		return "no limits"
+	}
 	return fmt.Sprintf("%g CPU · %g GB", cpus, float64(memoryMB)/1024)
 }
 

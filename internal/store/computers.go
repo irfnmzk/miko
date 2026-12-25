@@ -15,22 +15,25 @@ const (
 )
 
 type Computer struct {
-	ID            string
-	OwnerID       string
-	Name          string
-	Kind          string
-	MachineID     string
-	CPUs          float64
-	MemoryMB      int
-	HostKey       string
-	TokenHash     string
-	JoinHash      string
-	JoinExpiresAt time.Time
-	AgentImage    string
-	ReleasedAt    time.Time
-	ArchivedAt    time.Time
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID             string
+	OwnerID        string
+	Name           string
+	Kind           string
+	MachineID      string
+	CPUs           float64
+	MemoryMB       int
+	HostKey        string
+	TokenHash      string
+	JoinHash       string
+	JoinExpiresAt  time.Time
+	AgentImage     string
+	SandboxID      string
+	SandboxAccount string
+	SandboxHostKey string
+	ReleasedAt     time.Time
+	ArchivedAt     time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 func (computer Computer) Standalone() bool {
@@ -49,7 +52,7 @@ func (computer Computer) Archived() bool {
 	return !computer.ArchivedAt.IsZero()
 }
 
-const computerColumns = `id, owner_id, name, kind, machine_id, cpus, memory_mb, host_key, token_hash, join_hash, join_expires_at, agent_image, released_at, archived_at, created_at, updated_at`
+const computerColumns = `id, owner_id, name, kind, machine_id, cpus, memory_mb, host_key, token_hash, join_hash, join_expires_at, agent_image, sandbox_id, sandbox_account, sandbox_host_key, released_at, archived_at, created_at, updated_at`
 
 func (store *Store) Computers(ctx context.Context) ([]Computer, error) {
 	return store.queryComputers(ctx, `SELECT `+computerColumns+` FROM computers ORDER BY created_at`)
@@ -111,9 +114,9 @@ func (store *Store) oneComputer(ctx context.Context, query string, argument stri
 
 func (store *Store) CreateComputer(ctx context.Context, computer Computer) error {
 	_, err := store.database.ExecContext(ctx,
-		`INSERT INTO computers (`+computerColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO computers (`+computerColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		computer.ID, computer.OwnerID, computer.Name, computer.Kind, computer.MachineID, computer.CPUs, computer.MemoryMB, computer.HostKey, computer.TokenHash,
-		computer.JoinHash, optionalTime(computer.JoinExpiresAt), computer.AgentImage, optionalTime(computer.ReleasedAt), optionalTime(computer.ArchivedAt),
+		computer.JoinHash, optionalTime(computer.JoinExpiresAt), computer.AgentImage, computer.SandboxID, computer.SandboxAccount, computer.SandboxHostKey, optionalTime(computer.ReleasedAt), optionalTime(computer.ArchivedAt),
 		formatTime(computer.CreatedAt), formatTime(computer.UpdatedAt),
 	)
 	if err != nil {
@@ -124,9 +127,9 @@ func (store *Store) CreateComputer(ctx context.Context, computer Computer) error
 
 func (store *Store) UpdateComputer(ctx context.Context, computer Computer) error {
 	result, err := store.database.ExecContext(ctx,
-		`UPDATE computers SET owner_id = ?, name = ?, cpus = ?, memory_mb = ?, host_key = ?, token_hash = ?, join_hash = ?, join_expires_at = ?, agent_image = ?, released_at = ?, archived_at = ?, updated_at = ? WHERE id = ?`,
+		`UPDATE computers SET owner_id = ?, name = ?, cpus = ?, memory_mb = ?, host_key = ?, token_hash = ?, join_hash = ?, join_expires_at = ?, agent_image = ?, sandbox_id = ?, sandbox_account = ?, sandbox_host_key = ?, released_at = ?, archived_at = ?, updated_at = ? WHERE id = ?`,
 		computer.OwnerID, computer.Name, computer.CPUs, computer.MemoryMB, computer.HostKey, computer.TokenHash, computer.JoinHash,
-		optionalTime(computer.JoinExpiresAt), computer.AgentImage, optionalTime(computer.ReleasedAt), optionalTime(computer.ArchivedAt), formatTime(computer.UpdatedAt), computer.ID,
+		optionalTime(computer.JoinExpiresAt), computer.AgentImage, computer.SandboxID, computer.SandboxAccount, computer.SandboxHostKey, optionalTime(computer.ReleasedAt), optionalTime(computer.ArchivedAt), formatTime(computer.UpdatedAt), computer.ID,
 	)
 	if err != nil {
 		return fmt.Errorf("update computer %s: %w", computer.ID, err)
@@ -206,7 +209,7 @@ func scanComputer(row rowScanner) (Computer, error) {
 	var computer Computer
 	var joinExpiresAt, releasedAt, archivedAt, createdAt, updatedAt string
 	err := row.Scan(&computer.ID, &computer.OwnerID, &computer.Name, &computer.Kind, &computer.MachineID, &computer.CPUs, &computer.MemoryMB, &computer.HostKey, &computer.TokenHash,
-		&computer.JoinHash, &joinExpiresAt, &computer.AgentImage, &releasedAt, &archivedAt, &createdAt, &updatedAt)
+		&computer.JoinHash, &joinExpiresAt, &computer.AgentImage, &computer.SandboxID, &computer.SandboxAccount, &computer.SandboxHostKey, &releasedAt, &archivedAt, &createdAt, &updatedAt)
 	if err != nil {
 		return Computer{}, err
 	}

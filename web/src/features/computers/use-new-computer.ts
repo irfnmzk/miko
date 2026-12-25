@@ -7,7 +7,7 @@ import {
   type SizeForm,
   sizeNumbers,
 } from "~/features/computers/computer-form";
-import { roomText } from "~/features/computers/machine-text";
+import { isCloud, roomText } from "~/features/computers/machine-text";
 import { showNewComputer } from "~/state/computer-dialogs-store";
 import { useComputersStore } from "~/state/computers-store";
 
@@ -18,7 +18,9 @@ export function useNewComputer() {
   const [size, setSize] = useState<SizeForm>(defaultSize);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const numbers = sizeNumbers(size);
+  const machine = machines.find((each) => each.id === machineId);
+  const sized = !isCloud(machine);
+  const numbers = sized ? sizeNumbers(size) : { cpus: 0, memoryMb: 0 };
   const complete = isComputerName(name) && machineId !== "" && numbers !== null;
 
   async function create() {
@@ -41,8 +43,9 @@ export function useNewComputer() {
   }
 
   return {
-    room: roomText(machines.find((machine) => machine.id === machineId)),
+    room: roomText(machine),
     machines,
+    sized,
     name,
     setName,
     machineId,

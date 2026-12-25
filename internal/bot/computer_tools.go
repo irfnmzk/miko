@@ -109,6 +109,9 @@ func (service *Service) computersOverview(ctx context.Context, botID string) (st
 }
 
 func machineLine(machine api.Machine) string {
+	if machine.Kind == api.MachineCloud {
+		return machine.Name + ": each computer gets its own machine; cpus and memory can't be chosen"
+	}
 	if machine.CPUs <= 0 {
 		return machine.Name + ": size not known yet"
 	}

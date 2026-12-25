@@ -12,6 +12,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/acp"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/harness/kiro/cloud"
 )
 
 type Options struct {
@@ -28,6 +29,9 @@ type Options struct {
 	ToolServerVisits func(server harness.ToolServer) int
 	ToolsWait        time.Duration
 	BeforeStart      func(ctx context.Context)
+	StartRemote      func(ctx context.Context) (*cloud.Running, error)
+	CatalogFrom      func(ctx context.Context) harness.Catalog
+	Checks           *sync.Mutex
 }
 
 type Kiro struct {
@@ -47,6 +51,7 @@ type Kiro struct {
 	terminals    *terminals
 	marks        *steeringMarks
 	activity     activity
+	remote       *cloud.Running
 }
 
 func New(options Options) *Kiro {
@@ -77,11 +82,21 @@ func (kiro *Kiro) NewSession(ctx context.Context, setup harness.Setup) (string, 
 	if err != nil {
 		return "", err
 	}
+	reachable, err := kiro.prepareRemote(ctx, setup)
+	if err != nil {
+		return "", err
+	}
 	var result acp.NewSessionResult
 	shell := kiro.shellFor(ctx, setup.Cwd)
-	params := acp.NewSessionParams{Cwd: setup.Cwd, MCPServers: mcpServers(setup.ToolServers), Meta: shellMeta(shell)}
+	visitsBefore := kiro.visitsOf(setup.ToolServers)
+	params := acp.NewSessionParams{Cwd: setup.Cwd, MCPServers: mcpServers(reachable.ToolServers), Meta: shellMeta(shell)}
 	if err := connection.Call(ctx, acp.MethodSessionNew, params, &result); err != nil {
 		return "", fmt.Errorf("kiro new session: %w", err)
+	}
+	if kiro.isRemote() {
+		if err := kiro.confirmToolServers(ctx, setup.ToolServers, visitsBefore); err != nil {
+			return "", fmt.Errorf("kiro new session: %w", err)
+		}
 	}
 	kiro.rememberShell(result.SessionID, shell)
 	kiro.configFor(result.SessionID).replace(result.ConfigOptions)
@@ -98,10 +113,14 @@ func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, se
 	if kiro.isResumed(harnessSessionID) {
 		return nil
 	}
+	reachable, err := kiro.prepareRemote(ctx, setup)
+	if err != nil {
+		return err
+	}
 	kiro.setReplaying(harnessSessionID, true)
 	defer kiro.setReplaying(harnessSessionID, false)
 	shell := kiro.shellFor(ctx, setup.Cwd)
-	params := acp.LoadSessionParams{SessionID: harnessSessionID, Cwd: setup.Cwd, MCPServers: mcpServers(setup.ToolServers), Meta: shellMeta(shell)}
+	params := acp.LoadSessionParams{SessionID: harnessSessionID, Cwd: setup.Cwd, MCPServers: mcpServers(reachable.ToolServers), Meta: shellMeta(shell)}
 	var result acp.LoadSessionResult
 	visitsBefore := kiro.visitsOf(setup.ToolServers)
 	if err := connection.Call(ctx, acp.MethodSessionLoad, params, &result); err != nil {
@@ -245,11 +264,10 @@ func (kiro *Kiro) connection(ctx context.Context) (*acp.Connection, error) {
 		kiro.stopProcess(ctx)
 	}
 	kiro.forgetResumedSessions()
-	if kiro.options.BeforeStart != nil {
-		kiro.options.BeforeStart(ctx)
+	process, err := kiro.startProcess(ctx)
+	if err != nil && kiro.isRemote() {
+		return nil, remoteProblem(err)
 	}
-	command, _ := kiro.command()
-	process, err := acp.StartProcess(command, kiro.options.Arguments, kiro.options.Directory, kiro.options.Environment, kiro, kiro.options.Logs)
 	if err != nil {
 		return nil, fmt.Errorf("start kiro: %w", err)
 	}

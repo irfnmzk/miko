@@ -27,7 +27,7 @@ func (service *Service) Machines(ctx context.Context) ([]api.Machine, error) {
 	}
 	machines := make([]api.Machine, 0, len(records))
 	for _, record := range records {
-		if record.Kind == string(api.MachineLocal) && service.options.LocalOff {
+		if service.machineOff(record) {
 			continue
 		}
 		assigned, err := service.assigned(ctx, record.ID)
@@ -127,6 +127,9 @@ func (service *Service) host(ctx context.Context, record store.Machine) (*comput
 		}
 		return computer.NewHost(nil, service.options.LocalCommand), nil
 	}
+	if record.Kind == string(api.MachineCloud) {
+		return nil, errNoSharedHost
+	}
 	target, err := service.sshTarget(record)
 	if err != nil {
 		return nil, err
@@ -190,7 +193,7 @@ func checkAddress(host string, port int) (string, int, error) {
 }
 
 func (service *Service) DeleteMachine(ctx context.Context, machineID string) error {
-	if machineID == store.LocalMachineID {
+	if machineID == store.LocalMachineID || machineID == store.CloudMachineID {
 		return problem.New("This machine can't be removed.")
 	}
 	computers, err := service.options.Store.ComputersOnMachine(ctx, machineID)
@@ -211,6 +214,9 @@ func (service *Service) CheckMachine(ctx context.Context, machineID string) (api
 	record, err := service.options.Store.Machine(ctx, machineID)
 	if err != nil {
 		return api.MachineCheck{}, err
+	}
+	if record.Kind == string(api.MachineCloud) {
+		return api.MachineCheck{Online: service.cloudOn()}, nil
 	}
 	host, err := service.host(ctx, record)
 	if err != nil {
@@ -258,7 +264,7 @@ func (service *Service) OtherMachines(ctx context.Context) int {
 	}
 	count := 0
 	for _, record := range records {
-		if record.Kind != string(api.MachineLocal) {
+		if record.Kind != string(api.MachineLocal) && !service.machineOff(record) {
 			count++
 		}
 	}
@@ -272,7 +278,7 @@ func (service *Service) prepareImages(ctx context.Context) {
 	}
 	pulled := map[string]bool{}
 	for _, record := range records {
-		if record.Standalone() || record.PC() || record.Released() || pulled[record.MachineID] {
+		if record.Standalone() || record.PC() || record.Released() || onCloud(record) || pulled[record.MachineID] {
 			continue
 		}
 		pulled[record.MachineID] = true

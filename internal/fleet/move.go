@@ -2,7 +2,6 @@ package fleet
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/irfnmzk/miko/internal/api"
@@ -174,7 +173,7 @@ func (service *Service) saveBeforeLeaving(ctx context.Context, job move, progres
 		return nil
 	}
 	source, err := service.computer(ctx, job.fromID)
-	if errors.Is(err, errLocalOff) {
+	if isMachineOff(err) {
 		return nil
 	}
 	if err != nil {

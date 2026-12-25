@@ -57,6 +57,7 @@ type Settings struct {
 	ComputerImage         string
 	PublicURL             string
 	AllowLocalConnections bool
+	CloudComputers        bool
 }
 
 type Workspace struct {
@@ -207,6 +208,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	hosting := hostingRules(settings.Desktop, localMachine)
 	var sessions *session.Service
 	listener := func(event harness.Event) { sessions.HandleHarnessEvent(event) }
+	var cloudSandboxes *kiro.CloudSandboxes
 	computers := fleet.New(fleet.Options{
 		Store:        database,
 		Publisher:    hub,
@@ -220,6 +222,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Image:        settings.ComputerImage,
 		LocalImage:   settings.ComputerImage != "",
 		PublicURL:    settings.PublicURL,
+		Cloud:        cloudOf(settings, func() *kiro.CloudSandboxes { return cloudSandboxes }),
 	})
 	workspace.fleet = computers
 	sealer := secret.ForHome(home)
@@ -243,7 +246,8 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		return bots.ToolServerVisits(server)
 	}
 	agentOptions := kiro.Options{Command: settings.KiroCommand, Directory: home, Logs: kiroLogs, Listener: listener, Machines: machines, Shells: computers.ShellForFolder, Background: moveToBackground, ToolServerVisits: toolServerVisits}
-	botAgent, accounts := startAgents(home, database, sealer, agentOptions)
+	botAgent, accounts := startAgents(home, database, sealer, agentOptions, kiroCloudOf(settings, computers, toolsURL))
+	cloudSandboxes = kiro.NewCloudSandboxes(botAgent)
 	workspace.agents = []*kiro.Pool{botAgent}
 	endpoints := endpoint.NewService(endpoint.Options{Store: database, Sealer: sealer, Publisher: hub})
 	mikoAgent := miko.New(miko.Options{Store: database, Endpoint: endpoints.Access, Machines: machines, Background: moveToBackground, Listener: listener})
@@ -436,10 +440,11 @@ func removeMemberThings(ctx context.Context, memberID string, bots *bot.Service,
 	return nil
 }
 
-func startAgents(home string, database *store.Store, sealer *secret.Sealer, agentOptions kiro.Options) (*kiro.Pool, *account.Service) {
+func startAgents(home string, database *store.Store, sealer *secret.Sealer, agentOptions kiro.Options, cloudKiro *kiro.Cloud) (*kiro.Pool, *account.Service) {
 	var accounts *account.Service
 	pool := kiro.NewPool(kiro.PoolOptions{
 		Agent:    agentOptions,
+		Cloud:    cloudKiro,
 		DataRoot: filepath.Join(home, "agent-accounts"),
 		Accounts: kiro.Accounts{
 			Place: func(ctx context.Context, owner string) (harness.Credential, error) { return accounts.Place(ctx, owner) },

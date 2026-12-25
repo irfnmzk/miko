@@ -37,6 +37,9 @@ func (service *Service) Room(ctx context.Context, machine store.Machine, exceptC
 }
 
 func (service *Service) checkRoom(ctx context.Context, machine store.Machine, exceptComputerID string, cpus float64, memoryMB int) error {
+	if machine.ID == store.CloudMachineID {
+		return nil
+	}
 	if machine.CPUs <= 0 || machine.MemoryMB <= 0 {
 		return problem.New(fmt.Sprintf("miko doesn't know how big %s is yet. Open Settings → Computers so it checks the machine, then try again.", machine.Name))
 	}

@@ -22,7 +22,7 @@ type containerState struct {
 
 func (computer *Computer) containerState(ctx context.Context) (containerState, error) {
 	if computer.options.Standalone {
-		return containerState{exists: true, running: true}, nil
+		return containerState{exists: true, running: computer.isConnected()}, nil
 	}
 	format := fmt.Sprintf(`{{.State.Running}} {{index .Config.Labels %q}}`, specLabel)
 	output, err := computer.docker(ctx, nil, "container", "inspect", "--format", format, computer.options.Name)
@@ -40,8 +40,12 @@ func (computer *Computer) containerState(ctx context.Context) (containerState, e
 	return state, nil
 }
 
+func (computer *Computer) isConnected() bool {
+	return computer.options.Connected == nil || computer.options.Connected()
+}
+
 func (computer *Computer) Reachable(ctx context.Context) error {
-	if computer.options.PC {
+	if computer.options.PC || computer.options.Wake != nil {
 		return nil
 	}
 	if computer.options.Standalone {

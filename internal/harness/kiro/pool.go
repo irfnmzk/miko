@@ -34,20 +34,24 @@ type PoolOptions struct {
 	DataRoot   string
 	Accounts   Accounts
 	MemoryRoot string
+	Cloud      *Cloud
 }
 
 type Pool struct {
 	options PoolOptions
 	mutex   sync.Mutex
-	agents  map[string]*Kiro
+	agents  map[place]*Kiro
 }
 
 func NewPool(options PoolOptions) *Pool {
 	if options.MemoryRoot == "" {
 		options.MemoryRoot = defaultMemoryRoot
 	}
-	pool := &Pool{options: options, agents: map[string]*Kiro{}}
+	pool := &Pool{options: options, agents: map[place]*Kiro{}}
 	pool.options.Agent.BeforeStart = pool.makeRoom
+	if options.Cloud != nil {
+		pool.options.Agent.Checks = &sync.Mutex{}
+	}
 	return pool
 }
 
@@ -80,17 +84,21 @@ func (pool *Pool) NewSession(ctx context.Context, setup harness.Setup) (string, 
 	if err != nil {
 		return "", err
 	}
-	agentSessionID, err := pool.agentFor(credential).NewSession(ctx, setup)
+	where := pool.placeFor(ctx, credential, setup.Cwd)
+	agentSessionID, err := pool.agentAt(where, credential).NewSession(ctx, setup)
 	if err != nil {
 		return "", err
 	}
-	return joinSessionID(credential.AccountID, agentSessionID), nil
+	return joinSessionID(where.String(), agentSessionID), nil
 }
 
 func (pool *Pool) ResumeSession(ctx context.Context, harnessSessionID string, setup harness.Setup) error {
 	agent, agentSessionID, err := pool.route(ctx, harnessSessionID)
 	if err != nil {
 		return err
+	}
+	if pool.hasMoved(ctx, harnessSessionID, setup.Cwd) {
+		return errMovedAway
 	}
 	return agent.ResumeSession(ctx, agentSessionID, setup)
 }
@@ -110,8 +118,8 @@ func (pool *Pool) Prompt(ctx context.Context, harnessSessionID string, prompt ha
 	}
 	stopReason, err := agent.Prompt(ctx, agentSessionID, prompt)
 	if errors.Is(err, harness.ErrOutOfCredits) {
-		accountID, _ := splitSessionID(harnessSessionID)
-		pool.options.Accounts.Exhausted(ctx, accountID)
+		where, _ := splitSessionID(harnessSessionID)
+		pool.options.Accounts.Exhausted(ctx, where.accountID)
 	}
 	return stopReason, err
 }
@@ -145,8 +153,8 @@ func (pool *Pool) RunCommand(ctx context.Context, harnessSessionID string, comma
 }
 
 func (pool *Pool) Cancel(harnessSessionID string) error {
-	accountID, agentSessionID := splitSessionID(harnessSessionID)
-	agent := pool.existing(accountID)
+	where, agentSessionID := splitSessionID(harnessSessionID)
+	agent := pool.existing(where)
 	if agent == nil {
 		return nil
 	}
@@ -156,7 +164,7 @@ func (pool *Pool) Cancel(harnessSessionID string) error {
 func (pool *Pool) Close(ctx context.Context) error {
 	pool.mutex.Lock()
 	agents := pool.agents
-	pool.agents = map[string]*Kiro{}
+	pool.agents = map[place]*Kiro{}
 	pool.mutex.Unlock()
 	var closeErrors []error
 	for _, agent := range agents {
@@ -191,10 +199,15 @@ func (pool *Pool) CheckKey(ctx context.Context, key string) (string, error) {
 
 func (pool *Pool) Forget(ctx context.Context, accountID string) {
 	pool.mutex.Lock()
-	agent := pool.agents[accountID]
-	delete(pool.agents, accountID)
+	forgotten := []*Kiro{}
+	for where, agent := range pool.agents {
+		if where.accountID == accountID {
+			forgotten = append(forgotten, agent)
+			delete(pool.agents, where)
+		}
+	}
 	pool.mutex.Unlock()
-	if agent != nil {
+	for _, agent := range forgotten {
 		agent.Close(ctx)
 	}
 	if accountID != hostAccountID {
@@ -228,41 +241,66 @@ func (pool *Pool) stopIdle(ctx context.Context, cutoff time.Time) {
 }
 
 func (pool *Pool) route(ctx context.Context, harnessSessionID string) (*Kiro, string, error) {
-	accountID, agentSessionID := splitSessionID(harnessSessionID)
-	credential, usable := pool.options.Accounts.Find(ctx, accountID)
-	if !usable {
+	where, agentSessionID := splitSessionID(harnessSessionID)
+	credential, usable := pool.options.Accounts.Find(ctx, where.accountID)
+	if !usable || (where.computerID != "" && pool.options.Cloud == nil) {
 		return nil, "", errAccountUnavailable
 	}
-	return pool.agentFor(credential), agentSessionID, nil
+	return pool.agentAt(where, credential), agentSessionID, nil
 }
 
-func (pool *Pool) existing(accountID string) *Kiro {
+func (pool *Pool) hasMoved(ctx context.Context, harnessSessionID string, folder string) bool {
+	where, _ := splitSessionID(harnessSessionID)
+	credential, _ := pool.options.Accounts.Find(ctx, where.accountID)
+	return pool.placeFor(ctx, credential, folder) != where
+}
+
+func (pool *Pool) existing(where place) *Kiro {
 	pool.mutex.Lock()
 	defer pool.mutex.Unlock()
-	return pool.agents[accountID]
+	return pool.agents[where]
 }
 
 func (pool *Pool) agentFor(credential harness.Credential) *Kiro {
+	return pool.agentAt(place{accountID: credential.AccountID}, credential)
+}
+
+func (pool *Pool) agentAt(where place, credential harness.Credential) *Kiro {
 	pool.mutex.Lock()
 	defer pool.mutex.Unlock()
-	if agent, found := pool.agents[credential.AccountID]; found {
+	if agent, found := pool.agents[where]; found {
 		return agent
 	}
-	agent := New(pool.accountOptions(credential))
-	pool.agents[credential.AccountID] = agent
+	options := pool.accountOptions(credential)
+	if where.computerID != "" {
+		options = pool.remoteOptions(where, credential)
+	}
+	agent := New(options)
+	pool.agents[where] = agent
 	return agent
+}
+
+func (pool *Pool) remoteOptions(where place, credential harness.Credential) Options {
+	options := pool.optionsNamed(where.String(), credential)
+	options.StartRemote = pool.startIn(where, credential)
+	options.CatalogFrom = func(ctx context.Context) harness.Catalog { return pool.agentFor(credential).Catalog(ctx) }
+	return options
 }
 
 func (pool *Pool) accountOptions(credential harness.Credential) Options {
 	if credential.AccountID == hostAccountID {
 		return pool.options.Agent
 	}
+	return pool.optionsNamed(credential.AccountID, credential)
+}
+
+func (pool *Pool) optionsNamed(prefix string, credential harness.Credential) Options {
 	folder := pool.dataFolder(credential.AccountID)
 	os.MkdirAll(folder, 0o700)
 	options := pool.agentOptions(credential.Key, folder)
-	options.Listener = prefixedListener(credential.AccountID, pool.options.Agent.Listener)
-	options.Machines = prefixedMachines(credential.AccountID, pool.options.Agent.Machines)
-	options.Background = prefixedBackground(credential.AccountID, pool.options.Agent.Background)
+	options.Listener = prefixedListener(prefix, pool.options.Agent.Listener)
+	options.Machines = prefixedMachines(prefix, pool.options.Agent.Machines)
+	options.Background = prefixedBackground(prefix, pool.options.Agent.Background)
 	options.Shells = pool.options.Agent.Shells
 	return options
 }
@@ -316,10 +354,10 @@ func joinSessionID(accountID string, agentSessionID string) string {
 	return accountID + sessionSeparator + agentSessionID
 }
 
-func splitSessionID(harnessSessionID string) (string, string) {
-	accountID, agentSessionID, found := strings.Cut(harnessSessionID, sessionSeparator)
+func splitSessionID(harnessSessionID string) (place, string) {
+	prefix, agentSessionID, found := strings.Cut(harnessSessionID, sessionSeparator)
 	if !found {
-		return hostAccountID, harnessSessionID
+		return place{accountID: hostAccountID}, harnessSessionID
 	}
-	return accountID, agentSessionID
+	return parsePlace(prefix), agentSessionID
 }

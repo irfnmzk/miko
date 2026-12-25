@@ -28,21 +28,38 @@ const (
 var errRunnerClosed = errors.New("this computer was closed")
 
 type SSHTarget struct {
-	Host    string
-	Port    int
-	User    string
-	HostKey string
-	Signer  ssh.Signer
-	Dial    func(ctx context.Context) (net.Conn, error)
+	Host           string
+	Port           int
+	User           string
+	HostKey        string
+	Signer         ssh.Signer
+	Dial           func(ctx context.Context) (net.Conn, error)
+	Timeout        time.Duration
+	CurrentHostKey func(ctx context.Context) (string, error)
+}
+
+func (target SSHTarget) dialTimeout() time.Duration {
+	if target.Timeout > 0 {
+		return target.Timeout
+	}
+	return sshDialTimeout
 }
 
 func (target SSHTarget) address() string {
 	return net.JoinHostPort(target.Host, strconv.Itoa(target.Port))
 }
 
+func (target SSHTarget) savedHostKey(ctx context.Context) (string, error) {
+	if target.CurrentHostKey != nil {
+		return target.CurrentHostKey(ctx)
+	}
+	return target.HostKey, nil
+}
+
 type sshRunner struct {
 	target   SSHTarget
 	command  string
+	leading  []string
 	mutex    sync.Mutex
 	client   *ssh.Client
 	failedAt time.Time
@@ -50,8 +67,8 @@ type sshRunner struct {
 	closed   bool
 }
 
-func newSSHRunner(target SSHTarget, command string) *sshRunner {
-	return &sshRunner{target: target, command: command}
+func newSSHRunner(target SSHTarget, command string, leading ...string) *sshRunner {
+	return &sshRunner{target: target, command: command, leading: leading}
 }
 
 func (remote *sshRunner) run(ctx context.Context, input io.Reader, output io.Writer, arguments []string) (string, error) {
@@ -151,7 +168,7 @@ func (remote *sshRunner) commandLine(arguments []string) string {
 	if remote.command != "" {
 		quoted = append(quoted, shellQuote(remote.command))
 	}
-	for _, argument := range arguments {
+	for _, argument := range append(append([]string{}, remote.leading...), arguments...) {
 		quoted = append(quoted, shellQuote(argument))
 	}
 	return strings.Join(quoted, " ")
@@ -244,7 +261,11 @@ func (target SSHTarget) connect(ctx context.Context) (net.Conn, error) {
 }
 
 func DialSSH(ctx context.Context, target SSHTarget) (*ssh.Client, error) {
-	hostKey, _, _, _, err := ssh.ParseAuthorizedKey([]byte(target.HostKey))
+	saved, err := target.savedHostKey(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hostKey, _, _, _, err := ssh.ParseAuthorizedKey([]byte(saved))
 	if err != nil {
 		return nil, fmt.Errorf("read the saved host key: %w", err)
 	}
@@ -268,7 +289,7 @@ func FetchHostKey(ctx context.Context, target SSHTarget) (string, error) {
 }
 
 func dialWithHostKeyCheck(ctx context.Context, target SSHTarget, check ssh.HostKeyCallback) (*ssh.Client, error) {
-	ctx, cancel := context.WithTimeout(ctx, sshDialTimeout)
+	ctx, cancel := context.WithTimeout(ctx, target.dialTimeout())
 	defer cancel()
 	connection, err := target.connect(ctx)
 	if err != nil {
@@ -281,7 +302,7 @@ func dialWithHostKeyCheck(ctx context.Context, target SSHTarget, check ssh.HostK
 		User:            target.User,
 		Auth:            []ssh.AuthMethod{ssh.PublicKeys(target.Signer)},
 		HostKeyCallback: check,
-		Timeout:         sshDialTimeout,
+		Timeout:         target.dialTimeout(),
 	}
 	clientConnection, channels, requests, err := ssh.NewClientConn(connection, target.address(), config)
 	if err != nil {

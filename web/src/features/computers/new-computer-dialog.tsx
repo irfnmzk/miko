@@ -44,7 +44,9 @@ function NewComputerForm() {
               onChange={creating.setMachineId}
             />
           </div>
-          <SizeFields form={creating.size} onChange={creating.changeSize} />
+          {creating.sized ? (
+            <SizeFields form={creating.size} onChange={creating.changeSize} />
+          ) : null}
           <p className="text-xs text-muted-foreground">{creating.room}</p>
         </div>
         {creating.error ? (

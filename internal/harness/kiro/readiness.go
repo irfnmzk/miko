@@ -81,6 +81,7 @@ func knownLocations(name string, home string, system string) []string {
 }
 
 func (kiro *Kiro) whoami(ctx context.Context) (string, bool) {
+	defer kiro.check()()
 	ctx, cancel := context.WithTimeout(ctx, whoamiTimeout)
 	defer cancel()
 	output, err := kiro.cli(ctx, "whoami", "--format", "json").Output()

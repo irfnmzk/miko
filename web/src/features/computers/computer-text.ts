@@ -7,7 +7,7 @@ import {
   ComputerReleased,
   ComputerWaiting,
 } from "~/api/types";
-import { limitsText } from "~/features/computers/machine-text";
+import { cloudMachineId, limitsText } from "~/features/computers/machine-text";
 
 export function botsOn(computer: Computer, bots: Bot[]): Bot[] {
   const byId = new Map(bots.map((bot) => [bot.id, bot]));
@@ -32,6 +32,7 @@ export function computerStatusText(computer: Computer): string {
 
 export function computerSize(computer: Computer): string {
   if (computer.pc) return "No limits";
+  if (computer.machineId === cloudMachineId) return "Kiro sandbox";
   return `Container · ${limitsText(computer.cpus, computer.memoryMb)}`;
 }
 
@@ -60,6 +61,7 @@ export function canResize(computer: Computer): boolean {
   return (
     !computer.standalone &&
     !computer.pc &&
+    computer.machineId !== cloudMachineId &&
     computer.status !== ComputerReleased &&
     computer.status !== ComputerArchived
   );

@@ -24,6 +24,7 @@ func (kiro *Kiro) Usage(ctx context.Context) (harness.Usage, error) {
 	if _, found := kiro.command(); !found {
 		return harness.Usage{}, errors.New("kiro-cli is not installed")
 	}
+	defer kiro.check()()
 	folder, err := os.MkdirTemp("", "miko-kiro-usage-")
 	if err != nil {
 		return harness.Usage{}, fmt.Errorf("make a folder for kiro usage: %w", err)

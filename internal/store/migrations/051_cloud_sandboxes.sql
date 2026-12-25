@@ -1,0 +1,3 @@
+ALTER TABLE computers ADD COLUMN sandbox_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE computers ADD COLUMN sandbox_account TEXT NOT NULL DEFAULT '';
+ALTER TABLE computers ADD COLUMN sandbox_host_key TEXT NOT NULL DEFAULT '';

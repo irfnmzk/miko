@@ -572,6 +572,7 @@ type MachineKind string
 const (
 	MachineLocal MachineKind = "local"
 	MachineSSH   MachineKind = "ssh"
+	MachineCloud MachineKind = "cloud"
 )
 
 type Machine struct {

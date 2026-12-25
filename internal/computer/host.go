@@ -17,8 +17,8 @@ type Capacity struct {
 	MemoryMB int
 }
 
-func NewHost(ssh *SSHTarget, command string) *Host {
-	return &Host{computer: New(Options{SSH: ssh, Command: command})}
+func NewHost(ssh *SSHTarget, command string, arguments ...string) *Host {
+	return &Host{computer: New(Options{SSH: ssh, Command: command, CommandArguments: arguments})}
 }
 
 func (host *Host) Close() {

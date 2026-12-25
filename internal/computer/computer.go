@@ -24,27 +24,30 @@ const (
 )
 
 type Options struct {
-	SSH          *SSHTarget
-	Standalone   bool
-	PC           bool
-	PCRoot       string
-	PCBase       string
-	PCSystem     string
-	PCShell      string
-	Command      string
-	Image        string
-	LocalImage   bool
-	Name         string
-	Volume       string
-	Network      string
-	HostRoot     string
-	CPUs         float64
-	MemoryMB     int
-	SharedMemory string
-	Processes    int
-	IdleAfter    time.Duration
-	BeforeStop   func(ctx context.Context) bool
-	Now          func() time.Time
+	SSH              *SSHTarget
+	Standalone       bool
+	PC               bool
+	PCRoot           string
+	PCBase           string
+	PCSystem         string
+	PCShell          string
+	Command          string
+	CommandArguments []string
+	Wake             func(ctx context.Context, progress Progress) error
+	Connected        func() bool
+	Image            string
+	LocalImage       bool
+	Name             string
+	Volume           string
+	Network          string
+	HostRoot         string
+	CPUs             float64
+	MemoryMB         int
+	SharedMemory     string
+	Processes        int
+	IdleAfter        time.Duration
+	BeforeStop       func(ctx context.Context) bool
+	Now              func() time.Time
 }
 
 type Progress func(step string)
@@ -94,7 +97,7 @@ func New(options Options) *Computer {
 
 func runnerFor(options Options) runner {
 	if options.SSH != nil {
-		return newSSHRunner(*options.SSH, options.Command)
+		return newSSHRunner(*options.SSH, options.Command, options.CommandArguments...)
 	}
 	return localRunner{command: options.Command}
 }
@@ -104,7 +107,7 @@ func (computer *Computer) IsRemote() bool {
 }
 
 func (computer *Computer) IsStandalone() bool {
-	return computer.options.Standalone
+	return computer.options.Standalone && computer.options.Wake == nil
 }
 
 func (computer *Computer) Ensure(ctx context.Context) error {
@@ -117,6 +120,11 @@ func (computer *Computer) EnsureWithProgress(ctx context.Context, progress Progr
 	}
 	computer.ensuring.Lock()
 	defer computer.ensuring.Unlock()
+	if computer.options.Wake != nil {
+		if err := computer.options.Wake(ctx, progress); err != nil {
+			return err
+		}
+	}
 	if computer.ready {
 		return nil
 	}

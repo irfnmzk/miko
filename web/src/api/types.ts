@@ -579,6 +579,7 @@ export interface AboutResponse {
 export type MachineKind = string;
 export const MachineLocal: MachineKind = "local";
 export const MachineSSH: MachineKind = "ssh";
+export const MachineCloud: MachineKind = "cloud";
 export interface Machine {
   id: string;
   name: string;
