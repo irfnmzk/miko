@@ -35,39 +35,70 @@ type Ready struct {
 	Within time.Duration
 }
 
-type StartResult struct {
+type AwaitRequest struct {
+	BotID     string
+	SessionID string
+	JobID     string
+	Lines     int
+	Machine   harness.Machine
+	Ready     Ready
+}
+
+type ReadyResult struct {
 	Job    Job
 	State  ReadyState
 	Output string
 }
 
-func (service *Service) StartAndAwaitReady(ctx context.Context, request StartRequest, ready Ready) (StartResult, error) {
+func (service *Service) StartAndAwaitReady(ctx context.Context, request StartRequest, ready Ready) (ReadyResult, error) {
 	if ready.Port > 0 {
 		taken, err := portAnswers(ctx, request.Machine, ready.Port)
 		if err != nil {
-			return StartResult{}, err
+			return ReadyResult{}, err
 		}
 		if taken {
-			return StartResult{}, fmt.Errorf("port %d: %w", ready.Port, ErrPortTaken)
+			return ReadyResult{}, fmt.Errorf("port %d: %w", ready.Port, ErrPortTaken)
 		}
 	}
 	started, _, err := service.start(ctx, request, true)
 	if err != nil {
-		return StartResult{}, err
+		return ReadyResult{}, err
 	}
 	state, err := awaitReady(ctx, started, request.Machine, ready)
-	job := service.stopAwaiting(started)
-	if !job.Running {
-		state, err = ReadyEnded, nil
-	}
-	return StartResult{Job: job, State: state, Output: lastLines(string(started.process.Output()), readyLines)}, err
+	return service.readyResult(started, state, readyLines, true), err
 }
 
-func (service *Service) stopAwaiting(awaited *entry) Job {
+func (service *Service) AwaitReady(ctx context.Context, request AwaitRequest) (ReadyResult, error) {
+	found, err := service.find(request.BotID, request.JobID)
+	if err != nil {
+		return ReadyResult{}, err
+	}
+	ownChat := service.beginWaiting(found, request.SessionID)
+	state, err := awaitReady(ctx, found, request.Machine, request.Ready)
+	return service.readyResult(found, state, request.Lines, ownChat), err
+}
+
+func (service *Service) beginWaiting(awaited *entry, sessionID string) bool {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
-	awaited.awaited = false
-	return awaited.job
+	if awaited.job.SessionID != sessionID {
+		return false
+	}
+	awaited.waiting++
+	return true
+}
+
+func (service *Service) readyResult(awaited *entry, state ReadyState, lines int, wasWaiting bool) ReadyResult {
+	service.mutex.Lock()
+	if wasWaiting {
+		awaited.waiting--
+	}
+	job := awaited.job
+	service.mutex.Unlock()
+	if !job.Running {
+		state = ReadyEnded
+	}
+	return ReadyResult{Job: job, State: state, Output: lastLines(string(awaited.process.Output()), lines)}
 }
 
 func awaitReady(ctx context.Context, started *entry, machine harness.Machine, ready Ready) (ReadyState, error) {
@@ -80,7 +111,7 @@ func awaitReady(ctx context.Context, started *entry, machine harness.Machine, re
 		var err error
 		check, err = startPortCheck(ctx, machine, ready.Port, triesWithin(ready.Within), ready.Within+portCheckTimeout)
 		if err != nil {
-			return ReadyLate, fmt.Errorf("the command started as %s, but checking its port failed: %w", started.job.ID, err)
+			return ReadyLate, fmt.Errorf("%s is running, but checking its port failed: %w", started.job.ID, err)
 		}
 		defer check.Kill()
 		portChecked = check.Done()

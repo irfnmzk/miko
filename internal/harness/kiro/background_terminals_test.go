@@ -146,3 +146,15 @@ func TestAQuickCommandStaysInTheForeground(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 }
+
+func TestACommandStartsWithTheBackgroundLimitSoAMovedServerKeepsRunning(t *testing.T) {
+	machine := newFakeMachine()
+	kiro, _ := startKiroThatMovesCommands(t, machine)
+	sessionID, _ := kiro.NewSession(context.Background(), harness.Setup{Cwd: t.TempDir()})
+
+	createTerminal(t, kiro, sessionID, "npm run dev")
+
+	if got := machine.commands[0].Timeout; got != harness.BackgroundLimit {
+		t.Fatalf("expected the background limit, got %s", got)
+	}
+}

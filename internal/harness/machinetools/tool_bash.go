@@ -59,7 +59,7 @@ func runBash(ctx context.Context, place Place, raw json.RawMessage) Outcome {
 	if problem != "" {
 		return Failed(problem)
 	}
-	process, err := place.Machine.Start(ctx, harness.MachineCommand{Line: arguments.Command, Directory: place.Cwd})
+	process, err := place.Machine.Start(ctx, harness.MachineCommand{Line: arguments.Command, Directory: place.Cwd, Timeout: harness.BackgroundLimit})
 	if err != nil {
 		return Failed(err.Error())
 	}

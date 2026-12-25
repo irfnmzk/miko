@@ -107,6 +107,36 @@ func TestAPortThatAlreadyAnswersIsRefusedBeforeTheServerStarts(t *testing.T) {
 	}
 }
 
+func TestAMovedServerThatEndsWhileItsChatWaitsIsReturnedOnce(t *testing.T) {
+	test := newFixture()
+	server := newFakeProcess("missing AUTH_SECRET")
+	job := test.service.Adopt("bot-1", "main-chat", "", "npm run dev", server)
+	time.AfterFunc(20*time.Millisecond, func() { server.exit(1) })
+
+	result, err := test.service.AwaitReady(context.Background(), AwaitRequest{BotID: "bot-1", SessionID: "main-chat", JobID: job.ID, Lines: 5, Ready: Ready{Text: "Local:", Within: 2 * time.Second}})
+
+	if err != nil || result.State != ReadyEnded || result.Output != "missing AUTH_SECRET" {
+		t.Fatalf("expected the end returned, got %+v, %v", result, err)
+	}
+	test.expectNoWake(t)
+}
+
+func TestWaitingFromAnotherChatStillWakesTheChatThatStartedTheServer(t *testing.T) {
+	test := newFixture()
+	server := newFakeProcess("")
+	job := test.service.Adopt("bot-1", "thread-chat", "", "npm run dev", server)
+	time.AfterFunc(20*time.Millisecond, func() { server.exit(1) })
+
+	result, err := test.service.AwaitReady(context.Background(), AwaitRequest{BotID: "bot-1", SessionID: "main-chat", JobID: job.ID, Lines: 5, Ready: Ready{Text: "Local:", Within: 2 * time.Second}})
+
+	if err != nil || result.State != ReadyEnded {
+		t.Fatalf("expected the end returned, got %+v, %v", result, err)
+	}
+	if got := test.nextWake(t); got.sessionID != "thread-chat" {
+		t.Fatalf("expected the starting chat woken, got %+v", got)
+	}
+}
+
 func TestThePortCheckFindsAListeningPortInBash(t *testing.T) {
 	bash, err := exec.LookPath("bash")
 	if err != nil {

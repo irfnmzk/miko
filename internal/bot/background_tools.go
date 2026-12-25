@@ -45,7 +45,10 @@ var readBackgroundSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
     "job": {"type": "string", "description": "The job id, such as job-3."},
-    "lines": {"type": "number", "description": "How many of the last lines to show; 40 when left out."}
+    "lines": {"type": "number", "description": "How many of the last lines to show; 40 when left out."},
+    "ready_port": {"type": "integer", "minimum": 1, "maximum": 65535, "description": "Wait until this port answers."},
+    "ready_text": {"type": "string", "description": "Wait until the output holds this exact text."},
+    "ready_seconds": {"type": "integer", "minimum": 1, "maximum": 60, "description": "How long to wait for ready; 30 when left out."}
   },
   "required": ["job"]
 }`)
@@ -60,7 +63,7 @@ func backgroundTools() []mcp.Tool {
 	return []mcp.Tool{
 		{Name: "run_in_background", Description: runInBackgroundDescription, InputSchema: runInBackgroundSchema},
 		{Name: "list_background", Description: "List your background commands, running and recently ended, with their job ids.", InputSchema: json.RawMessage(`{"type": "object", "properties": {}}`)},
-		{Name: "read_background", Description: "Read the last lines of a background command's output, while it runs or after it ended.", InputSchema: readBackgroundSchema},
+		{Name: "read_background", Description: "Read the last lines of a background command's output, while it runs or after it ended. For a server that already runs, such as a command miko moved to the background, set ready_port or ready_text to wait until it is ready.", InputSchema: readBackgroundSchema},
 		{Name: "kill_background", Description: "Stop a running background command and everything it started. You get no message for a command you stopped.", InputSchema: killBackgroundSchema},
 	}
 }
@@ -84,11 +87,7 @@ func (box toolbox) callBackgroundTool(ctx context.Context, name string, argument
 	case "run_in_background":
 		return box.runInBackground(ctx, input.Command, input.Label, input.readyInput)
 	case "read_background":
-		job, output, err := commands.Output(box.botID, input.Job, backgroundLines(input.Lines))
-		if err != nil {
-			return "", err
-		}
-		return backgroundOutputText(job, output, box.service.options.Now()), nil
+		return box.readBackground(ctx, input.Job, backgroundLines(input.Lines), input.readyInput)
 	case "kill_background":
 		job, err := commands.Kill(box.botID, input.Job)
 		if err != nil {

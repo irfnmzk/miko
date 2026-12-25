@@ -14,7 +14,7 @@ import (
 
 const (
 	Trigger         = "a background command ended"
-	Timeout         = 4 * time.Hour
+	Timeout         = harness.BackgroundLimit
 	wakeLines       = 20
 	keptEndedPerBot = 10
 )
@@ -59,7 +59,7 @@ type entry struct {
 	job     Job
 	process harness.MachineProcess
 	ended   chan struct{}
-	awaited bool
+	waiting int
 }
 
 type Service struct {
@@ -105,7 +105,7 @@ func (service *Service) Adopt(botID string, sessionID string, label string, line
 func (service *Service) adopt(botID string, sessionID string, label string, line string, process harness.MachineProcess, awaited bool) (*entry, Job) {
 	service.mutex.Lock()
 	service.lastID++
-	adopted := &entry{process: process, ended: make(chan struct{}), awaited: awaited, job: Job{
+	adopted := &entry{process: process, ended: make(chan struct{}), job: Job{
 		ID:        "job-" + strconv.Itoa(service.lastID),
 		BotID:     botID,
 		SessionID: sessionID,
@@ -114,6 +114,9 @@ func (service *Service) adopt(botID string, sessionID string, label string, line
 		StartedAt: service.options.Now(),
 		Running:   true,
 	}}
+	if awaited {
+		adopted.waiting = 1
+	}
 	service.entries[adopted.job.ID] = adopted
 	job := adopted.job
 	service.mutex.Unlock()
@@ -143,7 +146,7 @@ func (service *Service) watch(watched *entry) {
 	watched.job.ExitCode = exitCode
 	watched.job.EndedAt = service.options.Now()
 	ended := watched.job
-	awaited := watched.awaited
+	awaited := watched.waiting > 0
 	service.forgetOldEndedLocked(ended.BotID)
 	service.mutex.Unlock()
 	close(watched.ended)
