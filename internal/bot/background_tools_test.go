@@ -151,3 +151,27 @@ func TestArchivingABotStopsItsBackgroundCommands(t *testing.T) {
 		t.Fatal("expected the command stopped")
 	}
 }
+
+func TestStartingAServerWithReadyTextTellsTheBotToGoOn(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	withBackground(test)
+
+	result, err := callAs(t, test, toolOwner{botID: created.ID}, "run_in_background", map[string]any{"command": "npm run dev", "ready_text": "PASS"})
+
+	if err != nil || !strings.Contains(result.Text, "it is ready") || !strings.Contains(result.Text, "ok  api") {
+		t.Fatalf("got %q, %v", result.Text, err)
+	}
+}
+
+func TestAReadyWaitWithoutAPortOrTextIsRefused(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	machine, _, _ := withBackground(test)
+
+	_, err := callAs(t, test, toolOwner{botID: created.ID}, "run_in_background", map[string]any{"command": "npm run dev", "ready_seconds": 20})
+
+	if err == nil || len(machine.commands) != 0 {
+		t.Fatalf("expected the call refused before anything started, got %v", err)
+	}
+}

@@ -34,7 +34,7 @@ var startThreadSchema = json.RawMessage(`{
   "properties": {
     "task": {"type": "string", "description": "The id of a task in your list to run in the thread. Leave it out to add a new task with the title below."},
     "title": {"type": "string", "description": "For a new task: a short title the user recognizes, under 80 characters. Example: Fix login redirect"},
-    "request": {"type": "string", "description": "What the thread should do, written as the full request with every detail it needs: it starts without this conversation. Say what done means."}
+    "request": {"type": "string", "description": "What the thread should do, written as the full request with every detail it needs: it starts without this conversation. Say what done means. Example: In acme/shop, the checkout page shows the wrong total when a coupon is used. Find the cause, fix it, add a test and open a pull request. Done means the tests pass and the pull request is open."}
   },
   "required": ["request"]
 }`)
@@ -81,7 +81,7 @@ func (box toolbox) threadTools() []mcp.Tool {
 		return nil
 	}
 	return []mcp.Tool{
-		{Name: "start_thread", Description: "Start a task in a new thread: a separate chat of yours where the work runs while you keep talking to the user here. Use it for anything more than a quick answer or one small edit, without asking first. Adds the task when you give a title instead of a task id, or takes a task from a group's list.", InputSchema: startThreadSchema},
+		{Name: "start_thread", Description: "Start a task in a new thread: a separate chat of yours where the work runs while you keep talking to the user here. Use it for anything more than a quick answer or one small edit, without asking first. Give the id of a task in your list, or a title to add a new one. For more work on a task that already has a thread, use message_thread.", InputSchema: startThreadSchema},
 		{Name: "message_thread", Description: "Send the thread of one of your open tasks more work on that task or a message: something the user asked here, or an answer to its note. It reads it after its current turn.", InputSchema: messageThreadSchema},
 		{Name: "read_thread", Description: "Read the chat of one of your task's threads to check its progress or find its results: its request, the user's and its own messages, your messages to it, its tool calls and cards. Without a cursor it gives the latest messages; follow the cursors it gives to read the rest.", InputSchema: readThreadSchema},
 		{Name: "stop_thread", Description: "Stop the current turn of a task's thread when it is going wrong. The task stays open.", InputSchema: taskIDSchema},

@@ -72,6 +72,7 @@ func (service *Service) PreparePrompt(ctx context.Context, turn session.Turn, pr
 		service.addSelfKnowledge(ctx, botID, &input)
 	}
 	if thread, found := service.threadOfSession(ctx, turn.Session.ID); found {
+		input.InThread = true
 		prompt.Text = service.options.Threads.PromptBlock(ctx, thread, turn.Fresh) + prompt.Text
 	}
 	service.mutex.Lock()

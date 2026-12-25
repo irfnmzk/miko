@@ -19,13 +19,24 @@ const (
 	maxBackgroundLines     = 400
 )
 
+const runInBackgroundDescription = `Start a shell command in the background and get its job id.
+- A command that finishes but may take over a minute (tests, builds, installs, long downloads): end your turn after starting it, unless other work does not need its result. miko wakes you with the exit code and last lines when it ends.
+- A server, or anything that keeps running: set ready_port or ready_text. The call returns when it is ready, or with its last lines when it failed or is not ready in time, and you go on in the same turn. It never ends, so nothing wakes you later.
+- Start each server with its own call, and let it print instead of sending its output to a file, so ready_text and read_background can see it.
+- Do not use nohup or & for this: miko cannot track, show or stop those.
+Example: {"command": "cd worktrees/fix-login/web && npm run dev", "label": "Web app", "ready_port": 5173}
+A command may run up to 4 hours; a miko restart stops it.`
+
 var errBackgroundUnavailable = errors.New("background commands are not available in this workspace")
 
 var runInBackgroundSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
     "command": {"type": "string", "description": "The shell command, run in your home folder like your other commands, such as cd repos/api && make test."},
-    "label": {"type": "string", "description": "A short name the user will recognize, such as API tests."}
+    "label": {"type": "string", "description": "A short name the user will recognize, such as API tests."},
+    "ready_port": {"type": "integer", "minimum": 1, "maximum": 65535, "description": "For a server: the port it listens on. The call returns once the port answers."},
+    "ready_text": {"type": "string", "description": "For a server or a sign-in that waits: text it prints when it is ready, matched exactly, such as Local: or one-time code. With ready_port, both must be true."},
+    "ready_seconds": {"type": "integer", "minimum": 1, "maximum": 60, "description": "How long to wait for ready; 30 when left out."}
   },
   "required": ["command"]
 }`)
@@ -47,7 +58,7 @@ var killBackgroundSchema = json.RawMessage(`{
 
 func backgroundTools() []mcp.Tool {
 	return []mcp.Tool{
-		{Name: "run_in_background", Description: "Run a shell command on your computer in the background and get its job id at once. Use it for anything that may take more than a minute: tests, builds, installs, long downloads, and for servers. miko sends you a message with the exit code and last lines only when it ends, so for a command that finishes, end your turn instead of waiting or checking in a loop. A server or watcher does not end and sends no message while it runs: in the same turn, check that it is ready and go on with the work. It may run up to 4 hours; a miko restart stops it.", InputSchema: runInBackgroundSchema},
+		{Name: "run_in_background", Description: runInBackgroundDescription, InputSchema: runInBackgroundSchema},
 		{Name: "list_background", Description: "List your background commands, running and recently ended, with their job ids.", InputSchema: json.RawMessage(`{"type": "object", "properties": {}}`)},
 		{Name: "read_background", Description: "Read the last lines of a background command's output, while it runs or after it ended.", InputSchema: readBackgroundSchema},
 		{Name: "kill_background", Description: "Stop a running background command and everything it started. You get no message for a command you stopped.", InputSchema: killBackgroundSchema},
@@ -64,13 +75,14 @@ func (box toolbox) callBackgroundTool(ctx context.Context, name string, argument
 		Label   string  `json:"label"`
 		Job     string  `json:"job"`
 		Lines   float64 `json:"lines"`
+		readyInput
 	}
 	if err := json.Unmarshal(arguments, &input); err != nil {
 		return "", errors.New("arguments must be an object")
 	}
 	switch name {
 	case "run_in_background":
-		return box.runInBackground(ctx, input.Command, input.Label)
+		return box.runInBackground(ctx, input.Command, input.Label, input.readyInput)
 	case "read_background":
 		job, output, err := commands.Output(box.botID, input.Job, backgroundLines(input.Lines))
 		if err != nil {
@@ -87,7 +99,11 @@ func (box toolbox) callBackgroundTool(ctx context.Context, name string, argument
 	return box.listBackground(), nil
 }
 
-func (box toolbox) runInBackground(ctx context.Context, command string, label string) (string, error) {
+func (box toolbox) runInBackground(ctx context.Context, command string, label string, waitFor readyInput) (string, error) {
+	ready, err := waitFor.ready()
+	if err != nil {
+		return "", err
+	}
 	sessionID, err := box.chatSession(ctx)
 	if err != nil {
 		return "", err
@@ -96,17 +112,21 @@ func (box toolbox) runInBackground(ctx context.Context, command string, label st
 	if err != nil {
 		return "", err
 	}
-	job, err := box.service.options.Background.Start(ctx, background.StartRequest{
+	request := background.StartRequest{
 		BotID:     box.botID,
 		SessionID: sessionID,
 		Label:     label,
 		Machine:   machine,
 		Command:   harness.MachineCommand{Line: command, Directory: box.service.workingHome(box.botID)},
-	})
+	}
+	if waitFor.wanted() {
+		return box.startAndAwaitReady(ctx, request, ready)
+	}
+	job, err := box.service.options.Background.Start(ctx, request)
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Started %s (%s). You get a message only when it ends. If it finishes on its own, end your turn now unless other work does not need its result. If it is a server or watcher, do not end your turn to wait for it: check that it is ready, then go on with the work.", job.ID, job.Label), nil
+	return fmt.Sprintf(backgroundStarted, job.ID, job.Label), nil
 }
 
 func (box toolbox) chatSession(ctx context.Context) (string, error) {

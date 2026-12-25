@@ -105,7 +105,7 @@ func TestABotOnAPCIsToldTheUserMayBeElsewhereAndToSharePagesHere(t *testing.T) {
 }
 
 func TestBotsSignInWithTheVaultThenALinkThenAFormAndTakeOverLast(t *testing.T) {
-	rules := rulesFor(false)
+	rules := rulesFor(rulesInput{})
 	vault := strings.Index(rules, "First use what your vault already has")
 	link := strings.Index(rules, "give the user its link with request_sign_in")
 	form := strings.Index(rules, "ask with request_login")
@@ -123,17 +123,17 @@ func TestASignInCardShowsTheOneTimeCode(t *testing.T) {
 }
 
 func TestBotsWorkWithGitHubThroughTheGhCLIFirst(t *testing.T) {
-	rules := rulesFor(false)
+	rules := rulesFor(rulesInput{})
 	if !strings.Contains(rules, "GitHub: use the gh CLI on your computer by default") || strings.Contains(rules, "Outside services (GitHub") {
 		t.Fatalf("rules don't prefer gh: %s", rules)
 	}
 }
 
 func TestAContainerBotKnowsItCannotRunContainers(t *testing.T) {
-	if !strings.Contains(rulesFor(false), "Docker, Podman, docker compose, Kubernetes and other containers can't run there") {
+	if !strings.Contains(rulesFor(rulesInput{}), "Docker, Podman, docker compose, Kubernetes and other containers can't run there") {
 		t.Fatal("container rules don't say containers can't run inside")
 	}
-	if strings.Contains(rulesFor(true), "other containers can't run there") {
+	if strings.Contains(rulesFor(rulesInput{onPC: true}), "other containers can't run there") {
 		t.Fatal("pc rules say containers can't run")
 	}
 }
@@ -198,5 +198,38 @@ func TestAPCIsListedAsTheUsersOwnPCWithoutAMachineOrSize(t *testing.T) {
 	line := test.bots.computerLine(context.Background(), pc, map[string]string{}, created.ID)
 	if line != "Windows PC (the user's own PC, active) · bots: you" {
 		t.Fatalf("line = %q", line)
+	}
+}
+
+func TestAThreadIsNotToldToUseToolsOnlyTheMainChatHas(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	started := startedThread(t, test, created.ID)
+	inThread := toolbox{service: test.bots, botID: created.ID, threadID: started.ID}
+	served := map[string]bool{}
+	for _, tool := range inThread.Tools() {
+		served[tool.Name] = true
+	}
+	rules := rulesFor(rulesInput{inThread: true})
+
+	for _, tool := range (toolbox{service: test.bots, botID: created.ID}).Tools() {
+		if !served[tool.Name] && strings.Contains(rules, tool.Name) {
+			t.Fatalf("the thread rules name %s, which a thread does not have", tool.Name)
+		}
+	}
+	if served["set_job"] {
+		t.Fatal("expected a thread not to be offered set_job")
+	}
+	if !strings.Contains(rulesFor(rulesInput{}), "start_thread") || !strings.Contains(rules, "message_main_chat") {
+		t.Fatal("expected the main chat to start threads and a thread to message the main chat")
+	}
+}
+
+func TestASignInWaitsThroughRunInBackground(t *testing.T) {
+	for _, onPC := range []bool{false, true} {
+		skill, err := readMikoSkill("miko-browser", onPC)
+		if err != nil || strings.Contains(skill, "nohup") || !strings.Contains(skill, "run_in_background") {
+			t.Fatalf("expected the browser skill to use run_in_background, got %v\n%s", err, skill)
+		}
 	}
 }
