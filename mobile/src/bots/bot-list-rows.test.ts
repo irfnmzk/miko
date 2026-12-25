@@ -18,6 +18,7 @@ function labels(rows: BotListRow[]): string[] {
   return rows.map((row) => {
     if (row.kind === "bot") return row.bot.id;
     if (row.kind === "heading") return `# ${row.label}`;
+    if (row.kind === "empty") return "(empty)";
     return row.name;
   });
 }
@@ -63,6 +64,23 @@ describe("botListRows", () => {
       "loose",
       "# Shared with you",
       "theirs",
+    ]);
+  });
+
+  it("shows an empty section, and an empty Other only while dragging there", () => {
+    const workspaces = [{ server: "http://a", name: "a" }];
+    const byServer = {
+      "http://a": live([bot("starred", { pinned: true })], {
+        sections: [{ id: "website", name: "Website", createdAt: "2026-12-01T00:00:00Z" }],
+      }),
+    };
+    const shown = ["a", "# Pinned", "starred", "# Website", "(empty)"];
+    expect(labels(botListRows(workspaces, byServer))).toEqual(shown);
+    expect(labels(botListRows(workspaces, byServer, "http://b"))).toEqual(shown);
+    expect(labels(botListRows(workspaces, byServer, "http://a"))).toEqual([
+      ...shown,
+      "# Other",
+      "(empty)",
     ]);
   });
 

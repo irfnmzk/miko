@@ -23,6 +23,7 @@ import type {
   AnswerCardRequest,
   Attachment,
   Bot,
+  BotOrderRequest,
   BotPage,
   Computer,
   HarnessCatalog,
@@ -65,6 +66,10 @@ export function updateBot(
   request: UpdateBotRequest,
 ): Promise<Bot> {
   return requestJson(connection, botPath(botId), isBot, jsonBody(request, "PATCH"));
+}
+
+export async function orderBots(connection: Connection, order: BotOrderRequest): Promise<void> {
+  await send(connection, "/api/bots/order", jsonBody(order, "PUT"));
 }
 
 export async function deleteBot(connection: Connection, botId: string): Promise<void> {
