@@ -93,7 +93,7 @@ func TestABotMovesStraightBetweenAPCAndAContainer(t *testing.T) {
 
 func TestThisPCCannotBeDeletedOrResized(t *testing.T) {
 	test, _ := newPCFixture(t)
-	if err := test.service.DeleteComputer(context.Background(), store.ThisPCID); err == nil {
+	if err := test.service.DeleteComputer(context.Background(), store.ThisPCID, DeleteOptions{}); err == nil {
 		t.Fatal("this pc was deleted")
 	}
 	if _, err := test.service.Resize(context.Background(), store.ThisPCID, 2, 4096); !errors.Is(err, errPCHasNoLimits) {
@@ -220,7 +220,7 @@ func TestAPCGoesOfflineWhenItsAppStops(t *testing.T) {
 func TestARegisteredPCCanBeDeleted(t *testing.T) {
 	test := newFixture(t, "docker")
 	join, _ := test.service.RegisterPC(context.Background(), "Old laptop")
-	if err := test.service.DeleteComputer(context.Background(), join.Computer.ID); err != nil {
+	if err := test.service.DeleteComputer(context.Background(), join.Computer.ID, DeleteOptions{}); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 	if _, found := findComputer(t, test.service, join.Computer.ID); found {

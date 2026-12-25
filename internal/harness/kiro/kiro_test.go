@@ -5,21 +5,27 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/irfnmzk/miko/internal/acp"
 	"github.com/irfnmzk/miko/internal/harness"
 )
 
 const (
-	fakeAgentVariable = "MIKO_FAKE_ACP_AGENT"
-	skipToolsVariable = "MIKO_FAKE_SKIPS_TOOLS"
-	spentKey          = "spent-key"
+	fakeAgentVariable       = "MIKO_FAKE_ACP_AGENT"
+	fakeBlockPromptVariable = "MIKO_FAKE_BLOCK_PROMPT"
+	fakeClosePromptVariable = "MIKO_FAKE_CLOSE_PROMPT_FILE"
+	fakePromptLogVariable   = "MIKO_FAKE_PROMPT_LOG"
+	skipToolsVariable       = "MIKO_FAKE_SKIPS_TOOLS"
+	spentKey                = "spent-key"
 )
 
 func TestMain(m *testing.M) {
@@ -67,6 +73,7 @@ func runFakeAgent() {
 				MCPServers   []fakeToolServer `json:"mcpServers"`
 				Prompt       []struct {
 					Type     string `json:"type"`
+					Text     string `json:"text"`
 					MimeType string `json:"mimeType"`
 				} `json:"prompt"`
 			} `json:"params"`
@@ -112,7 +119,21 @@ func runFakeAgent() {
 			chunk(message.Params.SessionID, "replayed history")
 			reply(map[string]any{})
 		case "session/prompt":
+			for _, block := range message.Params.Prompt {
+				recordPrompt(block.Text)
+			}
 			sessionID := message.Params.SessionID
+			if os.Getenv(fakeBlockPromptVariable) == "1" {
+				fmt.Fprintln(os.Stderr, "prompt blocked")
+				for {
+					time.Sleep(time.Hour)
+				}
+			}
+			if closeOnFirstPrompt() {
+				chunk(sessionID, "Partial")
+				os.Stdout.Close()
+				continue
+			}
 			if os.Getenv("KIRO_API_KEY") == spentKey {
 				write(map[string]any{"jsonrpc": "2.0", "id": message.ID, "error": map[string]any{"code": -32603, "message": "The monthly usage limit has been reached"}})
 				continue
@@ -148,6 +169,41 @@ func runFakeAgent() {
 			fmt.Fprintf(os.Stderr, "permission answer %s\n", message.Result)
 		}
 	}
+}
+
+func closeOnFirstPrompt() bool {
+	path := os.Getenv(fakeClosePromptVariable)
+	if path == "" {
+		return false
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return false
+	}
+	file.Close()
+	return true
+}
+
+func recordPrompt(text string) {
+	path := os.Getenv(fakePromptLogVariable)
+	if path == "" {
+		return
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+	fmt.Fprintln(file, text)
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	return string(content)
 }
 
 type fakeToolServer struct {
@@ -309,6 +365,89 @@ func TestPromptStreamsTheAgentsReply(t *testing.T) {
 	}
 	if events.text(harness.EventTextDelta) != "Hello" || events.text(harness.EventThoughtDelta) != "thinking" {
 		t.Fatalf("unexpected text %q and thought %q", events.text(harness.EventTextDelta), events.text(harness.EventThoughtDelta))
+	}
+}
+
+func TestTheNextResumeRecoversAClosedConnectionWithALiveProcess(t *testing.T) {
+	temp := t.TempDir()
+	promptLog := filepath.Join(temp, "prompts")
+	t.Setenv(fakeClosePromptVariable, filepath.Join(temp, "prompt-closed"))
+	t.Setenv(fakePromptLogVariable, promptLog)
+	kiro, events, _ := startFakeKiro(t)
+	ctx := context.Background()
+	setup := harness.Setup{Cwd: temp}
+	sessionID, err := kiro.NewSession(ctx, setup)
+	if err != nil {
+		t.Fatalf("new session: %v", err)
+	}
+	initialProcess := kiro.process
+
+	_, err = kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "hi"})
+
+	if !errors.Is(err, acp.ErrConnectionClosed) {
+		t.Fatalf("expected the interrupted turn to fail with a closed connection, got %v", err)
+	}
+	if kiro.process != initialProcess || hasExited(initialProcess) {
+		t.Fatal("expected the disconnected process to remain until the next resume")
+	}
+	if events.text(harness.EventTextDelta) != "Partial" {
+		t.Fatalf("expected the partial reply once, got %q", events.text(harness.EventTextDelta))
+	}
+	if prompts := readFile(t, promptLog); prompts != "hi\n" {
+		t.Fatalf("expected the original prompt once, got %q", prompts)
+	}
+
+	if err := kiro.ResumeSession(ctx, sessionID, setup); err != nil {
+		t.Fatalf("resume session for the next turn: %v", err)
+	}
+	if kiro.process == initialProcess || !hasExited(initialProcess) {
+		t.Fatal("expected resume to replace the disconnected process")
+	}
+	stopReason, err := kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "next"})
+	if err != nil {
+		t.Fatalf("next prompt: %v", err)
+	}
+	if stopReason != harness.StopEndTurn {
+		t.Fatalf("expected end_turn, got %q", stopReason)
+	}
+	if prompts := readFile(t, promptLog); prompts != "hi\nnext\n" {
+		t.Fatalf("expected one prompt per turn, got %q", prompts)
+	}
+}
+
+func TestCloseDuringAPromptDoesNotRestartTheProcess(t *testing.T) {
+	t.Setenv(fakeBlockPromptVariable, "1")
+	kiro, _, logs := startFakeKiro(t)
+	ctx := context.Background()
+	sessionID, err := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatalf("new session: %v", err)
+	}
+	promptDone := make(chan error, 1)
+	go func() {
+		_, err := kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "hi"})
+		promptDone <- err
+	}()
+	waitForLog(t, logs, "prompt blocked")
+	process := kiro.process
+
+	if err := kiro.Close(ctx); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+
+	select {
+	case err := <-promptDone:
+		if !errors.Is(err, acp.ErrConnectionClosed) {
+			t.Fatalf("expected the blocked prompt to fail with a closed connection, got %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the blocked prompt did not finish after close")
+	}
+	if kiro.process != nil {
+		t.Fatal("expected no process after close")
+	}
+	if !hasExited(process) {
+		t.Fatal("expected the closed process to exit")
 	}
 }
 

@@ -26,6 +26,7 @@ func TestMain(m *testing.M) {
 func runFakeRuntime(state string, arguments []string) int {
 	logFakeCall(state, arguments)
 	containerFile := filepath.Join(state, fakeContainerName(arguments)+".container")
+	goneFile := filepath.Join(state, fakeContainerName(arguments)+".gone")
 	switch {
 	case len(arguments) >= 2 && arguments[0] == "container" && arguments[1] == "inspect":
 		content, err := os.ReadFile(containerFile)
@@ -37,12 +38,21 @@ func runFakeRuntime(state string, arguments []string) int {
 	case arguments[0] == "run":
 		label := arguments[slices.Index(arguments, "--label")+1]
 		os.WriteFile(containerFile, []byte("true "+strings.TrimPrefix(label, "miko.spec=")), 0o600)
+		os.Remove(goneFile)
 	case arguments[0] == "rm":
 		os.Remove(containerFile)
+	case arguments[0] == "exec" && fileExists(goneFile):
+		fmt.Fprintln(os.Stderr, "Error response from daemon: No such container: "+fakeContainerName(arguments))
+		return 1
 	case arguments[0] == "exec":
 		return fakeExec(filepath.Join(state, fakeContainerName(arguments)), arguments)
 	}
 	return 0
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func fakeContainerName(arguments []string) string {

@@ -1,7 +1,8 @@
 import { useState } from "react";
 
-import { describeError, imageUpdate, newJoinToken, removeComputer } from "~/api/client";
+import { describeError, imageUpdate, newJoinToken } from "~/api/client";
 import {
+  showDeleteComputer,
   showImageUpdate,
   showJoin,
   showRenamePC,
@@ -24,10 +25,6 @@ export function useComputerRow(computerId: string, name: string) {
     }
   }
 
-  function remove() {
-    void attempt(() => removeComputer(computerId), "Could not delete the computer.");
-  }
-
   function joinAgain() {
     void attempt(
       async () => showJoin(await newJoinToken(computerId)),
@@ -45,7 +42,7 @@ export function useComputerRow(computerId: string, name: string) {
   return {
     error,
     busy,
-    remove,
+    remove: () => showDeleteComputer(computerId),
     joinAgain,
     updateImage,
     rename: () => showRenamePC(computerId),

@@ -1,6 +1,7 @@
-import { DndContext } from "@dnd-kit/core";
+import { DndContext, DragOverlay } from "@dnd-kit/core";
 
 import { BotList } from "~/features/bots/bot-list";
+import { ChatDragPreview } from "~/features/chats/chat-drag-preview";
 import { ChatEntryRows } from "~/features/chats/chat-entry-rows";
 import { ChatGroupDrop } from "~/features/chats/chat-group-drop";
 import { ChatHeading } from "~/features/chats/chat-heading";
@@ -16,8 +17,8 @@ function emptyLabel(chats: SidebarChats): string {
 }
 
 export function ChatListView({ chats }: { chats: SidebarChats }) {
-  const { list } = chats;
-  const drag = useChatDrag(list);
+  const drag = useChatDrag(chats.list);
+  const { list } = drag;
   const isEmpty =
     chats.shared.length === 0 &&
     list.pinned.length === 0 &&
@@ -35,6 +36,8 @@ export function ChatListView({ chats }: { chats: SidebarChats }) {
       <DndContext
         sensors={drag.sensors}
         collisionDetection={chatCollisions}
+        onDragStart={drag.onDragStart}
+        onDragOver={drag.onDragOver}
         onDragEnd={drag.onDragEnd}
         onDragCancel={drag.onDragCancel}
       >
@@ -62,6 +65,11 @@ export function ChatListView({ chats }: { chats: SidebarChats }) {
           {list.other.length > 0 && needsOtherHeading(list) ? <ChatHeading label="Other" /> : null}
           <ChatEntryRows entries={list.other} chats={chats} />
         </ChatGroupDrop>
+        <DragOverlay>
+          {drag.activeBot ? (
+            <ChatDragPreview bot={drag.activeBot} unread={chats.isBotUnread(drag.activeBot.id)} />
+          ) : null}
+        </DragOverlay>
       </DndContext>
       {chats.shared.length > 0 ? (
         <>

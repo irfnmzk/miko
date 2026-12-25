@@ -74,7 +74,7 @@ func TestAMemberSeesOnlyTheirOwnComputers(t *testing.T) {
 	if len(asOwner) < 2 {
 		t.Fatalf("expected the owner to see every computer, got %+v", asOwner)
 	}
-	if err := test.service.DeleteComputer(rina, asOwner[len(asOwner)-1].ID); err == nil && asOwner[len(asOwner)-1].OwnerID != "rina" {
+	if err := test.service.DeleteComputer(rina, asOwner[len(asOwner)-1].ID, DeleteOptions{}); err == nil && asOwner[len(asOwner)-1].OwnerID != "rina" {
 		t.Fatal("expected Rina refused someone else's computer")
 	}
 }
@@ -96,15 +96,12 @@ func TestTheOwnerCanDeleteAMembersComputerAndItsBotsLoseIt(t *testing.T) {
 	saving := newSavingFixture(t)
 	test := saving.fixture
 	owner := member.WithCurrent(context.Background(), store.Member{ID: "irfan", Role: store.RoleOwner})
-	rina := test.addMember(t, "rina", store.RoleMember)
+	test.addMember(t, "rina", store.RoleMember)
 	saving.addBotOn(t, "scout", "rina", "")
 	created, _ := test.service.CreateComputer(context.Background(), NewComputer{OwnerID: "rina", Name: "rinas", MachineID: store.LocalMachineID, CPUs: 1, MemoryMB: 1024}, func(string) {})
 	test.store.SetBotComputer(context.Background(), "scout", created.ID)
 
-	if err := test.service.DeleteComputer(rina, created.ID); err == nil {
-		t.Fatal("expected Rina to move her bot first")
-	}
-	if err := test.service.DeleteComputer(owner, created.ID); err != nil {
+	if err := test.service.DeleteComputer(owner, created.ID, DeleteOptions{}); err != nil {
 		t.Fatalf("expected the owner to delete it: %v", err)
 	}
 

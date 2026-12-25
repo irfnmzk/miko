@@ -203,35 +203,6 @@ func (service *Service) checkMachineRoom(ctx context.Context, record store.Compu
 	return service.checkRoom(ctx, machine, record.ID, cpus, memoryMB)
 }
 
-func (service *Service) DeleteComputer(ctx context.Context, computerID string) error {
-	record, err := service.ownComputer(ctx, computerID)
-	if err != nil {
-		return err
-	}
-	botIDs, err := service.options.Store.BotsOnComputer(ctx, computerID)
-	if err != nil {
-		return err
-	}
-	if record.ID == store.ThisPCID {
-		return problem.New("This PC stays while miko runs in the desktop app.")
-	}
-	if err := service.clearForDelete(ctx, record, botIDs); err != nil {
-		return err
-	}
-	if !record.Standalone() && !record.PC() {
-		if err := service.removeContainerAndVolume(ctx, record); err != nil {
-			return err
-		}
-	}
-	if err := service.options.Store.DeleteComputer(ctx, computerID); err != nil {
-		return err
-	}
-	service.forget(computerID)
-	service.dropTunnel(computerID)
-	service.publishChanged()
-	return nil
-}
-
 func (service *Service) removeContainerAndVolume(ctx context.Context, record store.Computer) error {
 	if !record.Released() {
 		if err := service.removeContainer(ctx, record.ID); err != nil {

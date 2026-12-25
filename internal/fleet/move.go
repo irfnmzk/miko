@@ -205,6 +205,16 @@ func (service *Service) botBusy(ctx context.Context, botID string) bool {
 	return busy != nil && busy(ctx, botID)
 }
 
+func (service *Service) stopBot(ctx context.Context, botID string) error {
+	service.mutex.Lock()
+	stop := service.hooks.stopBot
+	service.mutex.Unlock()
+	if stop == nil {
+		return nil
+	}
+	return stop(ctx, botID)
+}
+
 func (service *Service) botChanged(ctx context.Context, botID string) {
 	service.mutex.Lock()
 	changed := service.hooks.botChanged

@@ -1,6 +1,9 @@
 import type { TimelineRow } from "~/features/chat/timeline-rows";
+import { View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 import { AssistantRow } from "@/chat/assistant-row";
+import type { ChatRow } from "@/chat/chat-rows";
 import { CardRow } from "@/chat/card-row";
 import {
   ErrorRow,
@@ -9,6 +12,7 @@ import {
   PlanRow,
   TextBubbleRow,
   TimeRow,
+  WorkingForRow,
   WorkingRow,
 } from "@/chat/small-rows";
 import { TakeoverRow } from "@/chat/takeover-row";
@@ -16,7 +20,25 @@ import { ThreadEventRow } from "@/chat/thread-event-row";
 import { UserRow } from "@/chat/user-row";
 import { WorkRow } from "@/chat/work-row";
 
-export function RowView(props: {
+export function RowView(props: { row: ChatRow; botName: string; onToggle: (id: string) => void }) {
+  const { row, botName, onToggle } = props;
+  return (
+    <View className="gap-3">
+      <TimelineRowView row={row.main} botName={botName} onToggle={onToggle} />
+      {row.steps.length > 0 ? (
+        <Animated.View entering={FadeIn.duration(140)}>
+          <View className="gap-3">
+            {row.steps.map((step) => (
+              <TimelineRowView key={step.id} row={step} botName={botName} onToggle={onToggle} />
+            ))}
+          </View>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+function TimelineRowView(props: {
   row: TimelineRow;
   botName: string;
   onToggle: (id: string) => void;
@@ -38,7 +60,7 @@ export function RowView(props: {
         />
       );
     case "working":
-      return <WorkingRow label="Working…" />;
+      return <WorkingForRow startedAt={row.startedAt} />;
     case "replying":
       return <WorkingRow label={[`${row.activity}…`, row.step].filter(Boolean).join(" · ")} />;
     case "plan":

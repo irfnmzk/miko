@@ -1,6 +1,6 @@
 import { useNavigation, type RouteProp, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { FileText, Image as ImageIcon, PanelsTopLeft } from "lucide-react-native";
+import { FileText, Image as ImageIcon, PanelsTopLeft, Settings } from "lucide-react-native";
 import { ScrollView, View } from "react-native";
 
 import type { BotPage } from "~/api/types";
@@ -107,12 +107,19 @@ function PagesSection(props: { botId: string }) {
 }
 
 export function BotScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<Navigation>();
   const { params } = useRoute<RouteProp<Routes, "Bot">>();
   return (
     <ServerProvider server={params.server}>
       <ScreenFrame title={params.name} onBack={() => navigation.goBack()}>
         <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
+          <ListSection>
+            <ListRow
+              label="Settings"
+              icon={Settings}
+              onPress={() => navigation.navigate("BotSettings", params)}
+            />
+          </ListSection>
           <RoutinesSection botId={params.botId} name={params.name} />
           <PagesSection botId={params.botId} />
         </ScrollView>

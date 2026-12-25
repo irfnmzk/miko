@@ -259,10 +259,15 @@ func isDaemonDown(message string) bool {
 }
 
 func (computer *Computer) forgetIfStopped(err error) {
-	if err == nil || !strings.Contains(err.Error(), "is not running") {
+	if err == nil || !isStoppedOrGone(err.Error()) {
 		return
 	}
 	computer.ensuring.Lock()
 	defer computer.ensuring.Unlock()
 	computer.ready = false
+}
+
+func isStoppedOrGone(message string) bool {
+	lower := strings.ToLower(message)
+	return strings.Contains(lower, "is not running") || strings.Contains(lower, "no such container")
 }

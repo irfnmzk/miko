@@ -16,6 +16,7 @@ import {
 
 import { describeError } from "@/api/connection";
 import { listItems } from "@/api/endpoints";
+import { groupFoldedRows, withoutFolds } from "@/chat/chat-rows";
 import {
   appendItemPage,
   captureItemPageRequest,
@@ -24,6 +25,7 @@ import {
   refreshItemPage,
 } from "@/live/live-store";
 import { useLive } from "@/live/use-live";
+import { useBotActivityStore } from "@/settings/bot-activity-store";
 import { useConnection } from "@/workspaces/server-context";
 
 const noItems: Item[] = [];
@@ -36,6 +38,7 @@ export function useChat(sessionId: string) {
   const running = useLive((live) => live.sessions[sessionId]?.running === true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const showActivity = useBotActivityStore((state) => state.show);
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
   const [olderLoadAttempt, setOlderLoadAttempt] = useState<OlderPageLoadAttempt | null>(null);
   const [loadingNewer, setLoadingNewer] = useState(false);
@@ -59,17 +62,12 @@ export function useChat(sessionId: string) {
   }, [connection, sessionId]);
 
   const timelineRunning = timelineIsLive(running, page.hasNewer);
-  const rows = useMemo(
-    () =>
-      buildTimelineRows({
-        items,
-        running: timelineRunning,
-        error: null,
-        expandedIds,
-        showActivity: false,
-      }),
-    [items, timelineRunning, expandedIds],
-  );
+  const timeline = useMemo(() => {
+    const input = { items, running: timelineRunning, error: null, showActivity };
+    const expanded = buildTimelineRows({ ...input, expandedIds });
+    const collapsed = buildTimelineRows({ ...input, expandedIds: withoutFolds(expandedIds) });
+    return { expanded, rows: groupFoldedRows(expanded, collapsed) };
+  }, [items, timelineRunning, expandedIds, showActivity]);
 
   const updateOlderLoadAttempt = useCallback((attempt: OlderPageLoadAttempt | null) => {
     olderLoadAttemptRef.current = attempt;
@@ -125,7 +123,7 @@ export function useChat(sessionId: string) {
       });
   }, [connection, items, loadingNewer, page.hasNewer, sessionId]);
 
-  const needsOlder = timelineNeedsOlderItems(items, timelineRunning, rows);
+  const needsOlder = timelineNeedsOlderItems(items, timelineRunning, timeline.expanded);
   const currentOlderBoundary = olderPageBoundary(sessionId, items[0]?.id);
   const currentOlderStatus = olderPageLoadStatus(olderLoadAttempt, currentOlderBoundary);
 
@@ -151,7 +149,7 @@ export function useChat(sessionId: string) {
   }
 
   return {
-    rows,
+    rows: timeline.rows,
     running,
     loaded,
     error,

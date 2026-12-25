@@ -59,6 +59,7 @@ type hooks struct {
 	keepAwake      computer.KeepAwake
 	botBusy        func(ctx context.Context, botID string) bool
 	botChanged     func(ctx context.Context, botID string)
+	stopBot        func(ctx context.Context, botID string) error
 }
 
 func New(options Options) *Service {
@@ -96,6 +97,12 @@ func (service *Service) SetBotHooks(busy func(ctx context.Context, botID string)
 	defer service.mutex.Unlock()
 	service.hooks.botBusy = busy
 	service.hooks.botChanged = changed
+}
+
+func (service *Service) SetBotStopper(stop func(ctx context.Context, botID string) error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+	service.hooks.stopBot = stop
 }
 
 func (service *Service) Open(ctx context.Context) error {

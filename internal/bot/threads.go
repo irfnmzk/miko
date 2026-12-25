@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/irfnmzk/miko/internal/store"
 )
@@ -19,6 +20,22 @@ func (service *Service) threadRunning(ctx context.Context, botID string) bool {
 		}
 	}
 	return false
+}
+
+func (service *Service) stopThreads(ctx context.Context, botID string) error {
+	threads, err := service.options.Store.ThreadsOfBot(ctx, botID)
+	if err != nil {
+		return fmt.Errorf("list threads of bot %s: %w", botID, err)
+	}
+	for _, record := range threads {
+		if record.Cleaned() || !service.options.Sessions.IsWorking(record.SessionID) {
+			continue
+		}
+		if err := service.options.Sessions.Cancel(ctx, record.SessionID); err != nil {
+			return fmt.Errorf("stop thread of bot %s: %w", botID, err)
+		}
+	}
+	return nil
 }
 
 func (service *Service) threadOfSession(ctx context.Context, sessionID string) (store.Thread, bool) {
