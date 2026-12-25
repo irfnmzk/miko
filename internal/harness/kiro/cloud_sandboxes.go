@@ -2,6 +2,7 @@ package kiro
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 
@@ -16,8 +17,9 @@ type CloudSandboxes struct {
 
 func NewCloudSandboxes(pool *Pool) *CloudSandboxes {
 	agent := pool.options.Agent
+	command, _ := New(agent).command()
 	return &CloudSandboxes{pool: pool, sandboxes: cloud.NewSandboxes(cloud.Options{
-		Command: agent.Command, Arguments: agent.Arguments, Directory: agent.Directory, Logs: agent.Logs, BeforeStart: pool.makeRoom, Queue: agent.Checks,
+		Command: command, Arguments: agent.Arguments, Directory: agent.Directory, Logs: agent.Logs, BeforeStart: pool.makeRoom, Queue: agent.Checks,
 	})}
 }
 
@@ -31,7 +33,7 @@ func (boxes *CloudSandboxes) Create(ctx context.Context, owner string) (sandboxI
 }
 
 func (boxes *CloudSandboxes) Dial(ctx context.Context, sandboxID string, accountID string) (net.Conn, error) {
-	credential, usable := boxes.pool.options.Accounts.Find(ctx, accountID)
+	credential, usable := boxes.pool.options.Accounts.Keep(ctx, accountID)
 	if !usable {
 		return nil, errAccountUnavailable
 	}
@@ -39,7 +41,7 @@ func (boxes *CloudSandboxes) Dial(ctx context.Context, sandboxID string, account
 }
 
 func (boxes *CloudSandboxes) Delete(ctx context.Context, sandboxID string, accountID string) error {
-	credential, usable := boxes.pool.options.Accounts.Find(ctx, accountID)
+	credential, usable := boxes.pool.options.Accounts.Keep(ctx, accountID)
 	if !usable {
 		return errAccountUnavailable
 	}
@@ -53,4 +55,8 @@ func (pool *Pool) environmentOf(credential harness.Credential) []string {
 	folder := pool.dataFolder(credential.AccountID)
 	os.MkdirAll(folder, 0o700)
 	return pool.agentOptions(credential.Key, folder).Environment
+}
+
+func IsSandboxGone(err error) bool {
+	return errors.Is(err, cloud.ErrSandboxGone) || errors.Is(err, errAccountUnavailable)
 }

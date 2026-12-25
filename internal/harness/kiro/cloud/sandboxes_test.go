@@ -21,6 +21,10 @@ const (
 )
 
 func TestMain(m *testing.M) {
+	if folder := os.Getenv(fakeKiroVariable); folder != "" && len(os.Args) > 1 && os.Args[1] == "chat" {
+		fmt.Print(`[{"cwd":"","sessions":[{"sessionId":"box-1"},{"sessionId":"slow"}]}]`)
+		return
+	}
 	if folder := os.Getenv(fakeKiroVariable); folder != "" {
 		runFakeKiro(folder)
 		return
@@ -49,6 +53,10 @@ func fakeAnswer(folder string, method string, params string) any {
 		return map[string]any{"sessionId": "box-1", "_meta": map[string]any{"executionTarget": map[string]string{"kind": os.Getenv(fakeTargetVariable)}}}
 	case method == methodStartSSH && strings.Contains(params, "gone"):
 		return map[string]string{"outcome": outcomeNotFound}
+	case method == methodStartSSH && strings.Contains(params, "deleted"):
+		return map[string]string{"outcome": outcomeNotReady}
+	case method == methodStartSSH && strings.Contains(params, "slow") && strings.Count(notes(folder), "initialize") == 1:
+		return map[string]string{"outcome": outcomeNotReady}
 	case method == methodStartSSH && strings.Count(notes(folder), methodStartSSH) == 1:
 		return map[string]string{"outcome": outcomeNotReady}
 	case method == methodStartSSH:
@@ -74,7 +82,7 @@ func notes(folder string) string {
 func newFakeSandboxes(t *testing.T) (*Sandboxes, []string, string) {
 	t.Helper()
 	folder := t.TempDir()
-	sandboxes := NewSandboxes(Options{Command: os.Args[0], Arguments: []string{}, Directory: folder, WakeCheck: time.Millisecond})
+	sandboxes := NewSandboxes(Options{Command: os.Args[0], Arguments: []string{}, Directory: folder, WakeCheck: time.Millisecond, DoubtAfter: 200 * time.Millisecond})
 	return sandboxes, []string{fakeKiroVariable + "=" + folder, fakeTargetVariable + "=cloud-sandbox"}, folder
 }
 
@@ -133,4 +141,24 @@ func TestDeleteNamesTheSandbox(t *testing.T) {
 	if !strings.Contains(notes(folder), `session/delete {"sessionId":"box-1"}`) {
 		t.Fatalf("kiro was asked %s", notes(folder))
 	}
+}
+
+func TestDialNoticesADeletedSandboxThatKiroSaysIsStillWaking(t *testing.T) {
+	sandboxes, environment, _ := newFakeSandboxes(t)
+	if _, err := sandboxes.Dial(t.Context(), environment, "deleted"); !errors.Is(err, ErrSandboxGone) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestDialKeepsWaitingForASlowSandboxThatStillExists(t *testing.T) {
+	sandboxes, environment, _ := newFakeSandboxes(t)
+	endpoint := &fakeEndpoint{token: make(chan string, 1)}
+	server := httptest.NewServer(endpoint)
+	t.Cleanup(server.Close)
+	stream := fakeStreamVariable + "=" + strings.Replace(server.URL, "http", "ws", 1)
+	connection, err := sandboxes.Dial(t.Context(), append(environment, stream), "slow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	connection.Close()
 }

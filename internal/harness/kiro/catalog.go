@@ -220,5 +220,6 @@ func (kiro *Kiro) RunCommand(ctx context.Context, harnessSessionID string, comma
 	if err != nil {
 		return err
 	}
+	defer kiro.saveChatLater(harnessSessionID)
 	return connection.Call(ctx, compactMethod, acp.SessionIDParams{SessionID: harnessSessionID}, nil)
 }

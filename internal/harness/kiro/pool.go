@@ -27,6 +27,7 @@ type Accounts struct {
 	Place     func(ctx context.Context, owner string) (harness.Credential, error)
 	Find      func(ctx context.Context, accountID string) (harness.Credential, bool)
 	Exhausted func(ctx context.Context, accountID string)
+	Keep      func(ctx context.Context, accountID string) (harness.Credential, bool)
 }
 
 type PoolOptions struct {
@@ -166,11 +167,12 @@ func (pool *Pool) Close(ctx context.Context) error {
 	agents := pool.agents
 	pool.agents = map[place]*Kiro{}
 	pool.mutex.Unlock()
-	var closeErrors []error
+	var closing sync.WaitGroup
 	for _, agent := range agents {
-		closeErrors = append(closeErrors, agent.Close(ctx))
+		closing.Go(func() { agent.Close(ctx) })
 	}
-	return errors.Join(closeErrors...)
+	closing.Wait()
+	return nil
 }
 
 func (pool *Pool) Usage(ctx context.Context) (harness.Usage, error) {
@@ -283,6 +285,7 @@ func (pool *Pool) agentAt(where place, credential harness.Credential) *Kiro {
 func (pool *Pool) remoteOptions(where place, credential harness.Credential) Options {
 	options := pool.optionsNamed(where.String(), credential)
 	options.StartRemote = pool.startIn(where, credential)
+	options.ChatsFolder = filepath.Join(pool.dataFolder(credential.AccountID), "cloud-chats", where.computerID)
 	options.CatalogFrom = func(ctx context.Context) harness.Catalog { return pool.agentFor(credential).Catalog(ctx) }
 	return options
 }

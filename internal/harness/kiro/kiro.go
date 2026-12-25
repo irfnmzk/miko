@@ -31,6 +31,7 @@ type Options struct {
 	BeforeStart      func(ctx context.Context)
 	StartRemote      func(ctx context.Context) (*cloud.Running, error)
 	CatalogFrom      func(ctx context.Context) harness.Catalog
+	ChatsFolder      string
 	Checks           *sync.Mutex
 }
 
@@ -52,6 +53,7 @@ type Kiro struct {
 	marks        *steeringMarks
 	activity     activity
 	remote       *cloud.Running
+	chats        *chatSaves
 }
 
 func New(options Options) *Kiro {
@@ -64,7 +66,7 @@ func New(options Options) *Kiro {
 	if options.Logs == nil {
 		options.Logs = io.Discard
 	}
-	return &Kiro{
+	created := &Kiro{
 		options:     options,
 		resumed:     map[string]bool{},
 		toolServers: map[string]bool{},
@@ -75,6 +77,10 @@ func New(options Options) *Kiro {
 		terminals:   newTerminals(),
 		marks:       newSteeringMarks(),
 	}
+	if options.ChatsFolder != "" {
+		created.chats = newChatSaves(options.ChatsFolder)
+	}
+	return created
 }
 
 func (kiro *Kiro) NewSession(ctx context.Context, setup harness.Setup) (string, error) {
@@ -117,6 +123,9 @@ func (kiro *Kiro) ResumeSession(ctx context.Context, harnessSessionID string, se
 	if err != nil {
 		return err
 	}
+	if err := kiro.ensureRemoteChat(ctx, harnessSessionID); err != nil {
+		return err
+	}
 	kiro.setReplaying(harnessSessionID, true)
 	defer kiro.setReplaying(harnessSessionID, false)
 	shell := kiro.shellFor(ctx, setup.Cwd)
@@ -150,6 +159,7 @@ func (kiro *Kiro) Prompt(ctx context.Context, harnessSessionID string, prompt ha
 	var result acp.PromptResult
 	err = connection.Call(ctx, acp.MethodSessionPrompt, params, &result)
 	kiro.releaseHeldText(harnessSessionID)
+	kiro.saveChatLater(harnessSessionID)
 	if err != nil {
 		return "", promptError(err)
 	}
@@ -182,6 +192,9 @@ func (kiro *Kiro) Close(ctx context.Context) error {
 
 func (kiro *Kiro) stopProcess(ctx context.Context) {
 	kiro.terminals.killAll()
+	if kiro.chats != nil {
+		kiro.chats.wait(chatSaveWait)
+	}
 	if kiro.process != nil {
 		kiro.process.Stop(ctx)
 		kiro.process = nil
@@ -276,6 +289,7 @@ func (kiro *Kiro) connection(ctx context.Context) (*acp.Connection, error) {
 		return nil, err
 	}
 	kiro.process = process
+	kiro.activity.touch()
 	return process.Connection, nil
 }
 

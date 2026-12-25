@@ -33,6 +33,7 @@ func kiroCloudOf(settings Settings, computers *fleet.Service, toolsURL string) *
 			if err != nil {
 				return cloud.Docker{}, err
 			}
+			go computers.WarmUp(computerID)
 			return cloud.Docker{Run: host.Run, Open: host.Open, Close: release}, nil
 		},
 	}
@@ -43,6 +44,7 @@ func cloudOf(settings Settings, sandboxes func() *kiro.CloudSandboxes) *fleet.Cl
 		return nil
 	}
 	return &fleet.Cloud{
+		IsGone: kiro.IsSandboxGone,
 		Docker: cloud.DockerCommand(),
 		Create: func(ctx context.Context, ownerID string) (string, string, error) {
 			return sandboxes().Create(ctx, ownerID)

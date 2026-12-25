@@ -25,12 +25,12 @@ func (pipe *Pipe) Close() {
 	})
 }
 
-func (host *Host) Run(ctx context.Context, arguments ...string) ([]byte, error) {
-	return host.computer.docker(ctx, nil, arguments...)
+func (host *Host) Run(ctx context.Context, input io.Reader, arguments ...string) ([]byte, error) {
+	return host.computer.docker(ctx, input, arguments...)
 }
 
 func (host *Host) Open(ctx context.Context, arguments ...string) (*Pipe, error) {
-	if err := host.connect(ctx); err != nil {
+	if err := host.Connect(ctx); err != nil {
 		return nil, err
 	}
 	running, stop := context.WithCancel(context.Background())
@@ -49,7 +49,7 @@ func (host *Host) Open(ctx context.Context, arguments ...string) (*Pipe, error) 
 	return NewPipe(input, output, stop), nil
 }
 
-func (host *Host) connect(ctx context.Context) error {
+func (host *Host) Connect(ctx context.Context) error {
 	remote, isRemote := host.computer.runner.(*sshRunner)
 	if !isRemote {
 		return nil

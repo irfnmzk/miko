@@ -176,3 +176,18 @@ func TestDecodeFrameRefusesAShortMessage(t *testing.T) {
 		}
 	}
 }
+
+func TestTunnelGivesUpWhenNothingIsConfirmedForHalfAMinute(t *testing.T) {
+	box := newOutbox()
+	start := time.Now()
+	box.add(payloadOutput, []byte("lost"), start)
+	box.overdue(start.Add(giveUpAfter - time.Second))
+
+	early := box.isAbandoned(start.Add(giveUpAfter - time.Second))
+	late := box.isAbandoned(start.Add(giveUpAfter))
+	box.acknowledge(0)
+
+	if early || !late || box.isAbandoned(start.Add(giveUpAfter)) {
+		t.Fatalf("got %v and %v", early, late)
+	}
+}

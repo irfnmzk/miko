@@ -257,6 +257,10 @@ func (open *tunnel) resend() {
 			return
 		case <-ticker.C:
 		}
+		if open.outbox.isAbandoned(time.Now()) {
+			open.close()
+			return
+		}
 		for _, encoded := range open.outbox.overdue(time.Now()) {
 			if err := open.write(encoded); err != nil {
 				open.close()

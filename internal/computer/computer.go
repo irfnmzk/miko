@@ -35,6 +35,7 @@ type Options struct {
 	CommandArguments []string
 	Wake             func(ctx context.Context, progress Progress) error
 	Connected        func() bool
+	Sleep            func(ctx context.Context) error
 	Image            string
 	LocalImage       bool
 	Name             string

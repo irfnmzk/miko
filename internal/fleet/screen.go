@@ -11,7 +11,7 @@ type Screen struct {
 }
 
 func (service *Service) LookAtScreen(ctx context.Context, botID string, token string) ([]byte, error) {
-	target, err := service.computerOfBot(ctx, botID)
+	target, err := service.computerToUse(ctx, botID)
 	if err != nil {
 		return nil, err
 	}
@@ -19,7 +19,7 @@ func (service *Service) LookAtScreen(ctx context.Context, botID string, token st
 }
 
 func (service *Service) ActOnScreen(ctx context.Context, botID string, token string, action []string) error {
-	target, err := service.computerOfBot(ctx, botID)
+	target, err := service.computerToUse(ctx, botID)
 	if err != nil {
 		return err
 	}
@@ -27,7 +27,7 @@ func (service *Service) ActOnScreen(ctx context.Context, botID string, token str
 }
 
 func (service *Service) WakeDesktop(ctx context.Context, botID string, token string) error {
-	target, err := service.computerOfBot(ctx, botID)
+	target, err := service.computerToUse(ctx, botID)
 	if err != nil {
 		return err
 	}

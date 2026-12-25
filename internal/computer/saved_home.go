@@ -16,10 +16,15 @@ import (
 const (
 	saveHomeScript    = `mkdir -p "$1" && exec miko-computer-agent save-home "$1"`
 	readMarkerScript  = `cat "$1" 2>/dev/null || true`
+	guardedSaveScript = `[ "$(cat "$2" 2>/dev/null || echo 0)" -ge "$3" ] || exit 9; exec miko-computer-agent save-home "$1"`
 	writeMarkerScript = `printf '%s\n' "$2" > "$1"`
 )
 
-func (computer *Computer) SaveHome(ctx context.Context, botID string, previousList []byte, stream io.Writer) error {
+const missingSaveExitCode = 9
+
+var ErrHomeNotRestored = errors.New("the computer doesn't hold the bot's last save")
+
+func (computer *Computer) SaveHome(ctx context.Context, botID string, previousList []byte, lastSave int, stream io.Writer) error {
 	if computer.options.PC {
 		return ErrNotOnPC
 	}
@@ -32,7 +37,14 @@ func (computer *Computer) SaveHome(ctx context.Context, botID string, previousLi
 	ctx, cancel := context.WithTimeout(ctx, moveTimeout)
 	defer cancel()
 	run := execution{input: bytes.NewReader(previousList)}
-	if _, err := computer.inside(ctx, stream, run, "bash", "-c", saveHomeScript, "miko-save", BotHome(botID)); err != nil {
+	command := []string{"bash", "-c", saveHomeScript, "miko-save", BotHome(botID)}
+	if computer.options.Wake != nil && lastSave > 0 {
+		command = []string{"bash", "-c", guardedSaveScript, "miko-save", BotHome(botID), markerPath(botID), strconv.Itoa(lastSave)}
+	}
+	if _, err := computer.inside(ctx, stream, run, command...); err != nil {
+		if exitCodeOf(err) == missingSaveExitCode {
+			return ErrHomeNotRestored
+		}
 		computer.forgetIfStopped(err)
 		return fmt.Errorf("save the bot's home: %w", err)
 	}

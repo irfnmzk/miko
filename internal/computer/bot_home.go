@@ -13,7 +13,19 @@ import (
 const (
 	moveTimeout      = 2 * time.Hour
 	exportHomeScript = `mkdir -p "$1/home" && cd "$1" && tar -cf - home`
-	importHomeScript = `mkdir -p "$1" && chown miko:miko "$2" "$1" && cd "$1" && rm -rf home && tar -xf - && chown -R miko:miko home`
+	importHomeScript = `set -e
+mkdir -p "$1"
+chown miko:miko "$2" "$1"
+cd "$1"
+rm -rf home
+tar -xf -
+find home -name node_modules -prune -o -type f -name HEAD -print | while IFS= read -r head; do
+  repository=${head%/HEAD}
+  if [ -f "$repository/config" ]; then
+    mkdir -p "$repository/refs/heads" "$repository/refs/tags" "$repository/objects"
+  fi
+done
+chown -R miko:miko home`
 )
 
 func (computer *Computer) ExportBotHome(ctx context.Context, botID string, archive io.Writer) error {

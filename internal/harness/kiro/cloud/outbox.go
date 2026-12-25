@@ -8,11 +8,13 @@ import (
 const (
 	maxUnacknowledged = 256
 	resendAfter       = 2 * time.Second
+	giveUpAfter       = 30 * time.Second
 )
 
 type sentFrame struct {
-	encoded []byte
-	sentAt  time.Time
+	encoded     []byte
+	sentAt      time.Time
+	firstSentAt time.Time
 }
 
 type outbox struct {
@@ -44,7 +46,7 @@ func (box *outbox) add(payloadType uint32, payload []byte, now time.Time) ([]byt
 	}
 	message := frame{kind: frameTypeInput, sequence: box.sequence, flags: flags, id: newFrameID(), payloadType: payloadType, payload: payload}
 	encoded := message.encode(now)
-	box.waiting[box.sequence] = sentFrame{encoded: encoded, sentAt: now}
+	box.waiting[box.sequence] = sentFrame{encoded: encoded, sentAt: now, firstSentAt: now}
 	box.sequence++
 	return encoded, true
 }
@@ -64,10 +66,21 @@ func (box *outbox) overdue(now time.Time) [][]byte {
 		if now.Sub(sent.sentAt) < resendAfter {
 			continue
 		}
-		box.waiting[sequence] = sentFrame{encoded: sent.encoded, sentAt: now}
+		box.waiting[sequence] = sentFrame{encoded: sent.encoded, sentAt: now, firstSentAt: sent.firstSentAt}
 		overdue = append(overdue, sent.encoded)
 	}
 	return overdue
+}
+
+func (box *outbox) isAbandoned(now time.Time) bool {
+	box.mutex.Lock()
+	defer box.mutex.Unlock()
+	for _, sent := range box.waiting {
+		if now.Sub(sent.firstSentAt) >= giveUpAfter {
+			return true
+		}
+	}
+	return false
 }
 
 func (box *outbox) close() {

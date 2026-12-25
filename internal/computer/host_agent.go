@@ -2,6 +2,8 @@ package computer
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 )
 
@@ -11,32 +13,38 @@ type AgentContainer struct {
 	Image     string
 	Server    string
 	JoinToken string
+	Fresh     bool
 }
 
-func (host *Host) StartAgent(ctx context.Context, wanted AgentContainer, progress Progress) error {
+func (host *Host) StartAgent(ctx context.Context, wanted AgentContainer, progress Progress) (bool, error) {
 	options := host.computer.options
 	options.Name, options.Image = wanted.Name, wanted.Image
 	target := &Computer{options: options, runner: host.computer.runner}
 	state, err := target.containerState(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if state.exists && state.spec == wanted.Image {
-		return target.startStopped(ctx, state, progress)
+	if state.exists && state.spec == wanted.spec() && !wanted.Fresh {
+		return false, target.startStopped(ctx, state, progress)
 	}
 	if err := target.ensureImage(ctx, progress); err != nil {
-		return err
+		return false, err
 	}
 	if state.exists {
 		if _, err := target.docker(ctx, nil, "rm", "--force", wanted.Name); err != nil {
-			return fmt.Errorf("replace computer: %w", err)
+			return false, fmt.Errorf("replace computer: %w", err)
 		}
 	}
 	progress("Starting…")
 	if _, err := target.docker(ctx, nil, wanted.runArguments()...); err != nil {
-		return fmt.Errorf("create computer: %w", err)
+		return false, fmt.Errorf("create computer: %w", err)
 	}
-	return nil
+	return true, nil
+}
+
+func (wanted AgentContainer) spec() string {
+	digest := sha256.Sum256([]byte(wanted.Image + "\n" + wanted.Server))
+	return hex.EncodeToString(digest[:6])
 }
 
 func (computer *Computer) startStopped(ctx context.Context, state containerState, progress Progress) error {
@@ -52,7 +60,7 @@ func (computer *Computer) startStopped(ctx context.Context, state containerState
 
 func (wanted AgentContainer) runArguments() []string {
 	return []string{
-		"run", "--detach", "--restart", "unless-stopped", "--name", wanted.Name, "--label", specLabel + "=" + wanted.Image,
+		"run", "--detach", "--name", wanted.Name, "--label", specLabel + "=" + wanted.spec(),
 		"--hostname", Hostname, "--init", "--shm-size", "1g",
 		"--env", "MIKO_SERVER=" + wanted.Server, "--env", "MIKO_JOIN_TOKEN=" + wanted.JoinToken,
 		"--volume", wanted.Volume + ":" + BoxHome, wanted.Image,

@@ -3,6 +3,7 @@ package cloud
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/url"
 	"strings"
 	"sync"
@@ -21,7 +22,7 @@ const (
 )
 
 type Docker struct {
-	Run   func(ctx context.Context, arguments ...string) ([]byte, error)
+	Run   func(ctx context.Context, input io.Reader, arguments ...string) ([]byte, error)
 	Open  func(ctx context.Context, arguments ...string) (*computer.Pipe, error)
 	Close func()
 }
@@ -56,7 +57,7 @@ func (running *Running) start(ctx context.Context, launch Launch) error {
 	if err := running.ensureContainer(setupContext, launch.Image); err != nil {
 		return err
 	}
-	if _, err := running.docker.Run(setupContext, "exec", containerName, "bash", "-c", installKiro); err != nil {
+	if _, err := running.docker.Run(setupContext, nil, "exec", containerName, "bash", "-c", installKiro); err != nil {
 		return fmt.Errorf("install kiro in the sandbox: %w", err)
 	}
 	relayEnded := make(chan struct{})
@@ -79,21 +80,21 @@ func (running *Running) start(ctx context.Context, launch Launch) error {
 }
 
 func (running *Running) ensureContainer(ctx context.Context, image string) error {
-	state, err := running.docker.Run(ctx, "container", "inspect", "--format", "{{.State.Running}} {{.Config.Image}}", containerName)
+	state, err := running.docker.Run(ctx, nil, "container", "inspect", "--format", "{{.State.Running}} {{.Config.Image}}", containerName)
 	fields := strings.Fields(string(state))
 	exists := err == nil && len(fields) == 2
 	if exists && fields[0] == "true" && fields[1] == image {
 		return nil
 	}
 	if exists {
-		if _, err := running.docker.Run(ctx, "rm", "--force", containerName); err != nil {
+		if _, err := running.docker.Run(ctx, nil, "rm", "--force", containerName); err != nil {
 			return fmt.Errorf("replace kiro's container: %w", err)
 		}
 	}
 	if err != nil && !strings.Contains(strings.ToLower(err.Error()), "no such") {
 		return fmt.Errorf("find kiro's container: %w", err)
 	}
-	_, err = running.docker.Run(ctx, "run", "--detach", "--init", "--restart", "unless-stopped", "--name", containerName,
+	_, err = running.docker.Run(ctx, nil, "run", "--detach", "--init", "--restart", "unless-stopped", "--name", containerName,
 		"--volume", containerName+"-home:"+containerHome, image, "sleep", "infinity")
 	if err != nil {
 		return fmt.Errorf("start kiro's container: %w", err)
@@ -121,7 +122,7 @@ func (running *Running) openRelay(ctx context.Context, toolsURL string, ended ch
 }
 
 func (running *Running) MakeFolder(ctx context.Context, folder string) error {
-	if _, err := running.docker.Run(ctx, "exec", "--user", "root", containerName, "bash", "-c", makeFolder, "folder", folder); err != nil {
+	if _, err := running.docker.Run(ctx, nil, "exec", "--user", "root", containerName, "bash", "-c", makeFolder, "folder", folder); err != nil {
 		return fmt.Errorf("make the chat's folder in the sandbox: %w", err)
 	}
 	return nil

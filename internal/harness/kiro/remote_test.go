@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -25,6 +26,21 @@ type fakeSandbox struct {
 	commands []string
 	keys     []string
 	closed   int
+	home     string
+}
+
+func (fake *fakeSandbox) addChat(t *testing.T, chatID string, text string) {
+	t.Helper()
+	folder := filepath.Join(fake.home, ".kiro", "sessions", "folder", chatID)
+	os.MkdirAll(folder, 0o700)
+	if err := os.WriteFile(filepath.Join(folder, "session.json"), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (fake *fakeSandbox) chat(chatID string) string {
+	content, _ := os.ReadFile(filepath.Join(fake.home, ".kiro", "sessions", "folder", chatID, "session.json"))
+	return string(content)
 }
 
 func (fake *fakeSandbox) docker() cloud.Docker {
@@ -47,8 +63,14 @@ func (fake *fakeSandbox) seen() string {
 	return strings.Join(fake.commands, "\n")
 }
 
-func (fake *fakeSandbox) run(_ context.Context, arguments ...string) ([]byte, error) {
+func (fake *fakeSandbox) run(ctx context.Context, input io.Reader, arguments ...string) ([]byte, error) {
 	fake.record(arguments)
+	if index := slices.Index(arguments, "bash"); index >= 0 && strings.Contains(arguments[index+2], ".kiro\"") {
+		command := exec.CommandContext(ctx, "bash", arguments[index+1:]...)
+		command.Env = []string{"HOME=" + fake.home, "PATH=" + os.Getenv("PATH")}
+		command.Stdin = input
+		return command.Output()
+	}
 	if arguments[0] == "container" {
 		return nil, errors.New("Error: No such container")
 	}
@@ -114,8 +136,9 @@ func startCloudPool(t *testing.T, credential harness.Credential) cloudPool {
 	if credential.AccountID != "" {
 		accounts.usable[credential.AccountID] = credential
 	}
-	started := cloudPool{sandbox: &fakeSandbox{}, events: &collectedEvents{}, onCloud: &atomic.Bool{}, tools: harness.ToolServer{Name: "miko", URL: server.URL + "/mcp"}}
+	started := cloudPool{sandbox: &fakeSandbox{home: t.TempDir()}, events: &collectedEvents{}, onCloud: &atomic.Bool{}, tools: harness.ToolServer{Name: "miko", URL: server.URL + "/mcp"}}
 	started.onCloud.Store(true)
+	started.sandbox.addChat(t, "fake-session", "first")
 	started.pool = NewPool(PoolOptions{
 		Agent: Options{Command: os.Args[0], Arguments: []string{}, Logs: &lockedBuffer{}, Listener: started.events.listen,
 			ToolServerVisits: func(harness.ToolServer) int { return int(visits.Load()) }},
@@ -217,5 +240,49 @@ func TestTheModelListLeavesNoKiroRunningWhenTheCloudIsOn(t *testing.T) {
 	}
 	if started.pool.existing(place{accountID: "team-01"}).isRunning() {
 		t.Fatal("kiro still runs on the miko server")
+	}
+}
+
+const cloudChat = "team-01@pc-1/fake-session"
+
+func TestAChatIsSavedAfterEachMessageAndRestoredInANewSandbox(t *testing.T) {
+	started := startCloudPool(t, teamAccount)
+	if err := started.pool.ResumeSession(t.Context(), cloudChat, started.setup()); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if _, err := started.pool.Prompt(t.Context(), cloudChat, harness.Prompt{Text: "hi"}); err != nil {
+		t.Fatalf("prompt: %v", err)
+	}
+	started.pool.existing(parsePlace("team-01@pc-1")).Close(t.Context())
+	started.sandbox.home = t.TempDir()
+
+	if err := started.pool.ResumeSession(t.Context(), cloudChat, started.setup()); err != nil {
+		t.Fatalf("resume in the new sandbox: %v", err)
+	}
+
+	if started.sandbox.chat("fake-session") != "first" {
+		t.Fatal("the chat was not restored")
+	}
+}
+
+func TestAChatThatWasNeverSavedIsReportedLostInsteadOfStartingEmpty(t *testing.T) {
+	started := startCloudPool(t, teamAccount)
+
+	err := started.pool.ResumeSession(t.Context(), "team-01@pc-1/other-session", started.setup())
+
+	if !errors.Is(err, errChatLost) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestACloudChatIsAsleepUntilKiroRunsInItsSandbox(t *testing.T) {
+	started := startCloudPool(t, teamAccount)
+	before := started.pool.IsAsleep(cloudChat)
+	if err := started.pool.ResumeSession(t.Context(), cloudChat, started.setup()); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+
+	if !before || started.pool.IsAsleep(cloudChat) || started.pool.IsAsleep("team-01/fake-session") {
+		t.Fatal("expected only the idle cloud chat asleep")
 	}
 }

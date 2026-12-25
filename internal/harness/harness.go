@@ -151,6 +151,10 @@ type Harness interface {
 	Close(ctx context.Context) error
 }
 
+type Sleeper interface {
+	IsAsleep(harnessSessionID string) bool
+}
+
 const (
 	UnitCredits = "credits"
 	UnitDollars = "usd"

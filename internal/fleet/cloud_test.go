@@ -3,6 +3,7 @@ package fleet
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http/httptest"
 	"os"
@@ -19,12 +20,16 @@ import (
 	"github.com/irfnmzk/miko/internal/store"
 )
 
+var errBoxGone = errors.New("box gone")
+
 type fakeCloud struct {
 	mutex     sync.Mutex
 	dials     int
 	deleted   []string
 	createErr error
 	dialErr   error
+	created   int
+	goneBoxes map[string]bool
 }
 
 func (fake *fakeCloud) deletedSandboxes() string {
@@ -59,14 +64,23 @@ func newCloudFixture(t *testing.T) (savingFixture, *fakeCloud) {
 	}
 	t.Cleanup(func() { listener.Close() })
 	go serveSandbox(t.Context(), listener, agent.ServerConfig{HostKey: hostKey, ServerKey: signer.PublicKey()})
-	fake := &fakeCloud{}
+	fake := &fakeCloud{goneBoxes: map[string]bool{}}
 	test.service.options.Cloud = &Cloud{
 		Docker: []string{os.Args[0]},
-		Create: func(context.Context, string) (string, string, error) { return "box-1", "team-01", fake.createErr },
-		Dial: func(context.Context, string, string) (net.Conn, error) {
+		IsGone: func(err error) bool { return errors.Is(err, errBoxGone) },
+		Create: func(context.Context, string) (string, string, error) {
+			fake.mutex.Lock()
+			defer fake.mutex.Unlock()
+			fake.created++
+			return fmt.Sprintf("box-%d", fake.created), "team-01", fake.createErr
+		},
+		Dial: func(_ context.Context, sandboxID string, _ string) (net.Conn, error) {
 			fake.mutex.Lock()
 			defer fake.mutex.Unlock()
 			fake.dials++
+			if fake.goneBoxes[sandboxID] {
+				return nil, errBoxGone
+			}
 			if fake.dialErr != nil {
 				return nil, fake.dialErr
 			}
@@ -292,10 +306,10 @@ func TestEverythingInASandboxSharesOneTunnelUntilTheLastUserLeaves(t *testing.T)
 	if firstErr != nil || secondErr != nil {
 		t.Fatalf("open: %v, %v", firstErr, secondErr)
 	}
-	first.Run(t.Context(), "ps")
+	first.Run(t.Context(), nil, "ps")
 	releaseFirst()
 	releaseFirst()
-	second.Run(t.Context(), "ps")
+	second.Run(t.Context(), nil, "ps")
 
 	if first != second || fake.dialed() != before+1 {
 		t.Fatalf("dialed %d times", fake.dialed()-before)
@@ -319,5 +333,146 @@ func TestOnlyFoldersOfBotsOnACloudComputerBelongToTheCloud(t *testing.T) {
 
 	if !onCloud || found != computerID || grounded || withoutFlag {
 		t.Fatalf("got %q, %v, %v, %v", found, onCloud, grounded, withoutFlag)
+	}
+}
+
+func (fake *fakeCloud) lose(sandboxID string) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.goneBoxes[sandboxID] = true
+}
+
+func TestALostSandboxIsReplacedAndItsBotsAreRestoredAgain(t *testing.T) {
+	test, fake, computerID := newRunningCloudComputer(t)
+	test.addBotOn(t, "bot1", "irfan", computerID)
+	test.service.markRestored("bot1", computerID)
+	fake.lose("box-1")
+
+	host, release, err := test.service.OpenSandbox(t.Context(), computerID)
+	if err != nil || host == nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer release()
+
+	record, _ := test.store.Computer(t.Context(), computerID)
+	if record.SandboxID != "box-2" || record.SandboxHostKey == "" {
+		t.Fatalf("expected a new sandbox, got %+v", record)
+	}
+	if test.service.isRestored("bot1", computerID) {
+		t.Fatal("the bot's files would not be restored in the new sandbox")
+	}
+}
+
+func TestATunnelProblemIsNotTakenForALostSandbox(t *testing.T) {
+	test, fake, computerID := newRunningCloudComputer(t)
+	fake.mutex.Lock()
+	fake.dialErr = errors.New("network down")
+	fake.mutex.Unlock()
+
+	_, _, err := test.service.OpenSandbox(t.Context(), computerID)
+
+	record, _ := test.store.Computer(t.Context(), computerID)
+	if err == nil || record.SandboxID != "box-1" || fake.created != 1 {
+		t.Fatalf("got %v, %s", err, record.SandboxID)
+	}
+}
+
+func TestASandboxThatWasResetIsTrustedAgainWithItsNewKey(t *testing.T) {
+	test, _, computerID := newRunningCloudComputer(t)
+	record, _ := test.store.Computer(t.Context(), computerID)
+	realKey := record.SandboxHostKey
+	record.SandboxHostKey = testHostKey
+	test.store.UpdateComputer(t.Context(), record)
+
+	_, release, err := test.service.OpenSandbox(t.Context(), computerID)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer release()
+
+	if record, _ = test.store.Computer(t.Context(), computerID); record.SandboxHostKey != realKey {
+		t.Fatalf("got key %s", record.SandboxHostKey)
+	}
+}
+
+func TestSavingInTheBackgroundDoesNotWakeASleepingComputer(t *testing.T) {
+	test, fake, computerID := newRunningCloudComputer(t)
+	test.addBotOn(t, "bot1", "irfan", computerID)
+	test.service.dropTunnel(computerID)
+	before := fake.dialed()
+	test.service.saves.mutex.Lock()
+	test.service.saves.dirty["bot1"] = test.clock.Add(-SaveQuietTime)
+	test.service.saves.mutex.Unlock()
+	if !test.service.isAsleep(t.Context(), "bot1") {
+		t.Skip("the computer reconnected first")
+	}
+
+	test.service.SaveQuietBots(t.Context())
+	test.service.SaveDirtyBots(t.Context())
+
+	if fake.dialed() != before || !test.service.isDirty("bot1") {
+		t.Fatal("expected the save to wait until the computer is used")
+	}
+}
+
+func TestAComputerStaysAwakeWhileItsBotWorks(t *testing.T) {
+	test, _, computerID := newRunningCloudComputer(t)
+	test.addBotOn(t, "bot1", "irfan", computerID)
+	test.service.takeDirty("bot1")
+	busy := true
+	test.service.SetBotHooks(func(context.Context, string) bool { return busy }, func(context.Context, string) {})
+
+	whileWorking := test.service.readyToSleep(t.Context(), computerID)
+	busy = false
+	whenDone := test.service.readyToSleep(t.Context(), computerID)
+
+	if whileWorking || !whenDone {
+		t.Fatalf("got %v and %v", whileWorking, whenDone)
+	}
+}
+
+func TestWakingAComputerLeavesATunnelInUseAlone(t *testing.T) {
+	test, fake, computerID := newRunningCloudComputer(t)
+	inUse, release, err := test.service.OpenSandbox(t.Context(), computerID)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer release()
+	dialed := fake.dialed()
+
+	for range 3 {
+		_, done, err := test.service.OpenSandbox(t.Context(), computerID)
+		if err != nil {
+			t.Fatalf("open again: %v", err)
+		}
+		done()
+	}
+
+	if _, err := inUse.Run(t.Context(), nil, "ps"); err != nil || fake.dialed() != dialed {
+		t.Fatalf("got %v after %d more dials", err, fake.dialed()-dialed)
+	}
+}
+
+func TestASandboxLostWhileInUseIsReplacedForTheNextUser(t *testing.T) {
+	test, _, computerID := newRunningCloudComputer(t)
+	_, release, err := test.service.OpenSandbox(t.Context(), computerID)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer release()
+	test.service.options.Cloud.IsGone = func(err error) bool { return true }
+	test.service.sandboxFor(computerID).gone.Store(true)
+	record, _ := test.store.Computer(t.Context(), computerID)
+	record.SandboxID = ""
+	test.store.UpdateComputer(t.Context(), record)
+
+	_, releaseNext, err := test.service.OpenSandbox(t.Context(), computerID)
+	if err != nil {
+		t.Fatalf("open again: %v", err)
+	}
+	defer releaseNext()
+
+	if record, _ = test.store.Computer(t.Context(), computerID); record.SandboxID != "box-2" {
+		t.Fatalf("got %s", record.SandboxID)
 	}
 }

@@ -452,6 +452,9 @@ func startAgents(home string, database *store.Store, sealer *secret.Sealer, agen
 				return accounts.Find(ctx, accountID)
 			},
 			Exhausted: func(ctx context.Context, accountID string) { accounts.MarkOutOfCredits(ctx, accountID) },
+			Keep: func(ctx context.Context, accountID string) (harness.Credential, bool) {
+				return accounts.Credential(ctx, accountID)
+			},
 		},
 	})
 	accounts = account.NewService(account.Options{

@@ -20,10 +20,12 @@ const (
 	outcomeNotReady     = "environmentNotReady"
 	outcomeNotFound     = "notFound"
 	defaultWakeCheck    = 2 * time.Second
+	defaultDoubtAfter   = 15 * time.Second
 )
 
 var (
 	ErrSandboxGone = errors.New("the kiro sandbox no longer exists")
+	errStillWaking = errors.New("the sandbox is still waking")
 	errNotCloud    = errors.New("kiro started a local session instead of a cloud one")
 )
 
@@ -33,6 +35,7 @@ type Options struct {
 	Directory   string
 	Logs        io.Writer
 	WakeCheck   time.Duration
+	DoubtAfter  time.Duration
 	BeforeStart func(ctx context.Context)
 	Queue       *sync.Mutex
 }
@@ -83,6 +86,9 @@ func NewSandboxes(options Options) *Sandboxes {
 	if options.WakeCheck == 0 {
 		options.WakeCheck = defaultWakeCheck
 	}
+	if options.DoubtAfter == 0 {
+		options.DoubtAfter = defaultDoubtAfter
+	}
 	if options.Queue == nil {
 		options.Queue = &sync.Mutex{}
 	}
@@ -118,19 +124,35 @@ func (sandboxes *Sandboxes) Delete(ctx context.Context, environment []string, se
 }
 
 func (sandboxes *Sandboxes) Dial(ctx context.Context, environment []string, sessionID string) (net.Conn, error) {
-	var access Access
-	err := sandboxes.ask(ctx, environment, func(connection *acp.Connection) error {
-		granted, err := sandboxes.waitForAccess(ctx, connection, sessionID)
-		access = granted
-		return err
-	})
+	access, err := sandboxes.access(ctx, environment, sessionID, sandboxes.options.DoubtAfter)
+	if errors.Is(err, errStillWaking) {
+		access, err = sandboxes.accessUnlessGone(ctx, environment, sessionID)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("reach kiro sandbox: %w", err)
 	}
 	return OpenTunnel(ctx, access)
 }
 
-func (sandboxes *Sandboxes) waitForAccess(ctx context.Context, connection *acp.Connection, sessionID string) (Access, error) {
+func (sandboxes *Sandboxes) accessUnlessGone(ctx context.Context, environment []string, sessionID string) (Access, error) {
+	if exists, err := sandboxes.exists(ctx, environment, sessionID); err == nil && !exists {
+		return Access{}, ErrSandboxGone
+	}
+	return sandboxes.access(ctx, environment, sessionID, 0)
+}
+
+func (sandboxes *Sandboxes) access(ctx context.Context, environment []string, sessionID string, limit time.Duration) (Access, error) {
+	var access Access
+	err := sandboxes.ask(ctx, environment, func(connection *acp.Connection) error {
+		granted, err := sandboxes.waitForAccess(ctx, connection, sessionID, limit)
+		access = granted
+		return err
+	})
+	return access, err
+}
+
+func (sandboxes *Sandboxes) waitForAccess(ctx context.Context, connection *acp.Connection, sessionID string, limit time.Duration) (Access, error) {
+	startedAt := time.Now()
 	for {
 		var answer sshAnswer
 		if err := connection.Call(ctx, methodStartSSH, map[string]string{"sessionId": sessionID}, &answer); err != nil {
@@ -142,6 +164,9 @@ func (sandboxes *Sandboxes) waitForAccess(ctx context.Context, connection *acp.C
 		case outcomeNotFound:
 			return Access{}, ErrSandboxGone
 		case outcomeNotReady:
+			if limit > 0 && time.Since(startedAt) >= limit {
+				return Access{}, errStillWaking
+			}
 		default:
 			return Access{}, fmt.Errorf("kiro answered %q: %s", answer.Outcome, answer.Message)
 		}

@@ -20,7 +20,7 @@ const (
 	cloudDialTimeout   = time.Minute
 	cloudCreateTimeout = 2 * time.Minute
 	cloudDeleteTimeout = time.Minute
-	cloudJoinTimeout   = time.Minute
+	cloudJoinTimeout   = 30 * time.Second
 	cloudJoinCheck     = 100 * time.Millisecond
 	cloudRetryAfter    = time.Minute
 )
@@ -38,6 +38,7 @@ type Cloud struct {
 	Create func(ctx context.Context, ownerID string) (sandboxID string, accountID string, err error)
 	Dial   func(ctx context.Context, sandboxID string, accountID string) (net.Conn, error)
 	Delete func(ctx context.Context, sandboxID string, accountID string) error
+	IsGone func(err error) bool
 }
 
 func (service *Service) cloudOn() bool {
@@ -78,6 +79,9 @@ func (service *Service) cloudOptions(record store.Computer) (computer.Options, e
 	options.Wake = func(ctx context.Context, progress computer.Progress) error {
 		return service.wakeCloudComputer(ctx, record.ID, progress)
 	}
+	options.IdleAfter = cloudIdleAfter
+	options.BeforeStop = func(ctx context.Context) bool { return service.readyToSleep(ctx, record.ID) }
+	options.Sleep = func(ctx context.Context) error { return service.finishSleep(ctx, record.ID) }
 	return options, nil
 }
 
@@ -98,11 +102,20 @@ func (service *Service) wakeCloudComputer(ctx context.Context, computerID string
 		return err
 	}
 	defer release()
-	if err := service.startInSandbox(ctx, host, computerID, server, progress); err != nil {
-		return err
+	for _, fresh := range []bool{false, true} {
+		if err := service.startInSandbox(ctx, host, computerID, server, fresh, progress); err != nil {
+			return err
+		}
+		progress("Connecting…")
+		if service.waitUntilConnected(ctx, computerID) {
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 	}
-	progress("Connecting…")
-	return service.waitUntilConnected(ctx, computerID)
+	service.rememberFailedJoin(computerID)
+	return errCloudNotJoinedYet
 }
 
 func (service *Service) addSandbox(ctx context.Context, record store.Computer) (store.Computer, error) {
@@ -141,7 +154,7 @@ func cloudProblem(err error) error {
 	return fmt.Errorf("%w: %w", computer.ErrOffline, problem.New(fmt.Sprintf("Kiro cloud isn't available: %s", describe(err))))
 }
 
-func (service *Service) startInSandbox(ctx context.Context, host *computer.Host, computerID string, server string, progress computer.Progress) error {
+func (service *Service) startInSandbox(ctx context.Context, host *computer.Host, computerID string, server string, fresh bool, progress computer.Progress) error {
 	record, err := service.options.Store.Computer(ctx, computerID)
 	if err != nil {
 		return err
@@ -151,14 +164,18 @@ func (service *Service) startInSandbox(ctx context.Context, host *computer.Host,
 		return err
 	}
 	name := service.containerName(record)
-	wanted := computer.AgentContainer{Name: name, Volume: name + "-home", Image: service.options.Image, Server: server, JoinToken: token}
-	if err := host.StartAgent(ctx, wanted, progress); err != nil {
+	wanted := computer.AgentContainer{Name: name, Volume: name + "-home", Image: service.options.Image, Server: server, JoinToken: token, Fresh: fresh}
+	created, err := host.StartAgent(ctx, wanted, progress)
+	if err != nil {
 		return cloudProblem(err)
+	}
+	if created {
+		return service.forgetHomesOn(ctx, computerID)
 	}
 	return nil
 }
 
-func (service *Service) waitUntilConnected(ctx context.Context, computerID string) error {
+func (service *Service) waitUntilConnected(ctx context.Context, computerID string) bool {
 	ctx, cancel := context.WithTimeout(ctx, cloudJoinTimeout)
 	defer cancel()
 	ticker := time.NewTicker(cloudJoinCheck)
@@ -166,12 +183,11 @@ func (service *Service) waitUntilConnected(ctx context.Context, computerID strin
 	for !service.isConnected(computerID) {
 		select {
 		case <-ctx.Done():
-			service.rememberFailedJoin(computerID)
-			return errCloudNotJoinedYet
+			return false
 		case <-ticker.C:
 		}
 	}
-	return nil
+	return true
 }
 
 func (service *Service) sandboxTarget(record store.Computer) (computer.SSHTarget, error) {
@@ -196,7 +212,8 @@ func (service *Service) removeSandbox(ctx context.Context, record store.Computer
 func (service *Service) deleteSandbox(ctx context.Context, record store.Computer) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cloudDeleteTimeout)
 	defer cancel()
-	if err := service.options.Cloud.Delete(ctx, record.SandboxID, record.SandboxAccount); err != nil {
+	err := service.options.Cloud.Delete(ctx, record.SandboxID, record.SandboxAccount)
+	if err != nil && !service.options.Cloud.IsGone(err) {
 		return problem.New(fmt.Sprintf("Couldn't delete the computer's Kiro sandbox: %s", describe(err)))
 	}
 	return nil

@@ -129,7 +129,7 @@ func (service *Service) WatchSaves(ctx context.Context) {
 
 func (service *Service) SaveQuietBots(ctx context.Context) {
 	for _, botID := range service.quietDirtyBots() {
-		if service.botBusy(ctx, botID) || service.isMoving(botID) {
+		if service.botBusy(ctx, botID) || service.isMoving(botID) || service.isAsleep(ctx, botID) {
 			continue
 		}
 		service.SaveBot(ctx, botID)
@@ -139,6 +139,9 @@ func (service *Service) SaveQuietBots(ctx context.Context) {
 func (service *Service) SaveDirtyBots(ctx context.Context) error {
 	failed := []error{}
 	for _, botID := range service.dirtyBots() {
+		if service.isAsleep(ctx, botID) {
+			continue
+		}
 		failed = append(failed, service.SaveBot(ctx, botID))
 	}
 	return errors.Join(failed...)
@@ -182,6 +185,9 @@ func (service *Service) saveOn(ctx context.Context, botID string, computerID str
 		service.takeDirty(botID)
 		return nil
 	}
+	if err := service.ensureCloudAwake(ctx, computerID, target); err != nil {
+		return err
+	}
 	if err := service.ensureRestored(ctx, botID, computerID, target); err != nil {
 		return err
 	}
@@ -213,7 +219,14 @@ func (service *Service) runSave(ctx context.Context, botID string, target *compu
 	if err != nil {
 		return err
 	}
-	current, err := service.streamSave(ctx, botID, target, previous, budget.left)
+	last, err := service.options.Store.BotSave(ctx, botID)
+	if err != nil {
+		return err
+	}
+	current, err := service.streamSave(ctx, botID, target, previous, last.SaveNumber, budget.left)
+	if errors.Is(err, computer.ErrHomeNotRestored) {
+		service.forgetRestored(botID)
+	}
 	if errors.Is(err, home.ErrTooLarge) {
 		service.warnOverStorage(ctx, bot)
 		return errOverStorage
@@ -227,7 +240,7 @@ func (service *Service) runSave(ctx context.Context, botID string, target *compu
 	return service.finishSave(ctx, bot, target, current, budget)
 }
 
-func (service *Service) streamSave(ctx context.Context, botID string, target *computer.Computer, previous home.Manifest, maxBytes int64) (home.Manifest, error) {
+func (service *Service) streamSave(ctx context.Context, botID string, target *computer.Computer, previous home.Manifest, lastSave int, maxBytes int64) (home.Manifest, error) {
 	var list bytes.Buffer
 	if err := home.WriteManifest(&list, previous); err != nil {
 		return nil, err
@@ -238,7 +251,7 @@ func (service *Service) streamSave(ctx context.Context, botID string, target *co
 	reader, writer := io.Pipe()
 	saved := make(chan error, 1)
 	go func() {
-		err := target.SaveHome(ctx, botID, list.Bytes(), writer)
+		err := target.SaveHome(ctx, botID, list.Bytes(), lastSave, writer)
 		writer.CloseWithError(err)
 		saved <- err
 	}()

@@ -305,7 +305,9 @@ func (service *Service) ServeComputer(ctx context.Context, computerID string, co
 	if previous != nil {
 		previous.close()
 	}
-	if !service.isCloudComputer(computerID) {
+	if service.isCloudComputer(computerID) {
+		go service.watchCloudComputer(computerID)
+	} else {
 		service.forget(computerID)
 	}
 	service.publishChanged()

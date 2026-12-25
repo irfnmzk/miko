@@ -59,6 +59,9 @@ func (service *Service) needsIdleCompaction(record store.Session) bool {
 
 func (service *Service) compactIdleChat(ctx context.Context, record store.Session) {
 	agent := service.sessionHarness(record)
+	if sleeper, canSleep := agent.(harness.Sleeper); canSleep && sleeper.IsAsleep(record.HarnessSessionID) {
+		return
+	}
 	if !offersCommand(agent.Catalog(ctx), compactionCommand) {
 		return
 	}
