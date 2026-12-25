@@ -77,6 +77,7 @@ function ChatBody() {
           <LegendList
             data={chat.rows}
             keyExtractor={(row) => row.id}
+            getItemType={(row) => row.main.kind}
             renderItem={({ item }) => (
               <View className="px-3 py-1.5">
                 <RowView row={item} botName={params.title} onToggle={chat.toggle} />
@@ -86,7 +87,9 @@ function ChatBody() {
             recycleItems={false}
             alignItemsAtEnd
             initialScrollAtEnd
-            maintainScrollAtEnd
+            maintainScrollAtEnd={{
+              on: { dataAppend: true, layout: true, footerLayout: true, itemLayout: chat.running },
+            }}
             maintainVisibleContentPosition
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={

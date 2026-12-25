@@ -1,54 +1,125 @@
-import { ChevronDown, ChevronRight, CircleX, Wrench } from "lucide-react-native";
+import { ChevronDown, ChevronRight } from "lucide-react-native";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 import type { Item } from "~/api/types";
-import { workEntryFailed } from "~/features/chat/tool-call-status";
 import type { WorkTimelineRow } from "~/features/chat/timeline-rows";
-import { workEntryLabel } from "~/features/chat/tool-call-status";
+import { workEntryFailed, workEntryLabel } from "~/features/chat/tool-call-status";
+import { workEntryIconName } from "~/features/chat/work-entry-icon-name";
+import { summarizeWork } from "~/features/chat/work-summary";
 
+import { workEntryDetail } from "@/chat/work-entry-detail";
+import { WorkEntryDetails } from "@/chat/work-entry-details";
+import { WorkEntryIcon } from "@/chat/work-entry-icon";
 import { AppText } from "@/ui/app-text";
-import { useTokenColor } from "@/ui/use-token-color";
 import { Spinner } from "@/ui/spinner";
+import { useTokenColor } from "@/ui/use-token-color";
+
+function Chevron(props: { open: boolean }) {
+  const muted = useTokenColor("text-muted-foreground");
+  const Icon = props.open ? ChevronDown : ChevronRight;
+  return <Icon size={14} color={muted} />;
+}
 
 function WorkEntry(props: { entry: Item; active: boolean }) {
-  const muted = useTokenColor("text-muted-foreground");
-  const failedColor = useTokenColor("text-error-foreground");
+  const [open, setOpen] = useState(false);
   const failed = workEntryFailed(props.entry);
+  const detail = workEntryDetail(props.entry);
+  const label = workEntryLabel(props.entry, props.active);
   return (
-    <View className="flex-row items-center gap-2 py-1">
-      {failed ? <CircleX size={14} color={failedColor} /> : <Wrench size={14} color={muted} />}
-      <AppText numberOfLines={1} className="min-w-0 flex-1 text-sm text-muted-foreground">
-        {workEntryLabel(props.entry, props.active)}
-        {failed ? " · failed" : ""}
-      </AppText>
-      {props.active ? <Spinner /> : null}
+    <View className="gap-1">
+      <Pressable
+        disabled={detail === null}
+        onPress={() => setOpen((current) => !current)}
+        accessibilityRole="button"
+        accessibilityLabel={failed ? `${label}, failed` : label}
+        accessibilityState={{ expanded: open }}
+        className="min-h-8 flex-row items-center gap-2"
+      >
+        <WorkEntryIcon name={workEntryIconName(props.entry)} failed={failed} />
+        <AppText numberOfLines={1} className="min-w-0 flex-1 text-sm text-muted-foreground">
+          {failed ? `${label} · failed` : label}
+        </AppText>
+        {props.active ? <Spinner size={14} /> : null}
+        {detail !== null ? <Chevron open={open} /> : null}
+      </Pressable>
+      {open && detail !== null ? <WorkEntryDetails detail={detail} /> : null}
     </View>
   );
 }
 
-export function WorkRow(props: { row: WorkTimelineRow; onToggle: () => void }) {
-  const muted = useTokenColor("text-muted-foreground");
-  const active = new Set(props.row.activeEntryIds);
-  const shown = props.row.expanded ? props.row.entries : props.row.entries.slice(-1);
-  const hidden = props.row.entries.length - shown.length;
-  const Chevron = props.row.expanded ? ChevronDown : ChevronRight;
+function GroupHeader(props: { entries: Item[]; expanded: boolean; onToggle: () => void }) {
+  const work = summarizeWork(props.entries);
   return (
-    <View className="px-1">
-      {props.row.entries.length > 1 ? (
-        <Pressable
-          onPress={props.onToggle}
-          className="flex-row items-center gap-1 py-1"
-          accessibilityRole="button"
-        >
-          <Chevron size={14} color={muted} />
-          <AppText className="text-xs text-muted-foreground">
-            {props.row.expanded ? "Hide steps" : `${hidden} more step${hidden === 1 ? "" : "s"}`}
-          </AppText>
-        </Pressable>
-      ) : null}
-      {shown.map((entry) => (
-        <WorkEntry key={entry.id} entry={entry} active={active.has(entry.id)} />
-      ))}
+    <Pressable
+      onPress={props.onToggle}
+      accessibilityRole="button"
+      accessibilityLabel={work.summary}
+      accessibilityState={{ expanded: props.expanded }}
+      className="min-h-8 flex-row items-center gap-2"
+    >
+      <WorkEntryIcon name={work.iconName} failed={work.hasFailure} />
+      <AppText numberOfLines={1} className="min-w-0 flex-1 text-sm text-muted-foreground">
+        {work.summary}
+      </AppText>
+      <Chevron open={props.expanded} />
+    </Pressable>
+  );
+}
+
+function LiveHeader(props: { entry: Item; expanded: boolean; onToggle: () => void }) {
+  const label = workEntryLabel(props.entry, true);
+  return (
+    <Pressable
+      onPress={props.onToggle}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ expanded: props.expanded }}
+      className="min-h-8 flex-row items-center gap-2"
+    >
+      <WorkEntryIcon name={workEntryIconName(props.entry)} />
+      <AppText numberOfLines={1} className="min-w-0 flex-1 text-sm text-muted-foreground">
+        {label}
+      </AppText>
+      <Spinner size={14} />
+      <Chevron open={props.expanded} />
+    </Pressable>
+  );
+}
+
+function GroupEntries(props: { entries: Item[]; active: ReadonlySet<string> }) {
+  return (
+    <Animated.View entering={FadeIn.duration(140)}>
+      <View className="ml-2 gap-0.5 border-l border-border pl-3">
+        {props.entries.map((entry) => (
+          <WorkEntry key={entry.id} entry={entry} active={props.active.has(entry.id)} />
+        ))}
+      </View>
+    </Animated.View>
+  );
+}
+
+export function WorkRow(props: { row: WorkTimelineRow; onToggle: () => void }) {
+  const { row } = props;
+  const active = new Set(row.activeEntryIds);
+  const onlyEntry = row.entries.length === 1 ? row.entries[0] : undefined;
+  if (onlyEntry !== undefined) {
+    return (
+      <View className="px-1">
+        <WorkEntry entry={onlyEntry} active={active.has(onlyEntry.id)} />
+      </View>
+    );
+  }
+  const liveEntry = row.entries.findLast((entry) => active.has(entry.id));
+  return (
+    <View className="gap-0.5 px-1">
+      {liveEntry ? (
+        <LiveHeader entry={liveEntry} expanded={row.expanded} onToggle={props.onToggle} />
+      ) : (
+        <GroupHeader entries={row.entries} expanded={row.expanded} onToggle={props.onToggle} />
+      )}
+      {row.expanded ? <GroupEntries entries={row.entries} active={active} /> : null}
     </View>
   );
 }

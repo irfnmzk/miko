@@ -13,6 +13,8 @@ export type Routes = {
   TaskDraft: { server: string; botId: string; taskId: string; title: string };
   Screen: BotTarget;
   Bot: BotTarget;
+  BotSettings: BotTarget;
+  BotPicture: { server: string; botId: string };
   Model: { server: string; sessionId: string };
   Computer: { server: string; botId: string };
   Page: { server: string; url: string; kind: ViewerKind; title: string };

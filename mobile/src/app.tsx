@@ -7,6 +7,8 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { BotScreen } from "@/bot/bot-screen";
+import { BotSettingsScreen } from "@/bot-settings/bot-settings-screen";
+import { PictureScreen } from "@/bot-settings/picture-screen";
 import { ChatScreen } from "@/chat/chat-screen";
 import { HomeScreen } from "@/home/home-screen";
 import { LiveWorkspaces } from "@/live/live-workspaces";
@@ -41,6 +43,8 @@ function Navigator() {
         <Stack.Screen name="TaskDraft" component={TaskDraftScreen} />
         <Stack.Screen name="Screen" component={ScreenScreen} />
         <Stack.Screen name="Bot" component={BotScreen} />
+        <Stack.Screen name="BotSettings" component={BotSettingsScreen} />
+        <Stack.Screen name="BotPicture" component={PictureScreen} />
         <Stack.Screen name="Model" component={ModelScreen} />
         <Stack.Screen name="Computer" component={ComputerScreen} />
         <Stack.Screen name="Page" component={PageScreen} />

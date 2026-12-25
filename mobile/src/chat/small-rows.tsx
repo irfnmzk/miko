@@ -1,9 +1,13 @@
+import { ChevronDown, ChevronRight } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
 import type { PlanEntry } from "~/api/types";
+import { elapsedMs, formatWorkingDurationLabel, formatWorkingTimer } from "~/lib/durations";
+import { useNow } from "~/lib/use-now";
 
 import { AppText } from "@/ui/app-text";
 import { Spinner } from "@/ui/spinner";
+import { useTokenColor } from "@/ui/use-token-color";
 
 export function NoticeRow(props: { text: string }) {
   return <AppText className="px-6 text-center text-xs text-muted-foreground">{props.text}</AppText>;
@@ -36,14 +40,27 @@ export function TimeRow(props: { date: string }) {
   return <AppText className="py-1 text-center text-xs text-muted-foreground">{text}</AppText>;
 }
 
-export function FoldRow(props: { durationMs: number; expanded: boolean; onToggle: () => void }) {
-  const seconds = Math.max(1, Math.round(props.durationMs / 1000));
-  const length = seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 60)}m`;
+export function WorkingForRow(props: { startedAt: string }) {
+  const now = useNow(1_000);
   return (
-    <Pressable onPress={props.onToggle} accessibilityRole="button" className="px-1 py-1">
-      <AppText className="text-xs text-muted-foreground">
-        {props.expanded ? "Hide work" : `Worked for ${length}`}
-      </AppText>
+    <WorkingRow label={`Working for ${formatWorkingTimer(elapsedMs(props.startedAt, now))}`} />
+  );
+}
+
+export function FoldRow(props: { durationMs: number; expanded: boolean; onToggle: () => void }) {
+  const muted = useTokenColor("text-muted-foreground");
+  const Chevron = props.expanded ? ChevronDown : ChevronRight;
+  const label = `Worked for ${formatWorkingDurationLabel(props.durationMs)}`;
+  return (
+    <Pressable
+      onPress={props.onToggle}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ expanded: props.expanded }}
+      className="min-h-8 flex-row items-center gap-1 px-1"
+    >
+      <AppText className="text-sm text-muted-foreground">{label}</AppText>
+      <Chevron size={14} color={muted} />
     </Pressable>
   );
 }
