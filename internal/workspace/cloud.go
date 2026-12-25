@@ -26,6 +26,7 @@ func kiroCloudOf(settings Settings, computers *fleet.Service, toolsURL string) *
 	}
 	return &kiro.Cloud{
 		ComputerOf: computers.CloudComputerOf,
+		AccountOf:  computers.CloudAccountOf,
 		Image:      image,
 		ToolsURL:   toolsURL,
 		Docker: func(ctx context.Context, computerID string) (cloud.Docker, error) {

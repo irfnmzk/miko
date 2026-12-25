@@ -116,11 +116,12 @@ func startPipe(command *exec.Cmd, onFirstLine func(line string)) (*computer.Pipe
 }
 
 type cloudPool struct {
-	pool    *Pool
-	sandbox *fakeSandbox
-	events  *collectedEvents
-	onCloud *atomic.Bool
-	tools   harness.ToolServer
+	pool           *Pool
+	sandbox        *fakeSandbox
+	events         *collectedEvents
+	onCloud        *atomic.Bool
+	tools          harness.ToolServer
+	sandboxAccount *string
 }
 
 func startCloudPool(t *testing.T, credential harness.Credential) cloudPool {
@@ -136,7 +137,8 @@ func startCloudPool(t *testing.T, credential harness.Credential) cloudPool {
 	if credential.AccountID != "" {
 		accounts.usable[credential.AccountID] = credential
 	}
-	started := cloudPool{sandbox: &fakeSandbox{home: t.TempDir()}, events: &collectedEvents{}, onCloud: &atomic.Bool{}, tools: harness.ToolServer{Name: "miko", URL: server.URL + "/mcp"}}
+	account := "team-01"
+	started := cloudPool{sandboxAccount: &account, sandbox: &fakeSandbox{home: t.TempDir()}, events: &collectedEvents{}, onCloud: &atomic.Bool{}, tools: harness.ToolServer{Name: "miko", URL: server.URL + "/mcp"}}
 	started.onCloud.Store(true)
 	started.sandbox.addChat(t, "fake-session", "first")
 	started.pool = NewPool(PoolOptions{
@@ -146,6 +148,7 @@ func startCloudPool(t *testing.T, credential harness.Credential) cloudPool {
 		Accounts: accounts.accounts(),
 		Cloud: &Cloud{
 			ComputerOf: func(context.Context, string) (string, bool) { return "pc-1", started.onCloud.Load() },
+			AccountOf:  func(context.Context, string) string { return *started.sandboxAccount },
 			Docker:     func(context.Context, string) (cloud.Docker, error) { return started.sandbox.docker(), nil },
 			Image:      "miko-computer:test",
 			ToolsURL:   server.URL + "/mcp",
@@ -209,6 +212,7 @@ func TestAChatStartsAgainWhenItsBotMovedToOrFromACloudComputer(t *testing.T) {
 
 func TestWithoutAnAPIKeyKiroStaysOnTheMikoServer(t *testing.T) {
 	started := startCloudPool(t, harness.Credential{})
+	*started.sandboxAccount = ""
 
 	sessionID, err := started.pool.NewSession(t.Context(), harness.Setup{Cwd: t.TempDir()})
 
@@ -284,5 +288,46 @@ func TestACloudChatIsAsleepUntilKiroRunsInItsSandbox(t *testing.T) {
 
 	if !before || started.pool.IsAsleep(cloudChat) || started.pool.IsAsleep("team-01/fake-session") {
 		t.Fatal("expected only the idle cloud chat asleep")
+	}
+}
+
+func TestABotOnACloudComputerUsesTheSandboxsAccountNotItsOwn(t *testing.T) {
+	botAccount := harness.Credential{AccountID: "team-02", Key: "key-02"}
+	started := startCloudPool(t, botAccount)
+	started.pool.options.Accounts = (&fakeAccounts{placed: botAccount, usable: map[string]harness.Credential{"team-01": teamAccount, "team-02": botAccount}}).accounts()
+
+	sessionID, err := started.pool.NewSession(t.Context(), harness.Setup{Cwd: "/bots/bot1/home"})
+
+	if err != nil || !strings.HasPrefix(sessionID, "team-01@pc-1/") {
+		t.Fatalf("got %q, %v", sessionID, err)
+	}
+	if len(started.sandbox.keys) != 1 || started.sandbox.keys[0] != "key-01" {
+		t.Fatalf("kiro got keys %v", started.sandbox.keys)
+	}
+}
+
+func TestACloudComputerWhoseAccountCannotWorkSaysSoClearly(t *testing.T) {
+	botAccount := harness.Credential{AccountID: "team-02", Key: "key-02"}
+	started := startCloudPool(t, botAccount)
+
+	_, err := started.pool.NewSession(t.Context(), started.setup())
+	resumeErr := started.pool.ResumeSession(t.Context(), cloudChat, started.setup())
+
+	if !errors.Is(err, errComputerAccount) || resumeErr == nil {
+		t.Fatalf("got %v and %v", err, resumeErr)
+	}
+	if started.sandbox.seen() != "" {
+		t.Fatal("kiro was started in the sandbox")
+	}
+}
+
+func TestASandboxOnTheServersOwnLoginKeepsKiroOnTheServer(t *testing.T) {
+	started := startCloudPool(t, teamAccount)
+	*started.sandboxAccount = ""
+
+	sessionID, err := started.pool.NewSession(t.Context(), harness.Setup{Cwd: t.TempDir()})
+
+	if err != nil || strings.Contains(sessionID, "@") || started.sandbox.seen() != "" {
+		t.Fatalf("got %q, %v, %s", sessionID, err, started.sandbox.seen())
 	}
 }

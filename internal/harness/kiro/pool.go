@@ -81,11 +81,14 @@ func (pool *Pool) Catalog(ctx context.Context) harness.Catalog {
 }
 
 func (pool *Pool) NewSession(ctx context.Context, setup harness.Setup) (string, error) {
-	credential, err := pool.options.Accounts.Place(ctx, setup.Owner)
+	placed, err := pool.options.Accounts.Place(ctx, setup.Owner)
 	if err != nil {
 		return "", err
 	}
-	where := pool.placeFor(ctx, credential, setup.Cwd)
+	where, credential, err := pool.placeFor(ctx, placed, setup.Cwd)
+	if err != nil {
+		return "", err
+	}
 	agentSessionID, err := pool.agentAt(where, credential).NewSession(ctx, setup)
 	if err != nil {
 		return "", err
@@ -254,7 +257,8 @@ func (pool *Pool) route(ctx context.Context, harnessSessionID string) (*Kiro, st
 func (pool *Pool) hasMoved(ctx context.Context, harnessSessionID string, folder string) bool {
 	where, _ := splitSessionID(harnessSessionID)
 	credential, _ := pool.options.Accounts.Find(ctx, where.accountID)
-	return pool.placeFor(ctx, credential, folder) != where
+	now, _, err := pool.placeFor(ctx, credential, folder)
+	return err != nil || now != where
 }
 
 func (pool *Pool) existing(where place) *Kiro {

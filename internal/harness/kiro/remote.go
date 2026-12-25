@@ -10,14 +10,19 @@ import (
 	"github.com/irfnmzk/miko/internal/acp"
 	"github.com/irfnmzk/miko/internal/harness"
 	"github.com/irfnmzk/miko/internal/harness/kiro/cloud"
+	"github.com/irfnmzk/miko/internal/problem"
 )
 
 const placeSeparator = "@"
 
-var errMovedAway = errors.New("the bot's computer changed since this kiro session started")
+var (
+	errMovedAway       = errors.New("the bot's computer changed since this kiro session started")
+	errComputerAccount = problem.New("This cloud computer's Kiro account is out of credits, reserved or removed. Its bots can work again once the account is usable, or move them to another computer.")
+)
 
 type Cloud struct {
 	ComputerOf func(ctx context.Context, folder string) (string, bool)
+	AccountOf  func(ctx context.Context, computerID string) string
 	Docker     func(ctx context.Context, computerID string) (cloud.Docker, error)
 	Image      string
 	ToolsURL   string
@@ -40,15 +45,24 @@ func parsePlace(text string) place {
 	return place{accountID: accountID, computerID: computerID}
 }
 
-func (pool *Pool) placeFor(ctx context.Context, credential harness.Credential, folder string) place {
-	where := place{accountID: credential.AccountID}
-	if pool.options.Cloud == nil || credential.Key == "" {
-		return where
+func (pool *Pool) placeFor(ctx context.Context, credential harness.Credential, folder string) (place, harness.Credential, error) {
+	local := place{accountID: credential.AccountID}
+	if pool.options.Cloud == nil {
+		return local, credential, nil
 	}
-	if computerID, found := pool.options.Cloud.ComputerOf(ctx, folder); found {
-		where.computerID = computerID
+	computerID, onCloud := pool.options.Cloud.ComputerOf(ctx, folder)
+	if !onCloud {
+		return local, credential, nil
 	}
-	return where
+	accountID := pool.options.Cloud.AccountOf(ctx, computerID)
+	if accountID == hostAccountID {
+		return local, credential, nil
+	}
+	shared, usable := pool.options.Accounts.Find(ctx, accountID)
+	if !usable {
+		return place{}, harness.Credential{}, errComputerAccount
+	}
+	return place{accountID: accountID, computerID: computerID}, shared, nil
 }
 
 func (pool *Pool) startIn(where place, credential harness.Credential) func(ctx context.Context) (*cloud.Running, error) {
