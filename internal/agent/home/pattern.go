@@ -1,19 +1,9 @@
 package home
 
 import (
-	"bufio"
-	"io"
 	"regexp"
 	"strings"
 )
-
-const (
-	IgnoreFile   = ".mikoignore"
-	MarkerFile   = ".miko-saved"
-	ManifestName = ".miko-save-manifest"
-)
-
-var defaultIgnore = []string{".cache/", "node_modules/", ".venv/", "target/", "/" + MarkerFile, "/" + ManifestName}
 
 type rule struct {
 	pattern  *regexp.Regexp
@@ -21,25 +11,14 @@ type rule struct {
 	onlyDirs bool
 }
 
-type Ignore struct {
-	rules []rule
-}
-
-func NewIgnore(extra io.Reader) Ignore {
-	lines := append([]string{}, defaultIgnore...)
-	if extra != nil {
-		scanner := bufio.NewScanner(extra)
-		for scanner.Scan() {
-			lines = append(lines, scanner.Text())
-		}
-	}
-	ignore := Ignore{}
+func parseRules(lines []string) []rule {
+	rules := []rule{}
 	for _, line := range lines {
 		if parsed, ok := parseRule(line); ok {
-			ignore.rules = append(ignore.rules, parsed)
+			rules = append(rules, parsed)
 		}
 	}
-	return ignore
+	return rules
 }
 
 func parseRule(line string) (rule, bool) {
@@ -88,22 +67,35 @@ func globToRegexp(glob string) string {
 			builder.WriteString("[^/]*")
 		case character == '?':
 			builder.WriteString("[^/]")
+		case character == '[' && classEnd(glob, index) > 0:
+			end := classEnd(glob, index)
+			builder.WriteString(classToRegexp(glob[index+1 : end]))
+			index = end
+		case character == '\\' && index+1 < len(glob):
+			index++
+			builder.WriteString(regexp.QuoteMeta(glob[index : index+1]))
 		default:
-			builder.WriteString(regexp.QuoteMeta(string(character)))
+			builder.WriteString(regexp.QuoteMeta(glob[index : index+1]))
 		}
 	}
 	return builder.String()
 }
 
-func (ignore Ignore) Matches(path string, isDir bool) bool {
-	ignored := false
-	for _, each := range ignore.rules {
-		if each.onlyDirs && !isDir {
-			continue
-		}
-		if each.pattern.MatchString(path) {
-			ignored = !each.negated
-		}
+func classEnd(glob string, start int) int {
+	if start+2 >= len(glob) {
+		return -1
 	}
-	return ignored
+	length := strings.IndexByte(glob[start+2:], ']')
+	if length < 0 {
+		return -1
+	}
+	return start + 2 + length
+}
+
+func classToRegexp(class string) string {
+	class = strings.NewReplacer(`\`, `\\`, `[`, `\[`).Replace(class)
+	if strings.HasPrefix(class, "!") {
+		class = "^" + class[1:]
+	}
+	return "[" + class + "]"
 }

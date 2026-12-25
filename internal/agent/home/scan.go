@@ -3,54 +3,104 @@ package home
 import (
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 )
 
+type scanning struct {
+	root     string
+	list     allowlist
+	manifest Manifest
+}
+
+type place struct {
+	path       string
+	kept       bool
+	alwaysKept bool
+	gitData    bool
+	repository *repository
+}
+
 func Scan(root string) (Manifest, error) {
-	ignore := NewIgnore(nil)
-	if file, err := os.Open(filepath.Join(root, IgnoreFile)); err == nil {
-		ignore = NewIgnore(file)
-		file.Close()
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil, err
 	}
-	manifest := Manifest{}
-	err := filepath.WalkDir(root, func(full string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return skipUnreadable(full, root, entry)
+	scan := &scanning{root: root, list: readAllowlist(root), manifest: Manifest{}}
+	for _, entry := range entries {
+		if !isMikoFile(entry.Name()) {
+			always := isAlwaysSaved(entry.Name())
+			scan.visit(place{kept: always, alwaysKept: always}, entry)
 		}
-		relative, _ := filepath.Rel(root, full)
-		if relative == "." {
-			return nil
-		}
-		relative = filepath.ToSlash(relative)
-		if ignore.Matches(relative, entry.IsDir()) {
-			return skipIgnored(entry)
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		if found, ok := scanned(full, relative, entry); ok {
-			manifest[relative] = found
-		}
-		return nil
-	})
-	return manifest, err
+	}
+	for _, each := range scan.list.exactPaths {
+		scan.addExact(each)
+	}
+	return scan.manifest, nil
 }
 
-func skipUnreadable(full string, root string, entry fs.DirEntry) error {
-	if full == root {
-		return fs.ErrNotExist
+func (scan *scanning) visit(parent place, entry fs.DirEntry) {
+	name := path.Join(parent.path, entry.Name())
+	if parent.repository == nil && !parent.gitData && entry.IsDir() && isBuildOrCacheFolder(entry.Name()) {
+		return
 	}
-	if entry != nil && entry.IsDir() {
-		return filepath.SkipDir
+	kept := parent.alwaysKept || scan.list.lists(name, entry.IsDir(), parent.kept)
+	if kept && parent.repository != nil && !parent.gitData && parent.repository.ignores(name) {
+		return
 	}
-	return nil
-}
-
-func skipIgnored(entry fs.DirEntry) error {
 	if entry.IsDir() {
-		return filepath.SkipDir
+		here := parent
+		here.path, here.kept = name, kept
+		scan.enter(here)
+		return
 	}
-	return nil
+	if kept {
+		scan.add(name, entry)
+	}
+}
+
+func (scan *scanning) enter(here place) {
+	if !here.kept && !scan.list.listsAnything() {
+		return
+	}
+	full := scan.full(here.path)
+	if !here.gitData {
+		switch {
+		case here.repository != nil && path.Base(here.path) == ".git", isBareRepository(full):
+			here.gitData = true
+		case isWorkingCopy(full):
+			here.repository = &repository{root: scan.root, folder: here.path}
+		}
+	}
+	entries, err := os.ReadDir(full)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		scan.visit(here, entry)
+	}
+}
+
+func (scan *scanning) addExact(name string) {
+	for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
+		info, err := os.Lstat(scan.full(parent))
+		if err != nil || !info.IsDir() {
+			return
+		}
+	}
+	if info, err := os.Lstat(scan.full(name)); err == nil {
+		scan.add(name, fs.FileInfoToDirEntry(info))
+	}
+}
+
+func (scan *scanning) add(name string, entry fs.DirEntry) {
+	if found, ok := scanned(scan.full(name), name, entry); ok {
+		scan.manifest[name] = found
+	}
+}
+
+func (scan *scanning) full(name string) string {
+	return filepath.Join(scan.root, filepath.FromSlash(name))
 }
 
 func scanned(full string, relative string, entry fs.DirEntry) (Entry, bool) {

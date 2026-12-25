@@ -417,7 +417,7 @@ func (service *Service) toAPI(ctx context.Context, record store.Bot) api.Bot {
 		ComputerID:      service.computerID(ctx, record.ID),
 		Save:            service.saveState(ctx, record.ID),
 		Move:            service.moveState(record.ID),
-		ComputerStep:    cloud.Step,
+		ComputerStep:    service.computerStep(record.ID, cloud),
 		ComputerProblem: cloud.Problem,
 		LastReply:       reply.text,
 		LastReplyAt:     reply.at,

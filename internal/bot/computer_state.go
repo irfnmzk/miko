@@ -31,6 +31,13 @@ func (service *Service) cloudState(ctx context.Context, botID string) fleet.Clou
 	return service.options.Computers.CloudStateOfBot(ctx, botID)
 }
 
+func (service *Service) computerStep(botID string, cloud fleet.CloudState) string {
+	if cloud.Step != "" || service.options.Computers == nil {
+		return cloud.Step
+	}
+	return service.options.Computers.RestoreStep(botID)
+}
+
 func (service *Service) WakeComputer(ctx context.Context, botID string) error {
 	if service.options.Screen.Wake == nil {
 		return errors.New("this workspace has no bot computer")
