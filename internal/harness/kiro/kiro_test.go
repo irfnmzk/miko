@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -17,9 +18,10 @@ import (
 )
 
 const (
-	fakeAgentVariable = "MIKO_FAKE_ACP_AGENT"
-	skipToolsVariable = "MIKO_FAKE_SKIPS_TOOLS"
-	spentKey          = "spent-key"
+	fakeAgentVariable       = "MIKO_FAKE_ACP_AGENT"
+	fakeClosePromptVariable = "MIKO_FAKE_CLOSE_PROMPT_FILE"
+	skipToolsVariable       = "MIKO_FAKE_SKIPS_TOOLS"
+	spentKey                = "spent-key"
 )
 
 func TestMain(m *testing.M) {
@@ -112,6 +114,9 @@ func runFakeAgent() {
 			chunk(message.Params.SessionID, "replayed history")
 			reply(map[string]any{})
 		case "session/prompt":
+			if closeOnFirstPrompt() {
+				return
+			}
 			sessionID := message.Params.SessionID
 			if os.Getenv("KIRO_API_KEY") == spentKey {
 				write(map[string]any{"jsonrpc": "2.0", "id": message.ID, "error": map[string]any{"code": -32603, "message": "The monthly usage limit has been reached"}})
@@ -148,6 +153,19 @@ func runFakeAgent() {
 			fmt.Fprintf(os.Stderr, "permission answer %s\n", message.Result)
 		}
 	}
+}
+
+func closeOnFirstPrompt() bool {
+	path := os.Getenv(fakeClosePromptVariable)
+	if path == "" {
+		return false
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return false
+	}
+	file.Close()
+	return true
 }
 
 type fakeToolServer struct {
@@ -309,6 +327,28 @@ func TestPromptStreamsTheAgentsReply(t *testing.T) {
 	}
 	if events.text(harness.EventTextDelta) != "Hello" || events.text(harness.EventThoughtDelta) != "thinking" {
 		t.Fatalf("unexpected text %q and thought %q", events.text(harness.EventTextDelta), events.text(harness.EventThoughtDelta))
+	}
+}
+
+func TestPromptRetriesAfterTheAgentConnectionCloses(t *testing.T) {
+	t.Setenv(fakeClosePromptVariable, filepath.Join(t.TempDir(), "prompt-closed"))
+	kiro, events, _ := startFakeKiro(t)
+	ctx := context.Background()
+	sessionID, err := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatalf("new session: %v", err)
+	}
+
+	stopReason, err := kiro.Prompt(ctx, sessionID, harness.Prompt{Text: "hi"})
+
+	if err != nil {
+		t.Fatalf("prompt: %v", err)
+	}
+	if stopReason != harness.StopEndTurn {
+		t.Fatalf("expected end_turn, got %q", stopReason)
+	}
+	if events.text(harness.EventTextDelta) != "Hello" {
+		t.Fatalf("expected the retried prompt reply, got %q", events.text(harness.EventTextDelta))
 	}
 }
 
