@@ -386,8 +386,16 @@ type UpdateSectionRequest struct {
 }
 
 type ErrorResponse struct {
-	Error string `json:"error"`
+	Error string    `json:"error"`
+	Code  ErrorCode `json:"code,omitempty"`
 }
+
+type ErrorCode string
+
+const (
+	ErrorBotsWorking ErrorCode = "bots-working"
+	ErrorNeedsForce  ErrorCode = "needs-force"
+)
 
 type EventType string
 

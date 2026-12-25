@@ -13,6 +13,7 @@ interface ComputerDialogsState {
   join: StandaloneJoin | null;
   resizingId: string | null;
   renamingId: string | null;
+  deletingId: string | null;
   imageUpdate: ShownImageUpdate | null;
 }
 
@@ -22,6 +23,7 @@ export const useComputerDialogsStore = create<ComputerDialogsState>(() => ({
   join: null,
   resizingId: null,
   renamingId: null,
+  deletingId: null,
   imageUpdate: null,
 }));
 
@@ -43,6 +45,10 @@ export function showResize(resizingId: string | null) {
 
 export function showRenamePC(renamingId: string | null) {
   useComputerDialogsStore.setState({ renamingId });
+}
+
+export function showDeleteComputer(deletingId: string | null) {
+  useComputerDialogsStore.setState({ deletingId });
 }
 
 export function showImageUpdate(imageUpdate: ShownImageUpdate | null) {

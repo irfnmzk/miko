@@ -186,7 +186,7 @@ func TestDeletingAStandaloneComputerStopsItsAgent(t *testing.T) {
 	running := startAgent(t, endpoint.URL, join.JoinToken, t.TempDir())
 	waitUntil(t, "the computer is connected", func() bool { return test.service.isConnected(join.Computer.ID) })
 
-	if err := test.service.DeleteComputer(context.Background(), join.Computer.ID); err != nil {
+	if err := test.service.DeleteComputer(context.Background(), join.Computer.ID, DeleteOptions{}); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 

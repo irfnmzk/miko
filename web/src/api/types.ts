@@ -442,7 +442,11 @@ export interface UpdateSectionRequest {
 }
 export interface ErrorResponse {
   error: string;
+  code?: ErrorCode;
 }
+export type ErrorCode = string;
+export const ErrorBotsWorking: ErrorCode = "bots-working";
+export const ErrorNeedsForce: ErrorCode = "needs-force";
 export type EventType = string;
 export const EventSessionChanged: EventType = "session.changed";
 export const EventItemAdded: EventType = "item.added";
