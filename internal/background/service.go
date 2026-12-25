@@ -14,7 +14,7 @@ import (
 
 const (
 	Trigger         = "a background command ended"
-	Timeout         = 4 * time.Hour
+	Timeout         = harness.BackgroundLimit
 	wakeLines       = 20
 	keptEndedPerBot = 10
 )
@@ -59,6 +59,7 @@ type entry struct {
 	job     Job
 	process harness.MachineProcess
 	ended   chan struct{}
+	waiting int
 }
 
 type Service struct {
@@ -79,18 +80,29 @@ func NewService(options Options) *Service {
 }
 
 func (service *Service) Start(ctx context.Context, request StartRequest) (Job, error) {
+	_, job, err := service.start(ctx, request, false)
+	return job, err
+}
+
+func (service *Service) start(ctx context.Context, request StartRequest, awaited bool) (*entry, Job, error) {
 	if strings.TrimSpace(request.Command.Line) == "" {
-		return Job{}, errors.New("the command is empty")
+		return nil, Job{}, errors.New("the command is empty")
 	}
 	request.Command.Timeout = Timeout
 	process, err := request.Machine.Start(ctx, request.Command)
 	if err != nil {
-		return Job{}, fmt.Errorf("start background command: %w", err)
+		return nil, Job{}, fmt.Errorf("start background command: %w", err)
 	}
-	return service.Adopt(request.BotID, request.SessionID, request.Label, request.Command.Line, process), nil
+	started, job := service.adopt(request.BotID, request.SessionID, request.Label, request.Command.Line, process, awaited)
+	return started, job, nil
 }
 
 func (service *Service) Adopt(botID string, sessionID string, label string, line string, process harness.MachineProcess) Job {
+	_, job := service.adopt(botID, sessionID, label, line, process, false)
+	return job
+}
+
+func (service *Service) adopt(botID string, sessionID string, label string, line string, process harness.MachineProcess, awaited bool) (*entry, Job) {
 	service.mutex.Lock()
 	service.lastID++
 	adopted := &entry{process: process, ended: make(chan struct{}), job: Job{
@@ -102,12 +114,15 @@ func (service *Service) Adopt(botID string, sessionID string, label string, line
 		StartedAt: service.options.Now(),
 		Running:   true,
 	}}
+	if awaited {
+		adopted.waiting = 1
+	}
 	service.entries[adopted.job.ID] = adopted
 	job := adopted.job
 	service.mutex.Unlock()
 	go service.watch(adopted)
 	service.changed(sessionID)
-	return job
+	return adopted, job
 }
 
 func (service *Service) changed(sessionID string) {
@@ -131,11 +146,14 @@ func (service *Service) watch(watched *entry) {
 	watched.job.ExitCode = exitCode
 	watched.job.EndedAt = service.options.Now()
 	ended := watched.job
+	awaited := watched.waiting > 0
 	service.forgetOldEndedLocked(ended.BotID)
 	service.mutex.Unlock()
 	close(watched.ended)
 	service.changed(ended.SessionID)
-	service.wakeAfter(ended, string(watched.process.Output()))
+	if !awaited {
+		service.wakeAfter(ended, string(watched.process.Output()))
+	}
 }
 
 func (service *Service) wakeAfter(ended Job, output string) {

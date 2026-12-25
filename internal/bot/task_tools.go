@@ -97,11 +97,11 @@ func closesTask(status string) bool {
 
 func allTaskTools() []mcp.Tool {
 	return []mcp.Tool{
-		{Name: "add_task", Description: "Add a task to your task list: work you have taken on that will not be done in this turn. The user sees the list next to your chat.", InputSchema: addTaskSchema},
+		{Name: "add_task", Description: "Add a task to your task list: work you have taken on that will not be done in this turn. Not for quick answers. To start the work now, call start_thread with a title instead: it adds the task itself. The user sees the list next to your chat.", InputSchema: addTaskSchema},
 		{Name: "update_task", Description: "Change one of your tasks: set it working when you start on it here, mark it done or dropped when it ends (that also finishes its thread), rename it, update its notes or the one-line summary the user sees under it in the task list, or set it blocked on something other than the user, optionally with a time to check again.", InputSchema: updateTaskSchema},
 		{Name: "list_tasks", Description: "List your recent tasks, including finished ones.", InputSchema: listTasksSchema},
-		{Name: "request_approval", Description: "Ask the user to allow one action before you do it. Shows Allow and Deny on a card. Use it for payments, sending anything outside (emails, posts, messages to people, pushing to a shared repository), deleting things, and anything the user asked to check first.", InputSchema: requestApprovalSchema},
-		{Name: "ask_user", Description: "Ask the user something you need from them: a decision, a missing detail, a confirmation. Shows a question card with optional choices; the user can always write their own answer.", InputSchema: askUserSchema},
+		{Name: "request_approval", Description: "Ask the user to allow one action before you do it. Shows Allow and Deny on a card. Use it for payments, sending anything outside (emails, posts, messages to people, pushing to a shared repository), deleting things, and anything the user asked to check first. Not for looking or checking, and not again for the steps of a job they already approved. It waits and returns their answer. To let them choose between options, use ask_user.", InputSchema: requestApprovalSchema},
+		{Name: "ask_user", Description: "Ask the user something you need from them: a decision, a missing detail, a confirmation. First look for the answer yourself in files, history and connections. Shows a question card with optional choices, waits, and returns their answer; the user can always write their own. For permission to act, use request_approval.", InputSchema: askUserSchema},
 	}
 }
 

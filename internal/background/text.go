@@ -28,6 +28,10 @@ func stoppedText(job Job, output string) string {
 	return builder.String()
 }
 
+func (job Job) StoppedByUser() bool {
+	return job.StoppedBy == stoppedByUser
+}
+
 func Describe(job Job, now time.Time) string {
 	line := fmt.Sprintf("%s · %s · `%s` · ", job.ID, job.Label, shorten(job.Line, 120))
 	switch {

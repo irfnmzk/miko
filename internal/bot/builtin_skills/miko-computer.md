@@ -21,7 +21,7 @@ A computer is a Linux container (Debian, user miko, passwordless sudo) on one of
 - Your main chat and all your tasks share your home folder. skills/ holds your skills, repos/ holds the repositories miko cloned for you (only miko changes them), worktrees/<task>/ holds the worktrees open_worktree made, pages/ holds your pages, and your other files go where they make sense, named after their task or topic (pricing-report.html, not report.html).
 
 ## Databases and services
-- Install them with apt and start them as plain programs (`sudo pg_ctlcluster 17 main start`, `redis-server --daemonize yes`).
+- Install them with apt. Start one that has its own service command with it (`sudo pg_ctlcluster 17 main start`); start everything else, and every dev server, with run_in_background and its ready_port (`redis-server`, ready_port 6379).
 - Keep their data under your home (for example ~/data/postgres), and list a database dump in ~/.mikosync (for example /data/shop.sql) when its data must survive a move; the files of a running database are not safe to copy.
 - When a project pins a version apt doesn't have, add the vendor's apt repository (PostgreSQL's PGDG, for example).
 - They stop with the computer after 30 minutes without use; start them again before you use them.

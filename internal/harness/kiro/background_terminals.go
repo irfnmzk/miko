@@ -38,6 +38,13 @@ func (kiro *Kiro) foregroundLimit() time.Duration {
 	return harness.ForegroundLimit
 }
 
+func (kiro *Kiro) commandLimit() time.Duration {
+	if kiro.options.Background == nil {
+		return 0
+	}
+	return harness.BackgroundLimit
+}
+
 func (kiro *Kiro) moveToBackground(ctx context.Context, harnessSessionID string, running *terminal, steered bool) {
 	running.moving.Lock()
 	defer running.moving.Unlock()

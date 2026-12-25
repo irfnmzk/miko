@@ -214,6 +214,7 @@ func (kiro *Kiro) createTerminal(ctx context.Context, params json.RawMessage) (a
 		Directory:    request.Cwd,
 		Environment:  environment(request.Env),
 		ApprovalWait: shellApprovalWait,
+		Timeout:      kiro.commandLimit(),
 	})
 	if err != nil {
 		return nil, err

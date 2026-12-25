@@ -47,7 +47,7 @@ var deleteWatcherSchema = json.RawMessage(`{
 
 func watcherTools() []mcp.Tool {
 	return []mcp.Tool{
-		{Name: "create_watcher", Description: "Create a watcher: miko calls one outside tool on a schedule without you, and starts a run only when its result changes: a new item in a list, or a watched field of an item. Call the tool once with use_tool first. Returns what it found now; those items do not start a run.", InputSchema: createWatcherSchema},
+		{Name: "create_watcher", Description: "Create a watcher: miko calls one outside tool on a schedule without you, and starts a run only when its result changes: a new item in a list, or a watched field of an item. Use it to react to changes, like a new issue; for work at set times, use create_routine. Call the tool once with use_tool first. Returns what it found now; those items do not start a run.", InputSchema: createWatcherSchema},
 		{Name: "update_watcher", Description: "Change a watcher, or pause and resume it. Only the fields you pass change; pass [] to clear between, days or watch. Changing the tool, arguments, items, key or watch starts it again from what the tool returns now.", InputSchema: updateWatcherSchema},
 		{Name: "delete_watcher", Description: "Delete a watcher for good.", InputSchema: deleteWatcherSchema},
 		{Name: "list_watchers", Description: "List your watchers with their tool, schedule, state and last 5 runs.", InputSchema: listRoutinesSchema},

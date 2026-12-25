@@ -36,12 +36,12 @@ var setNameSchema = json.RawMessage(`{
 var requestTakeoverSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
-    "reason": {"type": "string", "description": "What the user should do on your screen, in one short sentence, for example: Sign in to GitHub."}
+    "reason": {"type": "string", "description": "What the user should do on your screen, in one short sentence, for example: Solve the captcha on the GitHub sign-up page."}
   },
   "required": ["reason"]
 }`)
 
-const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person should do: signing in, a password, a captcha, 2FA, a passkey or a payment. Shows a card in the chat. Never ask the user to type passwords or codes in the chat. It returns when the user is done or skips. Only one request is open at a time: asking again replaces the open one. A request expires unanswered after 30 minutes."
+const requestTakeoverDescription = "Ask the user to take over your computer screen for a step only a person can do: a captcha, a passkey, an SMS code or a payment. For signing in it is the last resort: first try the vault (sign_in), a sign-in link (request_sign_in) and request_login. Shows a card in the chat and waits; it returns when the user is done or skips. Never ask the user to type passwords or codes in the chat. Only one request is open at a time: asking again replaces the open one. A request expires unanswered after 30 minutes."
 
 type toolbox struct {
 	service      *Service
@@ -61,6 +61,9 @@ func (service *Service) ResolveTools(token string) (mcp.Toolbox, bool) {
 
 func (box toolbox) Tools() []mcp.Tool {
 	tools := box.ownTools()
+	if box.threadID == "" {
+		tools = append(tools, setJobTool())
+	}
 	tools = append(tools, box.threadTools()...)
 	if box.threadID != "" || box.runSessionID != "" {
 		tools = append(tools, messageMainChatTool())
@@ -68,12 +71,16 @@ func (box toolbox) Tools() []mcp.Tool {
 	return tools
 }
 
+func setJobTool() mcp.Tool {
+	return mcp.Tool{
+		Name:        "set_job",
+		Description: "Save your job: what the user wants you to do for them over time, in plain words. Call it when the user first tells you your job and whenever they change how you should work from now on, not for a one-off request. Pass the complete job each time, because it replaces the old one. It takes effect immediately.",
+		InputSchema: setJobSchema,
+	}
+}
+
 func (box toolbox) ownTools() []mcp.Tool {
 	tools := []mcp.Tool{{
-		Name:        "set_job",
-		Description: "Save your job: what the user wants you to do for them, in plain words. Call it when the user first tells you your job and whenever they change how you should work from now on. Pass the complete job each time. It takes effect immediately.",
-		InputSchema: setJobSchema,
-	}, {
 		Name:        "set_name",
 		Description: "Change your name. Call it when the user gives you a name or asks you to change it. It shows in the user's sidebar at once.",
 		InputSchema: setNameSchema,

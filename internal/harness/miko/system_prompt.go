@@ -45,7 +45,6 @@ func rulesSection() string {
 	for _, tool := range machinetools.All() {
 		rules = append(rules, tool.Guidelines...)
 	}
-	rules = append(rules, "Be concise in your responses", "Show file paths clearly when working with files")
 	lines := make([]string, 0, len(rules))
 	for _, rule := range rules {
 		lines = append(lines, "- "+rule)

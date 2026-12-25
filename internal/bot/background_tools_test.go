@@ -10,6 +10,7 @@ import (
 
 	"github.com/irfnmzk/miko/internal/background"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/store"
 )
 
 type heldProcess struct {
@@ -91,6 +92,18 @@ func TestAThreadsBackgroundCommandRunsInTheBotsHomeAndWakesThatThread(t *testing
 	}
 }
 
+func TestStartingABackgroundCommandTellsTheBotNotToWaitForAServer(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	withBackground(test)
+
+	result, err := callAs(t, test, toolOwner{botID: created.ID}, "run_in_background", map[string]any{"command": "npm run dev"})
+
+	if err != nil || !strings.Contains(result.Text, "server or watcher, do not end your turn to wait for it") {
+		t.Fatalf("got %q, %v", result.Text, err)
+	}
+}
+
 func TestTheBotListsReadsAndKillsItsBackgroundCommands(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
@@ -138,4 +151,51 @@ func TestArchivingABotStopsItsBackgroundCommands(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("expected the command stopped")
 	}
+}
+
+func TestStartingAServerWithReadyTextTellsTheBotToGoOn(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	withBackground(test)
+
+	result, err := callAs(t, test, toolOwner{botID: created.ID}, "run_in_background", map[string]any{"command": "npm run dev", "ready_text": "PASS"})
+
+	if err != nil || !strings.Contains(result.Text, "is ready. It keeps running") || !strings.Contains(result.Text, "ok  api") {
+		t.Fatalf("got %q, %v", result.Text, err)
+	}
+}
+
+func TestAReadyWaitWithoutAPortOrTextIsRefused(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	machine, _, _ := withBackground(test)
+
+	_, err := callAs(t, test, toolOwner{botID: created.ID}, "run_in_background", map[string]any{"command": "npm run dev", "ready_seconds": 20})
+
+	if err == nil || len(machine.commands) != 0 {
+		t.Fatalf("expected the call refused before anything started, got %v", err)
+	}
+}
+
+func TestReadingWithReadyTextWaitsForAServerMikoMovedToTheBackground(t *testing.T) {
+	test := newThreadFixture(t)
+	created := createBot(t, test)
+	machine, _, _ := withBackground(test)
+	chat := test.bots.botSession(context.Background(), storedBot(t, test, created.ID))
+	job := test.bots.options.Background.Adopt(created.ID, chat, "", "npm run dev", machine.process)
+
+	result, err := callAs(t, test, toolOwner{botID: created.ID}, "read_background", map[string]any{"job": job.ID, "ready_text": "PASS"})
+
+	if err != nil || !strings.Contains(result.Text, "is ready. It keeps running") {
+		t.Fatalf("got %q, %v", result.Text, err)
+	}
+}
+
+func storedBot(t *testing.T, test fixture, botID string) store.Bot {
+	t.Helper()
+	record, err := test.store.Bot(context.Background(), botID)
+	if err != nil {
+		t.Fatalf("read bot: %v", err)
+	}
+	return record
 }

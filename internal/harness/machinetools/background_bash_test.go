@@ -22,13 +22,15 @@ func (process *runningProcess) Kill()                 {}
 
 type slowMachine struct {
 	process *runningProcess
+	command harness.MachineCommand
 }
 
 func (machine *slowMachine) ReadFile(context.Context, string) ([]byte, error) { return nil, nil }
 func (machine *slowMachine) WriteFile(context.Context, string, io.Reader) error {
 	return nil
 }
-func (machine *slowMachine) Start(context.Context, harness.MachineCommand) (harness.MachineProcess, error) {
+func (machine *slowMachine) Start(_ context.Context, command harness.MachineCommand) (harness.MachineProcess, error) {
+	machine.command = command
 	return machine.process, nil
 }
 
@@ -56,6 +58,9 @@ func TestASteerMovesARunningBashCommandToTheBackground(t *testing.T) {
 	}
 	if line := <-handedOver; line != "make test" {
 		t.Fatalf("expected make test handed over, got %q", line)
+	}
+	if machine.command.Timeout != harness.BackgroundLimit {
+		t.Fatalf("expected a moved command to keep the background limit, got %s", machine.command.Timeout)
 	}
 }
 

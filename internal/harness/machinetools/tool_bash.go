@@ -13,13 +13,13 @@ import (
 
 const maxBashTimeout = 30 * time.Minute
 
-const bashDescription = "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). Optionally provide a timeout in seconds."
+const bashDescription = "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). Optionally provide a timeout in seconds. For servers and commands that take more than a minute, use run_in_background instead of nohup or &."
 
 const bashParameters = `{
   "type": "object",
   "properties": {
     "command": {"type": "string", "description": "Shell command to execute"},
-    "timeout": {"type": "number", "description": "Timeout in seconds (optional, no default timeout)"}
+    "timeout": {"type": "number", "description": "Timeout in seconds, at most 1800 (optional)"}
   },
   "required": ["command"]
 }`
@@ -59,7 +59,7 @@ func runBash(ctx context.Context, place Place, raw json.RawMessage) Outcome {
 	if problem != "" {
 		return Failed(problem)
 	}
-	process, err := place.Machine.Start(ctx, harness.MachineCommand{Line: arguments.Command, Directory: place.Cwd})
+	process, err := place.Machine.Start(ctx, harness.MachineCommand{Line: arguments.Command, Directory: place.Cwd, Timeout: harness.BackgroundLimit})
 	if err != nil {
 		return Failed(err.Error())
 	}

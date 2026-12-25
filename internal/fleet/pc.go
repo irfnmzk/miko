@@ -155,7 +155,7 @@ func windowsGuidance(system string) string {
 	if system != "windows" {
 		return ""
 	}
-	return " Write PowerShell, not bash: Windows paths, Get-ChildItem and Get-Content, Start-Process -WindowStyle Hidden -RedirectStandardOutput <file> for something that must keep running (like a sign-in that waits), winget to install software, and git and gh as usual."
+	return " Write PowerShell, not bash: Windows paths, Get-ChildItem and Get-Content, run_in_background for something that must keep running (like a sign-in that waits), winget to install software, and git and gh as usual."
 }
 
 func (service *Service) OnPC(ctx context.Context, botID string) bool {
