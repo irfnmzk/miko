@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -443,6 +444,17 @@ func (service *Service) IsBusy(ctx context.Context, botID string) bool {
 		return false
 	}
 	return service.options.Sessions.IsWorking(record.SessionID) || service.threadRunning(ctx, botID)
+}
+
+func (service *Service) StopWork(ctx context.Context, botID string) error {
+	record, err := service.options.Store.Bot(ctx, botID)
+	if err != nil {
+		return err
+	}
+	if err := service.options.Sessions.Cancel(ctx, record.SessionID); err != nil {
+		return fmt.Errorf("stop chat of bot %s: %w", botID, err)
+	}
+	return service.stopThreads(ctx, botID)
 }
 
 func (service *Service) workingIn(botID string) string {

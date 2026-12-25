@@ -116,33 +116,6 @@ func (service *Service) visibleTo(ctx context.Context, record store.Computer) bo
 	return !found || current.ID == record.OwnerID
 }
 
-func (service *Service) clearForDelete(ctx context.Context, record store.Computer, botIDs []string) error {
-	if len(botIDs) == 0 {
-		return nil
-	}
-	if member.RequireOwner(ctx) != nil || record.OwnerID == member.CurrentID(ctx) {
-		return problem.New("Move this computer's bots to another computer first.")
-	}
-	for _, botID := range botIDs {
-		if service.botBusy(ctx, botID) {
-			return problem.New("A bot on this computer is working. Delete it when the bot is done.")
-		}
-	}
-	for _, botID := range botIDs {
-		if err := service.SaveBot(ctx, botID); err != nil {
-			return problem.New(fmt.Sprintf("Couldn't save a bot's files before deleting its computer: %s", describe(err)))
-		}
-		service.forgetRestored(botID)
-	}
-	for _, botID := range botIDs {
-		if err := service.options.Store.SetBotComputer(ctx, botID, ""); err != nil {
-			return err
-		}
-		service.botChanged(ctx, botID)
-	}
-	return nil
-}
-
 func (service *Service) ArchiveAllOf(ctx context.Context, ownerID string) error {
 	records, err := service.options.Store.Computers(ctx)
 	if err != nil {

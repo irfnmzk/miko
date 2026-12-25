@@ -127,7 +127,9 @@ func (server *Server) renameComputer(writer http.ResponseWriter, request *http.R
 }
 
 func (server *Server) removeComputer(writer http.ResponseWriter, request *http.Request) {
-	if err := server.fleet.DeleteComputer(request.Context(), request.PathValue("id")); err != nil {
+	query := request.URL.Query()
+	options := fleet.DeleteOptions{StopBots: query.Get("stopBots") == "true", Force: query.Get("force") == "true"}
+	if err := server.fleet.DeleteComputer(request.Context(), request.PathValue("id"), options); err != nil {
 		writeError(writer, err)
 		return
 	}

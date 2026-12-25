@@ -362,6 +362,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	})
 	computers.SetDesktopListener(func(botID string) { bots.ComputerChanged(context.Background(), botID) })
 	computers.SetBotHooks(bots.IsBusy, func(ctx context.Context, botID string) { bots.PublishBot(ctx, botID) })
+	computers.SetBotStopper(bots.StopWork)
 	watchContext, stopWatching := context.WithCancel(context.Background())
 	workspace.onRelease(stopWatching)
 	sessions.SetHooks(bots)

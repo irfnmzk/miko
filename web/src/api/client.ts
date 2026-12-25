@@ -138,11 +138,13 @@ import { markSignedOut } from "~/state/auth-store";
 
 export class ApiError extends Error {
   readonly status: number;
+  readonly code: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code = "") {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -150,22 +152,23 @@ function isErrorResponse(value: unknown): value is ErrorResponse {
   return typeof value === "object" && value !== null && "error" in value;
 }
 
-async function readErrorMessage(response: Response): Promise<string> {
+async function readError(response: Response): Promise<ApiError> {
   const fallback = `${response.status} ${response.statusText}`;
   try {
     const body: unknown = await response.json();
-    return isErrorResponse(body) && typeof body.error === "string" ? body.error : fallback;
+    if (!isErrorResponse(body) || typeof body.error !== "string") {
+      return new ApiError(response.status, fallback);
+    }
+    return new ApiError(response.status, body.error, body.code ?? "");
   } catch {
-    return fallback;
+    return new ApiError(response.status, fallback);
   }
 }
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(path, init);
   if (response.status === 401) markSignedOut();
-  if (!response.ok) {
-    throw new ApiError(response.status, await readErrorMessage(response));
-  }
+  if (!response.ok) throw await readError(response);
   return response;
 }
 
@@ -635,8 +638,20 @@ export function renameComputer(computerId: string, name: string): Promise<Comput
   });
 }
 
-export async function removeComputer(computerId: string): Promise<void> {
-  await send(computerPath(computerId), { method: "DELETE" });
+export interface RemoveComputerOptions {
+  stopBots: boolean;
+  force: boolean;
+}
+
+export async function removeComputer(
+  computerId: string,
+  options: RemoveComputerOptions,
+): Promise<void> {
+  const query = new URLSearchParams();
+  if (options.stopBots) query.set("stopBots", "true");
+  if (options.force) query.set("force", "true");
+  const search = query.size > 0 ? `?${query.toString()}` : "";
+  await send(`${computerPath(computerId)}${search}`, { method: "DELETE" });
 }
 
 export function registerPC(name: string): Promise<PCJoin> {

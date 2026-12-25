@@ -333,7 +333,7 @@ func writeJSON(writer http.ResponseWriter, status int, body any) {
 
 func writeError(writer http.ResponseWriter, err error) {
 	if message, isProblem := problem.Message(err); isProblem {
-		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: message})
+		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: message, Code: api.ErrorCode(problem.Code(err))})
 		return
 	}
 	switch {

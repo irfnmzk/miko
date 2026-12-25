@@ -304,7 +304,7 @@ func TestDeletingAComputerRemovesItsVolume(t *testing.T) {
 	owner := test.addMember(t, "boss", store.RoleOwner)
 	test.addLocalComputer(t, "spare", "boss")
 
-	if err := test.service.DeleteComputer(owner, "spare"); err != nil {
+	if err := test.service.DeleteComputer(owner, "spare", DeleteOptions{}); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 

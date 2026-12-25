@@ -139,25 +139,6 @@ func TestThisMachineAndMachinesWithComputersCannotBeRemoved(t *testing.T) {
 	}
 }
 
-func TestAComputerWithBotsCannotBeDeleted(t *testing.T) {
-	needsUnixTrue(t)
-	test := newFixture(t, "true")
-	laptop := test.addUnreachableComputer(t)
-	test.addBot(t, "bot1")
-	test.store.SetBotComputer(context.Background(), "bot1", store.BuiltInComputerID)
-
-	inUse := test.service.DeleteComputer(context.Background(), store.BuiltInComputerID)
-	test.store.SetBotComputer(context.Background(), "bot1", laptop)
-	free := test.service.DeleteComputer(context.Background(), store.BuiltInComputerID)
-
-	if _, isProblem := problem.Message(inUse); !isProblem {
-		t.Fatalf("expected a computer with bots kept, got %v", inUse)
-	}
-	if free != nil {
-		t.Fatalf("expected an unused computer deleted, got %v", free)
-	}
-}
-
 func TestMikoMakesItsOwnSSHKeyOnceAndShowsHowToTrustIt(t *testing.T) {
 	test := newFixture(t, "docker")
 

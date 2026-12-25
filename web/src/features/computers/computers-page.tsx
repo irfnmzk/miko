@@ -1,5 +1,6 @@
 import { AddMachineDialog } from "~/features/computers/add-machine-dialog";
 import { ComputerList } from "~/features/computers/computer-list";
+import { DeleteComputerDialog } from "~/features/computers/delete-computer-dialog";
 import { ImageUpdateDialog } from "~/features/computers/image-update-dialog";
 import { NewComputerDialog } from "~/features/computers/new-computer-dialog";
 import { RenamePCDialog } from "~/features/computers/rename-pc-dialog";
@@ -16,6 +17,7 @@ export function ComputersPage() {
       <ResizeComputerDialog />
       <StandaloneDialog />
       <ImageUpdateDialog />
+      <DeleteComputerDialog />
     </>
   );
 }
