@@ -52,6 +52,7 @@ func (service *Service) watchCloudComputer(computerID string) {
 		log.Printf("watch cloud computer %s: %v", computerID, err)
 		return
 	}
+	go service.setUpCloudComputer(service.watching, computerID)
 	if known {
 		return
 	}

@@ -39,6 +39,7 @@ type Cloud struct {
 	Dial   func(ctx context.Context, sandboxID string, accountID string) (net.Conn, error)
 	Delete func(ctx context.Context, sandboxID string, accountID string) error
 	IsGone func(err error) bool
+	Setup  func(ctx context.Context, opened *computer.Computer) error
 }
 
 func (service *Service) cloudOn() bool {
@@ -108,6 +109,8 @@ func (service *Service) wakeCloudComputer(ctx context.Context, computerID string
 		}
 		progress("Connecting…")
 		if service.waitUntilConnected(ctx, computerID) {
+			progress("Starting Docker…")
+			service.setUpCloudComputer(ctx, computerID)
 			return nil
 		}
 		if ctx.Err() != nil {
@@ -164,7 +167,7 @@ func (service *Service) startInSandbox(ctx context.Context, host *computer.Host,
 		return err
 	}
 	name := service.containerName(record)
-	wanted := computer.AgentContainer{Name: name, Volume: name + "-home", Image: service.options.Image, Server: server, JoinToken: token, Fresh: fresh}
+	wanted := computer.AgentContainer{Name: name, Volume: name + "-home", Image: service.options.Image, Server: server, JoinToken: token, Fresh: fresh, Privileged: true, DockerVolume: dockerVolume(name)}
 	created, err := host.StartAgent(ctx, wanted, progress)
 	if err != nil {
 		return cloudProblem(err)

@@ -149,6 +149,13 @@ func (computer *Computer) EnsureWithProgress(ctx context.Context, progress Progr
 	return nil
 }
 
+func (computer *Computer) RunAsRoot(ctx context.Context, script string) error {
+	if _, err := computer.inside(ctx, nil, execution{root: true}, "bash", "-c", script); err != nil {
+		return fmt.Errorf("run as root on the computer: %w", err)
+	}
+	return nil
+}
+
 func (computer *Computer) Close() {
 	computer.closeOnce.Do(func() { close(computer.closed) })
 	computer.runs.Lock()

@@ -20,6 +20,7 @@ type sandboxes struct {
 	open        map[string]*openSandbox
 	failedJoins map[string]time.Time
 	seen        map[string]bool
+	setups      map[string]*sync.Mutex
 }
 
 type openSandbox struct {

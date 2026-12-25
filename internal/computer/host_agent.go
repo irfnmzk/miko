@@ -5,15 +5,19 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strconv"
+	"strings"
 )
 
 type AgentContainer struct {
-	Name      string
-	Volume    string
-	Image     string
-	Server    string
-	JoinToken string
-	Fresh     bool
+	Name         string
+	Volume       string
+	Image        string
+	Server       string
+	JoinToken    string
+	Fresh        bool
+	Privileged   bool
+	DockerVolume string
 }
 
 func (host *Host) StartAgent(ctx context.Context, wanted AgentContainer, progress Progress) (bool, error) {
@@ -43,7 +47,7 @@ func (host *Host) StartAgent(ctx context.Context, wanted AgentContainer, progres
 }
 
 func (wanted AgentContainer) spec() string {
-	digest := sha256.Sum256([]byte(wanted.Image + "\n" + wanted.Server))
+	digest := sha256.Sum256([]byte(strings.Join([]string{wanted.Image, wanted.Server, wanted.Volume, wanted.DockerVolume, strconv.FormatBool(wanted.Privileged)}, "\n")))
 	return hex.EncodeToString(digest[:6])
 }
 
@@ -59,10 +63,17 @@ func (computer *Computer) startStopped(ctx context.Context, state containerState
 }
 
 func (wanted AgentContainer) runArguments() []string {
-	return []string{
+	arguments := []string{
 		"run", "--detach", "--name", wanted.Name, "--label", specLabel + "=" + wanted.spec(),
 		"--hostname", Hostname, "--init", "--shm-size", "1g",
 		"--env", "MIKO_SERVER=" + wanted.Server, "--env", "MIKO_JOIN_TOKEN=" + wanted.JoinToken,
-		"--volume", wanted.Volume + ":" + BoxHome, wanted.Image,
+		"--volume", wanted.Volume + ":" + BoxHome,
 	}
+	if wanted.Privileged {
+		arguments = append(arguments, "--privileged")
+	}
+	if wanted.DockerVolume != "" {
+		arguments = append(arguments, "--volume", wanted.DockerVolume+":/var/lib/docker")
+	}
+	return append(arguments, wanted.Image)
 }

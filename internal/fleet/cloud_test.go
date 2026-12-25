@@ -29,6 +29,7 @@ type fakeCloud struct {
 	createErr error
 	dialErr   error
 	created   int
+	setups    int
 	goneBoxes map[string]bool
 }
 
@@ -68,6 +69,12 @@ func newCloudFixture(t *testing.T) (savingFixture, *fakeCloud) {
 	test.service.options.Cloud = &Cloud{
 		Docker: []string{os.Args[0]},
 		IsGone: func(err error) bool { return errors.Is(err, errBoxGone) },
+		Setup: func(context.Context, *computer.Computer) error {
+			fake.mutex.Lock()
+			defer fake.mutex.Unlock()
+			fake.setups++
+			return nil
+		},
 		Create: func(context.Context, string) (string, string, error) {
 			fake.mutex.Lock()
 			defer fake.mutex.Unlock()
@@ -474,5 +481,28 @@ func TestASandboxLostWhileInUseIsReplacedForTheNextUser(t *testing.T) {
 
 	if record, _ = test.store.Computer(t.Context(), computerID); record.SandboxID != "box-2" {
 		t.Fatalf("got %s", record.SandboxID)
+	}
+}
+
+func TestACloudComputerGetsFullDockerAndTheBotIsToldSo(t *testing.T) {
+	test, fake, computerID := newRunningCloudComputer(t)
+
+	started := calls(t, filepath.Join(test.state, "calls"))
+	described, err := test.service.Describe(t.Context(), computerID)
+
+	name := ContainerName(computerID)
+	for _, expected := range []string{"--privileged", "--volume " + name + "-docker:/var/lib/docker"} {
+		if !strings.Contains(started, expected) {
+			t.Fatalf("expected %q, got %s", expected, started)
+		}
+	}
+	fake.mutex.Lock()
+	setups := fake.setups
+	fake.mutex.Unlock()
+	if setups == 0 {
+		t.Fatal("expected Docker set up once the computer connected")
+	}
+	if err != nil || !strings.Contains(described, "Docker with docker compose ready") {
+		t.Fatalf("got %q, %v", described, err)
 	}
 }

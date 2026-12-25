@@ -45,6 +45,9 @@ func cloudOf(settings Settings, sandboxes func() *kiro.CloudSandboxes) *fleet.Cl
 	}
 	return &fleet.Cloud{
 		IsGone: kiro.IsSandboxGone,
+		Setup: func(ctx context.Context, opened *computer.Computer) error {
+			return opened.RunAsRoot(ctx, fleet.DockerSetupScript)
+		},
 		Docker: cloud.DockerCommand(),
 		Create: func(ctx context.Context, ownerID string) (string, string, error) {
 			return sandboxes().Create(ctx, ownerID)

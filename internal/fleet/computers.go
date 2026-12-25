@@ -357,6 +357,9 @@ func (service *Service) Describe(ctx context.Context, computerID string) (string
 	if record.PC() {
 		return service.describePCWithHome(ctx, record), nil
 	}
+	if onCloud(record) {
+		return cloudDescription(record.Name), nil
+	}
 	place := "standalone"
 	if !record.Standalone() {
 		machine, err := service.options.Store.Machine(ctx, record.MachineID)
