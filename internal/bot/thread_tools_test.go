@@ -165,20 +165,30 @@ func TestACardFromAThreadStaysInTheThread(t *testing.T) {
 	}
 }
 
-func TestAThreadCannotChangeTheBotsJobOrSoulOrTaskList(t *testing.T) {
+func TestAThreadCanChangeTheBotsJobAndSoulButNotTheTaskList(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
 	tools := toolsOf(t, test, toolOwner{botID: created.ID, threadID: started.ID})
 	ctx := context.Background()
 
-	_, jobErr := tools.Call(ctx, "set_job", json.RawMessage(`{"job": "Review every PR"}`))
+	if _, err := tools.Call(ctx, "set_job", json.RawMessage(`{"job": "Review every PR"}`)); err != nil {
+		t.Fatalf("set job: %v", err)
+	}
 	soulArguments := json.RawMessage(`{"target": "soul", "operations": [{"action": "replace", "content": "Grumpy."}]}`)
-	_, soulErr := tools.Call(ctx, "memory", soulArguments)
+	if _, err := tools.Call(ctx, "memory", soulArguments); err != nil {
+		t.Fatalf("set soul: %v", err)
+	}
 	_, taskErr := tools.Call(ctx, "add_task", json.RawMessage(`{"title": "Another thing"}`))
 
-	if jobErr == nil || soulErr == nil || taskErr == nil || !strings.Contains(jobErr.Error(), "propose the change") {
-		t.Fatalf("expected all refused, got %v, %v and %v", jobErr, soulErr, taskErr)
+	if taskErr == nil {
+		t.Fatal("expected a task list change to be refused")
+	}
+	if job, err := test.store.CurrentJob(ctx, created.ID); err != nil || job.Text != "Review every PR" {
+		t.Fatalf("expected the shared job changed, got %+v, %v", job, err)
+	}
+	if soul := test.bots.identityText(ctx, created.ID, identitySoul); soul != "Grumpy." {
+		t.Fatalf("expected the shared soul changed, got %q", soul)
 	}
 }
 
@@ -338,22 +348,17 @@ func TestAQuestionInAThreadStaysThereWithoutWakingTheMainChatAndShowsAsWaiting(t
 	}
 }
 
-func TestAThreadCannotAskFollowUpQuestionsOnceItsTaskIsReady(t *testing.T) {
+func TestAThreadCanAskFollowUpQuestionsAfterItsTaskIsReady(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
 	owner := toolOwner{botID: created.ID, threadID: started.ID}
 	callAs(t, test, owner, "update_task", map[string]any{"status": "review", "summary": "Found three options."})
 
-	_, refused := callAs(t, test, owner, "ask_user", map[string]any{"question": "Does it need any changes?"})
-	callAs(t, test, owner, "update_task", map[string]any{"status": "working"})
-	_, allowed := callAs(t, test, owner, "ask_user", map[string]any{"question": "Which repo holds the config?"})
+	_, err := callAs(t, test, owner, "ask_user", map[string]any{"question": "Does it need any changes?"})
 
-	if refused == nil || !strings.Contains(refused.Error(), "your main chat asks the user what is next") {
-		t.Fatalf("expected the question refused after the handoff, got %v", refused)
-	}
-	if allowed != nil {
-		t.Fatalf("expected a question allowed while working, got %v", allowed)
+	if err != nil {
+		t.Fatalf("expected a follow-up question after review, got %v", err)
 	}
 	waitIdle(t, test, created.SessionID)
 }

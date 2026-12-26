@@ -9,8 +9,6 @@ import (
 	"github.com/irfnmzk/miko/internal/thread"
 )
 
-var errAskAfterHandoff = errors.New("your task is ready for review: your main chat asks the user what is next, so end your turn; if you need something to go on with the work, set your task working first")
-
 var errCloseFromRun = errors.New("only your main chat or the user closes a task; if you think it is finished, tell your main chat with message_main_chat")
 
 func (service *Service) tellMainChatAboutCard(ctx context.Context, botID string, card string) {
@@ -38,11 +36,6 @@ func statusWord(status store.TaskStatus) string {
 		return "Ready for the user to review"
 	}
 	return string(status)
-}
-
-func (service *Service) threadTaskIsReady(ctx context.Context) bool {
-	task, found := service.taskOfThreadContext(ctx)
-	return found && task.Status == store.TaskReview
 }
 
 func (service *Service) taskOfThreadContext(ctx context.Context) (store.BotTask, bool) {

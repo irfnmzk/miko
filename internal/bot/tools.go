@@ -61,9 +61,7 @@ func (service *Service) ResolveTools(token string) (mcp.Toolbox, bool) {
 
 func (box toolbox) Tools() []mcp.Tool {
 	tools := box.ownTools()
-	if box.threadID == "" {
-		tools = append(tools, setJobTool())
-	}
+	tools = append(tools, setJobTool())
 	tools = append(tools, box.threadTools()...)
 	if box.threadID != "" || box.runSessionID != "" {
 		tools = append(tools, messageMainChatTool())
@@ -118,9 +116,6 @@ func (box toolbox) Call(ctx context.Context, name string, arguments json.RawMess
 func (box toolbox) call(ctx context.Context, name string, arguments json.RawMessage) (mcp.Result, error) {
 	switch name {
 	case "set_job":
-		if box.threadID != "" {
-			return textOrError("", errMainChatOnly)
-		}
 		return textOrError(box.setJob(ctx, arguments))
 	case "set_name":
 		return textOrError(box.setName(ctx, arguments))
