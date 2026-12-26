@@ -21,6 +21,9 @@ import { PageScreen } from "@/pages/page-screen";
 import { usePairingLinks } from "@/navigation/use-pairing-links";
 import { ScreenScreen } from "@/screen/screen-screen";
 import { AppearanceScreen } from "@/settings/appearance-screen";
+import { WorkspaceSettingDetailScreen } from "@/settings/workspace-setting-detail-screen";
+import { WorkspaceSettingScreen } from "@/settings/workspace-setting-screen";
+import { WorkspaceSettingsScreen } from "@/settings/workspace-settings-screen";
 import { TaskDraftScreen } from "@/tasks/task-draft-screen";
 import { TasksScreen } from "@/tasks/tasks-screen";
 import { DialogHost } from "@/ui/dialog";
@@ -49,6 +52,9 @@ function Navigator() {
         <Stack.Screen name="Computer" component={ComputerScreen} />
         <Stack.Screen name="Page" component={PageScreen} />
         <Stack.Screen name="Workspaces" component={WorkspacesScreen} />
+        <Stack.Screen name="WorkspaceSettings" component={WorkspaceSettingsScreen} />
+        <Stack.Screen name="WorkspaceSetting" component={WorkspaceSettingScreen} />
+        <Stack.Screen name="WorkspaceSettingDetail" component={WorkspaceSettingDetailScreen} />
         <Stack.Screen name="AddWorkspace" component={AddWorkspaceScreen} />
         <Stack.Screen name="Appearance" component={AppearanceScreen} />
       </Stack.Navigator>

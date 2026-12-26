@@ -1,4 +1,5 @@
 import type { ViewerKind } from "@/pages/viewer-kind";
+import type { PhoneSettingsSection } from "@/settings/workspace-settings";
 
 export interface BotTarget {
   server: string;
@@ -19,6 +20,14 @@ export type Routes = {
   Computer: { server: string; botId: string };
   Page: { server: string; url: string; kind: ViewerKind; title: string };
   Workspaces: undefined;
+  WorkspaceSettings: { server: string; name: string };
+  WorkspaceSetting: { server: string; section: PhoneSettingsSection };
+  WorkspaceSettingDetail: {
+    server: string;
+    section: PhoneSettingsSection;
+    id: string;
+    title: string;
+  };
   AddWorkspace: undefined;
   Appearance: undefined;
 };
