@@ -24,6 +24,7 @@ function confirmForget(workspace: Workspace): void {
 }
 
 function WorkspaceRow(props: { workspace: Workspace }) {
+  const navigation = useNavigation<Navigation>();
   const live = useLiveStore((state) => state.byServer[props.workspace.server]);
   const status = live?.connected ? "Connected" : live?.error || "Connecting…";
   return (
@@ -31,8 +32,13 @@ function WorkspaceRow(props: { workspace: Workspace }) {
       icon={Monitor}
       label={props.workspace.name}
       description={`${status} · ${props.workspace.server}`}
-      onPress={() => confirmForget(props.workspace)}
-      trailing={null}
+      onPress={() =>
+        navigation.navigate("WorkspaceSettings", {
+          server: props.workspace.server,
+          name: props.workspace.name,
+        })
+      }
+      onLongPress={() => confirmForget(props.workspace)}
     />
   );
 }
@@ -44,7 +50,10 @@ export function WorkspacesScreen() {
     <ScreenFrame title="Workspaces" onBack={() => navigation.goBack()}>
       <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
         {workspaces.length > 0 ? (
-          <ListSection title="Paired" footer="Tap a workspace to remove it from this phone.">
+          <ListSection
+            title="Paired"
+            footer="Tap a workspace for its settings. Press and hold to remove it from this phone."
+          >
             {workspaces.map((workspace) => (
               <WorkspaceRow key={workspace.server} workspace={workspace} />
             ))}

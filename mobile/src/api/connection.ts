@@ -5,24 +5,38 @@ export interface Connection {
 
 export class ApiError extends Error {
   status: number;
+  code: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code = "") {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
-function errorOf(body: unknown): string | null {
-  if (typeof body !== "object" || body === null || !("error" in body)) return null;
-  return typeof body.error === "string" ? body.error : null;
+interface ServerError {
+  message: string;
+  code: string;
 }
 
-async function readErrorMessage(response: Response): Promise<string> {
+function errorOf(body: unknown): ServerError | null {
+  if (typeof body !== "object" || body === null || !("error" in body)) return null;
+  if (typeof body.error !== "string") return null;
+  const code = "code" in body && typeof body.code === "string" ? body.code : "";
+  return { message: body.error, code };
+}
+
+async function readError(response: Response): Promise<ServerError> {
   try {
-    return errorOf(await response.json()) ?? `The server answered ${response.status}.`;
+    return (
+      errorOf(await response.json()) ?? {
+        message: `The server answered ${response.status}.`,
+        code: "",
+      }
+    );
   } catch {
-    return `The server answered ${response.status}.`;
+    return { message: `The server answered ${response.status}.`, code: "" };
   }
 }
 
@@ -34,7 +48,10 @@ export async function send(
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${connection.token}`);
   const response = await fetch(`${connection.server}${path}`, { ...init, headers });
-  if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
+  if (!response.ok) {
+    const error = await readError(response);
+    throw new ApiError(response.status, error.message, error.code);
+  }
   return response;
 }
 

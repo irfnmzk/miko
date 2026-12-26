@@ -12,14 +12,16 @@ import {
 } from "lucide-react";
 
 import type { Hosting } from "~/api/types";
+import {
+  shownWorkspaceSettingsSection,
+  visibleWorkspaceSettingsSections,
+  type SettingsVisibilityEntry,
+} from "~/features/settings/section-visibility";
 import type { SettingsSection } from "~/state/settings-store";
 
-export interface SettingsSectionEntry {
-  section: SettingsSection;
+export interface SettingsSectionEntry extends SettingsVisibilityEntry {
   label: string;
   icon: LucideIcon;
-  ownerOnly: boolean;
-  allowedBy?: "members" | "devices";
 }
 
 export const settingsSections: SettingsSectionEntry[] = [
@@ -46,17 +48,11 @@ export const settingsSections: SettingsSectionEntry[] = [
   { section: "about", label: "About", icon: InfoIcon, ownerOnly: false },
 ];
 
-function allowedHere(entry: SettingsSectionEntry, hosting: Hosting): boolean {
-  return entry.allowedBy === undefined || hosting[entry.allowedBy];
-}
-
 export function visibleSettingsSections(
   isOwner: boolean,
   hosting: Hosting,
 ): SettingsSectionEntry[] {
-  return settingsSections.filter(
-    (entry) => (isOwner || !entry.ownerOnly) && allowedHere(entry, hosting),
-  );
+  return visibleWorkspaceSettingsSections(settingsSections, isOwner, hosting);
 }
 
 export function shownSection(
@@ -64,8 +60,5 @@ export function shownSection(
   isOwner: boolean,
   hosting: Hosting,
 ): SettingsSection {
-  const visible = visibleSettingsSections(isOwner, hosting).some(
-    (entry) => entry.section === section,
-  );
-  return visible ? section : "account";
+  return shownWorkspaceSettingsSection(settingsSections, section, isOwner, hosting);
 }
