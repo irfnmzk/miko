@@ -124,9 +124,6 @@ func (box toolbox) callTaskTool(ctx context.Context, name string, arguments json
 	if box.threadID != "" && name == "add_task" {
 		return "", errTaskListMainChat
 	}
-	if box.threadID != "" && name == "ask_user" && box.service.threadTaskIsReady(ctx) {
-		return "", errAskAfterHandoff
-	}
 	if box.runSessionID != "" && name == "update_task" && closesTask(input.Status) {
 		return "", errCloseFromRun
 	}

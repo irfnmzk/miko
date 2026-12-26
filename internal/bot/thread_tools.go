@@ -23,7 +23,6 @@ const (
 var (
 	errThreadsUnavailable = errors.New("threads are not available")
 	errOnlyMainChat       = errors.New("only your main chat starts and manages threads")
-	errMainChatOnly       = errors.New("only your main chat changes your soul, job and skills; propose the change to it with message_main_chat")
 	errTaskListMainChat   = errors.New("only your main chat adds tasks; suggest new ones to it with message_main_chat")
 	errReadyNeedsSummary  = errors.New("add a summary when you set review: one short line of what you found or made, shown under the task in the task list")
 	errThreadClosesNoTask = errors.New("set your task working, review or blocked; only your main chat or the user marks it done or dropped")

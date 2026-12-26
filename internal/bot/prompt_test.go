@@ -201,7 +201,7 @@ func TestAPCIsListedAsTheUsersOwnPCWithoutAMachineOrSize(t *testing.T) {
 	}
 }
 
-func TestAThreadIsNotToldToUseToolsOnlyTheMainChatHas(t *testing.T) {
+func TestAThreadGetsTheToolsItsRulesDescribe(t *testing.T) {
 	test := newThreadFixture(t)
 	created := createBot(t, test)
 	started := startedThread(t, test, created.ID)
@@ -217,8 +217,8 @@ func TestAThreadIsNotToldToUseToolsOnlyTheMainChatHas(t *testing.T) {
 			t.Fatalf("the thread rules name %s, which a thread does not have", tool.Name)
 		}
 	}
-	if served["set_job"] {
-		t.Fatal("expected a thread not to be offered set_job")
+	if !served["set_job"] {
+		t.Fatal("expected a thread to be offered set_job")
 	}
 	if !strings.Contains(rulesFor(rulesInput{}), "start_thread") || !strings.Contains(rules, "message_main_chat") {
 		t.Fatal("expected the main chat to start threads and a thread to message the main chat")
