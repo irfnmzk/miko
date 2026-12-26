@@ -36,11 +36,12 @@ import { useTokenColor } from "@/ui/use-token-color";
 function ApprovalCard(props: { item: Item }) {
   const card = useCardAnswer(props.item.sessionId, props.item.id);
   const status = approvalCardStatus(props.item);
+  const pending = props.item.card?.state === CardPending;
   const proposal = props.item.card?.proposal === true;
   return (
     <CardShell text={props.item.text}>
       {status ? <CardStatus status={status} /> : null}
-      {status === null ? (
+      {pending ? (
         <CardActions>
           <CardButton
             primary

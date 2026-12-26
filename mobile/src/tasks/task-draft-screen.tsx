@@ -15,7 +15,7 @@ import { ServerProvider } from "@/workspaces/server-context";
 
 function DraftBody() {
   const { params } = useRoute<RouteProp<Routes, "TaskDraft">>();
-  const draft = useTaskDraft(params.taskId, params.title);
+  const draft = useTaskDraft(params.taskId);
   const placeholder = useTokenColor("text-muted-foreground");
   return (
     <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>

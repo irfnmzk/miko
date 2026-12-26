@@ -11,6 +11,7 @@ const holdMilliseconds = 300;
 
 interface DraggableBotRowProps {
   bot: Bot;
+  recent: boolean;
   moves: MoveAction[];
   onPress: () => void;
   onMoveAction: (action: string) => void;
@@ -39,6 +40,7 @@ export function DraggableBotRow(props: DraggableBotRowProps) {
       <View collapsable={false} className="flex-1">
         <BotRow
           bot={props.bot}
+          recent={props.recent}
           onPress={props.onPress}
           moves={props.moves}
           onMoveAction={props.onMoveAction}

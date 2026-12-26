@@ -8,7 +8,7 @@ export interface BotTarget {
 
 export type Routes = {
   Home: undefined;
-  Chat: { server: string; sessionId: string; botId: string; title: string };
+  Chat: { server: string; sessionId: string; botId: string; title: string; taskId?: string };
   Tasks: BotTarget;
   TaskDraft: { server: string; botId: string; taskId: string; title: string };
   Screen: BotTarget;

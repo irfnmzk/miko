@@ -1,14 +1,17 @@
 import { LegendList } from "@legendapp/list/react-native";
-import { useNavigation, type RouteProp, useRoute } from "@react-navigation/native";
+import { useFocusEffect, useNavigation, type RouteProp, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useCallback } from "react";
 import { Info, ListChecks, Monitor } from "lucide-react-native";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { markBotSeen } from "@/bots/bot-seen-store";
 import { Composer } from "@/chat/composer";
 import { RowView } from "@/chat/row-view";
 import { useChat } from "@/chat/use-chat";
+import { useLive } from "@/live/use-live";
 import { useBotTasksLoaded } from "@/tasks/use-bot-tasks";
 import type { Routes } from "@/navigation/routes";
 import { Button } from "@/ui/button";
@@ -54,7 +57,11 @@ export function ChatScreen() {
   const { params } = useRoute<RouteProp<Routes, "Chat">>();
   return (
     <ServerProvider server={params.server}>
-      <ScreenFrame title={params.title} onBack={() => navigation.goBack()} actions={<BotButtons />}>
+      <ScreenFrame
+        title={params.title}
+        onBack={() => navigation.goBack()}
+        actions={params.taskId === undefined ? <BotButtons /> : undefined}
+      >
         <ChatBody />
       </ScreenFrame>
     </ServerProvider>
@@ -63,8 +70,22 @@ export function ChatScreen() {
 
 function ChatBody() {
   const { params } = useRoute<RouteProp<Routes, "Chat">>();
+  const bot = useLive((live) => live.bots.find((known) => known.id === params.botId));
   const chat = useChat(params.sessionId);
   useBotTasksLoaded(params.botId);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (params.taskId === undefined && bot !== undefined) {
+        void markBotSeen(params.server, bot);
+      }
+      return () => {
+        if (params.taskId === undefined && bot !== undefined) {
+          void markBotSeen(params.server, bot);
+        }
+      };
+    }, [bot, params.server, params.taskId]),
+  );
 
   return (
     <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
