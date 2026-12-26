@@ -59,6 +59,20 @@ describe("markTaskDone", () => {
 });
 
 describe("markTaskNotDone", () => {
+  it("keeps the current Done state when Undo fails from a stale completion callback", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 500 })),
+    );
+    const completed = taskFixture({ id: "task", botId: "bot", state: TaskDone });
+    const stale = taskFixture({ id: "task", botId: "bot", state: TaskNeedsYou });
+    replaceTasks(connection.server, "bot", [completed]);
+
+    await expect(markTaskNotDone(connection, stale)).rejects.toThrow("500");
+
+    expect(state()).toBe(TaskDone);
+  });
+
   it("restores a thread task to needs you and an unstarted task to to do", async () => {
     vi.stubGlobal(
       "fetch",

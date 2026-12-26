@@ -14,17 +14,22 @@ function replaceTaskState(server: string, task: Task, state: TaskState): void {
   );
 }
 
+function currentTask(server: string, task: Task): Task {
+  return liveOf(server).tasksByBot[task.botId]?.find((known) => known.id === task.id) ?? task;
+}
+
 async function saveTaskState(
   connection: Connection,
   task: Task,
   state: TaskState,
   request: (connection: Connection, taskId: string) => Promise<void>,
 ): Promise<void> {
-  replaceTaskState(connection.server, task, state);
+  const before = currentTask(connection.server, task);
+  replaceTaskState(connection.server, before, state);
   try {
-    await request(connection, task.id);
+    await request(connection, before.id);
   } catch (failure) {
-    replaceTaskState(connection.server, task, task.state);
+    replaceTaskState(connection.server, before, before.state);
     throw failure;
   }
 }
