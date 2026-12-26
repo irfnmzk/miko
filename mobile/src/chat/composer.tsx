@@ -3,6 +3,7 @@ import { TextInput, View } from "react-native";
 
 import { AttachmentStrip } from "@/chat/attachment-strip";
 import { BackgroundDrawer } from "@/chat/background-drawer";
+import { composerButton } from "@/chat/composer-button";
 import { useComposer } from "@/chat/use-composer";
 import { ComposerOptionsRow } from "@/options/composer-options-row";
 import { ErrorLine } from "@/ui/error-line";
@@ -21,7 +22,7 @@ export function Composer(props: { sessionId: string; botId: string; running: boo
   const composer = useComposer(props.sessionId);
   const placeholder = useTokenColor("text-muted-foreground");
   const empty = composer.text.trim() === "" && composer.attachments.length === 0;
-  const showStop = props.running && empty;
+  const button = composerButton(props.running, empty);
   return (
     <View className="gap-2 border-t border-border bg-background px-3 pb-2 pt-2">
       <BackgroundDrawer sessionId={props.sessionId} />
@@ -46,14 +47,20 @@ export function Composer(props: { sessionId: string; botId: string; running: boo
           multiline
           className="max-h-40 min-h-9 flex-1 py-2 font-sans text-chat text-foreground"
         />
-        {showStop ? (
-          <IconButton icon={Square} label="Stop" small variant="tonal" onPress={composer.stop} />
+        {button.stop ? (
+          <IconButton
+            icon={Square}
+            label="Stop"
+            small
+            variant={button.variant}
+            onPress={composer.stop}
+          />
         ) : (
           <IconButton
             icon={ArrowUp}
             label="Send"
             small
-            variant="primary"
+            variant={button.variant}
             disabled={empty || composer.sending || composer.uploading}
             onPress={composer.send}
           />
