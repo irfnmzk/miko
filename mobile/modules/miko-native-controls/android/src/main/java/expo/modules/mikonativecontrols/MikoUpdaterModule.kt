@@ -19,7 +19,6 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import kotlin.concurrent.thread
 
 private const val statusEvent = "onUpdateStatus"
 private const val timeoutMs = 30_000
@@ -65,15 +64,13 @@ class MikoUpdaterModule : Module() {
     }
 
     AsyncFunction("downloadAndInstall") { url: String, sha256: String, promise: Promise ->
-      thread(name = "miko-update") {
-        try {
-          val apk = download(url)
-          verify(apk, sha256)
-          install(apk)
-          promise.resolve(null)
-        } catch (failure: Exception) {
-          promise.reject(CodedException(failure.message ?: "The update failed", failure))
-        }
+      try {
+        val apk = download(url)
+        verify(apk, sha256)
+        install(apk)
+        promise.resolve(null)
+      } catch (failure: Exception) {
+        promise.reject(CodedException(failure.message ?: "The update failed", failure))
       }
     }
   }
