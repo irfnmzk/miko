@@ -1,12 +1,19 @@
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { FileText, X } from "lucide-react-native";
 import { Image, Pressable, ScrollView, View } from "react-native";
 
+import { imagePreviewTarget } from "@/chat/attachment-preview";
 import type { DraftAttachment } from "@/chat/use-composer";
+import type { Routes } from "@/navigation/routes";
 import { AppText } from "@/ui/app-text";
 import { Spinner } from "@/ui/spinner";
 import { useTokenColor } from "@/ui/use-token-color";
+import { useConnection } from "@/workspaces/server-context";
 
 const tileSize = 64;
+
+type Navigation = NativeStackNavigationProp<Routes>;
 
 function TilePreview(props: { attachment: DraftAttachment }) {
   const muted = useTokenColor("text-muted-foreground");
@@ -30,15 +37,31 @@ function TilePreview(props: { attachment: DraftAttachment }) {
 }
 
 function Tile(props: { attachment: DraftAttachment; onRemove: () => void }) {
+  const navigation = useNavigation<Navigation>();
+  const connection = useConnection();
   const glyph = useTokenColor("bg-sheet");
   const uploading = props.attachment.id === null;
+  const previewTarget = imagePreviewTarget(props.attachment);
+  const preview = <TilePreview attachment={props.attachment} />;
   return (
     <View style={{ width: tileSize, height: tileSize }}>
       <View
         className="overflow-hidden rounded-xl border border-border bg-grouped-card"
         style={{ width: tileSize, height: tileSize }}
       >
-        <TilePreview attachment={props.attachment} />
+        {previewTarget === null ? (
+          preview
+        ) : (
+          <Pressable
+            accessibilityRole="imagebutton"
+            accessibilityLabel={`Preview ${props.attachment.name}`}
+            onPress={() =>
+              navigation.navigate("Page", { server: connection.server, ...previewTarget })
+            }
+          >
+            {preview}
+          </Pressable>
+        )}
         {uploading ? (
           <View className="absolute inset-0 items-center justify-center bg-black/40">
             <Spinner colorClass="text-primary-foreground" />
