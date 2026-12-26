@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { describeError } from "@/api/connection";
 import { cancelTurn, type PickedFile, sendMessage, uploadAttachment } from "@/api/endpoints";
+import { saveComposerDraft, useComposerDraftStore } from "@/chat/composer-draft-store";
 import { upsertItem } from "@/live/live-store";
 import { useConnection } from "@/workspaces/server-context";
 
@@ -54,7 +55,7 @@ function draftOf(file: PickedFile): DraftAttachment {
 
 export function useComposer(sessionId: string) {
   const connection = useConnection();
-  const [text, setText] = useState("");
+  const text = useComposerDraftStore((state) => state.drafts[sessionId] ?? "");
   const [attachments, setAttachments] = useState<DraftAttachment[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -95,7 +96,7 @@ export function useComposer(sessionId: string) {
         attachments.flatMap((attachment) => (attachment.id === null ? [] : [attachment.id])),
       );
       upsertItem(connection.server, item);
-      setText("");
+      saveComposerDraft(sessionId, "");
       setAttachments([]);
     } catch (failure) {
       setError(describeError(failure, "Couldn't send the message."));
@@ -114,7 +115,7 @@ export function useComposer(sessionId: string) {
 
   return {
     text,
-    setText,
+    setText: (next: string) => saveComposerDraft(sessionId, next),
     attachments,
     uploading,
     sending,
