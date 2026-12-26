@@ -22,17 +22,19 @@ export interface EdgeScroll {
 const edgeSize = 48;
 const pixelsPerMillisecond = 0.5;
 const avatarHeight = 36;
-const smallLine = 16;
-const bodyLine = 19;
+const labelLine = 17;
+const primaryLine = 23;
+const secondaryLine = 19;
 const lineGap = 2;
 
 export function rowHeight(kind: BotListRow["kind"], fontScale: number): number {
-  const small = Math.ceil(smallLine * fontScale);
-  const body = Math.ceil(bodyLine * fontScale);
-  if (kind === "workspace") return 24 + body;
-  if (kind === "heading") return 16 + small;
-  if (kind === "empty") return 12 + small;
-  return 24 + Math.max(avatarHeight, body + lineGap + small);
+  const label = Math.ceil(labelLine * fontScale);
+  const primary = Math.ceil(primaryLine * fontScale);
+  const secondary = Math.ceil(secondaryLine * fontScale);
+  if (kind === "workspace") return 24 + secondary;
+  if (kind === "heading") return 16 + label;
+  if (kind === "empty") return 12 + label;
+  return 24 + Math.max(avatarHeight, primary + lineGap + secondary);
 }
 
 export function placeRows(rows: readonly BotListRow[], fontScale: number): PlacedRow[] {
