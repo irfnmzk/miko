@@ -20,7 +20,7 @@ export function Button(props: ButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={props.label}
+      accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityState={{ disabled, busy: props.busy === true }}
       disabled={disabled}
       onPress={props.onPress}

@@ -79,7 +79,7 @@ export function Button(props: ButtonProps) {
     <View
       accessible
       accessibilityRole="button"
-      accessibilityLabel={props.label}
+      accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityState={{ disabled, busy: props.busy === true }}
       accessibilityActions={[{ name: "activate" }]}
       onAccessibilityAction={() => {
