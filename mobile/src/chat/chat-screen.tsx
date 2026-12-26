@@ -12,6 +12,7 @@ import { Composer } from "@/chat/composer";
 import { RowView } from "@/chat/row-view";
 import { useChat } from "@/chat/use-chat";
 import { useLive } from "@/live/use-live";
+import { TaskCompletionBar } from "@/tasks/task-completion-bar";
 import { useBotTasksLoaded } from "@/tasks/use-bot-tasks";
 import type { Routes } from "@/navigation/routes";
 import { Button } from "@/ui/button";
@@ -71,6 +72,11 @@ export function ChatScreen() {
 function ChatBody() {
   const { params } = useRoute<RouteProp<Routes, "Chat">>();
   const bot = useLive((live) => live.bots.find((known) => known.id === params.botId));
+  const task = useLive((live) =>
+    params.taskId === undefined
+      ? undefined
+      : (live.tasksByBot[params.botId] ?? []).find((known) => known.id === params.taskId),
+  );
   const chat = useChat(params.sessionId);
   useBotTasksLoaded(params.botId);
 
@@ -137,6 +143,7 @@ function ChatBody() {
             <Spinner />
           </View>
         )}
+        <TaskCompletionBar task={task} />
         <Composer sessionId={params.sessionId} botId={params.botId} running={chat.running} />
       </KeyboardAvoidingView>
     </SafeAreaView>

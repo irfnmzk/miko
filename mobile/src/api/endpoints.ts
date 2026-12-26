@@ -210,6 +210,14 @@ export function openTaskThread(
   return requestJson(connection, `${taskPath(taskId)}/thread`, isTask, jsonBody(body));
 }
 
+export async function finishTask(connection: Connection, taskId: string): Promise<void> {
+  await send(connection, `${taskPath(taskId)}/finish`, { method: "POST" });
+}
+
+export async function reopenTask(connection: Connection, taskId: string): Promise<void> {
+  await send(connection, `${taskPath(taskId)}/reopen`, { method: "POST" });
+}
+
 export interface PickedFile {
   uri: string;
   name: string;
