@@ -13,7 +13,7 @@ export function ListSection(props: {
     <View className="gap-2">
       {props.title ? (
         <View className="flex-row items-center justify-between gap-3 px-4">
-          <AppText className="shrink text-sm font-medium text-muted-foreground">
+          <AppText className="shrink text-label font-medium text-muted-foreground">
             {props.title}
           </AppText>
           {props.trailing}

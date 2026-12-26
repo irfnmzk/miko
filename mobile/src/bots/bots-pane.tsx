@@ -34,7 +34,10 @@ type Navigation = NativeStackNavigationProp<Routes, "Home">;
 function WorkspaceHeader(props: { name: string; status: string }) {
   return (
     <View className="flex-row items-baseline gap-2 px-4 pt-5 pb-1">
-      <AppText numberOfLines={1} className="shrink text-sm font-medium text-muted-foreground">
+      <AppText
+        numberOfLines={1}
+        className="shrink text-subheading font-medium text-muted-foreground"
+      >
         {props.name}
       </AppText>
       {props.status ? (
@@ -48,7 +51,7 @@ function WorkspaceHeader(props: { name: string; status: string }) {
 
 function GroupHeading(props: { label: string }) {
   return (
-    <AppText numberOfLines={1} className="px-4 pt-3 pb-1 text-xs text-muted-foreground">
+    <AppText numberOfLines={1} className="px-4 pt-3 pb-1 text-label text-muted-foreground">
       {props.label}
     </AppText>
   );
@@ -75,7 +78,7 @@ function NoWorkspaces() {
 }
 
 function EmptyGroup() {
-  return <AppText className="px-4 pb-3 text-xs text-muted-foreground">Drag chats here</AppText>;
+  return <AppText className="px-4 pb-3 text-label text-muted-foreground">Drag chats here</AppText>;
 }
 
 function BotList() {
