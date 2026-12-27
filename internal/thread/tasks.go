@@ -119,7 +119,7 @@ func (service *Service) stateIn(ctx context.Context, task store.BotTask, session
 		return api.TaskState(task.Status)
 	}
 	if task.Status == store.TaskWorking {
-		if inThread && len(service.options.Sessions.WaitingItems(ctx, sessionID, "")) > 0 {
+		if len(service.options.Sessions.WaitingItems(ctx, sessionID, "")) > 0 {
 			return api.TaskNeedsYou
 		}
 		return api.TaskWorking

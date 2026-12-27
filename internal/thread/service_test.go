@@ -293,6 +293,35 @@ func TestAThreadTaskNeedsTheUserOnlyForAPendingCard(t *testing.T) {
 	}
 }
 
+func TestAMainChatTaskNeedsTheUserForAPendingCard(t *testing.T) {
+	test := newFixture(t)
+	ctx := context.Background()
+	task := test.addTask(t, "Review PR #42")
+	task.Status = store.TaskWorking
+	if err := test.store.UpdateBotTask(ctx, task); err != nil {
+		t.Fatalf("mark task working: %v", err)
+	}
+
+	card, err := test.sessions.RequestApproval(ctx, session.CardRequest{
+		ChatSessionID: test.bot.SessionID,
+		BotSessionID:  test.bot.SessionID,
+		BotID:         test.bot.ID,
+		Text:          "Push the branch",
+	})
+	if err != nil {
+		t.Fatalf("request approval: %v", err)
+	}
+	if state := test.state(t, task.ID); state != api.TaskNeedsYou {
+		t.Fatalf("expected the pending card to need the user, got %s", state)
+	}
+	if _, err := test.sessions.AnswerCard(ctx, test.bot.SessionID, card.ID, "allow"); err != nil {
+		t.Fatalf("answer approval: %v", err)
+	}
+	if state := test.state(t, task.ID); state != api.TaskWorking {
+		t.Fatalf("expected the answered card to resume working, got %s", state)
+	}
+}
+
 func TestAThreadCanStartOnlyForAnOpenTaskWithoutAThread(t *testing.T) {
 	test := newFixture(t)
 	started := test.start(t, "Review PR #42")
