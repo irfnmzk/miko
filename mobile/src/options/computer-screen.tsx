@@ -8,6 +8,7 @@ import { computerSize, computerStatusText } from "~/features/computers/computer-
 
 import type { Routes } from "@/navigation/routes";
 import { useComputerChoice } from "@/options/use-computer-choice";
+import { WorkspaceSettingsAction } from "@/settings/workspace-settings-action";
 import { AppText } from "@/ui/app-text";
 import { ErrorLine } from "@/ui/error-line";
 import { ListRow } from "@/ui/list-row";
@@ -63,16 +64,19 @@ function ComputerRows(props: { choice: Choice }) {
   );
 }
 
-function ComputerBody(props: { botId: string }) {
+function ComputerBody(props: { botId: string; server: string }) {
   const choice = useComputerChoice(props.botId);
   return (
     <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
       <ErrorLine message={choice.error} />
       <MoveFailure choice={choice} />
       <ComputerRows choice={choice} />
-      <AppText className="px-4 text-xs text-muted-foreground">
-        Add or remove computers in the desktop's settings.
-      </AppText>
+      <View className="gap-3 px-4">
+        <AppText className="text-xs text-muted-foreground">
+          On desktop, open Settings &gt; Computers to add or remove computers.
+        </AppText>
+        <WorkspaceSettingsAction server={props.server} />
+      </View>
     </ScrollView>
   );
 }
@@ -83,7 +87,7 @@ export function ComputerScreen() {
   return (
     <ServerProvider server={params.server}>
       <ScreenFrame title="Computer" onBack={() => navigation.goBack()}>
-        <ComputerBody botId={params.botId} />
+        <ComputerBody botId={params.botId} server={params.server} />
       </ScreenFrame>
     </ServerProvider>
   );
