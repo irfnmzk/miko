@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BotsPane } from "@/bots/bots-pane";
 import { type HomeTab, homeTabs, homeTabTitles } from "@/home/home-tabs";
 import { TabBar } from "@/home/tab-bar";
-import { useTabBack } from "@/home/use-tab-back";
 import { SettingsPane } from "@/settings/settings-pane";
 import { TasksPane } from "@/tasks/tasks-pane";
 import { AppBar } from "@/ui/app-bar";
@@ -21,7 +20,6 @@ const panes = {
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<HomeTab>("bots");
-  useTabBack(selected, setSelected);
   return (
     <View className="flex-1 bg-header" style={{ paddingTop: insets.top }}>
       <AppBar

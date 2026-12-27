@@ -49,7 +49,6 @@ vi.mock("@/workspaces/secret-storage", () => ({
 }));
 vi.mock("@/bots/bots-pane", () => ({ BotsPane: () => null }));
 vi.mock("@/settings/settings-pane", () => ({ SettingsPane: () => null }));
-vi.mock("@/home/use-tab-back", () => ({ useTabBack: () => undefined }));
 vi.mock("@/home/tab-bar", () => ({ TabBar: () => null }));
 vi.mock("@/ui/app-bar", () => ({ AppBar: () => null }));
 vi.mock("@/ui/screen-content", () => ({
