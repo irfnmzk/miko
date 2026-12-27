@@ -7,6 +7,7 @@ import type { Bot } from "~/api/types";
 import { toMascot } from "~/features/bots/mascot-parts";
 import { alwaysAllowDescription } from "~/features/vault/always-allow-description";
 
+import { JobDescriptionRow } from "@/bot-settings/job-description-row";
 import { SharingSection } from "@/bot-settings/sharing-section";
 import { useAlwaysAllow } from "@/bot-settings/use-always-allow";
 import { useBotSettings } from "@/bot-settings/use-bot-settings";
@@ -55,6 +56,7 @@ function IdentitySection(props: { bot: Bot; settings: Settings }) {
         maxLength={30}
         onSave={(label) => void settings.update({ label })}
       />
+      <JobDescriptionRow job={bot.job.text} />
     </ListSection>
   );
 }
