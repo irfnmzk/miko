@@ -12,6 +12,7 @@ import {
   layoutVersion,
   type PlacedRow,
   placeRows,
+  rowHeight,
 } from "@/bots/bot-drag-layout";
 import { botListRows } from "@/bots/bot-list-rows";
 import { emptyWorkspace } from "@/live/live-store";
@@ -145,6 +146,19 @@ function versionOf(patch: Partial<Bot>): string {
     1,
   );
 }
+
+describe("rowHeight", () => {
+  it("makes space for both bot text roles at enlarged font sizes", () => {
+    expect(rowHeight("bot", 1)).toBe(68);
+    expect(rowHeight("bot", 2)).toBe(110);
+  });
+
+  it("makes headings and empty groups grow with text", () => {
+    expect(rowHeight("heading", 1)).toBe(33);
+    expect(rowHeight("heading", 2)).toBe(50);
+    expect(rowHeight("empty", 2)).toBe(46);
+  });
+});
 
 describe("layoutVersion", () => {
   it("changes when a bot moves, not when it replies", () => {

@@ -38,7 +38,7 @@ export function BotRow(props: BotRowProps) {
         <View className="flex-row items-center gap-2">
           <AppText
             numberOfLines={1}
-            className={cn("shrink text-sm", recent ? "font-semibold" : "font-medium")}
+            className={cn("shrink text-heading", recent ? "font-semibold" : "font-medium")}
           >
             {props.bot.name}
           </AppText>
@@ -46,7 +46,7 @@ export function BotRow(props: BotRowProps) {
         {line ? (
           <AppText
             numberOfLines={1}
-            className={cn("text-xs", recent ? "text-foreground" : "text-muted-foreground")}
+            className={cn("text-sm", recent ? "text-foreground" : "text-muted-foreground")}
           >
             {line}
           </AppText>
