@@ -55,7 +55,7 @@ export function TaskCompletionBar(props: { server: string; task: Task | undefine
         <Button
           label={label}
           accessibilityLabel={accessibilityLabel}
-          tone="text"
+          tone={action === "done" ? "secondary" : "text"}
           busy={completion.isBusy(props.server, task)}
           onPress={() => {
             if (action === "not-done") void markNotDone(task);

@@ -75,7 +75,7 @@ export function TaskRow(props: {
         <Button
           label={actionLabel}
           accessibilityLabel={accessibilityAction}
-          tone="text"
+          tone={action === "done" ? "secondary" : "text"}
           busy={props.actionBusy}
           onPress={() => {
             if (action === "not-done") props.onMarkNotDone(task);
