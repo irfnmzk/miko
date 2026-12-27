@@ -27,7 +27,7 @@ func (service *Service) Tasks(ctx context.Context, botID string) ([]api.Task, er
 		if found {
 			sessionID = thread.SessionID
 		}
-		listed = append(listed, service.taskToAPI(ctx, task, thread, found, service.stateIn(task, sessionID, found)))
+		listed = append(listed, service.taskToAPI(ctx, task, thread, found, service.stateIn(ctx, task, sessionID, found)))
 	}
 	return listed, nil
 }
@@ -109,21 +109,23 @@ func (service *Service) lastReply(ctx context.Context, sessionID string) string 
 func (service *Service) StateOf(ctx context.Context, task store.BotTask) api.TaskState {
 	thread, err := service.options.Store.ThreadOfTask(ctx, task.ID)
 	if err == nil {
-		return service.stateIn(task, thread.SessionID, true)
+		return service.stateIn(ctx, task, thread.SessionID, true)
 	}
-	return service.stateIn(task, service.mainChatOf(ctx, task.BotID), false)
+	return service.stateIn(ctx, task, service.mainChatOf(ctx, task.BotID), false)
 }
 
-func (service *Service) stateIn(task store.BotTask, sessionID string, inThread bool) api.TaskState {
+func (service *Service) stateIn(ctx context.Context, task store.BotTask, sessionID string, inThread bool) api.TaskState {
 	if task.Status.Closed() {
 		return api.TaskState(task.Status)
 	}
-	running := service.options.Sessions.IsWorking(sessionID)
-	if running && (inThread || task.Status == store.TaskWorking) {
+	if task.Status == store.TaskWorking {
+		if inThread && len(service.options.Sessions.WaitingItems(ctx, sessionID, "")) > 0 {
+			return api.TaskNeedsYou
+		}
 		return api.TaskWorking
 	}
-	if task.Status == store.TaskWorking {
-		return api.TaskNeedsYou
+	if service.options.Sessions.IsWorking(sessionID) && inThread {
+		return api.TaskWorking
 	}
 	return api.TaskState(task.Status)
 }
