@@ -252,19 +252,44 @@ func TestAThreadWorksInItsOwnSessionAndLeavesTheMainChatFree(t *testing.T) {
 	}
 }
 
-func TestAThreadTaskNeedsTheUserWhenItsTurnEndsAndOnlyItsStartShowsAsALine(t *testing.T) {
+func TestAThreadTaskRemainsWorkingWhenItsTurnEndsWithoutACard(t *testing.T) {
 	test := newFixture(t)
 
 	started := test.start(t, "Review PR #42")
 
-	if state := test.state(t, started.TaskID); state != api.TaskNeedsYou {
-		t.Fatalf("expected the task to need the user, got %s", state)
+	if state := test.state(t, started.TaskID); state != api.TaskWorking {
+		t.Fatalf("expected the task to stay working, got %s", state)
 	}
 	if summary := test.thread(t, started.ID).Summary; summary != "On it." {
 		t.Fatalf("expected the last reply kept, got %q", summary)
 	}
 	if events := test.mainChatThreadEvents(t); strings.Join(events, ",") != "started" {
 		t.Fatalf("expected only a started line in the main chat, got %v", events)
+	}
+}
+
+func TestAThreadTaskNeedsTheUserOnlyForAPendingCard(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Review PR #42")
+	ctx := context.Background()
+
+	card, err := test.sessions.RequestApproval(ctx, session.CardRequest{
+		ChatSessionID: started.SessionID,
+		BotSessionID:  started.SessionID,
+		BotID:         test.bot.ID,
+		Text:          "Push the branch",
+	})
+	if err != nil {
+		t.Fatalf("request approval: %v", err)
+	}
+	if state := test.state(t, started.TaskID); state != api.TaskNeedsYou {
+		t.Fatalf("expected the pending card to need the user, got %s", state)
+	}
+	if _, err := test.sessions.AnswerCard(ctx, started.SessionID, card.ID, "allow"); err != nil {
+		t.Fatalf("answer approval: %v", err)
+	}
+	if state := test.state(t, started.TaskID); state != api.TaskWorking {
+		t.Fatalf("expected the answered card to resume working, got %s", state)
 	}
 }
 
@@ -537,7 +562,7 @@ func TestATodoTaskGetsItsThreadOnlyWithTheUsersFirstMessage(t *testing.T) {
 	}
 }
 
-func TestReopeningADoneTaskLeavesItWaitingOnTheUser(t *testing.T) {
+func TestReopeningADoneTaskLeavesItWorking(t *testing.T) {
 	test := newFixture(t)
 	started := test.start(t, "Review PR #42")
 	ctx := context.Background()
@@ -547,8 +572,8 @@ func TestReopeningADoneTaskLeavesItWaitingOnTheUser(t *testing.T) {
 		t.Fatalf("reopen: %v", err)
 	}
 
-	if state := test.state(t, started.TaskID); state != api.TaskNeedsYou {
-		t.Fatalf("expected the task waiting on the user, got %s", state)
+	if state := test.state(t, started.TaskID); state != api.TaskWorking {
+		t.Fatalf("expected the task working, got %s", state)
 	}
 }
 
@@ -643,8 +668,8 @@ func TestANoteFromAThreadLeavesTheTaskAsItWas(t *testing.T) {
 	test.waitIdle(t, test.bot.SessionID)
 	test.waitIdle(t, started.SessionID)
 
-	if state := test.state(t, started.TaskID); state != api.TaskNeedsYou {
-		t.Fatalf("expected the task still waiting, got %s", state)
+	if state := test.state(t, started.TaskID); state != api.TaskWorking {
+		t.Fatalf("expected the task still working, got %s", state)
 	}
 }
 
