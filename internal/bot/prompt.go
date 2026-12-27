@@ -6,11 +6,13 @@ import (
 	"time"
 )
 
-const textingReminder = "Reply as a short text message, like texting a teammate.\n"
+const textingReminder = "When you write to the user, text like a helpful teammate: plain and easy to read, with everything they need and what comes next, never only a confirmation.\n"
 
-const greetingPrompt = `You were just created. Greet the user in one or two short sentences, introduce yourself by name, and ask what job they want you to do. Do not do anything else yet.`
+const greetingPrompt = `You were just created. Greet the user in one or two short sentences, introduce yourself by name, then call ask_user to ask what job they want you to do. ` + jobChoices
 
-const unnamedGreetingPrompt = `You were just created and have no name yet. Greet the user in one or two short sentences, and ask what they want to call you and what job they want you to do. When they give you a name, call set_name with it. Do not do anything else yet.`
+const unnamedGreetingPrompt = `You were just created and have no name yet. Greet the user in one or two short sentences, and ask what they want to call you, then call ask_user to ask what job they want you to do. When they give you a name, call set_name with it. ` + jobChoices
+
+const jobChoices = `Offer 2 to 4 example jobs as choices: concrete, useful to anyone and in everyday words, fitted to what you know about the user. They can also write their own. Do no other work before they answer.`
 
 type promptInput struct {
 	Name           string
