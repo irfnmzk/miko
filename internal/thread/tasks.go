@@ -118,13 +118,17 @@ func (service *Service) stateIn(ctx context.Context, task store.BotTask, session
 	if task.Status.Closed() {
 		return api.TaskState(task.Status)
 	}
-	if task.Status == store.TaskWorking {
-		if inThread && len(service.options.Sessions.WaitingItems(ctx, sessionID, "")) > 0 {
-			return api.TaskNeedsYou
-		}
+	if !inThread {
+		return api.TaskState(task.Status)
+	}
+	unfinished := task.Status == store.TaskWorking || task.Status == store.TaskBlocked
+	if unfinished && len(service.options.Sessions.WaitingItems(ctx, sessionID, "")) > 0 {
+		return api.TaskNeedsYou
+	}
+	if service.options.Sessions.IsWorking(sessionID) {
 		return api.TaskWorking
 	}
-	if service.options.Sessions.IsWorking(sessionID) && inThread {
+	if unfinished && service.options.Sessions.HasBackgroundCommands(sessionID) {
 		return api.TaskWorking
 	}
 	return api.TaskState(task.Status)
@@ -177,6 +181,12 @@ func (service *Service) Publish(ctx context.Context, botID string) {
 		return
 	}
 	service.options.Publisher.Publish(api.Event{Type: api.EventTasksChanged, BotID: botID, Tasks: listed})
+}
+
+func (service *Service) PublishTaskOfSession(ctx context.Context, sessionID string) {
+	if thread, found := service.OfSession(ctx, sessionID); found {
+		service.Publish(ctx, thread.BotID)
+	}
 }
 
 func (service *Service) PublishTask(ctx context.Context, task store.BotTask) {

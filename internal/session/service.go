@@ -370,6 +370,10 @@ func (service *Service) updateItem(ctx context.Context, record store.Item) error
 	return nil
 }
 
+func (service *Service) HasBackgroundCommands(sessionID string) bool {
+	return len(service.backgroundOf(sessionID)) > 0
+}
+
 func (service *Service) PublishSession(ctx context.Context, sessionID string) {
 	service.publishSession(ctx, sessionID)
 }

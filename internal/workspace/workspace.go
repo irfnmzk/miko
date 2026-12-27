@@ -228,6 +228,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 	sealer := secret.ForHome(home)
 	var secrets *vault.Service
 	var bots *bot.Service
+	var threads *thread.Service
 	machines := func(ctx context.Context, agentSessionID string) (harness.Machine, error) {
 		machine, err := secrets.Machines(computers.ForAgentSession)(ctx, agentSessionID)
 		if err != nil {
@@ -239,7 +240,10 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 		Wake: func(ctx context.Context, sessionID string, trigger string, text string) {
 			sessions.ContinueLater(ctx, sessionID, trigger, text)
 		},
-		Changed: func(sessionID string) { sessions.PublishSession(context.Background(), sessionID) },
+		Changed: func(sessionID string) {
+			sessions.PublishSession(context.Background(), sessionID)
+			threads.PublishTaskOfSession(context.Background(), sessionID)
+		},
 	})
 	moveToBackground := backgroundMover(database, commands)
 	toolServerVisits := func(server harness.ToolServer) int {
@@ -302,7 +306,7 @@ func (workspace *Workspace) assemble(settings Settings, home string, database *s
 			return bots.RunGitInHome(ctx, botID, line, windowsLine)
 		},
 	})
-	threads := thread.NewService(thread.Options{
+	threads = thread.NewService(thread.Options{
 		Store:     database,
 		Sessions:  sessions,
 		Publisher: hub,

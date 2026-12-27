@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { TaskDone, TaskNeedsYou, TaskTodo } from "~/api/types";
+import { TaskDone, TaskNeedsYou, TaskTodo, TaskWorking } from "~/api/types";
 import { taskFixture } from "~/features/tasks/task-fixture";
 
 import { liveOf, replaceTasks } from "@/live/live-store";
@@ -73,7 +73,7 @@ describe("markTaskNotDone", () => {
     expect(state()).toBe(TaskDone);
   });
 
-  it("restores a thread task to needs you and an unstarted task to to do", async () => {
+  it("restores a thread task to working and an unstarted task to to do", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(null, { status: 204 })),
@@ -97,7 +97,7 @@ describe("markTaskNotDone", () => {
 
     await markTaskNotDone(connection, threadTask);
 
-    expect(state()).toBe(TaskNeedsYou);
+    expect(state()).toBe(TaskWorking);
     expect(reopenedTaskState(draftTask)).toBe(TaskTodo);
   });
 });
