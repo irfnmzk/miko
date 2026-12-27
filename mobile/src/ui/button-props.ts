@@ -4,6 +4,7 @@ export type ButtonTone = "primary" | "secondary" | "danger" | "text";
 
 export interface ButtonProps {
   label: string;
+  accessibilityLabel?: string;
   onPress: () => void;
   icon?: LucideIcon;
   tone?: ButtonTone;
