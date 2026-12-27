@@ -143,7 +143,7 @@ function ChatBody() {
             <Spinner />
           </View>
         )}
-        <TaskCompletionBar task={task} />
+        <TaskCompletionBar server={params.server} task={task} />
         <Composer sessionId={params.sessionId} botId={params.botId} running={chat.running} />
       </KeyboardAvoidingView>
     </SafeAreaView>

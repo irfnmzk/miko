@@ -4,10 +4,11 @@ import type { Bot, Task } from "~/api/types";
 import { TaskNeedsYou, TaskReview } from "~/api/types";
 import { statusLookOf } from "~/features/tasks/status-look";
 import { taskDetailLine } from "~/features/tasks/task-groups";
-import { isSettledTask, taskStateLabel } from "~/features/tasks/task-state";
+import { taskStateLabel } from "~/features/tasks/task-state";
 import { shortAgo } from "~/lib/short-ago";
 
 import { BotAvatar } from "@/bots/bot-avatar";
+import { taskCompletionAction } from "@/tasks/task-completion-actions";
 import { StatusSlime } from "@/tasks/status-slime";
 import { AppText } from "@/ui/app-text";
 import { Button } from "@/ui/button";
@@ -34,11 +35,10 @@ export function TaskRow(props: {
   const state = taskStateLabel(task);
   const detail = taskDetailLine(task);
   const line = [props.place, detail].filter(Boolean).join(" · ");
-  const settled = isSettledTask(task);
-  const actionLabel = settled ? "Mark as not done" : "Mark as done";
-  const accessibilityAction = settled
-    ? `Mark ${task.title} as not done`
-    : `Mark ${task.title} as done`;
+  const action = taskCompletionAction(task);
+  const actionLabel = action === "not-done" ? "Mark as not done" : "Mark as done";
+  const accessibilityAction =
+    action === "not-done" ? `Mark ${task.title} as not done` : `Mark ${task.title} as done`;
   return (
     <View className="flex-row items-center gap-1 px-2 py-1">
       <Pressable
@@ -71,16 +71,18 @@ export function TaskRow(props: {
           </View>
         </View>
       </Pressable>
-      <Button
-        label={actionLabel}
-        accessibilityLabel={accessibilityAction}
-        tone="text"
-        busy={props.actionBusy}
-        onPress={() => {
-          if (settled) props.onMarkNotDone(task);
-          else props.onMarkDone(task);
-        }}
-      />
+      {action === null ? null : (
+        <Button
+          label={actionLabel}
+          accessibilityLabel={accessibilityAction}
+          tone="text"
+          busy={props.actionBusy}
+          onPress={() => {
+            if (action === "not-done") props.onMarkNotDone(task);
+            else props.onMarkDone(task);
+          }}
+        />
+      )}
     </View>
   );
 }

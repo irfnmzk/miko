@@ -17,22 +17,27 @@ import { ErrorLine } from "@/ui/error-line";
 import { ListSection } from "@/ui/list-section";
 import { Spinner } from "@/ui/spinner";
 
+interface CompletedTask {
+  server: string;
+  task: Task;
+}
+
 export function TasksPane() {
   const insets = useSafeAreaInsets();
   const tasks = useAllTasks();
   const openTask = useOpenTask();
   const completion = useTaskCompletion();
-  const [completedTask, setCompletedTask] = useState<Task | null>(null);
+  const [completedTask, setCompletedTask] = useState<CompletedTask | null>(null);
   const now = useNow(60_000);
   const empty = tasks.open.length === 0 && tasks.settled.length === 0;
   const dismissCompletion = useCallback(() => setCompletedTask(null), []);
 
-  async function markDone(task: Task) {
-    if (await completion.markDone(task)) setCompletedTask(task);
+  async function markDone(server: string, task: Task) {
+    if (await completion.markDone(server, task)) setCompletedTask({ server, task });
   }
 
-  async function markNotDone(task: Task) {
-    if (await completion.markNotDone(task)) dismissCompletion();
+  async function markNotDone(server: string, task: Task) {
+    if (await completion.markNotDone(server, task)) dismissCompletion();
   }
 
   function rows(entries: TaskListEntry[]) {
@@ -44,9 +49,9 @@ export function TasksPane() {
         place={entry.place}
         now={now}
         onPress={() => openTask(entry.server, entry.task)}
-        onMarkDone={(task) => void markDone(task)}
-        onMarkNotDone={(task) => void markNotDone(task)}
-        actionBusy={completion.busyTaskId === entry.task.id}
+        onMarkDone={(task) => void markDone(entry.server, task)}
+        onMarkNotDone={(task) => void markNotDone(entry.server, task)}
+        actionBusy={completion.isBusy(entry.server, entry.task)}
       />
     ));
   }
@@ -67,10 +72,10 @@ export function TasksPane() {
       <ErrorLine message={tasks.error || completion.error} />
       {completedTask ? (
         <TaskCompletionNotice
-          task={completedTask}
-          busy={completion.busyTaskId === completedTask.id}
+          task={completedTask.task}
+          busy={completion.isBusy(completedTask.server, completedTask.task)}
           error={completion.error}
-          onUndo={() => void markNotDone(completedTask)}
+          onUndo={() => void markNotDone(completedTask.server, completedTask.task)}
           onDismiss={dismissCompletion}
         />
       ) : null}

@@ -49,11 +49,11 @@ function TasksBody() {
   const dismissCompletion = useCallback(() => setCompletedTask(null), []);
 
   async function markDone(task: Task) {
-    if (await completion.markDone(task)) setCompletedTask(task);
+    if (await completion.markDone(params.server, task)) setCompletedTask(task);
   }
 
   async function markNotDone(task: Task) {
-    if (await completion.markNotDone(task)) dismissCompletion();
+    if (await completion.markNotDone(params.server, task)) dismissCompletion();
   }
 
   function rows(list: Task[]) {
@@ -67,7 +67,7 @@ function TasksBody() {
         onPress={() => openTask(params.server, task)}
         onMarkDone={(known) => void markDone(known)}
         onMarkNotDone={(known) => void markNotDone(known)}
-        actionBusy={completion.busyTaskId === task.id}
+        actionBusy={completion.isBusy(params.server, task)}
       />
     ));
   }
@@ -86,7 +86,7 @@ function TasksBody() {
       {completedTask ? (
         <TaskCompletionNotice
           task={completedTask}
-          busy={completion.busyTaskId === completedTask.id}
+          busy={completion.isBusy(params.server, completedTask)}
           error={completion.error}
           onUndo={() => void markNotDone(completedTask)}
           onDismiss={dismissCompletion}

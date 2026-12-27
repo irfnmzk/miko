@@ -3,6 +3,7 @@ import { View } from "react-native";
 
 import type { Task } from "~/api/types";
 
+import { completionUndoAccessibilityLabel } from "@/tasks/task-completion-actions";
 import { AppText } from "@/ui/app-text";
 import { Button } from "@/ui/button";
 
@@ -26,7 +27,13 @@ export function TaskCompletionNotice(props: {
       <AppText accessibilityRole="alert" className="shrink text-sm text-foreground">
         {props.error || `Task marked as done: ${props.task.title}`}
       </AppText>
-      <Button label="Undo" tone="text" busy={props.busy} onPress={props.onUndo} />
+      <Button
+        label="Undo"
+        accessibilityLabel={completionUndoAccessibilityLabel(props.task)}
+        tone="text"
+        busy={props.busy}
+        onPress={props.onUndo}
+      />
     </View>
   );
 }
