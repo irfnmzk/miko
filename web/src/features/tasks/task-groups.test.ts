@@ -11,12 +11,20 @@ describe("taskGroups", () => {
       taskFixture({ id: "ready", state: "review" }),
       taskFixture({ id: "blocked", state: "blocked" }),
       taskFixture({ id: "working", state: "working" }),
+      taskFixture({ id: "needs", state: "needs_you" }),
     ];
 
     const groups = taskGroups(tasks);
 
-    expect(groups.map((group) => group.label)).toEqual(["Needs you", "Ready", "Working", "To do"]);
-    expect(groups[0]?.tasks.map((task) => task.id)).toEqual(["blocked"]);
+    expect(groups.map((group) => group.label)).toEqual([
+      "Needs you",
+      "Ready",
+      "Working",
+      "To do",
+      "Blocked",
+    ]);
+    expect(groups[0]?.tasks.map((task) => task.id)).toEqual(["needs"]);
+    expect(groups.at(-1)?.tasks.map((task) => task.id)).toEqual(["blocked"]);
     expect(settledCount(tasks)).toBe(1);
   });
 

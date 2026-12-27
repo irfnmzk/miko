@@ -1,4 +1,4 @@
-import { TaskDone, TaskNeedsYou, TaskTodo, type Task, type TaskState } from "~/api/types";
+import { TaskDone, TaskTodo, TaskWorking, type Task, type TaskState } from "~/api/types";
 
 import type { Connection } from "@/api/connection";
 import { finishTask, reopenTask } from "@/api/endpoints";
@@ -35,7 +35,7 @@ async function saveTaskState(
 }
 
 export function reopenedTaskState(task: Task): TaskState {
-  return task.thread === undefined ? TaskTodo : TaskNeedsYou;
+  return task.thread === undefined ? TaskTodo : TaskWorking;
 }
 
 export async function markTaskDone(connection: Connection, task: Task): Promise<void> {

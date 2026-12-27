@@ -72,12 +72,21 @@ type nopPublisher struct{}
 
 func (nopPublisher) Publish(api.Event) {}
 
+type recordingPublisher struct {
+	events []api.Event
+}
+
+func (publisher *recordingPublisher) Publish(event api.Event) {
+	publisher.events = append(publisher.events, event)
+}
+
 type fixture struct {
 	service  *Service
 	sessions *session.Service
 	store    *store.Store
 	harness  *fakeHarness
 	bot      store.Bot
+	jobs     map[string][]api.BackgroundCommand
 	now      *time.Time
 	commands *[]string
 	finished chan string
@@ -94,7 +103,8 @@ func newFixture(t *testing.T) fixture {
 	fake := &fakeHarness{}
 	now := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}, Now: clock})
+	jobs := map[string][]api.BackgroundCommand{}
+	sessions := session.NewService(session.Options{Store: database, Harnesses: []harness.Harness{fake}, Publisher: nopPublisher{}, Now: clock, Background: func(sessionID string) []api.BackgroundCommand { return jobs[sessionID] }})
 	fake.listener = sessions.HandleHarnessEvent
 	ctx := context.Background()
 	chat, err := sessions.CreateBotChat(ctx, directory, "Dev", api.SelectionRequest{})
@@ -127,7 +137,7 @@ func newFixture(t *testing.T) fixture {
 		service.OnTurnFinished(ctx, turn)
 		finished <- turn.Session.ID
 	})
-	return fixture{service: service, sessions: sessions, store: database, harness: fake, bot: bot, now: &now, commands: &commands, finished: finished}
+	return fixture{service: service, sessions: sessions, store: database, harness: fake, bot: bot, jobs: jobs, now: &now, commands: &commands, finished: finished}
 }
 
 func fakeGitOutput(line string) string {
@@ -290,6 +300,86 @@ func TestAThreadTaskNeedsTheUserOnlyForAPendingCard(t *testing.T) {
 	}
 	if state := test.state(t, started.TaskID); state != api.TaskWorking {
 		t.Fatalf("expected the answered card to resume working, got %s", state)
+	}
+}
+
+func (test fixture) setStatus(t *testing.T, taskID string, status store.TaskStatus) {
+	t.Helper()
+	task, err := test.store.BotTask(context.Background(), taskID)
+	if err != nil {
+		t.Fatalf("read task: %v", err)
+	}
+	task.Status = status
+	if err := test.store.UpdateBotTask(context.Background(), task); err != nil {
+		t.Fatalf("set status: %v", err)
+	}
+}
+
+func TestABlockedTaskShowsWorkingWhileItsThreadRunsABackgroundCommand(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Watch CI")
+	test.waitIdle(t, started.SessionID)
+	test.setStatus(t, started.TaskID, store.TaskBlocked)
+	before := test.state(t, started.TaskID)
+
+	test.jobs[started.SessionID] = []api.BackgroundCommand{{ID: "job-1", Label: "CI"}}
+	during := test.state(t, started.TaskID)
+	delete(test.jobs, started.SessionID)
+	after := test.state(t, started.TaskID)
+
+	if before != api.TaskBlocked || during != api.TaskWorking || after != api.TaskBlocked {
+		t.Fatalf("expected working only while the command runs, got %s, %s and %s", before, during, after)
+	}
+}
+
+func TestABackgroundCommandChangingSendsTheTasksOfItsThread(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Watch CI")
+	test.waitIdle(t, started.SessionID)
+	test.setStatus(t, started.TaskID, store.TaskBlocked)
+	test.jobs[started.SessionID] = []api.BackgroundCommand{{ID: "job-1", Label: "CI"}}
+	publisher := &recordingPublisher{}
+	test.service.options.Publisher = publisher
+
+	test.service.PublishTaskOfSession(context.Background(), test.bot.SessionID)
+	test.service.PublishTaskOfSession(context.Background(), started.SessionID)
+
+	if len(publisher.events) != 1 || publisher.events[0].Type != api.EventTasksChanged || publisher.events[0].Tasks[0].State != api.TaskWorking {
+		t.Fatalf("expected one update with the task working, got %+v", publisher.events)
+	}
+}
+
+func TestAReadyTaskStaysReadyWhileABackgroundCommandRuns(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Build the page")
+	test.waitIdle(t, started.SessionID)
+	test.setStatus(t, started.TaskID, store.TaskReview)
+	test.jobs[started.SessionID] = []api.BackgroundCommand{{ID: "job-1", Label: "Dev server"}}
+
+	if state := test.state(t, started.TaskID); state != api.TaskReview {
+		t.Fatalf("expected the task to stay ready, got %s", state)
+	}
+}
+
+func TestABlockedTaskWithAPendingCardNeedsTheUser(t *testing.T) {
+	test := newFixture(t)
+	started := test.start(t, "Deploy")
+	test.waitIdle(t, started.SessionID)
+	test.setStatus(t, started.TaskID, store.TaskBlocked)
+	test.jobs[started.SessionID] = []api.BackgroundCommand{{ID: "job-1", Label: "Dev server"}}
+
+	_, err := test.sessions.RequestApproval(context.Background(), session.CardRequest{
+		ChatSessionID: started.SessionID,
+		BotSessionID:  started.SessionID,
+		BotID:         test.bot.ID,
+		Text:          "Push the branch",
+	})
+	if err != nil {
+		t.Fatalf("request approval: %v", err)
+	}
+
+	if state := test.state(t, started.TaskID); state != api.TaskNeedsYou {
+		t.Fatalf("expected the pending card to need the user, got %s", state)
 	}
 }
 

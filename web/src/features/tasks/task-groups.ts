@@ -9,10 +9,11 @@ export interface TaskGroup {
 }
 
 const groups: { key: string; label: string; states: TaskState[] }[] = [
-  { key: "needs_you", label: "Needs you", states: [TaskNeedsYou, TaskBlocked] },
+  { key: "needs_you", label: "Needs you", states: [TaskNeedsYou] },
   { key: "ready", label: "Ready", states: [TaskReview] },
   { key: "working", label: "Working", states: [TaskWorking] },
   { key: "todo", label: "To do", states: [TaskTodo] },
+  { key: "blocked", label: "Blocked", states: [TaskBlocked] },
 ];
 
 function newestFirst(tasks: readonly Task[]): Task[] {
