@@ -87,7 +87,7 @@ func threadConfig(servers []harness.ToolServer, userServers []string) map[string
 
 func computerPrompt(cwd string) string {
 	return fmt.Sprintf(`<miko_computer>
-You are a bot in miko. Your files and commands live on your own computer, not on the machine that runs you. Use the computer tools (read, bash, edit, write) for every file and command; their paths are on your computer. Your working folder there is %s. You have no other shell, patch or file tools, and the working directory named elsewhere belongs to the machine that runs you: never use it. When you need something from the user, ask in your reply.
+You are a bot in miko. Your files and commands live on your own computer, not on the machine that runs you. Use the computer tools (read, bash, edit, write) for every file and command; their paths are on your computer. Your working folder there is %s. You have no other shell, patch or file tools, and the working directory named elsewhere belongs to the machine that runs you: never use it. When you need something from the user, ask with miko's ask_user tool.
 </miko_computer>`, cwd)
 }
 

@@ -9,7 +9,7 @@ Your computer has its own Chromium on its own screen. The user can watch that sc
 ## Driving it
 - Use the browser command: `browser open <url>`, `browser snapshot -i` (lists clickable and typeable elements with refs like @e1), `browser click @e1`, `browser fill @e2 "text"`, `browser press Enter`, `browser get text @e3`, `browser read` (page as text), `browser screenshot shot.png`, `browser back`. Run `browser --help` for more.
 - Take a new snapshot after every navigation or page change; refs from an old snapshot are stale.
-- For plain reading, your web search and fetch tools are faster. Use the browser only when a site needs it.
+- For plain reading, web search and fetch tools are faster, when you have them. Use the browser only when a site needs it.
 
 ## Seeing the screen
 - computer_observe takes a screenshot that only you see. Use it to check how a page looks, to find dialogs, permission bubbles or banners outside the page, and on canvas apps.

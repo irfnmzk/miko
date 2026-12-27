@@ -178,10 +178,10 @@ func promptCount(test fixture) int {
 	return len(test.harness.prompts)
 }
 
-func TestEveryTurnRemindsTheBotToTextShort(t *testing.T) {
+func TestEveryTurnRemindsTheBotToTextHelpfully(t *testing.T) {
 	block := turnBlock(promptInput{Name: "Miko", Now: time.Now(), Trigger: "user"}, false)
 
-	if !strings.Contains(block, "short text message") {
-		t.Fatalf("expected the turn block to remind the bot to text short, got %q", block)
+	if !strings.Contains(block, "never only a confirmation") {
+		t.Fatalf("expected the turn block to remind the bot to text helpfully, got %q", block)
 	}
 }

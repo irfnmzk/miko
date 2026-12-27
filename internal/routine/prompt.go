@@ -29,7 +29,7 @@ func (service *Service) runPrompt(ctx context.Context, routine store.Routine, la
 	return builder.String()
 }
 
-const BackgroundRules = "\nNobody watches this run, and nothing you write here reaches the user. When there is something the user should know or your main chat should act on, send it with message_main_chat: the news itself, with file paths, ::miko-page lines and links. When there is nothing new, send nothing. End with one short line of what you found; it is kept as this run's result for your next runs.\n"
+const BackgroundRules = "\nNobody watches this run, and nothing you write here reaches the user. When there is something the user should know or your main chat should act on, send it with message_main_chat: the news itself, with file paths, ::miko-page lines and links. Start with what needs the user (a decision, an action, a problem), then at most three new points; leave out your steps and checks that found nothing, unless the instructions ask for a full report. When there is nothing new, send nothing. End with one short line of what you found; it is kept as this run's result for your next runs.\n"
 
 func (service *Service) earlierResults(ctx context.Context, routineID string) string {
 	runs, err := service.options.Store.RecentRuns(ctx, routineID, earlierRunCount)
