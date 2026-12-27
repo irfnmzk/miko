@@ -25,10 +25,15 @@ export function SettingsPane() {
       contentContainerClassName="gap-6 px-4 pt-6"
       contentContainerStyle={{ paddingBottom: tabBarClearance(insets.bottom) }}
     >
-      <ListSection title="Connections">
+      <ListSection title="Workspace">
         <ListRow
           icon={Monitor}
-          label="Workspaces"
+          label="Workspace settings"
+          description={
+            workspaceCount === 0
+              ? "Add a workspace to manage its settings."
+              : "Account, Connections, Vault, Computers and more."
+          }
           value={String(workspaceCount)}
           onPress={() => navigation.navigate("Workspaces")}
         />
