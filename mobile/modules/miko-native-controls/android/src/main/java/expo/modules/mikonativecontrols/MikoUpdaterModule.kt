@@ -11,10 +11,14 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
-import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -24,6 +28,8 @@ private const val statusEvent = "onUpdateStatus"
 private const val timeoutMs = 30_000
 
 class MikoUpdaterModule : Module() {
+  private val updateScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
   private val context: Context
     get() = appContext.reactContext ?: throw CodedException("The app context is gone")
 
@@ -48,6 +54,7 @@ class MikoUpdaterModule : Module() {
     }
 
     OnDestroy {
+      updateScope.cancel()
       runCatching { context.unregisterReceiver(statusReceiver) }
     }
 
@@ -63,19 +70,25 @@ class MikoUpdaterModule : Module() {
       context.startActivity(intent)
     }
 
-    AsyncFunction("downloadAndInstall") { url: String, sha256: String, promise: Promise ->
-      try {
-        val apk = download(url)
-        verify(apk, sha256)
-        install(apk)
-        promise.resolve(null)
-      } catch (failure: Exception) {
-        promise.reject(CodedException(failure.message ?: "The update failed", failure))
-      }
+    AsyncFunction("downloadAndInstall") Coroutine { url: String, sha256: String ->
+      UpdateWorker(
+        updateScope.coroutineContext,
+        appContext.modulesQueue.coroutineContext,
+      ).run(
+        {
+          val apk = download(url, it)
+          verify(apk, sha256)
+          install(apk, it)
+        },
+        { status -> sendEvent(statusEvent, status) },
+      )
     }
   }
 
-  private fun download(url: String): File {
+  private suspend fun download(
+    url: String,
+    sendStatus: suspend (Map<String, Any?>) -> Unit,
+  ): File {
     val folder = File(context.cacheDir, "updates").apply { mkdirs() }
     val apk = File(folder, "miko-android.apk")
     val connection = URL(url).openConnection() as HttpURLConnection
@@ -85,14 +98,18 @@ class MikoUpdaterModule : Module() {
       if (connection.responseCode != HttpURLConnection.HTTP_OK) {
         throw IllegalStateException("Download failed: HTTP ${connection.responseCode}")
       }
-      copyWithProgress(connection, apk)
+      copyWithProgress(connection, apk, sendStatus)
     } finally {
       connection.disconnect()
     }
     return apk
   }
 
-  private fun copyWithProgress(connection: HttpURLConnection, apk: File) {
+  private suspend fun copyWithProgress(
+    connection: HttpURLConnection,
+    apk: File,
+    sendStatus: suspend (Map<String, Any?>) -> Unit,
+  ) {
     val total = connection.contentLengthLong
     var copied = 0L
     var lastPercent = -1
@@ -107,7 +124,7 @@ class MikoUpdaterModule : Module() {
           val percent = if (total > 0) (copied * 100 / total).toInt() else 0
           if (percent != lastPercent) {
             lastPercent = percent
-            sendEvent(statusEvent, mapOf("phase" to "downloading", "progress" to percent))
+            sendStatus(mapOf("phase" to "downloading", "progress" to percent))
           }
         }
       }
@@ -131,8 +148,11 @@ class MikoUpdaterModule : Module() {
     }
   }
 
-  private fun install(apk: File) {
-    sendEvent(statusEvent, mapOf("phase" to "installing"))
+  private suspend fun install(
+    apk: File,
+    sendStatus: suspend (Map<String, Any?>) -> Unit,
+  ) {
+    sendStatus(mapOf("phase" to "installing"))
     val installer = context.packageManager.packageInstaller
     val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
