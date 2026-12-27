@@ -10,6 +10,7 @@ import { BotComputerOverlay } from "~/features/computer/bot-computer-overlay";
 import { useCloseComputerOnLeave } from "~/features/computer/use-close-computer-on-leave";
 import { ChatCanvas } from "~/features/chat/chat-canvas";
 import { ChatComposer } from "~/features/chat/chat-composer";
+import { chatViewportClassName } from "~/features/chat/chat-viewport";
 import { useElementHeight } from "~/features/chat/use-element-height";
 import { SidePanelSlot } from "~/features/panel/side-panel-slot";
 import { useSidePanelSlot } from "~/features/panel/use-side-panel-slot";
@@ -57,7 +58,7 @@ export function BotChat({
   useCloseComputerOnLeave(bot.id);
 
   return (
-    <SidebarInset className="h-[var(--visual-viewport-height,100svh)] min-h-0 overflow-hidden overscroll-y-none md:h-dvh">
+    <SidebarInset className={chatViewportClassName}>
       <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background">
         {sidePaneOpen ? null : <BotTitlebarControls />}
         <div
