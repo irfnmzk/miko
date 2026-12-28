@@ -272,12 +272,17 @@ func (service *Service) keepAwakeOn(computerID string) computer.KeepAwake {
 
 func (service *Service) forget(computerID string) {
 	service.mutex.Lock()
-	opened, found := service.computers[computerID]
-	delete(service.computers, computerID)
+	opened := service.forgetLocked(computerID)
 	service.mutex.Unlock()
-	if found {
+	if opened != nil {
 		opened.Close()
 	}
+}
+
+func (service *Service) forgetLocked(computerID string) *computer.Computer {
+	opened := service.computers[computerID]
+	delete(service.computers, computerID)
+	return opened
 }
 
 func (service *Service) opened() []*computer.Computer {
