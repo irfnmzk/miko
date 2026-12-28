@@ -14,6 +14,7 @@ export interface ListRowProps {
   leading?: ReactNode;
   trailing?: ReactNode;
   tone?: "default" | "danger";
+  accessibilityLabel?: string;
   onPress?: () => void;
   onLongPress?: () => void;
 }
@@ -40,7 +41,10 @@ export function ListRow(props: ListRowProps) {
   return (
     <Pressable
       accessibilityRole={actionable ? "button" : undefined}
-      accessibilityLabel={[props.label, props.value, props.description].filter(Boolean).join(", ")}
+      accessibilityLabel={
+        props.accessibilityLabel ??
+        [props.label, props.value, props.description].filter(Boolean).join(", ")
+      }
       onPress={props.onPress}
       onLongPress={props.onLongPress}
       android_ripple={{ color: ripple }}

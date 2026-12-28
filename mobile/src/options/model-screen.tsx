@@ -12,6 +12,7 @@ import { ModelRail } from "@/options/model-rail";
 import { ModelRow } from "@/options/model-row";
 import { ProviderIcon } from "@/options/provider-icon";
 import { useModelChoice } from "@/options/use-model-choice";
+import { WorkspaceSettingsAction } from "@/settings/workspace-settings-action";
 import { AppText } from "@/ui/app-text";
 import { EmptyState } from "@/ui/empty-state";
 import { ErrorLine } from "@/ui/error-line";
@@ -86,12 +87,16 @@ function ModelList(props: { choice: Choice }) {
   );
 }
 
-function ModelBody(props: { sessionId: string }) {
+function ModelBody(props: { sessionId: string; server: string }) {
   const choice = useModelChoice(props.sessionId);
   const insets = useSafeAreaInsets();
   if (choice.harnesses.length === 0) {
     return (
-      <EmptyState title="No models yet" detail="Set up a coding agent on the desktop first." />
+      <EmptyState
+        title="No models yet"
+        detail="On desktop, open Settings > Harnesses to set up a coding agent."
+        action={<WorkspaceSettingsAction server={props.server} />}
+      />
     );
   }
   return (
@@ -133,7 +138,7 @@ export function ModelScreen() {
   return (
     <ServerProvider server={params.server}>
       <ScreenFrame title="Model" onBack={() => navigation.goBack()}>
-        <ModelBody sessionId={params.sessionId} />
+        <ModelBody sessionId={params.sessionId} server={params.server} />
       </ScreenFrame>
     </ServerProvider>
   );

@@ -63,4 +63,16 @@ describe("ListRow accessibility", () => {
     expect(row.props.accessibilityLabel).toBe("Delete");
     expect(row.props.onPress).toBe(onPress);
   });
+
+  it("uses an explicit accessibility label for a button", () => {
+    const row = renderedRow({
+      label: "Remove from this phone",
+      description: "Desk",
+      accessibilityLabel: "Remove Desk from this phone",
+      onPress: () => undefined,
+    });
+
+    expect(row.props.accessibilityRole).toBe("button");
+    expect(row.props.accessibilityLabel).toBe("Remove Desk from this phone");
+  });
 });

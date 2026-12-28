@@ -28,18 +28,28 @@ function WorkspaceRow(props: { workspace: Workspace }) {
   const live = useLiveStore((state) => state.byServer[props.workspace.server]);
   const status = live?.connected ? "Connected" : live?.error || "Connecting…";
   return (
-    <ListRow
-      icon={Monitor}
-      label={props.workspace.name}
-      description={`${status} · ${props.workspace.server}`}
-      onPress={() =>
-        navigation.navigate("WorkspaceSettings", {
-          server: props.workspace.server,
-          name: props.workspace.name,
-        })
-      }
-      onLongPress={() => confirmForget(props.workspace)}
-    />
+    <>
+      <ListRow
+        icon={Monitor}
+        label={props.workspace.name}
+        description={`${status} · ${props.workspace.server}`}
+        onPress={() =>
+          navigation.navigate("WorkspaceSettings", {
+            server: props.workspace.server,
+            name: props.workspace.name,
+          })
+        }
+        onLongPress={() => confirmForget(props.workspace)}
+      />
+      <ListRow
+        label="Remove from this phone"
+        description={props.workspace.name}
+        accessibilityLabel={`Remove ${props.workspace.name} from this phone`}
+        tone="danger"
+        trailing={null}
+        onPress={() => confirmForget(props.workspace)}
+      />
+    </>
   );
 }
 
@@ -52,7 +62,7 @@ export function WorkspacesScreen() {
         {workspaces.length > 0 ? (
           <ListSection
             title="Paired"
-            footer="Tap a workspace for its settings. Press and hold to remove it from this phone."
+            footer="Tap a workspace for its settings. Use Remove from this phone to unpair it."
           >
             {workspaces.map((workspace) => (
               <WorkspaceRow key={workspace.server} workspace={workspace} />
