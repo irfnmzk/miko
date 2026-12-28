@@ -79,7 +79,7 @@ func (service *Service) AwaitCard(ctx context.Context, hold *CardHold, runsCall 
 	service.addWaiter(cardID, waiter)
 	current.setWaitingOnCard(true)
 	service.publishSession(ctx, botSessionID)
-	if !service.stillPending(ctx, cardID) {
+	if !service.stillAwaitable(ctx, cardID) {
 		service.giveUpWaiting(cardID, waiter)
 		return CardAnswer{}, false
 	}
@@ -99,9 +99,9 @@ func (service *Service) stopWaiting(ctx context.Context, current *turn, botSessi
 	service.publishSession(ctx, botSessionID)
 }
 
-func (service *Service) stillPending(ctx context.Context, cardID string) bool {
+func (service *Service) stillAwaitable(ctx context.Context, cardID string) bool {
 	card, err := service.options.Store.Item(ctx, cardID)
-	return err == nil && isPendingCard(card)
+	return err == nil && isAwaitableCard(card)
 }
 
 func (service *Service) addWaiter(cardID string, waiter *cardWaiter) {

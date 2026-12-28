@@ -340,6 +340,14 @@ func cardAnswerNote(text string, payload cardPayload) string {
 	return fmt.Sprintf("You asked the user: %s\nThey answered: %s", text, payload.Answer)
 }
 
+func isAwaitableCard(item store.Item) bool {
+	if item.Kind != store.ItemComputer {
+		return isPendingCard(item)
+	}
+	state := decodeComputerCard(item.Payload).State
+	return state == api.ComputerCardPending || state == api.ComputerCardWorking
+}
+
 func isPendingCard(item store.Item) bool {
 	switch item.Kind {
 	case store.ItemTakeover:
