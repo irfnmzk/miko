@@ -37,9 +37,10 @@ function RowLeading(props: ListRowProps) {
 export function ListRow(props: ListRowProps) {
   const ripple = useTokenColor("bg-accent");
   const chevron = useTokenColor("text-muted-foreground");
+  const actionable = Boolean(props.onPress || props.onLongPress);
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={actionable ? "button" : undefined}
       accessibilityLabel={
         props.accessibilityLabel ??
         [props.label, props.value, props.description].filter(Boolean).join(", ")

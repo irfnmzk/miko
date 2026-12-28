@@ -2,41 +2,77 @@ import { createElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const pressable = vi.hoisted(() => ({
-  Pressable: (props: Record<string, unknown>) => createElement("Pressable", props),
-}));
+import type { ListRowProps } from "@/ui/list-row";
+
+function PressableProbe(props: Record<string, unknown>) {
+  return createElement("Pressable", props);
+}
 
 vi.mock("lucide-react-native", () => ({ ChevronRight: "ChevronRight" }));
-vi.mock("react-native", () => ({ Pressable: pressable.Pressable, View: "View" }));
+vi.mock("react-native", () => ({ Pressable: PressableProbe, View: "View" }));
 vi.mock("@/ui/app-text", () => ({ AppText: "AppText" }));
-vi.mock("@/ui/cn", () => ({ cn: () => "" }));
+vi.mock("@/ui/cn", () => ({
+  cn: (...classes: Array<string | false | undefined>) => classes.filter(Boolean).join(" "),
+}));
 vi.mock("@/ui/use-token-color", () => ({ useTokenColor: () => "#000000" }));
 
 import { ListRow } from "@/ui/list-row";
 
-function renderRow(): ReactTestRenderer {
+function renderedRow(props: ListRowProps) {
   let renderer!: ReactTestRenderer;
-  void act(() => {
-    renderer = create(
-      createElement(ListRow, {
-        label: "Remove from this phone",
-        description: "Desk",
-        accessibilityLabel: "Remove Desk from this phone",
-        onPress: () => undefined,
-      }),
-    );
+  act(() => {
+    renderer = create(createElement(ListRow, props));
   });
-  return renderer;
+  return renderer.root.findByType(PressableProbe);
 }
 
 beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
 afterEach(() => vi.unstubAllGlobals());
 
-describe("ListRow", () => {
-  it("uses an explicit accessibility label for a button", () => {
-    const button = renderRow().root.findByType(pressable.Pressable);
+describe("ListRow accessibility", () => {
+  it("announces a read-only row as information", () => {
+    const row = renderedRow({ label: "Version", value: "0.1.0", description: "Phone app" });
 
-    expect(button.props.accessibilityRole).toBe("button");
-    expect(button.props.accessibilityLabel).toBe("Remove Desk from this phone");
+    expect(row.props.accessibilityRole).toBeUndefined();
+    expect(row.props.accessibilityLabel).toBe("Version, 0.1.0, Phone app");
+  });
+
+  it("announces a pressable row as a button with its full name", () => {
+    const onPress = vi.fn();
+    const row = renderedRow({ label: "Workspace settings", value: "1", onPress });
+
+    expect(row.props.accessibilityRole).toBe("button");
+    expect(row.props.accessibilityLabel).toBe("Workspace settings, 1");
+    expect(row.props.onPress).toBe(onPress);
+  });
+
+  it("announces a long-pressable row as a button", () => {
+    const onLongPress = vi.fn();
+    const row = renderedRow({ label: "Example workspace", onLongPress });
+
+    expect(row.props.accessibilityRole).toBe("button");
+    expect(row.props.accessibilityLabel).toBe("Example workspace");
+    expect(row.props.onLongPress).toBe(onLongPress);
+  });
+
+  it("keeps a destructive row actionable and accurately named", () => {
+    const onPress = vi.fn();
+    const row = renderedRow({ label: "Delete", tone: "danger", onPress });
+
+    expect(row.props.accessibilityRole).toBe("button");
+    expect(row.props.accessibilityLabel).toBe("Delete");
+    expect(row.props.onPress).toBe(onPress);
+  });
+
+  it("uses an explicit accessibility label for a button", () => {
+    const row = renderedRow({
+      label: "Remove from this phone",
+      description: "Desk",
+      accessibilityLabel: "Remove Desk from this phone",
+      onPress: () => undefined,
+    });
+
+    expect(row.props.accessibilityRole).toBe("button");
+    expect(row.props.accessibilityLabel).toBe("Remove Desk from this phone");
   });
 });
