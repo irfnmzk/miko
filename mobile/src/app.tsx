@@ -13,6 +13,7 @@ import { ChatScreen } from "@/chat/chat-screen";
 import { HomeScreen } from "@/home/home-screen";
 import { LiveWorkspaces } from "@/live/live-workspaces";
 import type { Routes } from "@/navigation/routes";
+import { mainStackOptions } from "@/navigation/stack-options";
 import { useAppReady } from "@/navigation/use-app-ready";
 import { useNavigationTheme } from "@/navigation/use-navigation-theme";
 import { ComputerScreen } from "@/options/computer-screen";
@@ -39,7 +40,7 @@ function Navigator() {
   const links = usePairingLinks();
   return (
     <NavigationContainer ref={links.navigation} theme={theme}>
-      <Stack.Navigator initialRouteName="Home" screenOptions={{ headerShown: false }}>
+      <Stack.Navigator initialRouteName="Home" screenOptions={mainStackOptions}>
         <Stack.Screen name="Home" component={HomeScreen} />
         <Stack.Screen name="Chat" component={ChatScreen} />
         <Stack.Screen name="Tasks" component={TasksScreen} />

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -20,6 +20,14 @@ const panes = {
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<HomeTab>("bots");
+  const tabPanes = useMemo(
+    () =>
+      homeTabs.map((tab) => {
+        const Pane = panes[tab];
+        return { tab, pane: <Pane /> };
+      }),
+    [],
+  );
   return (
     <View className="flex-1 bg-header" style={{ paddingTop: insets.top }}>
       <AppBar
@@ -27,14 +35,11 @@ export function HomeScreen() {
         brand={selected === "bots"}
       />
       <ScreenContent>
-        {homeTabs.map((tab) => {
-          const Pane = panes[tab];
-          return (
-            <View key={tab} className={cn("flex-1", tab !== selected && "hidden")}>
-              <Pane />
-            </View>
-          );
-        })}
+        {tabPanes.map(({ tab, pane }) => (
+          <View key={tab} className={cn("flex-1", tab !== selected && "hidden")}>
+            {pane}
+          </View>
+        ))}
       </ScreenContent>
       <TabBar selected={selected} onSelect={setSelected} />
     </View>
