@@ -31,7 +31,11 @@ import {
   renameWorkspace,
   revokeAuthSession,
 } from "@/settings/workspace-settings-api";
-import { accountResetText, vaultTimestampText } from "@/settings/timestamp-text";
+import {
+  accountResetText,
+  vaultTimestampText,
+  workspaceBuiltText,
+} from "@/settings/timestamp-text";
 import { useSettingsAction } from "@/settings/use-settings-action";
 import { useSettingsRequest } from "@/settings/use-settings-request";
 import {
@@ -129,6 +133,7 @@ function AboutPage() {
   const page = useSettingsRequest(() => aboutMiko(connection), null);
   if (page.value === null)
     return <Loading label="Reading about miko" loading={page.loading} error={page.error} />;
+  const builtAt = workspaceBuiltText(page.value.builtAt);
   return (
     <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
       <ListSection title="Phone app">
@@ -137,7 +142,7 @@ function AboutPage() {
       <ListSection title="Workspace">
         <ListRow label="Version" value={page.value.version} />
         <ListRow label="Commit" value={page.value.revision.slice(0, 12)} />
-        <ListRow label="Built" value={page.value.builtAt} />
+        <ListRow label="Built" value={builtAt} />
       </ListSection>
     </ScrollView>
   );

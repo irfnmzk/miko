@@ -28,3 +28,10 @@ export function vaultTimestampText(
 ): string {
   return formatTimestamp(timestamp, "short", options);
 }
+
+export function workspaceBuiltText(
+  timestamp: string,
+  options: TimestampFormatOptions = {},
+): string {
+  return formatTimestamp(timestamp, "short", options);
+}
