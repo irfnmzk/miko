@@ -122,6 +122,9 @@ type Card struct {
 	Icon      string       `json:"icon,omitempty"`
 	Command   *CardCommand `json:"command,omitempty"`
 	Proposal  bool         `json:"proposal,omitempty"`
+
+	CanAlwaysAllow bool `json:"canAlwaysAllow,omitempty"`
+	AlwaysAllowed  bool `json:"alwaysAllowed,omitempty"`
 }
 
 type CardCommand struct {

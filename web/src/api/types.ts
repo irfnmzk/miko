@@ -228,6 +228,8 @@ export interface Card {
   icon?: string;
   command?: CardCommand;
   proposal?: boolean;
+  canAlwaysAllow?: boolean;
+  alwaysAllowed?: boolean;
 }
 export interface CardCommand {
   line: string;

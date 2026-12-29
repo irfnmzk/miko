@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { Card, Item } from "~/api/types";
 import {
+  allowChoice,
+  alwaysAllowNote,
   approvalCardStatus,
   chosenApproval,
   computerCardStatus,
@@ -35,6 +37,27 @@ describe("card labels", () => {
     expect(chosenApproval(card("approval", {}))).toBeNull();
     expect(chosenApproval(card("approval", { state: "allowed" }))).toBe("allow");
     expect(chosenApproval(card("approval", { state: "denied" }))).toBe("deny");
+  });
+
+  it("offers Always allow only on a card that can be always allowed", () => {
+    const tool = card("approval", { canAlwaysAllow: true });
+
+    expect(allowChoice(tool)).toEqual({ answer: "always_allow", label: "Always allow" });
+    expect(allowChoice(card("approval", {}))).toEqual({ answer: "allow", label: "Allow" });
+    expect(allowChoice(card("approval", { proposal: true })).label).toBe("Yes");
+    expect(alwaysAllowNote(tool)).toContain("every later use");
+    expect(alwaysAllowNote(card("approval", {}))).toBeUndefined();
+  });
+
+  it("says when a tool was always allowed", () => {
+    const settled = card("approval", {
+      state: "allowed",
+      canAlwaysAllow: true,
+      alwaysAllowed: true,
+    });
+
+    expect(approvalCardStatus(settled)?.text).toBe("Always allowed");
+    expect(alwaysAllowNote(settled)).toBeUndefined();
   });
 
   it("says how an approval was settled", () => {

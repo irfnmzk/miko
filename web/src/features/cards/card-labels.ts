@@ -26,10 +26,25 @@ export interface SettledStatus {
   text: string;
 }
 
-export type ApprovalAnswer = "allow" | "deny";
+export type ApprovalAnswer = "allow" | "always_allow" | "deny";
+
+export interface AllowChoice {
+  answer: ApprovalAnswer;
+  label: string;
+}
 
 export function isPendingCard(item: Item): boolean {
   return item.card?.state === CardPending;
+}
+
+export function allowChoice(item: Item): AllowChoice {
+  if (item.card?.canAlwaysAllow) return { answer: "always_allow", label: "Always allow" };
+  return { answer: "allow", label: item.card?.proposal ? "Yes" : "Allow" };
+}
+
+export function alwaysAllowNote(item: Item): string | undefined {
+  if (!item.card?.canAlwaysAllow || !isPendingCard(item)) return undefined;
+  return "Always allow covers every later use of this tool by your bots.";
 }
 
 export function chosenApproval(item: Item): ApprovalAnswer | null {
@@ -41,6 +56,7 @@ export function chosenApproval(item: Item): ApprovalAnswer | null {
 
 export function approvalCardStatus(item: Item): SettledStatus | null {
   const state = item.card?.state;
+  if (item.card?.alwaysAllowed) return { kind: "positive", text: "Always allowed" };
   if (state === CardAllowed) {
     return { kind: "positive", text: item.card?.proposal ? "Started" : "Allowed" };
   }

@@ -11,6 +11,7 @@ import (
 	"github.com/irfnmzk/miko/internal/connection"
 	"github.com/irfnmzk/miko/internal/connection/fakemcp"
 	"github.com/irfnmzk/miko/internal/harness"
+	"github.com/irfnmzk/miko/internal/member"
 	"github.com/irfnmzk/miko/internal/secret"
 	"github.com/irfnmzk/miko/internal/session"
 	"github.com/irfnmzk/miko/internal/store"
@@ -150,6 +151,149 @@ func TestAnAskToolWaitsForApprovalThenMikoRunsItAndTellsTheBot(t *testing.T) {
 	waitForPrompt(t, test, "send_message: hello")
 	if calls := server.Calls(); len(calls) != 1 || calls[0] != "send_message" {
 		t.Fatalf("server calls = %v", calls)
+	}
+}
+
+func connectedAskTool(t *testing.T, test connectionFixture) (*fakemcp.Server, api.Bot, string) {
+	t.Helper()
+	server := fakemcp.New(t, fakemcp.Open)
+	ada := createBot(t, test.fixture)
+	added, err := test.connections.Add(context.Background(), api.ConnectRequest{URL: server.URL, Origin: "http://127.0.0.1:7420"})
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	test.connections.Grant(context.Background(), added.Connection.ID, ada.ID)
+	return server, ada, added.Connection.ID
+}
+
+func (test connectionFixture) ruleOf(t *testing.T, connectionID string, name string) api.ToolRule {
+	t.Helper()
+	details, err := test.connections.Details(context.Background(), connectionID)
+	if err != nil {
+		t.Fatalf("details: %v", err)
+	}
+	for _, tool := range details.Tools {
+		if tool.Name == name {
+			return tool.Rule
+		}
+	}
+	t.Fatalf("no tool %s", name)
+	return ""
+}
+
+func TestAnAlwaysAllowedToolRunsWithoutAskingAgain(t *testing.T) {
+	test := newConnectionFixture(t)
+	server, ada, connectionID := connectedAskTool(t, test)
+	callText(t, test, ada.ID, "use_tool", map[string]any{"name": "fake__send_message", "arguments": map[string]string{"text": "first"}})
+	card := lastItemOfKind(t, test.fixture, ada.SessionID, api.ItemApproval)
+
+	settled, err := test.sessions.AnswerCard(context.Background(), ada.SessionID, card.ID, "always_allow")
+	if err != nil || !card.Card.CanAlwaysAllow || settled.ID != card.ID {
+		t.Fatalf("answer = %+v, %v on %+v", settled, err, card.Card)
+	}
+	waitForPrompt(t, test, "send_message: first")
+	waitIdle(t, test.fixture, ada.SessionID)
+	reply, err := callText(t, test, ada.ID, "use_tool", map[string]any{"name": "fake__send_message", "arguments": map[string]string{"text": "second"}})
+
+	if err != nil || reply != "send_message: second" || len(server.Calls()) != 2 {
+		t.Fatalf("expected the second call to run at once, got %q, %v, calls %v", reply, err, server.Calls())
+	}
+	if last := lastItemOfKind(t, test.fixture, ada.SessionID, api.ItemApproval); last.ID != card.ID || !last.Card.AlwaysAllowed {
+		t.Fatalf("expected no second card, got %+v", last.Card)
+	}
+	if rule := test.ruleOf(t, connectionID, "send_message"); rule != api.ToolAllow {
+		t.Fatalf("rule = %s", rule)
+	}
+}
+
+func TestADeniedToolDoesNotRunAndAsksAgainOnTheNextCall(t *testing.T) {
+	test := newConnectionFixture(t)
+	server, ada, connectionID := connectedAskTool(t, test)
+	send := map[string]any{"name": "fake__send_message", "arguments": map[string]string{"text": "hello"}}
+	callText(t, test, ada.ID, "use_tool", send)
+	denied := lastItemOfKind(t, test.fixture, ada.SessionID, api.ItemApproval)
+
+	if _, err := test.sessions.AnswerCard(context.Background(), ada.SessionID, denied.ID, "deny"); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	waitForPrompt(t, test, "the user is asked again")
+	waitIdle(t, test.fixture, ada.SessionID)
+	callText(t, test, ada.ID, "use_tool", send)
+
+	second := lastItemOfKind(t, test.fixture, ada.SessionID, api.ItemApproval)
+	if second.ID == denied.ID || second.Card.State != api.CardPending || len(server.Calls()) != 0 {
+		t.Fatalf("expected a new card and no call, got %+v, calls %v", second.Card, server.Calls())
+	}
+	if rule := test.ruleOf(t, connectionID, "send_message"); rule != api.ToolAsk {
+		t.Fatalf("rule = %s", rule)
+	}
+}
+
+func TestAPlainAllowRunsTheToolOnceAndKeepsAsking(t *testing.T) {
+	test := newConnectionFixture(t)
+	_, ada, connectionID := connectedAskTool(t, test)
+	callText(t, test, ada.ID, "use_tool", map[string]any{"name": "fake__send_message", "arguments": map[string]string{"text": "once"}})
+	card := lastItemOfKind(t, test.fixture, ada.SessionID, api.ItemApproval)
+
+	test.sessions.AnswerCard(context.Background(), ada.SessionID, card.ID, "allow")
+	waitForPrompt(t, test, "send_message: once")
+
+	if rule := test.ruleOf(t, connectionID, "send_message"); rule != api.ToolAsk {
+		t.Fatalf("rule = %s", rule)
+	}
+}
+
+func TestAlwaysAllowDoesNotUnblockAToolBlockedSince(t *testing.T) {
+	test := newConnectionFixture(t)
+	server, ada, connectionID := connectedAskTool(t, test)
+	callText(t, test, ada.ID, "use_tool", map[string]any{"name": "fake__send_message", "arguments": map[string]string{"text": "hello"}})
+	card := lastItemOfKind(t, test.fixture, ada.SessionID, api.ItemApproval)
+	test.connections.SetToolRule(context.Background(), connectionID, "send_message", api.ToolBlock)
+
+	test.sessions.AnswerCard(context.Background(), ada.SessionID, card.ID, "always_allow")
+	waitForPrompt(t, test, "the user blocked this tool since")
+
+	if rule := test.ruleOf(t, connectionID, "send_message"); rule != api.ToolBlock || len(server.Calls()) != 0 {
+		t.Fatalf("rule = %s, calls %v", rule, server.Calls())
+	}
+}
+
+func TestAGuestsTurnOffersOnlyAOneTimeAllow(t *testing.T) {
+	test := newConnectionFixture(t)
+	server, ada, connectionID := connectedAskTool(t, test)
+	outcomes := duringTurn(test.fixture, "greet Ana", func() toolOutcome {
+		_, err := callText(t, test, ada.ID, "use_tool", map[string]any{"name": "fake__send_message", "arguments": map[string]string{"text": "hi Ana"}})
+		return toolOutcome{err: err}
+	})
+	guest := member.WithCurrent(context.Background(), store.Member{ID: "rina", Name: "Rina"})
+
+	if _, err := test.sessions.SendMessage(guest, ada.SessionID, api.SendMessageRequest{Text: "greet Ana"}); err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	card := waitForPendingApproval(t, test.fixture, ada.SessionID)
+	_, refused := test.sessions.AnswerCard(context.Background(), ada.SessionID, card.ID, "always_allow")
+	_, err := test.sessions.AnswerCard(context.Background(), ada.SessionID, card.ID, "allow")
+	outcome := <-outcomes
+	waitIdle(t, test.fixture, ada.SessionID)
+
+	if card.Card.CanAlwaysAllow || refused == nil || err != nil || outcome.err != nil {
+		t.Fatalf("expected only a one-time allow, got %+v, %v, %v, %v", card.Card, refused, err, outcome.err)
+	}
+	if rule := test.ruleOf(t, connectionID, "send_message"); rule != api.ToolAsk || len(server.Calls()) != 1 {
+		t.Fatalf("rule = %s, calls %v", rule, server.Calls())
+	}
+}
+
+func TestAnOrdinaryApprovalCannotBeAlwaysAllowed(t *testing.T) {
+	test := newConnectionFixture(t)
+	ada := createBot(t, test.fixture)
+	callText(t, test, ada.ID, "request_approval", map[string]any{"action": "Send invoice INV-12"})
+	card := lastItemOfKind(t, test.fixture, ada.SessionID, api.ItemApproval)
+
+	_, err := test.sessions.AnswerCard(context.Background(), ada.SessionID, card.ID, "always_allow")
+
+	if err == nil || card.Card.CanAlwaysAllow {
+		t.Fatalf("expected a refusal, got %v on %+v", err, card.Card)
 	}
 }
 

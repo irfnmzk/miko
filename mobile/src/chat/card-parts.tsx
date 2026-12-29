@@ -6,12 +6,15 @@ import type { SettledStatus } from "~/features/cards/card-labels";
 import { AppText } from "@/ui/app-text";
 import { cn } from "@/ui/cn";
 
-export function CardShell(props: { text: string; children?: ReactNode }) {
+export function CardShell(props: { text: string; note?: string; children?: ReactNode }) {
   return (
     <View className="w-[92%] gap-2.5 self-start rounded-2xl border border-border bg-bot-message-surface px-3.5 py-2.5">
       <AppText selectable className="text-chat">
         {props.text}
       </AppText>
+      {props.note ? (
+        <AppText className="text-xs text-muted-foreground">{props.note}</AppText>
+      ) : null}
       {props.children}
     </View>
   );
