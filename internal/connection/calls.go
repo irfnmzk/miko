@@ -70,6 +70,21 @@ func approvalText(resolved resolvedTool) string {
 	return text
 }
 
+func (service *Service) AlwaysAllow(ctx context.Context, botID string, name string) error {
+	resolved, err := service.resolveTool(ctx, botID, name)
+	if err != nil {
+		return err
+	}
+	if resolved.tool.Rule != string(api.ToolAsk) {
+		return nil
+	}
+	if err := service.options.Store.SetConnectionToolRule(ctx, resolved.connection.ID, resolved.tool.Name, string(api.ToolAllow)); err != nil {
+		return err
+	}
+	service.publishConnections()
+	return nil
+}
+
 func (service *Service) RunApproved(ctx context.Context, botID string, name string, arguments json.RawMessage) string {
 	resolved, err := service.resolveTool(ctx, botID, name)
 	if err != nil {

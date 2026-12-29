@@ -14,6 +14,8 @@ import {
   SecretCardUse,
 } from "~/api/types";
 import {
+  allowChoice,
+  alwaysAllowNote,
   approvalCardStatus,
   computerCardStatus,
   connectionCardStatus,
@@ -38,16 +40,17 @@ function ApprovalCard(props: { item: Item }) {
   const status = approvalCardStatus(props.item);
   const pending = props.item.card?.state === CardPending;
   const proposal = props.item.card?.proposal === true;
+  const allow = allowChoice(props.item);
   return (
-    <CardShell text={props.item.text}>
+    <CardShell text={props.item.text} note={alwaysAllowNote(props.item)}>
       {status ? <CardStatus status={status} /> : null}
       {pending ? (
         <CardActions>
           <CardButton
             primary
-            label={proposal ? "Yes" : "Allow"}
+            label={allow.label}
             disabled={card.busy}
-            onPress={() => card.answer("allow")}
+            onPress={() => card.answer(allow.answer)}
           />
           {proposal ? null : (
             <CardButton label="Deny" disabled={card.busy} onPress={() => card.answer("deny")} />

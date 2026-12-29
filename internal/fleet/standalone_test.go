@@ -109,11 +109,18 @@ func TestAStandaloneComputerJoinsAndRunsCommandsInsideItself(t *testing.T) {
 	note := filepath.Join(t.TempDir(), "note.txt")
 	os.WriteFile(note, []byte("hello from inside"), 0o600)
 
+	stale, err := test.service.computer(context.Background(), join.Computer.ID)
+	if err != nil {
+		t.Fatalf("open stale computer: %v", err)
+	}
 	startAgent(t, endpoint.URL, join.JoinToken, t.TempDir())
 	waitUntil(t, "the computer is connected", func() bool { return test.service.isConnected(join.Computer.ID) })
 	opened, err := test.service.computer(context.Background(), join.Computer.ID)
 	if err != nil {
 		t.Fatalf("open computer: %v", err)
+	}
+	if opened == stale {
+		t.Fatal("expected the connected computer to replace its stale cache")
 	}
 	content, err := opened.ReadFile(context.Background(), note)
 

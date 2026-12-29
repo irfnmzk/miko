@@ -53,7 +53,7 @@ var requestSignInSchema = json.RawMessage(`{
 func connectionTools() []mcp.Tool {
 	return []mcp.Tool{
 		{Name: "find_tools", Description: "Search the tools of the outside services connected for you (like GitHub, Linear, Notion, Gmail). Returns matching tools with their input schemas. Search before saying you cannot do something with an outside service. Search for the action, not the service alone: \"create issue\", not \"Linear\".", InputSchema: findToolsSchema},
-		{Name: "use_tool", Description: "Call one outside tool found with find_tools. Some tools first show the user an approval card, so write your short message before calling it; if it asks, it returns once they answer.", InputSchema: useToolSchema},
+		{Name: "use_tool", Description: "Call one outside tool found with find_tools. Some tools first show the user an approval card with Always allow and Deny, so write your short message before calling it; it returns once they answer. Once always allowed, a tool runs without asking.", InputSchema: useToolSchema},
 		{Name: "request_sign_in", Description: "Show the user a sign-in link as a card with a Sign in button instead of pasting it in the chat: a link from an outside tool (for example Composio), or the browser or device-code link of a CLI login like gh auth login --web. Reason finishes the sentence 'Please sign in to <service> …': what it is for, or 'with code ABCD-1234' when the user must enter a one-time code. It waits and returns when they are done or skip; then check that the sign-in worked.", InputSchema: requestSignInSchema},
 		{Name: "propose_connection", Description: "Ask the user to connect an outside service through its MCP server, or to give you access to one already connected. Shows a card with Connect, where the user signs in; it waits and returns once they answer. Never ask for keys or passwords in the chat.", InputSchema: proposeConnectionSchema},
 	}
@@ -95,12 +95,13 @@ func (box toolbox) useTool(ctx context.Context, arguments json.RawMessage) (mcp.
 	if len(input.Arguments) == 0 {
 		input.Arguments = json.RawMessage(`{}`)
 	}
-	outcome, err := box.service.options.Connections.UseTool(ctx, box.botID, input.Name, input.Arguments, box.service.inGuestTurn(ctx, box.botID))
+	guest := box.service.inGuestTurn(ctx, box.botID)
+	outcome, err := box.service.options.Connections.UseTool(ctx, box.botID, input.Name, input.Arguments, guest)
 	if err != nil {
 		return mcp.Result{}, err
 	}
 	if outcome.NeedsApproval {
-		call := &session.HeldToolCall{Tool: input.Name, Arguments: input.Arguments, Icon: outcome.Icon}
+		call := &session.HeldToolCall{Tool: input.Name, Arguments: input.Arguments, Icon: outcome.Icon, CanAlwaysAllow: !guest}
 		return textOrError(cardEndTurn, box.service.postToolApproval(ctx, box.botID, outcome.Approval, call))
 	}
 	return mcp.Result{Text: outcome.Result.Text, Image: outcome.Result.Image, ImageType: outcome.Result.ImageType}, nil
@@ -186,6 +187,11 @@ func (service *Service) RunApprovedToolCall(ctx context.Context, botID string, c
 	}
 	if service.options.Connections == nil {
 		return "It did not run: connections are not available."
+	}
+	if call.AlwaysAllowed {
+		if err := service.options.Connections.AlwaysAllow(ctx, botID, call.Tool); err != nil {
+			return "It did not run: " + err.Error()
+		}
 	}
 	return service.options.Connections.RunApproved(ctx, botID, call.Tool, call.Arguments)
 }

@@ -298,17 +298,23 @@ func (service *Service) refusal(computerID string) string {
 
 func (service *Service) ServeComputer(ctx context.Context, computerID string, connection net.Conn) {
 	arrived := &tunnel{connection: connection, closed: make(chan struct{})}
+	cloud := service.isCloudComputer(computerID)
+	service.mutex.Lock()
+	if !cloud {
+		if opened := service.forgetLocked(computerID); opened != nil {
+			opened.Close()
+		}
+	}
 	service.tunnels.mutex.Lock()
 	previous := service.tunnels.waiting[computerID]
 	service.tunnels.waiting[computerID] = arrived
 	service.tunnels.mutex.Unlock()
+	service.mutex.Unlock()
 	if previous != nil {
 		previous.close()
 	}
-	if service.isCloudComputer(computerID) {
+	if cloud {
 		go service.watchCloudComputer(computerID)
-	} else {
-		service.forget(computerID)
 	}
 	service.publishChanged()
 	go service.holdPCConnection(computerID)

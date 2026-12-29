@@ -17,6 +17,7 @@ import (
 const (
 	TriggerCardAnswered = "the user answered your card"
 	approvalAllow       = "allow"
+	approvalAlwaysAllow = "always_allow"
 	approvalDeny        = "deny"
 	signInDone          = "done"
 	signInSkip          = "skip"
@@ -43,6 +44,9 @@ type HeldToolCall struct {
 	Arguments json.RawMessage  `json:"arguments"`
 	Icon      string           `json:"icon,omitempty"`
 	Command   *api.CardCommand `json:"command,omitempty"`
+
+	CanAlwaysAllow bool `json:"canAlwaysAllow,omitempty"`
+	AlwaysAllowed  bool `json:"alwaysAllowed,omitempty"`
 }
 
 type ToolCallRunner func(ctx context.Context, botID string, call HeldToolCall) string
@@ -288,6 +292,12 @@ func settleCard(payload *cardPayload, kind store.ItemKind, answer string) error 
 		switch answer {
 		case approvalAllow:
 			payload.State = api.CardAllowed
+		case approvalAlwaysAllow:
+			if payload.ToolCall == nil || !payload.ToolCall.CanAlwaysAllow {
+				return problem.New("This card cannot be always allowed. Answer allow or deny.")
+			}
+			payload.State = api.CardAllowed
+			payload.ToolCall.AlwaysAllowed = true
 		case approvalDeny:
 			payload.State = api.CardDenied
 		default:
@@ -331,6 +341,9 @@ func cardAnswerNote(text string, payload cardPayload) string {
 	case api.CardAllowed:
 		return fmt.Sprintf("The user allowed: %s\nGo ahead with it.", text)
 	case api.CardDenied:
+		if payload.ToolCall != nil && payload.ToolCall.CanAlwaysAllow {
+			return fmt.Sprintf("The user denied: %s\nIt did not run. Do not call it again right away: continue without it, or tell the user what you need it for. You may call it again when the work needs it later; the user is asked again.", text)
+		}
 		return fmt.Sprintf("The user denied: %s\nDo not do it. Continue without it, or tell the user what you need instead.", text)
 	case api.CardDone:
 		return fmt.Sprintf("The user says they finished: %s\nTry again what needed it.", text)
@@ -382,6 +395,8 @@ func toAPICard(payload string) *api.Card {
 		card.Arguments = indentedArguments(decoded.ToolCall.Arguments)
 		card.Icon = decoded.ToolCall.Icon
 		card.Command = decoded.ToolCall.Command
+		card.CanAlwaysAllow = decoded.ToolCall.CanAlwaysAllow
+		card.AlwaysAllowed = decoded.ToolCall.AlwaysAllowed
 	}
 	return card
 }
