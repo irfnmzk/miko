@@ -65,7 +65,9 @@ function refreshOnEvent(connection: Connection, event: Event): void {
 }
 
 async function refresh(connection: Connection): Promise<void> {
-  const workspaceSettingsVersion = liveOf(connection.server).workspaceSettingsVersion;
+  const workspace = liveOf(connection.server);
+  const workspaceSettingsVersion = workspace.workspaceSettingsVersion;
+  const workspaceLifecycleVersion = workspace.workspaceLifecycleVersion;
   try {
     const [me, bots, sections, sessions] = await Promise.all([
       getMe(connection),
@@ -74,7 +76,12 @@ async function refresh(connection: Connection): Promise<void> {
       listSessions(connection),
     ]);
     setMyId(connection.server, me.id);
-    setWorkspaceNameFromRefresh(connection.server, me.workspaceName, workspaceSettingsVersion);
+    setWorkspaceNameFromRefresh(
+      connection.server,
+      me.workspaceName,
+      workspaceSettingsVersion,
+      workspaceLifecycleVersion,
+    );
     replaceBots(connection.server, bots);
     replaceSections(connection.server, sections);
     replaceSessions(connection.server, sessions);

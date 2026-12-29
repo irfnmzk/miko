@@ -17,6 +17,7 @@ export interface LiveWorkspace {
   myId: string;
   workspaceName: string;
   workspaceSettingsVersion: number;
+  workspaceLifecycleVersion: number;
   bots: Bot[];
   sections: Section[];
   harnesses: HarnessCatalog[];
@@ -41,6 +42,7 @@ export const emptyWorkspace: LiveWorkspace = {
   myId: "",
   workspaceName: "",
   workspaceSettingsVersion: 0,
+  workspaceLifecycleVersion: 0,
   bots: [],
   sections: [],
   harnesses: [],
@@ -74,6 +76,7 @@ export interface ItemPageRequestState {
 
 let itemMutationSequence = 0;
 let itemRefreshSequence = 0;
+let workspaceLifecycleSequence = 0;
 const itemMutationVersions = new Map<string, number>();
 const itemRefreshVersions = new Map<string, number>();
 const itemTextDeltas = new Map<string, ItemTextDelta>();
@@ -192,7 +195,11 @@ function withoutKey<Value>(record: Record<string, Value>, key: string): Record<s
 
 export function resetLive(server: string): void {
   clearServerItemTracking(server);
-  update(server, () => emptyWorkspace);
+  workspaceLifecycleSequence += 1;
+  update(server, () => ({
+    ...emptyWorkspace,
+    workspaceLifecycleVersion: workspaceLifecycleSequence,
+  }));
 }
 
 export function dropLive(server: string): void {
@@ -226,8 +233,14 @@ export function setWorkspaceNameFromRefresh(
   server: string,
   workspaceName: string,
   workspaceSettingsVersion: number,
+  workspaceLifecycleVersion: number,
 ): void {
-  if (liveOf(server).workspaceSettingsVersion !== workspaceSettingsVersion) return;
+  const workspace = liveOf(server);
+  if (
+    workspace.workspaceSettingsVersion !== workspaceSettingsVersion ||
+    workspace.workspaceLifecycleVersion !== workspaceLifecycleVersion
+  )
+    return;
   setWorkspaceName(server, workspaceName);
 }
 
