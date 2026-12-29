@@ -26,6 +26,7 @@ import {
   resetLive,
   setLiveError,
   setMyId,
+  setWorkspaceName,
 } from "@/live/live-store";
 import { startLive } from "@/live/workspace-socket";
 import { useWorkspacesStore } from "@/workspaces/workspaces-store";
@@ -72,6 +73,7 @@ async function refresh(connection: Connection): Promise<void> {
       listSessions(connection),
     ]);
     setMyId(connection.server, me.id);
+    setWorkspaceName(connection.server, me.workspaceName);
     replaceBots(connection.server, bots);
     replaceSections(connection.server, sections);
     replaceSessions(connection.server, sessions);

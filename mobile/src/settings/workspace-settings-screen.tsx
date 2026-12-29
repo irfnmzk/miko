@@ -51,24 +51,20 @@ function WorkspaceSettingsBody() {
       />
     );
   }
-  const entries = visiblePhoneSettingsSections(
-    isOwner(settings.value.role),
-    settings.value.hosting,
-  );
+  const workspace = settings.value;
+  const entries = visiblePhoneSettingsSections(isOwner(workspace.role), workspace.hosting);
   return (
     <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
       <View className="px-4">
         <ErrorLine message={settings.error} />
       </View>
-      <ListSection
-        title={settings.value.workspaceName}
-        footer="Settings apply only to this workspace."
-      >
+      <ListSection title={workspace.workspaceName} footer="Settings apply only to this workspace.">
         {entries.map((entry) => (
           <ListRow
             key={entry.section}
             icon={icons[entry.section]}
             label={entry.label}
+            accessibilityLabel={`Open ${entry.label} settings for ${workspace.workspaceName}`}
             onPress={() =>
               navigation.navigate("WorkspaceSetting", {
                 server: connection.server,
@@ -87,7 +83,7 @@ export function WorkspaceSettingsScreen() {
   const { params } = useRoute<RouteProp<Routes, "WorkspaceSettings">>();
   return (
     <ServerProvider server={params.server}>
-      <ScreenFrame title={params.name} onBack={() => navigation.goBack()}>
+      <ScreenFrame title="Workspace settings" onBack={() => navigation.goBack()}>
         <WorkspaceSettingsBody />
       </ScreenFrame>
     </ServerProvider>

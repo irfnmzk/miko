@@ -1,14 +1,18 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const screen = vi.hoisted(() => ({ workspaceCount: 1 }));
+const screen = vi.hoisted(() => ({
+  live: {} as Record<string, { workspaceName: string }>,
+  workspaces: [] as { server: string; name: string }[],
+}));
 const navigation = vi.hoisted(() => ({ navigate: vi.fn() }));
 
 interface ListRowProbeProps {
   label: string;
   description?: string;
   value?: string;
+  accessibilityLabel?: string;
   onPress?: () => void;
 }
 
@@ -22,6 +26,11 @@ vi.mock("lucide-react-native", () => ({ Info: "Info", Monitor: "Monitor", Palett
 vi.mock("react-native", () => ({ ScrollView: "ScrollView" }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@/home/home-tabs", () => ({ tabBarClearance: () => 0 }));
+vi.mock("@/live/live-store", () => ({
+  useLiveStore: (
+    selector: (state: { byServer: Record<string, { workspaceName: string }> }) => unknown,
+  ) => selector({ byServer: screen.live }),
+}));
 vi.mock("@/settings/appearance-store", () => ({
   appearanceLabels: { system: "System" },
   useAppearanceStore: (selector: (state: { appearance: string }) => unknown) =>
@@ -29,12 +38,13 @@ vi.mock("@/settings/appearance-store", () => ({
 }));
 vi.mock("@/ui/list-row", () => ({ ListRow: ListRowProbe }));
 vi.mock("@/ui/list-section", () => ({
-  ListSection: (props: { children: React.ReactNode }) => props.children,
+  ListSection: (props: { children: ReactNode }) => props.children,
 }));
 vi.mock("@/updates/update-row", () => ({ UpdateRow: () => null }));
 vi.mock("@/workspaces/workspaces-store", () => ({
-  useWorkspacesStore: (selector: (state: { workspaces: unknown[] }) => unknown) =>
-    selector({ workspaces: Array.from({ length: screen.workspaceCount }) }),
+  useWorkspacesStore: (
+    selector: (state: { workspaces: { server: string; name: string }[] }) => unknown,
+  ) => selector({ workspaces: screen.workspaces }),
 }));
 
 import { SettingsPane } from "@/settings/settings-pane";
@@ -54,26 +64,46 @@ function row(label: string) {
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   navigation.navigate.mockReset();
-  screen.workspaceCount = 1;
+  screen.live = {};
+  screen.workspaces = [];
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("SettingsPane", () => {
-  it("names the workspace settings and previews the available sections", () => {
+  it("explains how to add a workspace when none is paired", () => {
     const settings = row("Workspace settings");
 
-    expect(settings.props.description).toBe("Account, Connections, Vault, Computers and more.");
-    expect(settings.props.value).toBe("1");
+    expect(settings.props.description).toBe("Add a workspace to manage its settings.");
+    expect(settings.props.value).toBeUndefined();
+    expect(settings.props.accessibilityLabel).toBe("Add a workspace to manage its settings");
     settings.props.onPress?.();
     expect(navigation.navigate).toHaveBeenCalledWith("Workspaces");
   });
 
-  it("explains how to start when no workspace is paired", () => {
-    screen.workspaceCount = 0;
+  it("names one workspace before opening its settings chooser", () => {
+    screen.workspaces = [{ server: "https://desk.example.test", name: "desk.example.test" }];
+    screen.live = { "https://desk.example.test": { workspaceName: "Main Workspace" } };
 
-    expect(row("Workspace settings").props.description).toBe(
-      "Add a workspace to manage its settings.",
-    );
+    const settings = row("Workspace settings");
+
+    expect(settings.props.description).toBe("Manage settings for this workspace.");
+    expect(settings.props.value).toBe("Main Workspace");
+    expect(settings.props.accessibilityLabel).toBe("Open workspace settings for Main Workspace");
+    settings.props.onPress?.();
+    expect(navigation.navigate).toHaveBeenCalledWith("Workspaces");
+  });
+
+  it("asks people to choose a workspace instead of showing a numeric count", () => {
+    screen.workspaces = [
+      { server: "https://main.example.test", name: "main.example.test" },
+      { server: "https://research.example.test", name: "research.example.test" },
+    ];
+
+    const settings = row("Workspace settings");
+
+    expect(settings.props.description).toBe("Choose a workspace to manage its settings.");
+    expect(settings.props.value).toBeUndefined();
+    expect(settings.props.accessibilityLabel).toBe("Choose a workspace to manage its settings");
   });
 });

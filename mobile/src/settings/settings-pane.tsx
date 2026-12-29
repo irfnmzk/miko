@@ -6,6 +6,7 @@ import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { tabBarClearance } from "@/home/home-tabs";
+import { useLiveStore } from "@/live/live-store";
 import type { Routes } from "@/navigation/routes";
 import { appearanceLabels, useAppearanceStore } from "@/settings/appearance-store";
 import { ListRow } from "@/ui/list-row";
@@ -18,7 +19,13 @@ type Navigation = NativeStackNavigationProp<Routes, "Home">;
 export function SettingsPane() {
   const navigation = useNavigation<Navigation>();
   const insets = useSafeAreaInsets();
-  const workspaceCount = useWorkspacesStore((state) => state.workspaces.length);
+  const workspaces = useWorkspacesStore((state) => state.workspaces);
+  const workspace = workspaces.length === 1 ? workspaces[0] : undefined;
+  const workspaceName = useLiveStore((state) =>
+    workspace === undefined
+      ? ""
+      : state.byServer[workspace.server]?.workspaceName || workspace.name,
+  );
   const appearance = useAppearanceStore((state) => state.appearance);
   return (
     <ScrollView
@@ -30,11 +37,20 @@ export function SettingsPane() {
           icon={Monitor}
           label="Workspace settings"
           description={
-            workspaceCount === 0
+            workspaces.length === 0
               ? "Add a workspace to manage its settings."
-              : "Account, Connections, Vault, Computers and more."
+              : workspaces.length === 1
+                ? "Manage settings for this workspace."
+                : "Choose a workspace to manage its settings."
           }
-          value={String(workspaceCount)}
+          value={workspaceName || undefined}
+          accessibilityLabel={
+            workspace === undefined
+              ? workspaces.length === 0
+                ? "Add a workspace to manage its settings"
+                : "Choose a workspace to manage its settings"
+              : `Open workspace settings for ${workspaceName}`
+          }
           onPress={() => navigation.navigate("Workspaces")}
         />
       </ListSection>

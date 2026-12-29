@@ -75,4 +75,15 @@ describe("ListRow accessibility", () => {
     expect(row.props.accessibilityRole).toBe("button");
     expect(row.props.accessibilityLabel).toBe("Remove Desk from this phone");
   });
+
+  it("keeps every list row at least 56 dp tall", () => {
+    const plain = renderedRow({ label: "Account" });
+    const detailed = renderedRow({
+      label: "Workspace settings",
+      description: "Manage settings for this workspace.",
+    });
+
+    expect(plain.props.className).toContain("min-h-14");
+    expect(detailed.props.className).toContain("min-h-18");
+  });
 });
