@@ -6,9 +6,9 @@ import type { Task } from "~/api/types";
 
 import { TaskCompletionNotice } from "@/tasks/task-completion-notice";
 import { taskCompletionAction } from "@/tasks/task-completion-actions";
+import { TaskCompletionButton } from "@/tasks/task-completion-button";
 import { useTaskCompletion } from "@/tasks/use-task-completion";
 import { AppText } from "@/ui/app-text";
-import { Button } from "@/ui/button";
 import { ErrorLine } from "@/ui/error-line";
 
 export function TaskCompletionBar(props: { server: string; task: Task | undefined }) {
@@ -42,9 +42,6 @@ export function TaskCompletionBar(props: { server: string; task: Task | undefine
     );
   }
 
-  const label = action === "not-done" ? "Mark as not done" : "Mark as done";
-  const accessibilityLabel =
-    action === "not-done" ? `Mark ${task.title} as not done` : `Mark ${task.title} as done`;
   return (
     <View className="gap-2 border-t border-border bg-sheet px-4 py-2">
       <ErrorLine message={completion.error} />
@@ -52,15 +49,12 @@ export function TaskCompletionBar(props: { server: string; task: Task | undefine
         <AppText className="shrink text-sm text-muted-foreground">
           {action === "not-done" ? "Done" : taskStateLabel(task)}
         </AppText>
-        <Button
-          label={label}
-          accessibilityLabel={accessibilityLabel}
-          tone={action === "done" ? "secondary" : "text"}
+        <TaskCompletionButton
+          task={task}
+          action={action}
           busy={completion.isBusy(props.server, task)}
-          onPress={() => {
-            if (action === "not-done") void markNotDone(task);
-            else void markDone(task);
-          }}
+          onMarkDone={(known) => void markDone(known)}
+          onMarkNotDone={(known) => void markNotDone(known)}
         />
       </View>
     </View>

@@ -9,9 +9,9 @@ import { shortAgo } from "~/lib/short-ago";
 
 import { BotAvatar } from "@/bots/bot-avatar";
 import { taskCompletionAction } from "@/tasks/task-completion-actions";
+import { TaskCompletionButton } from "@/tasks/task-completion-button";
 import { StatusSlime } from "@/tasks/status-slime";
 import { AppText } from "@/ui/app-text";
-import { Button } from "@/ui/button";
 import { cn } from "@/ui/cn";
 import { useTokenColor } from "@/ui/use-token-color";
 
@@ -36,9 +36,6 @@ export function TaskRow(props: {
   const detail = taskDetailLine(task);
   const line = [props.place, detail].filter(Boolean).join(" · ");
   const action = taskCompletionAction(task);
-  const actionLabel = action === "not-done" ? "Mark as not done" : "Mark as done";
-  const accessibilityAction =
-    action === "not-done" ? `Mark ${task.title} as not done` : `Mark ${task.title} as done`;
   return (
     <View className="flex-row items-center gap-1 px-2 py-1">
       <Pressable
@@ -72,15 +69,12 @@ export function TaskRow(props: {
         </View>
       </Pressable>
       {action === null ? null : (
-        <Button
-          label={actionLabel}
-          accessibilityLabel={accessibilityAction}
-          tone={action === "done" ? "secondary" : "text"}
+        <TaskCompletionButton
+          task={task}
+          action={action}
           busy={props.actionBusy}
-          onPress={() => {
-            if (action === "not-done") props.onMarkNotDone(task);
-            else props.onMarkDone(task);
-          }}
+          onMarkDone={props.onMarkDone}
+          onMarkNotDone={props.onMarkNotDone}
         />
       )}
     </View>
