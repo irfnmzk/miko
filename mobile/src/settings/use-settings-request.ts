@@ -1,39 +1,46 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { describeError } from "@/api/connection";
 
 export function useSettingsRequest<Value>(load: () => Promise<Value>, fallback: Value) {
   const loadCurrent = useEffectEvent(load);
+  const requestVersion = useRef(0);
   const [value, setValue] = useState<Value>(fallback);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   async function refresh(): Promise<void> {
+    const version = requestVersion.current + 1;
+    requestVersion.current = version;
     setLoading(true);
     setError("");
     try {
-      setValue(await loadCurrent());
+      const loaded = await loadCurrent();
+      if (version === requestVersion.current) setValue(loaded);
     } catch (failure) {
-      setError(describeError(failure, "Couldn't read this setting."));
+      if (version === requestVersion.current)
+        setError(describeError(failure, "Couldn't read this setting."));
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }
 
   useEffect(() => {
-    let current = true;
+    const version = requestVersion.current + 1;
+    requestVersion.current = version;
     void loadCurrent()
       .then((loaded) => {
-        if (current) setValue(loaded);
+        if (version === requestVersion.current) setValue(loaded);
       })
       .catch((failure: unknown) => {
-        if (current) setError(describeError(failure, "Couldn't read this setting."));
+        if (version === requestVersion.current)
+          setError(describeError(failure, "Couldn't read this setting."));
       })
       .finally(() => {
-        if (current) setLoading(false);
+        if (version === requestVersion.current) setLoading(false);
       });
     return () => {
-      current = false;
+      requestVersion.current += 1;
     };
   }, []);
 

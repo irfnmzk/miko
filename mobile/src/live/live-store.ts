@@ -16,6 +16,7 @@ import type {
 export interface LiveWorkspace {
   myId: string;
   workspaceName: string;
+  workspaceSettingsVersion: number;
   bots: Bot[];
   sections: Section[];
   harnesses: HarnessCatalog[];
@@ -39,6 +40,7 @@ interface LiveState {
 export const emptyWorkspace: LiveWorkspace = {
   myId: "",
   workspaceName: "",
+  workspaceSettingsVersion: 0,
   bots: [],
   sections: [],
   harnesses: [],
@@ -218,6 +220,13 @@ export function setMyId(server: string, myId: string): void {
 
 export function setWorkspaceName(server: string, workspaceName: string): void {
   update(server, () => ({ workspaceName }));
+}
+
+export function refreshWorkspaceSettings(server: string, workspaceName: string): void {
+  update(server, (workspace) => ({
+    workspaceName,
+    workspaceSettingsVersion: workspace.workspaceSettingsVersion + 1,
+  }));
 }
 
 export function replaceSections(server: string, sections: Section[]): void {

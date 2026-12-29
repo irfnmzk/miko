@@ -14,17 +14,23 @@ interface ListSectionProbeProps {
   children: ReactNode;
 }
 
+interface EmptyStateProbeProps {
+  title: string;
+  detail: string;
+  action?: ReactNode;
+}
+
+interface ButtonProbeProps {
+  label: string;
+  busy?: boolean;
+  onPress?: () => void;
+}
+
+const api = vi.hoisted(() => ({ getMe: vi.fn() }));
 const screen = vi.hoisted(() => ({
+  connection: { server: "https://desk.example.test", token: "token" },
+  live: { workspaceName: "Main Workspace", workspaceSettingsVersion: 0 },
   navigation: { navigate: vi.fn() },
-  settings: {
-    error: "",
-    loading: false,
-    value: {
-      hosting: {},
-      role: "member",
-      workspaceName: "Main Workspace",
-    },
-  },
 }));
 
 function ListRowProbe(props: ListRowProbeProps) {
@@ -35,10 +41,20 @@ function ListSectionProbe(props: ListSectionProbeProps) {
   return createElement("ListSection", props, props.children);
 }
 
+function EmptyStateProbe(props: EmptyStateProbeProps) {
+  return createElement("EmptyState", props, props.action);
+}
+
+function ButtonProbe(props: ButtonProbeProps) {
+  return createElement("Button", props);
+}
+
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => screen.navigation }));
-vi.mock("@/api/endpoints", () => ({ getMe: vi.fn() }));
-vi.mock("@/settings/use-settings-request", () => ({
-  useSettingsRequest: () => screen.settings,
+vi.mock("@/api/endpoints", () => api);
+vi.mock("@/live/use-live", () => ({
+  useLive: (
+    selector: (workspace: { workspaceName: string; workspaceSettingsVersion: number }) => unknown,
+  ) => selector(screen.live),
 }));
 vi.mock("@/settings/workspace-settings", () => ({
   isOwner: (role: string) => role === "owner",
@@ -62,23 +78,39 @@ vi.mock("lucide-react-native", () => ({
   Vault: "Vault",
 }));
 vi.mock("react-native", () => ({ View: "View" }));
-vi.mock("@/ui/empty-state", () => ({ EmptyState: () => null }));
+vi.mock("@/ui/button", () => ({ Button: ButtonProbe }));
+vi.mock("@/ui/empty-state", () => ({ EmptyState: EmptyStateProbe }));
 vi.mock("@/ui/error-line", () => ({ ErrorLine: () => null }));
 vi.mock("@/ui/list-row", () => ({ ListRow: ListRowProbe }));
 vi.mock("@/ui/list-section", () => ({ ListSection: ListSectionProbe }));
 vi.mock("@/workspaces/server-context", () => ({
   ServerProvider: (props: { children: ReactNode }) => props.children,
-  useConnection: () => ({ server: "https://desk.example.test" }),
+  useConnection: () => screen.connection,
 }));
 
 import { WorkspaceSettingsMenu } from "@/settings/workspace-settings-menu";
 
-function renderMenu(): ReactTestRenderer {
+async function settle(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+function deferred<Value>() {
+  let resolve!: (value: Value) => void;
+  const promise = new Promise<Value>((complete) => {
+    resolve = complete;
+  });
+  return { promise, resolve };
+}
+
+async function renderMenu(): Promise<ReactTestRenderer> {
   let renderer!: ReactTestRenderer;
-  void act(() => {
+  await act(async () => {
     renderer = create(
       createElement(WorkspaceSettingsMenu, { server: "https://desk.example.test" }),
     );
+    await settle();
   });
   return renderer;
 }
@@ -92,23 +124,31 @@ function row(renderer: ReactTestRenderer, label: string) {
 }
 
 beforeEach(() => {
-  screen.navigation.navigate.mockReset();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  api.getMe.mockReset();
+  api.getMe.mockResolvedValue({
+    hosting: {},
+    role: "member",
+    workspaceName: "Main Workspace",
+  });
+  screen.connection = { server: "https://desk.example.test", token: "token" };
+  screen.live = { workspaceName: "Main Workspace", workspaceSettingsVersion: 0 };
+  screen.navigation.navigate.mockReset();
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("WorkspaceSettingsMenu", () => {
-  it("shows the selected workspace context on the Settings page", () => {
-    const renderer = renderMenu();
+  it("shows the selected workspace context on the Settings page", async () => {
+    const renderer = await renderMenu();
     const section = renderer.root.findByType(ListSectionProbe);
 
     expect(section.props.title).toBe("Workspace settings");
     expect(section.props.footer).toBe("Settings apply only to Main Workspace.");
   });
 
-  it("gives each workspace settings destination an accurate contextual action", () => {
-    const renderer = renderMenu();
+  it("gives each workspace settings destination an accurate contextual action", async () => {
+    const renderer = await renderMenu();
     const account = row(renderer, "Account");
 
     expect(account.props.accessibilityLabel).toBe("Open Account settings for Main Workspace");
@@ -123,5 +163,113 @@ describe("WorkspaceSettingsMenu", () => {
       server: "https://desk.example.test",
       section: "account",
     });
+  });
+
+  it("recovers from an initial settings request failure when retried", async () => {
+    api.getMe.mockRejectedValueOnce(new Error("Connection restored.")).mockResolvedValueOnce({
+      hosting: {},
+      role: "member",
+      workspaceName: "Main Workspace",
+    });
+    const renderer = await renderMenu();
+    const unavailable = renderer.root.findByType(EmptyStateProbe);
+    const retry = renderer.root.findByType(ButtonProbe);
+
+    expect(unavailable.props.title).toBe("Settings unavailable");
+    expect(unavailable.props.detail).toBe("Connection restored.");
+    expect(retry.props.label).toBe("Retry");
+    expect(retry.props.busy).toBe(false);
+    await act(async () => {
+      retry.props.onPress?.();
+      await settle();
+    });
+
+    expect(api.getMe).toHaveBeenCalledTimes(2);
+    expect(renderer.root.findByType(ListSectionProbe).props.footer).toBe(
+      "Settings apply only to Main Workspace.",
+    );
+  });
+
+  it("retries an unavailable menu when the workspace is paired again", async () => {
+    api.getMe.mockRejectedValueOnce(new Error("Connection restored.")).mockResolvedValueOnce({
+      hosting: {},
+      role: "member",
+      workspaceName: "Main Workspace",
+    });
+    const renderer = await renderMenu();
+
+    screen.connection = { server: "https://desk.example.test", token: "new-token" };
+    await act(async () => {
+      renderer.update(
+        createElement(WorkspaceSettingsMenu, { server: "https://desk.example.test" }),
+      );
+      await settle();
+    });
+
+    expect(api.getMe).toHaveBeenCalledTimes(2);
+    expect(renderer.root.findByType(ListSectionProbe).props.footer).toBe(
+      "Settings apply only to Main Workspace.",
+    );
+  });
+
+  it("keeps a newer reconnect result when an earlier request completes late", async () => {
+    const first = deferred<{ hosting: {}; role: string; workspaceName: string }>();
+    const second = deferred<{ hosting: {}; role: string; workspaceName: string }>();
+    api.getMe
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise);
+    screen.live = { workspaceName: "", workspaceSettingsVersion: 0 };
+    const renderer = await renderMenu();
+
+    screen.connection = { server: "https://desk.example.test", token: "new-token" };
+    await act(async () => {
+      renderer.update(
+        createElement(WorkspaceSettingsMenu, { server: "https://desk.example.test" }),
+      );
+      await settle();
+    });
+    await act(async () => {
+      second.resolve({ hosting: {}, role: "member", workspaceName: "Repaired Workspace" });
+      await settle();
+    });
+    await act(async () => {
+      first.resolve({ hosting: {}, role: "member", workspaceName: "Stale Workspace" });
+      await settle();
+    });
+
+    expect(renderer.root.findByType(ListSectionProbe).props.footer).toBe(
+      "Settings apply only to Repaired Workspace.",
+    );
+  });
+
+  it("refreshes the selected context after returning from a workspace rename", async () => {
+    api.getMe
+      .mockResolvedValueOnce({
+        hosting: {},
+        role: "member",
+        workspaceName: "Main Workspace",
+      })
+      .mockResolvedValueOnce({
+        hosting: {},
+        role: "member",
+        workspaceName: "Renamed Workspace",
+      });
+    const renderer = await renderMenu();
+
+    screen.live = { workspaceName: "Renamed Workspace", workspaceSettingsVersion: 1 };
+    await act(async () => {
+      renderer.update(
+        createElement(WorkspaceSettingsMenu, { server: "https://desk.example.test" }),
+      );
+      await settle();
+    });
+
+    expect(api.getMe).toHaveBeenCalledTimes(2);
+    expect(renderer.root.findByType(ListSectionProbe).props.footer).toBe(
+      "Settings apply only to Renamed Workspace.",
+    );
+    expect(row(renderer, "Account").props.accessibilityLabel).toBe(
+      "Open Account settings for Renamed Workspace",
+    );
   });
 });

@@ -21,25 +21,33 @@ type Navigation = NativeStackNavigationProp<Routes, "Home">;
 
 function WorkspaceRow(props: {
   workspace: Workspace;
+  connected: boolean;
   selected: boolean;
   onSelect: (server: string) => void;
 }) {
   const live = useLiveStore((state) => state.byServer[props.workspace.server]);
   const name = live?.workspaceName || props.workspace.name;
+  const description = props.selected
+    ? "Workspace settings shown below."
+    : props.connected
+      ? "Select this workspace."
+      : "This workspace isn't paired. Remove it from this phone or pair it again.";
   return (
     <>
       <ListRow
         icon={Monitor}
         label={name}
-        description={props.selected ? "Workspace settings shown below." : "Select this workspace."}
-        value={props.selected ? "Selected" : undefined}
+        description={description}
+        value={props.selected ? "Selected" : props.connected ? undefined : "Not paired"}
         accessibilityLabel={
           props.selected
             ? `Selected workspace ${name}. Its settings are shown below.`
-            : `Select ${name} as the active workspace`
+            : props.connected
+              ? `Select ${name} as the active workspace`
+              : `${name} isn't paired. Remove it from this phone or pair it again.`
         }
         trailing={null}
-        onPress={() => props.onSelect(props.workspace.server)}
+        onPress={props.connected ? () => props.onSelect(props.workspace.server) : undefined}
       />
       <ListRow
         label="Remove from this phone"
@@ -58,8 +66,13 @@ export function SettingsPane() {
   const insets = useSafeAreaInsets();
   const [selectedServer, setSelectedServer] = useState<string>();
   const workspaces = useWorkspacesStore((state) => state.workspaces);
+  const connections = useWorkspacesStore((state) => state.connections);
+  const pairedWorkspaces = workspaces.filter(
+    (workspace) => connections[workspace.server] !== undefined,
+  );
   const activeWorkspace =
-    workspaces.find((workspace) => workspace.server === selectedServer) ?? workspaces[0];
+    pairedWorkspaces.find((workspace) => workspace.server === selectedServer) ??
+    pairedWorkspaces[0];
   const appearance = useAppearanceStore((state) => state.appearance);
   return (
     <ScrollView
@@ -69,15 +82,18 @@ export function SettingsPane() {
       <ListSection
         title="Workspace"
         footer={
-          activeWorkspace === undefined
+          workspaces.length === 0
             ? "Add a workspace to manage its settings."
-            : "Choose a workspace to manage its settings, add another one, or remove one from this phone."
+            : activeWorkspace === undefined
+              ? "Pair a workspace again or remove it from this phone."
+              : "Choose a workspace to manage its settings, add another one, or remove one from this phone."
         }
       >
         {workspaces.map((workspace) => (
           <WorkspaceRow
             key={workspace.server}
             workspace={workspace}
+            connected={connections[workspace.server] !== undefined}
             selected={workspace.server === activeWorkspace?.server}
             onSelect={setSelectedServer}
           />

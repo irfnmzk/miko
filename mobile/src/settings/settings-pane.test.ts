@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 const screen = vi.hoisted(() => ({
   live: {} as Record<string, { workspaceName: string }>,
   workspaces: [] as { server: string; name: string }[],
+  connections: {} as Record<string, { server: string; token: string }>,
 }));
 const navigation = vi.hoisted(() => ({ navigate: vi.fn() }));
 const actions = vi.hoisted(() => ({ confirmForgetWorkspace: vi.fn() }));
@@ -61,8 +62,11 @@ vi.mock("@/updates/update-row", () => ({ UpdateRow: () => null }));
 vi.mock("@/workspaces/forget-workspace", () => actions);
 vi.mock("@/workspaces/workspaces-store", () => ({
   useWorkspacesStore: (
-    selector: (state: { workspaces: { server: string; name: string }[] }) => unknown,
-  ) => selector({ workspaces: screen.workspaces }),
+    selector: (state: {
+      workspaces: { server: string; name: string }[];
+      connections: Record<string, { server: string; token: string }>;
+    }) => unknown,
+  ) => selector({ workspaces: screen.workspaces, connections: screen.connections }),
 }));
 
 import { SettingsPane } from "@/settings/settings-pane";
@@ -93,6 +97,7 @@ beforeEach(() => {
   navigation.navigate.mockReset();
   screen.live = {};
   screen.workspaces = [];
+  screen.connections = {};
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -111,6 +116,9 @@ describe("SettingsPane workspace management", () => {
   it("shows the active workspace menu and removal action in Settings", () => {
     const workspace = { server: "https://desk.example.test", name: "desk.example.test" };
     screen.workspaces = [workspace];
+    screen.connections = {
+      "https://desk.example.test": { server: "https://desk.example.test", token: "token" },
+    };
     screen.live = { "https://desk.example.test": { workspaceName: "Main Workspace" } };
 
     const renderer = renderPane();
@@ -132,6 +140,10 @@ describe("SettingsPane workspace management", () => {
       { server: "https://main.example.test", name: "main.example.test" },
       { server: "https://research.example.test", name: "research.example.test" },
     ];
+    screen.connections = {
+      "https://main.example.test": { server: "https://main.example.test", token: "token" },
+      "https://research.example.test": { server: "https://research.example.test", token: "token" },
+    };
     screen.live = {
       "https://main.example.test": { workspaceName: "Main Workspace" },
       "https://research.example.test": { workspaceName: "Research" },
@@ -148,5 +160,39 @@ describe("SettingsPane workspace management", () => {
       "Selected workspace Research. Its settings are shown below.",
     );
     expect(menu(renderer).props.server).toBe("https://research.example.test");
+  });
+
+  it("keeps a saved workspace without a token recoverable without mounting its menu", () => {
+    const workspace = { server: "https://desk.example.test", name: "Desk" };
+    screen.workspaces = [workspace];
+
+    const renderer = renderPane();
+    const saved = row(renderer, "Desk");
+    const remove = row(renderer, "Remove from this phone");
+
+    expect(renderer.root.findAllByType(WorkspaceSettingsMenuProbe)).toHaveLength(0);
+    expect(saved.props.description).toBe(
+      "This workspace isn't paired. Remove it from this phone or pair it again.",
+    );
+    expect(saved.props.value).toBe("Not paired");
+    expect(saved.props.onPress).toBeUndefined();
+    remove.props.onPress?.();
+    expect(actions.confirmForgetWorkspace).toHaveBeenCalledWith(workspace, "Desk");
+  });
+
+  it("chooses a paired workspace when an earlier saved workspace has no token", () => {
+    screen.workspaces = [
+      { server: "https://stale.example.test", name: "Stale" },
+      { server: "https://desk.example.test", name: "Desk" },
+    ];
+    screen.connections = {
+      "https://desk.example.test": { server: "https://desk.example.test", token: "token" },
+    };
+
+    const renderer = renderPane();
+
+    expect(row(renderer, "Stale").props.value).toBe("Not paired");
+    expect(row(renderer, "Desk").props.value).toBe("Selected");
+    expect(menu(renderer).props.server).toBe("https://desk.example.test");
   });
 });
