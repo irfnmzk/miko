@@ -5,23 +5,13 @@ import { ScrollView } from "react-native";
 
 import { useLiveStore } from "@/live/live-store";
 import type { Routes } from "@/navigation/routes";
-import { confirm } from "@/ui/dialog";
+import { confirmForgetWorkspace } from "@/workspaces/forget-workspace";
 import { ListRow } from "@/ui/list-row";
 import { ListSection } from "@/ui/list-section";
 import { ScreenFrame } from "@/ui/screen-frame";
-import { forgetWorkspace, useWorkspacesStore, type Workspace } from "@/workspaces/workspaces-store";
+import { useWorkspacesStore, type Workspace } from "@/workspaces/workspaces-store";
 
 type Navigation = NativeStackNavigationProp<Routes, "Workspaces">;
-
-function confirmForget(workspace: Workspace, name: string): void {
-  confirm({
-    title: `Remove ${name}?`,
-    message: "This phone signs out of it.",
-    confirmText: "Remove",
-    destructive: true,
-    onConfirm: () => void forgetWorkspace(workspace.server),
-  });
-}
 
 function WorkspaceRow(props: { workspace: Workspace }) {
   const navigation = useNavigation<Navigation>();
@@ -41,7 +31,7 @@ function WorkspaceRow(props: { workspace: Workspace }) {
             name,
           })
         }
-        onLongPress={() => confirmForget(props.workspace, name)}
+        onLongPress={() => confirmForgetWorkspace(props.workspace, name)}
       />
       <ListRow
         label="Remove from this phone"
@@ -49,7 +39,7 @@ function WorkspaceRow(props: { workspace: Workspace }) {
         accessibilityLabel={`Remove ${name} from this phone`}
         tone="danger"
         trailing={null}
-        onPress={() => confirmForget(props.workspace, name)}
+        onPress={() => confirmForgetWorkspace(props.workspace, name)}
       />
     </>
   );
