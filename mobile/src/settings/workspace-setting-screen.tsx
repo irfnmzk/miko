@@ -40,6 +40,7 @@ import {
   type PhoneSettingsSection,
 } from "@/settings/workspace-settings";
 import type { Routes } from "@/navigation/routes";
+import { refreshWorkspaceSettings } from "@/live/live-store";
 import { useLive } from "@/live/use-live";
 import { Button } from "@/ui/button";
 import { confirm } from "@/ui/dialog";
@@ -326,10 +327,11 @@ function MembersPage() {
           required
           maxLength={60}
           onSave={(name) =>
-            void action.run(
-              async () => me.setValue(await renameWorkspace(connection, name)),
-              "Couldn't rename this workspace.",
-            )
+            void action.run(async () => {
+              const renamed = await renameWorkspace(connection, name);
+              me.setValue(renamed);
+              refreshWorkspaceSettings(connection.server, renamed.workspaceName);
+            }, "Couldn't rename this workspace.")
           }
         />
       </ListSection>

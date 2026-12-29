@@ -15,6 +15,9 @@ import type {
 
 export interface LiveWorkspace {
   myId: string;
+  workspaceName: string;
+  workspaceSettingsVersion: number;
+  workspaceLifecycleVersion: number;
   bots: Bot[];
   sections: Section[];
   harnesses: HarnessCatalog[];
@@ -37,6 +40,9 @@ interface LiveState {
 
 export const emptyWorkspace: LiveWorkspace = {
   myId: "",
+  workspaceName: "",
+  workspaceSettingsVersion: 0,
+  workspaceLifecycleVersion: 0,
   bots: [],
   sections: [],
   harnesses: [],
@@ -70,6 +76,7 @@ export interface ItemPageRequestState {
 
 let itemMutationSequence = 0;
 let itemRefreshSequence = 0;
+let workspaceLifecycleSequence = 0;
 const itemMutationVersions = new Map<string, number>();
 const itemRefreshVersions = new Map<string, number>();
 const itemTextDeltas = new Map<string, ItemTextDelta>();
@@ -188,7 +195,11 @@ function withoutKey<Value>(record: Record<string, Value>, key: string): Record<s
 
 export function resetLive(server: string): void {
   clearServerItemTracking(server);
-  update(server, () => emptyWorkspace);
+  workspaceLifecycleSequence += 1;
+  update(server, () => ({
+    ...emptyWorkspace,
+    workspaceLifecycleVersion: workspaceLifecycleSequence,
+  }));
 }
 
 export function dropLive(server: string): void {
@@ -212,6 +223,32 @@ export function replaceBots(server: string, bots: Bot[]): void {
 
 export function setMyId(server: string, myId: string): void {
   update(server, () => ({ myId }));
+}
+
+export function setWorkspaceName(server: string, workspaceName: string): void {
+  update(server, () => ({ workspaceName }));
+}
+
+export function setWorkspaceNameFromRefresh(
+  server: string,
+  workspaceName: string,
+  workspaceSettingsVersion: number,
+  workspaceLifecycleVersion: number,
+): void {
+  const workspace = liveOf(server);
+  if (
+    workspace.workspaceSettingsVersion !== workspaceSettingsVersion ||
+    workspace.workspaceLifecycleVersion !== workspaceLifecycleVersion
+  )
+    return;
+  setWorkspaceName(server, workspaceName);
+}
+
+export function refreshWorkspaceSettings(server: string, workspaceName: string): void {
+  update(server, (workspace) => ({
+    workspaceName,
+    workspaceSettingsVersion: workspace.workspaceSettingsVersion + 1,
+  }));
 }
 
 export function replaceSections(server: string, sections: Section[]): void {
