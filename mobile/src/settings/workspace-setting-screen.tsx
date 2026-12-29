@@ -31,6 +31,7 @@ import {
   renameWorkspace,
   revokeAuthSession,
 } from "@/settings/workspace-settings-api";
+import { accountResetText, vaultTimestampText } from "@/settings/timestamp-text";
 import { useSettingsAction } from "@/settings/use-settings-action";
 import { useSettingsRequest } from "@/settings/use-settings-request";
 import {
@@ -80,6 +81,7 @@ function AccountPage() {
     return <Loading label="Reading your account" loading={page.loading} error={page.error} />;
   const usage = me.usage;
   const limits = me.limits;
+  const reset = accountResetText(limits.spendResets);
   return (
     <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
       <ListSection title="Account" footer={action.error || undefined}>
@@ -97,7 +99,7 @@ function AccountPage() {
           }
         />
       </ListSection>
-      <ListSection title="This month" footer={`Resets ${limits.spendResets}.`}>
+      <ListSection title="This month" footer={reset || undefined}>
         <ListRow label="Bots" value={`${usage.bots} of ${limits.bots}`} />
         <ListRow label="Computers" value={`${usage.computers} of ${limits.computers}`} />
         <ListRow label="CPU" value={`${usage.cpus} of ${limits.cpus}`} />
@@ -382,22 +384,25 @@ function VaultPage() {
       </View>
       <ErrorLine message={action.error} />
       <ListSection title="Secrets">
-        {vault.value.secrets.map((secret) => (
-          <ListRow
-            key={secret.id}
-            label={secret.name}
-            description={secret.site || secret.kind}
-            value={secret.lastUsedAt ? `Used ${secret.lastUsedAt}` : undefined}
-            onPress={() =>
-              navigation.navigate("WorkspaceSettingDetail", {
-                server: connection.server,
-                section: "vault",
-                id: secret.id,
-                title: secret.name,
-              })
-            }
-          />
-        ))}
+        {vault.value.secrets.map((secret) => {
+          const lastUsed = vaultTimestampText(secret.lastUsedAt);
+          return (
+            <ListRow
+              key={secret.id}
+              label={secret.name}
+              description={secret.site || secret.kind}
+              value={lastUsed ? `Used ${lastUsed}` : undefined}
+              onPress={() =>
+                navigation.navigate("WorkspaceSettingDetail", {
+                  server: connection.server,
+                  section: "vault",
+                  id: secret.id,
+                  title: secret.name,
+                })
+              }
+            />
+          );
+        })}
       </ListSection>
       <ListSection title="Always allow">
         {vault.value.bots.map((access) => {
@@ -425,7 +430,7 @@ function VaultPage() {
             key={use.id}
             label={use.secretName}
             description={`${use.kind} · ${use.approval}`}
-            value={use.createdAt}
+            value={vaultTimestampText(use.createdAt) || undefined}
           />
         ))}
       </ListSection>
