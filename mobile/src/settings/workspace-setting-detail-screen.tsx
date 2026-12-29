@@ -829,9 +829,10 @@ function DetailGate(props: { section: PhoneSettingsSection; id: string }) {
   if (me.value === null) {
     return <DetailsLoading label="Reading settings" loading={me.loading} error={me.error} />;
   }
+  const owner = isOwner(me.value.role);
   if (
-    shownPhoneSettingsSection(props.section, isOwner(me.value.role), me.value.hosting) !==
-    props.section
+    shownPhoneSettingsSection(props.section, owner, me.value.hosting) !== props.section ||
+    (props.section === "computers" && props.id === "new" && !owner)
   ) {
     return (
       <EmptyState

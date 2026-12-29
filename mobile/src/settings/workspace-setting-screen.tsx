@@ -237,7 +237,7 @@ function HarnessesPage() {
   );
 }
 
-function ComputersPage() {
+function ComputersPage(props: { owner: boolean }) {
   const connection = useConnection();
   const navigation = useNavigation<Navigation>();
   const machines = useSettingsRequest(() => listMachines(connection), []);
@@ -247,20 +247,22 @@ function ComputersPage() {
   const groups = groupComputers(machines.value, computers, myId, members.value);
   return (
     <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
-      <View className="flex-row justify-end">
-        <Button
-          label="New computer"
-          icon={Plus}
-          onPress={() =>
-            navigation.navigate("WorkspaceSettingDetail", {
-              server: connection.server,
-              section: "computers",
-              id: "new",
-              title: "New computer",
-            })
-          }
-        />
-      </View>
+      {props.owner ? (
+        <View className="flex-row justify-end">
+          <Button
+            label="New computer"
+            icon={Plus}
+            onPress={() =>
+              navigation.navigate("WorkspaceSettingDetail", {
+                server: connection.server,
+                section: "computers",
+                id: "new",
+                title: "New computer",
+              })
+            }
+          />
+        </View>
+      ) : null}
       <ErrorLine message={machines.error || members.error} />
       {groups.map((group) => (
         <ListSection key={group.id} title={group.label} footer={group.description || undefined}>
@@ -484,12 +486,12 @@ function ConnectionsPage() {
   );
 }
 
-function SettingPage(props: { section: PhoneSettingsSection }) {
+function SettingPage(props: { section: PhoneSettingsSection; owner: boolean }) {
   if (props.section === "account") return <AccountPage />;
   if (props.section === "about") return <AboutPage />;
   if (props.section === "devices") return <DevicesPage />;
   if (props.section === "harnesses") return <HarnessesPage />;
-  if (props.section === "computers") return <ComputersPage />;
+  if (props.section === "computers") return <ComputersPage owner={props.owner} />;
   if (props.section === "members") return <MembersPage />;
   if (props.section === "vault") return <VaultPage />;
   return <ConnectionsPage />;
@@ -512,7 +514,7 @@ function SettingGate(props: { section: PhoneSettingsSection }) {
       />
     );
   }
-  return <SettingPage section={props.section} />;
+  return <SettingPage section={props.section} owner={isOwner(me.value.role)} />;
 }
 
 export function WorkspaceSettingScreen() {
