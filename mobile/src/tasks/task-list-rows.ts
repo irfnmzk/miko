@@ -1,8 +1,12 @@
 import type { Bot, Task } from "~/api/types";
 import { isSettledTask } from "~/features/tasks/task-state";
 
-import type { LiveWorkspace } from "@/live/live-store";
 import type { Workspace } from "@/workspaces/workspaces-store";
+
+export interface TaskListSource {
+  bots: Bot[];
+  tasksByBot: Record<string, Task[]>;
+}
 
 export interface TaskListEntry {
   key: string;
@@ -15,15 +19,15 @@ export interface TaskListEntry {
 
 export function taskEntries(
   workspaces: Workspace[],
-  byServer: Record<string, LiveWorkspace>,
+  sources: readonly TaskListSource[],
 ): TaskListEntry[] {
   const several = workspaces.length > 1;
-  return workspaces.flatMap((workspace) => {
-    const live = byServer[workspace.server];
-    if (live === undefined) return [];
-    return live.bots.flatMap((bot) => {
+  return workspaces.flatMap((workspace, index) => {
+    const source = sources[index];
+    if (source === undefined) return [];
+    return source.bots.flatMap((bot) => {
       const place = several ? `${bot.name} in ${workspace.name}` : bot.name;
-      return (live.tasksByBot[bot.id] ?? []).map((task) => ({
+      return (source.tasksByBot[bot.id] ?? []).map((task) => ({
         key: `${workspace.server}-${task.id}`,
         server: workspace.server,
         botId: bot.id,
