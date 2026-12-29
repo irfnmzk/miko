@@ -16,6 +16,14 @@ func TestAnUnknownHostIsNotDetected(t *testing.T) {
 	}
 }
 
+func TestCommandCodeUsesItsSessionHeader(t *testing.T) {
+	provider, found := Load().Provider("commandcode")
+
+	if !found || provider.SessionHeader() != "CommandCode-Session-Id" {
+		t.Fatalf("unexpected CommandCode provider %+v", provider)
+	}
+}
+
 func TestPresetsStartWithOpenRouterAndHaveBaseURLs(t *testing.T) {
 	presets := Load().Presets()
 

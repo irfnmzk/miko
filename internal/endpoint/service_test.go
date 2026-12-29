@@ -111,6 +111,19 @@ func TestADirectProviderIsDetectedAndItsModelsFilledFromTheCatalog(t *testing.T)
 	}
 }
 
+func TestCommandCodeAccessIncludesItsSessionHeader(t *testing.T) {
+	test := newFixture(t)
+
+	added, err := test.service.Add(context.Background(), api.CreateModelEndpointRequest{BaseURL: "https://api.commandcode.ai/provider/v1", APIKey: "sk"})
+	if err != nil || added.Provider != "commandcode" {
+		t.Fatalf("unexpected CommandCode endpoint %+v, %v", added, err)
+	}
+	access, err := test.service.Access(context.Background(), added.ID)
+	if err != nil || access.SessionHeader != "CommandCode-Session-Id" {
+		t.Fatalf("unexpected CommandCode access %+v, %v", access, err)
+	}
+}
+
 func TestOpenRouterModelsGetTheirMakersLogo(t *testing.T) {
 	test := newFixture(t)
 	test.models = []store.EndpointModel{{ModelID: "anthropic/claude", Name: "Claude", Vendor: "anthropic", Tools: true}}

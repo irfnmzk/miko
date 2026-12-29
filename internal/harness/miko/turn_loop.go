@@ -215,7 +215,13 @@ func (agent *Agent) turnModel(ctx context.Context, sessionID string) (turnModel,
 	if !found {
 		model = store.EndpointModel{EndpointID: endpointID, ModelID: modelID, Name: modelID}
 	}
-	client := endpointClient{http: agent.http, baseURL: access.BaseURL, apiKey: access.APIKey}
+	client := endpointClient{
+		http:          agent.http,
+		baseURL:       access.BaseURL,
+		apiKey:        access.APIKey,
+		sessionHeader: access.SessionHeader,
+		sessionID:     sessionID,
+	}
 	return turnModel{access: access, model: model, client: client}, nil
 }
 

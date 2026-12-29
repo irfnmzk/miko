@@ -21,10 +21,11 @@ const (
 var errNoModel = errors.New("no model is connected. Connect one in Settings → Harnesses → miko")
 
 type Access struct {
-	Name     string
-	BaseURL  string
-	APIKey   string
-	Thinking string
+	Name          string
+	BaseURL       string
+	APIKey        string
+	Thinking      string
+	SessionHeader string
 }
 
 type Options struct {

@@ -178,7 +178,13 @@ func (service *Service) Access(ctx context.Context, endpointID string) (miko.Acc
 		return miko.Access{}, err
 	}
 	provider := service.providerFor(endpoint.Provider, endpoint.BaseURL)
-	return miko.Access{Name: endpoint.Name, BaseURL: endpoint.BaseURL, APIKey: key, Thinking: provider.Thinking}, nil
+	return miko.Access{
+		Name:          endpoint.Name,
+		BaseURL:       endpoint.BaseURL,
+		APIKey:        key,
+		Thinking:      provider.Thinking,
+		SessionHeader: provider.SessionHeader(),
+	}, nil
 }
 
 func (service *Service) Run(ctx context.Context) {

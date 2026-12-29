@@ -104,9 +104,11 @@ type streamResult struct {
 }
 
 type endpointClient struct {
-	http    *http.Client
-	baseURL string
-	apiKey  string
+	http          *http.Client
+	baseURL       string
+	apiKey        string
+	sessionHeader string
+	sessionID     string
 }
 
 func (client endpointClient) stream(ctx context.Context, request chatRequest, handlers streamHandlers) (streamResult, error) {
@@ -144,6 +146,9 @@ func (client endpointClient) get(ctx context.Context, path string) (*http.Respon
 func (client endpointClient) do(request *http.Request) (*http.Response, error) {
 	if client.apiKey != "" {
 		request.Header.Set("Authorization", "Bearer "+client.apiKey)
+	}
+	if client.sessionHeader != "" && client.sessionID != "" {
+		request.Header.Set(client.sessionHeader, client.sessionID)
 	}
 	response, err := client.http.Do(request)
 	if err != nil {

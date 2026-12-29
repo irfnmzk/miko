@@ -19,6 +19,13 @@ type Provider struct {
 	Thinking string `json:"thinking"`
 }
 
+func (provider Provider) SessionHeader() string {
+	if provider.ID == "commandcode" {
+		return "CommandCode-Session-Id"
+	}
+	return ""
+}
+
 type Model struct {
 	Name           string   `json:"name"`
 	ContextLength  int      `json:"contextLength"`

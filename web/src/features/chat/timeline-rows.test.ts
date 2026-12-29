@@ -126,6 +126,27 @@ describe("buildTimelineRows", () => {
     expect(rowKinds(items)).toEqual(["user", "turn-fold", "work", "notice", "error"]);
   });
 
+  it("renders each failed provider request once", () => {
+    const failure =
+      "endpoint answered 400: Missing session ID. Send a CommandCode-Session-Id header with one stable value per conversation. See https://commandcode.ai/docs/provider#session-id";
+    const firstPrompt = item("message", { role: "user", text: "first" });
+    const firstError = item("error", { text: failure });
+    const secondPrompt = item("message", { role: "user", text: "second" });
+    const secondError = item("error", { text: failure });
+    const rows = buildTimelineRows({
+      items: [firstPrompt, firstError, secondPrompt, secondError],
+      running: false,
+      error: null,
+      expandedIds: new Set(),
+      showActivity: true,
+    });
+
+    expect(rows.filter((row) => row.kind === "error")).toEqual([
+      { kind: "error", id: firstError.id, error: failure },
+      { kind: "error", id: secondError.id, error: failure },
+    ]);
+  });
+
   it("requests older items when a finished page has only hidden work", () => {
     const items = [
       item("thought", { text: "planning" }),

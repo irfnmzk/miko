@@ -79,6 +79,7 @@ type scriptedEndpoint struct {
 	mutex    sync.Mutex
 	replies  [][]string
 	requests []string
+	headers  []http.Header
 	server   *httptest.Server
 }
 
@@ -94,6 +95,7 @@ func (endpoint *scriptedEndpoint) serve(writer http.ResponseWriter, request *htt
 	body, _ := io.ReadAll(request.Body)
 	endpoint.mutex.Lock()
 	endpoint.requests = append(endpoint.requests, string(body))
+	endpoint.headers = append(endpoint.headers, request.Header.Clone())
 	var chunks []string
 	if len(endpoint.replies) > 0 {
 		chunks, endpoint.replies = endpoint.replies[0], endpoint.replies[1:]
@@ -110,6 +112,12 @@ func (endpoint *scriptedEndpoint) request(index int) string {
 	endpoint.mutex.Lock()
 	defer endpoint.mutex.Unlock()
 	return endpoint.requests[index]
+}
+
+func (endpoint *scriptedEndpoint) header(index int, name string) string {
+	endpoint.mutex.Lock()
+	defer endpoint.mutex.Unlock()
+	return endpoint.headers[index].Get(name)
 }
 
 func textChunk(text string) string {
