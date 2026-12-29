@@ -11,10 +11,8 @@ export function TaskCompletionButton(props: {
   onMarkNotDone: (task: Task) => void;
 }) {
   const markingDone = props.action === "done";
-  const label = markingDone ? "Mark as done" : "Mark as not done";
-  const accessibilityLabel = markingDone
-    ? `Mark ${props.task.title} as done`
-    : `Mark ${props.task.title} as not done`;
+  const label = markingDone ? "Mark as finished" : "Reopen task";
+  const accessibilityLabel = `${label}: ${props.task.title}`;
   return (
     <Button
       label={label}

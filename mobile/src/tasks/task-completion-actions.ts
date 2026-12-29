@@ -4,7 +4,7 @@ import { TaskDone, TaskReview } from "~/api/types";
 export type TaskCompletionAction = "done" | "not-done";
 
 export function completionUndoAccessibilityLabel(task: Task): string {
-  return `Undo marking ${task.title} as done`;
+  return `Undo marking ${task.title} as finished`;
 }
 
 export function taskCompletionAction(task: Task): TaskCompletionAction | null {
