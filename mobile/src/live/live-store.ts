@@ -222,6 +222,15 @@ export function setWorkspaceName(server: string, workspaceName: string): void {
   update(server, () => ({ workspaceName }));
 }
 
+export function setWorkspaceNameFromRefresh(
+  server: string,
+  workspaceName: string,
+  workspaceSettingsVersion: number,
+): void {
+  if (liveOf(server).workspaceSettingsVersion !== workspaceSettingsVersion) return;
+  setWorkspaceName(server, workspaceName);
+}
+
 export function refreshWorkspaceSettings(server: string, workspaceName: string): void {
   update(server, (workspace) => ({
     workspaceName,

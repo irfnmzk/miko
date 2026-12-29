@@ -26,7 +26,7 @@ import {
   resetLive,
   setLiveError,
   setMyId,
-  setWorkspaceName,
+  setWorkspaceNameFromRefresh,
 } from "@/live/live-store";
 import { startLive } from "@/live/workspace-socket";
 import { useWorkspacesStore } from "@/workspaces/workspaces-store";
@@ -65,6 +65,7 @@ function refreshOnEvent(connection: Connection, event: Event): void {
 }
 
 async function refresh(connection: Connection): Promise<void> {
+  const workspaceSettingsVersion = liveOf(connection.server).workspaceSettingsVersion;
   try {
     const [me, bots, sections, sessions] = await Promise.all([
       getMe(connection),
@@ -73,7 +74,7 @@ async function refresh(connection: Connection): Promise<void> {
       listSessions(connection),
     ]);
     setMyId(connection.server, me.id);
-    setWorkspaceName(connection.server, me.workspaceName);
+    setWorkspaceNameFromRefresh(connection.server, me.workspaceName, workspaceSettingsVersion);
     replaceBots(connection.server, bots);
     replaceSections(connection.server, sections);
     replaceSessions(connection.server, sessions);
