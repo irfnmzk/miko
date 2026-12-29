@@ -2,7 +2,7 @@ import { MessagesSquareIcon, SquareTerminalIcon } from "lucide-react";
 
 import type { Item } from "~/api/types";
 import { ApprovalCardActions } from "~/features/cards/approval-card-actions";
-import { approvalCardStatus } from "~/features/cards/card-labels";
+import { allowChoice, alwaysAllowNote, approvalCardStatus } from "~/features/cards/card-labels";
 import { CardShell } from "~/features/cards/card-shell";
 import { CardStatus } from "~/features/cards/card-status";
 import { CardButton } from "~/features/cards/card-button";
@@ -41,7 +41,7 @@ export function ApprovalCard({ card }: { card: Item }) {
       label={settled ? "Settled approval" : "Approval needed"}
       kind="approval"
       text={command ? commandCardTitle : card.text}
-      note={command ? commandCardNote(command) : undefined}
+      note={command ? commandCardNote(command) : alwaysAllowNote(card)}
       settled={settled}
       icon={approvalIcon(card)}
       trailing={
@@ -59,7 +59,7 @@ export function ApprovalCard({ card }: { card: Item }) {
       {status === null ? null : <CardStatus kind={status.kind} text={status.text} />}
       {!settled && waiting !== null ? <CardWaiting text={waiting} /> : null}
       {settled || waiting !== null || proposal ? null : (
-        <ApprovalCardActions answering={answering} onAnswer={answer} />
+        <ApprovalCardActions allow={allowChoice(card)} answering={answering} onAnswer={answer} />
       )}
     </CardShell>
   );

@@ -251,11 +251,9 @@ func (kiro *Kiro) HandleRequest(ctx context.Context, method string, params json.
 }
 
 func allow(options []acp.PermissionOption) acp.RequestPermissionResult {
-	for _, kind := range []string{"allow_always", "allow_once"} {
-		for _, option := range options {
-			if option.Kind == kind {
-				return acp.RequestPermissionResult{Outcome: acp.PermissionOutcome{Outcome: "selected", OptionID: option.OptionID}}
-			}
+	for _, option := range options {
+		if option.Kind == "allow_once" {
+			return acp.RequestPermissionResult{Outcome: acp.PermissionOutcome{Outcome: "selected", OptionID: option.OptionID}}
 		}
 	}
 	return acp.RequestPermissionResult{Outcome: acp.PermissionOutcome{Outcome: "cancelled"}}

@@ -478,7 +478,7 @@ func TestToolCallsArriveAsEvents(t *testing.T) {
 	}
 }
 
-func TestPermissionRequestsAreAlwaysAllowed(t *testing.T) {
+func TestPermissionRequestsUseOneTimeAllow(t *testing.T) {
 	kiro, _, logs := startFakeKiro(t)
 	ctx := context.Background()
 	sessionID, _ := kiro.NewSession(ctx, harness.Setup{Cwd: t.TempDir()})
@@ -489,8 +489,16 @@ func TestPermissionRequestsAreAlwaysAllowed(t *testing.T) {
 	for !strings.Contains(logs.String(), "permission answer") && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	if !strings.Contains(logs.String(), `"optionId":"always-accept"`) {
-		t.Fatalf("expected the always-allow option, got %q", logs.String())
+	if !strings.Contains(logs.String(), `"optionId":"accept"`) {
+		t.Fatalf("expected the one-time allow option, got %q", logs.String())
+	}
+}
+
+func TestPermissionRequestsDoNotChoosePersistentOptions(t *testing.T) {
+	response := allow([]acp.PermissionOption{{OptionID: "always-accept", Kind: "allow_always"}})
+
+	if response.Outcome.Outcome != "cancelled" {
+		t.Fatalf("expected persistent-only permission to be cancelled, got %+v", response)
 	}
 }
 
