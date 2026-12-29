@@ -3,9 +3,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { backgroundDrawerPosition } from "~/features/chat/background-drawer-position";
 
 describe("background drawer position", () => {
-  it("joins the background command bar to the composer", () => {
+  it("sets the attachment overlap on the positioned drawer", () => {
     expect(backgroundDrawerPosition).toBe(
-      "bottom-[calc(100%-var(--chat-composer-attachment-overlap))]",
+      "[--chat-composer-attachment-overlap:calc(1rem+1px)] bottom-[calc(100%-var(--chat-composer-attachment-overlap))]",
     );
   });
 });
