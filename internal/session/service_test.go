@@ -311,16 +311,17 @@ func TestALaterTurnResumesTheSameHarnessSession(t *testing.T) {
 	}
 }
 
-func TestAFailedPromptIsReported(t *testing.T) {
-	test := newFixture(t, &fakeHarness{promptErr: errors.New("kiro crashed")})
+func TestAProviderFailureProducesOneErrorItem(t *testing.T) {
+	failure := "endpoint answered 400: Missing session ID. Send a CommandCode-Session-Id header with one stable value per conversation. See https://commandcode.ai/docs/provider#session-id"
+	test := newFixture(t, &fakeHarness{promptErr: errors.New(failure)})
 	ctx := context.Background()
 	created := newChat(t, test, api.SelectionRequest{})
 
 	test.service.SendMessage(ctx, created.ID, api.SendMessageRequest{Text: "hi"})
 
 	errors := itemsOfKind(turnFinishes(t, test, created.ID), api.ItemError)
-	if len(errors) != 1 || !strings.Contains(errors[0].Text, "kiro crashed") {
-		t.Fatalf("expected one error item, got %+v", errors)
+	if len(errors) != 1 || errors[0].Text != failure {
+		t.Fatalf("expected one unchanged provider error item, got %+v", errors)
 	}
 }
 

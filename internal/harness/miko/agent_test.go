@@ -126,6 +126,50 @@ func TestTheChatHistorySurvivesARestart(t *testing.T) {
 	}
 }
 
+func TestCommandCodeReusesTheMikoSessionID(t *testing.T) {
+	fixture := newAgentFixture(t,
+		[]string{textChunk("first"), finishChunk("stop")},
+		[]string{textChunk("second"), finishChunk("stop")},
+		[]string{textChunk("third"), finishChunk("stop")},
+	)
+	fixture.agent.options.Endpoint = func(context.Context, string) (Access, error) {
+		return Access{
+			Name:          "CommandCode",
+			BaseURL:       fixture.endpoint.server.URL,
+			APIKey:        "key",
+			SessionHeader: "CommandCode-Session-Id",
+		}, nil
+	}
+	first := fixture.newSession(t)
+	if _, err := fixture.agent.Prompt(context.Background(), first, harness.Prompt{Text: "one"}); err != nil {
+		t.Fatalf("first prompt: %v", err)
+	}
+	restarted := New(fixture.agent.options)
+	if err := restarted.ResumeSession(context.Background(), first, harness.Setup{Cwd: "/home/bot"}); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if _, err := restarted.Prompt(context.Background(), first, harness.Prompt{Text: "two"}); err != nil {
+		t.Fatalf("second prompt: %v", err)
+	}
+	second := fixture.newSession(t)
+	if _, err := fixture.agent.Prompt(context.Background(), second, harness.Prompt{Text: "three"}); err != nil {
+		t.Fatalf("third prompt: %v", err)
+	}
+
+	if got := fixture.endpoint.header(0, "CommandCode-Session-Id"); got != first {
+		t.Fatalf("first request session ID = %q, want %q", got, first)
+	}
+	if got := fixture.endpoint.header(1, "CommandCode-Session-Id"); got != first {
+		t.Fatalf("second request session ID = %q, want %q", got, first)
+	}
+	if second == first {
+		t.Fatal("new conversation reused the earlier session ID")
+	}
+	if got := fixture.endpoint.header(2, "CommandCode-Session-Id"); got != second {
+		t.Fatalf("new conversation session ID = %q, want %q", got, second)
+	}
+}
+
 func TestToolCallsCutOffByTheOutputLimitAreNotRun(t *testing.T) {
 	cutOff := append(toolCallChunks("call_1", "bash", `{"command":"rm -rf build"}`), finishChunk("length"))
 	fixture := newAgentFixture(t, cutOff, []string{textChunk("ok"), finishChunk("stop")})
