@@ -19,7 +19,7 @@ export function TaskCompletionButton(props: {
     <Button
       label={label}
       accessibilityLabel={accessibilityLabel}
-      tone="secondary"
+      tone="primary"
       busy={props.busy}
       onPress={() => {
         if (markingDone) props.onMarkDone(props.task);
