@@ -45,14 +45,14 @@ export function useTaskCompletion() {
         server,
         task,
         (connection, known) => markTaskDone(connection, known),
-        "Couldn't mark the task as done.",
+        "Couldn't mark the task as finished.",
       ),
     markNotDone: (server: string, task: Task) =>
       run(
         server,
         task,
         (connection, known) => markTaskNotDone(connection, known),
-        "Couldn't mark the task as not done.",
+        "Couldn't reopen the task.",
       ),
     isBusy: (server: string, task: Task) => busyTaskKey === taskKey(server, task.id),
     error,

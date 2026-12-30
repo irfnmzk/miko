@@ -71,8 +71,8 @@ function renderedButton(dark: boolean, busy: boolean) {
   act(() => {
     renderer = create(
       createElement(Button, {
-        label: "Mark as not done",
-        accessibilityLabel: "Mark Publish the app as not done",
+        label: "Reopen task",
+        accessibilityLabel: "Reopen task: Publish the app",
         tone: "primary",
         busy,
         onPress: () => undefined,
@@ -119,7 +119,7 @@ describe("Android Button", () => {
     });
     expect(controls.defaultMinSize).toHaveBeenCalledWith({ minHeight: 48 });
     expect(accessibilityView(renderer).props).toMatchObject({
-      accessibilityLabel: "Mark Publish the app as not done",
+      accessibilityLabel: "Reopen task: Publish the app",
       accessibilityRole: "button",
       accessibilityState: { busy: false, disabled: false },
     });

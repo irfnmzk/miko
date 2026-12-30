@@ -31,7 +31,7 @@ describe("taskCompletionAction", () => {
 
   it("names Undo with the completed task title", () => {
     expect(completionUndoAccessibilityLabel(taskFixture({ title: "Publish the app" }))).toBe(
-      "Undo marking Publish the app as done",
+      "Undo marking Publish the app as finished",
     );
   });
 });

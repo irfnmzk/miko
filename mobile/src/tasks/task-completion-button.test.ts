@@ -97,13 +97,13 @@ describe("TaskCompletionButton", () => {
     const notDone = renderedButton("not-done").button;
 
     expect(done.props).toMatchObject({
-      label: "Mark as done",
-      accessibilityLabel: "Mark Publish the app as done",
+      label: "Mark as finished",
+      accessibilityLabel: "Mark as finished: Publish the app",
       tone: "primary",
     });
     expect(notDone.props).toMatchObject({
-      label: "Mark as not done",
-      accessibilityLabel: "Mark Publish the app as not done",
+      label: "Reopen task",
+      accessibilityLabel: "Reopen task: Publish the app",
       tone: "primary",
     });
   });

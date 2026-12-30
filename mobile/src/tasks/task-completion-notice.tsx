@@ -25,7 +25,7 @@ export function TaskCompletionNotice(props: {
       className="flex-row items-center justify-between gap-3 rounded-sheet bg-accent px-4 py-2"
     >
       <AppText accessibilityRole="alert" className="shrink text-sm text-foreground">
-        {props.error || `Task marked as done: ${props.task.title}`}
+        {props.error || `Task marked as finished: ${props.task.title}`}
       </AppText>
       <Button
         label="Undo"
