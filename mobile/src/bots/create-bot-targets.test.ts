@@ -73,6 +73,7 @@ function live(patch: Partial<LiveWorkspace> = {}): LiveWorkspace {
     connected: true,
     me: account(),
     harnesses: [catalog()],
+    harnessesLoaded: true,
     ...patch,
   };
 }
@@ -173,8 +174,20 @@ describe("create bot targets", () => {
     });
   });
 
-  it("waits for current member access and model availability", () => {
+  it("waits for current member access and catalog availability", () => {
     const loading = inputs({ byServer: { [server]: live({ me: undefined }) } });
+    const catalogLoading = inputs({
+      byServer: { [server]: live({ harnesses: [], harnessesLoaded: false }) },
+    });
+    const catalogFailure = inputs({
+      byServer: {
+        [server]: live({
+          harnesses: [],
+          harnessesLoaded: false,
+          harnessesError: "Couldn't load coding agents.",
+        }),
+      },
+    });
     const noModels = inputs({ byServer: { [server]: live({ harnesses: [] }) } });
 
     expect(
@@ -185,6 +198,32 @@ describe("create bot targets", () => {
     ).toEqual({
       enabled: false,
       message: "Checking whether you can create a bot.",
+    });
+    const loadingCatalogTargets = createBotTargets(
+      catalogLoading.workspaces,
+      catalogLoading.connections,
+      catalogLoading.byServer,
+    );
+    expect(loadingCatalogTargets[0]).toMatchObject({
+      availability: "loading-catalog",
+      detail: "Checking available coding agents.",
+    });
+    expect(createBotAction(loadingCatalogTargets)).toEqual({
+      enabled: false,
+      message: "Checking available coding agents.",
+    });
+    const failedCatalogTargets = createBotTargets(
+      catalogFailure.workspaces,
+      catalogFailure.connections,
+      catalogFailure.byServer,
+    );
+    expect(failedCatalogTargets[0]).toMatchObject({
+      availability: "catalog-error",
+      detail: "Couldn't load coding agents. Reconnect to try again.",
+    });
+    expect(createBotAction(failedCatalogTargets)).toEqual({
+      enabled: false,
+      message: "Couldn't load coding agents. Reconnect to try again.",
     });
     const noModelTargets = createBotTargets(
       noModels.workspaces,

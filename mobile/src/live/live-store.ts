@@ -24,6 +24,8 @@ export interface LiveWorkspace {
   bots: Bot[];
   sections: Section[];
   harnesses: HarnessCatalog[];
+  harnessesLoaded: boolean;
+  harnessesError: string;
   computers: Computer[];
   sessions: Record<string, Session>;
   itemsBySession: Record<string, Item[]>;
@@ -50,6 +52,8 @@ export const emptyWorkspace: LiveWorkspace = {
   bots: [],
   sections: [],
   harnesses: [],
+  harnessesLoaded: false,
+  harnessesError: "",
   computers: [],
   sessions: {},
   itemsBySession: {},
@@ -78,6 +82,12 @@ export interface ItemPageRequestState {
   lastItemId?: string;
 }
 
+export interface BotRefreshRequestState {
+  mutationVersion: number;
+  refreshVersion: number;
+  workspaceLifecycleVersion: number;
+}
+
 export interface MeRefreshRequest {
   workspaceSettingsVersion: number;
   workspaceLifecycleVersion: number;
@@ -86,10 +96,15 @@ export interface MeRefreshRequest {
 
 let itemMutationSequence = 0;
 let itemRefreshSequence = 0;
+let botMutationSequence = 0;
+let botRefreshSequence = 0;
 let workspaceLifecycleSequence = 0;
 let meRefreshSequence = 0;
 const itemMutationVersions = new Map<string, number>();
 const itemRefreshVersions = new Map<string, number>();
+const botMutationVersions = new Map<string, number>();
+const botRemovalVersions = new Map<string, Map<string, number>>();
+const botRefreshVersions = new Map<string, number>();
 const itemTextDeltas = new Map<string, ItemTextDelta>();
 const pendingItemUpdates = new Map<string, Item>();
 
@@ -101,6 +116,10 @@ function itemKey(server: string, sessionId: string, itemId: string): string {
   return serverItemPrefix(server) + JSON.stringify([sessionId, itemId]);
 }
 
+function botKey(server: string, botId: string): string {
+  return serverItemPrefix(server) + JSON.stringify([botId]);
+}
+
 function sessionKey(server: string, sessionId: string): string {
   return serverItemPrefix(server) + JSON.stringify([sessionId]);
 }
@@ -109,6 +128,19 @@ function markItemMutation(server: string, item: Item): Item {
   itemMutationSequence += 1;
   itemMutationVersions.set(itemKey(server, item.sessionId, item.id), itemMutationSequence);
   return item;
+}
+
+function markBotMutation(server: string, botId: string, removed: boolean): void {
+  botMutationSequence += 1;
+  const version = botMutationSequence;
+  botMutationVersions.set(botKey(server, botId), version);
+  if (!removed) {
+    botRemovalVersions.get(server)?.delete(botId);
+    return;
+  }
+  const removals = botRemovalVersions.get(server) ?? new Map<string, number>();
+  removals.set(botId, version);
+  botRemovalVersions.set(server, removals);
 }
 
 function bufferItemText(
@@ -166,6 +198,15 @@ function clearServerItemTracking(server: string) {
   }
 }
 
+function clearServerBotTracking(server: string) {
+  const prefix = serverItemPrefix(server);
+  for (const key of botMutationVersions.keys()) {
+    if (key.startsWith(prefix)) botMutationVersions.delete(key);
+  }
+  botRemovalVersions.delete(server);
+  botRefreshVersions.delete(server);
+}
+
 export function captureItemPageRequest(server: string, sessionId: string): ItemPageRequestState {
   const workspace = liveOf(server);
   const items = workspace.itemsBySession[sessionId] ?? [];
@@ -206,6 +247,7 @@ function withoutKey<Value>(record: Record<string, Value>, key: string): Record<s
 
 export function resetLive(server: string): void {
   clearServerItemTracking(server);
+  clearServerBotTracking(server);
   workspaceLifecycleSequence += 1;
   update(server, () => ({
     ...emptyWorkspace,
@@ -215,6 +257,7 @@ export function resetLive(server: string): void {
 
 export function dropLive(server: string): void {
   clearServerItemTracking(server);
+  clearServerBotTracking(server);
   useLiveStore.setState((state) => ({
     byServer: Object.fromEntries(Object.entries(state.byServer).filter(([key]) => key !== server)),
   }));
@@ -240,7 +283,52 @@ export function beginMeRefresh(server: string): MeRefreshRequest {
   return request;
 }
 
+export function captureBotRefreshRequest(server: string): BotRefreshRequestState {
+  const workspace = liveOf(server);
+  botRefreshSequence += 1;
+  const request = {
+    mutationVersion: botMutationSequence,
+    refreshVersion: botRefreshSequence,
+    workspaceLifecycleVersion: workspace.workspaceLifecycleVersion,
+  };
+  botRefreshVersions.set(server, request.refreshVersion);
+  return request;
+}
+
+export function replaceBotsFromRefresh(
+  server: string,
+  bots: Bot[],
+  request: BotRefreshRequestState,
+): void {
+  update(server, (workspace) => {
+    if (
+      workspace.workspaceLifecycleVersion !== request.workspaceLifecycleVersion ||
+      botRefreshVersions.get(server) !== request.refreshVersion
+    )
+      return {};
+    const merged = new Map(bots.map((bot) => [bot.id, bot]));
+    for (const bot of workspace.bots) {
+      if ((botMutationVersions.get(botKey(server, bot.id)) ?? 0) > request.mutationVersion) {
+        merged.set(bot.id, bot);
+      }
+    }
+    const removals = botRemovalVersions.get(server);
+    if (removals) {
+      for (const [botId, version] of removals) {
+        if (version > request.mutationVersion) merged.delete(botId);
+      }
+    }
+    return { bots: [...merged.values()] };
+  });
+}
+
 export function replaceBots(server: string, bots: Bot[]): void {
+  const known = liveOf(server).bots;
+  const wanted = new Set(bots.map((bot) => bot.id));
+  for (const bot of known) {
+    if (!wanted.has(bot.id)) markBotMutation(server, bot.id, true);
+  }
+  for (const bot of bots) markBotMutation(server, bot.id, false);
   update(server, () => ({ bots }));
 }
 
@@ -277,8 +365,16 @@ export function replaceSections(server: string, sections: Section[]): void {
   update(server, () => ({ sections }));
 }
 
+export function beginHarnessRefresh(server: string): void {
+  update(server, () => ({ harnessesLoaded: false, harnessesError: "" }));
+}
+
 export function replaceHarnesses(server: string, harnesses: HarnessCatalog[]): void {
-  update(server, () => ({ harnesses }));
+  update(server, () => ({ harnesses, harnessesLoaded: true, harnessesError: "" }));
+}
+
+export function setHarnessesError(server: string, harnessesError: string): void {
+  update(server, () => ({ harnessesLoaded: false, harnessesError }));
 }
 
 export function replaceComputers(server: string, computers: Computer[]): void {
@@ -286,6 +382,7 @@ export function replaceComputers(server: string, computers: Computer[]): void {
 }
 
 export function upsertBot(server: string, bot: Bot): void {
+  markBotMutation(server, bot.id, false);
   update(server, (workspace) => {
     const exists = workspace.bots.some((known) => known.id === bot.id);
     if (!exists) return { bots: [...workspace.bots, bot] };
@@ -294,6 +391,7 @@ export function upsertBot(server: string, bot: Bot): void {
 }
 
 export function removeBot(server: string, botId: string): void {
+  markBotMutation(server, botId, true);
   update(server, (workspace) => ({
     bots: workspace.bots.filter((known) => known.id !== botId),
   }));

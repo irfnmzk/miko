@@ -9,7 +9,7 @@ import { randomMascot } from "~/features/bots/mascot-parts";
 import { describeError } from "@/api/connection";
 import { createBot } from "@/api/endpoints";
 import { createBotTargets, type CreateBotTarget } from "@/bots/create-bot-targets";
-import { upsertBot, useLiveStore } from "@/live/live-store";
+import { liveOf, upsertBot, useLiveStore } from "@/live/live-store";
 import type { Routes } from "@/navigation/routes";
 import { ErrorLine } from "@/ui/error-line";
 import { ListRow } from "@/ui/list-row";
@@ -29,16 +29,20 @@ function WorkspaceRow(props: {
   const waitingForCreation =
     props.busyServer !== null && target.availability === "ready" && !creating;
   const ready = target.availability === "ready" && props.busyServer === null;
-  const description = creating
+  const targetName = target.disambiguator ? `${target.name}, ${target.disambiguator}` : target.name;
+  const stateDescription = creating
     ? "Creating bot…"
     : waitingForCreation
       ? "Wait for the current bot to be created."
       : target.detail;
+  const description = target.disambiguator
+    ? `${stateDescription} · ${target.disambiguator}`
+    : stateDescription;
   const accessibilityLabel = creating
-    ? `Creating a bot in ${target.name}`
+    ? `Creating a bot in ${targetName}`
     : ready
-      ? `Create a bot in ${target.name}`
-      : `${target.name}. ${description}`;
+      ? `Create a bot in ${targetName}`
+      : `${targetName}. ${description}`;
   return (
     <ListRow
       icon={Monitor}
@@ -72,6 +76,7 @@ function CreateBotBody() {
     if (creating.current) return;
     const connection = connections[target.server];
     if (connection === undefined || target.selection === null) return;
+    const workspaceLifecycleVersion = liveOf(target.server).workspaceLifecycleVersion;
     creating.current = true;
     setError("");
     setBusyServer(target.server);
@@ -81,6 +86,11 @@ function CreateBotBody() {
         picture: randomMascot(),
         ...target.selection,
       });
+      if (liveOf(target.server).workspaceLifecycleVersion !== workspaceLifecycleVersion) {
+        creating.current = false;
+        if (mounted.current) setBusyServer(null);
+        return;
+      }
       upsertBot(target.server, bot);
       if (!mounted.current) return;
       navigation.replace("Chat", {

@@ -19,24 +19,35 @@ import {
   listSessions,
 } from "@/api/endpoints";
 import {
+  beginHarnessRefresh,
   beginMeRefresh,
+  captureBotRefreshRequest,
   captureItemRefreshRequest,
   dropLive,
   liveOf,
-  replaceBots,
+  replaceBotsFromRefresh,
   replaceComputers,
   replaceHarnesses,
   refreshItemPage,
   replaceSections,
   replaceSessions,
   resetLive,
+  setHarnessesError,
   setLiveError,
   setMeFromRefresh,
 } from "@/live/live-store";
 import { startLive } from "@/live/workspace-socket";
 import { useWorkspacesStore } from "@/workspaces/workspaces-store";
 
-async function reloadOpenChats(connection: Connection): Promise<void> {
+function workspaceLifecycleIsCurrent(server: string, workspaceLifecycleVersion: number): boolean {
+  return liveOf(server).workspaceLifecycleVersion === workspaceLifecycleVersion;
+}
+
+async function reloadOpenChats(
+  connection: Connection,
+  workspaceLifecycleVersion: number,
+): Promise<void> {
+  if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
   const open = Object.keys(liveOf(connection.server).itemsBySession);
   const requests = open.map((sessionId) => ({
     sessionId,
@@ -44,6 +55,7 @@ async function reloadOpenChats(connection: Connection): Promise<void> {
     response: listItems(connection, sessionId),
   }));
   const loaded = await Promise.all(requests.map((request) => request.response));
+  if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
   requests.forEach((request, index) => {
     const page = loaded[index];
     if (page !== undefined) {
@@ -52,17 +64,38 @@ async function reloadOpenChats(connection: Connection): Promise<void> {
   });
 }
 
-async function refreshHarnesses(connection: Connection): Promise<void> {
-  replaceHarnesses(connection.server, await listHarnesses(connection));
+async function refreshHarnesses(
+  connection: Connection,
+  workspaceLifecycleVersion: number,
+): Promise<void> {
+  if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
+  beginHarnessRefresh(connection.server);
+  try {
+    const harnesses = await listHarnesses(connection);
+    if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
+    replaceHarnesses(connection.server, harnesses);
+  } catch (failure) {
+    if (workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) {
+      setHarnessesError(connection.server, describeError(failure, "Couldn't load coding agents."));
+    }
+    throw failure;
+  }
 }
 
-async function refreshComputers(connection: Connection): Promise<void> {
-  replaceComputers(connection.server, await listComputers(connection));
+async function refreshComputers(
+  connection: Connection,
+  workspaceLifecycleVersion: number,
+): Promise<void> {
+  const computers = await listComputers(connection);
+  if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
+  replaceComputers(connection.server, computers);
 }
 
-async function refreshMe(connection: Connection): Promise<void> {
+async function refreshMe(connection: Connection, workspaceLifecycleVersion: number): Promise<void> {
+  if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
   const request = beginMeRefresh(connection.server);
   const me = await getMe(connection);
+  if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
   setMeFromRefresh(connection.server, me, request);
 }
 
@@ -70,14 +103,26 @@ function reportFailure(failure: unknown): void {
   console.warn("Couldn't refresh the workspace's models or computers.", failure);
 }
 
-function refreshOnEvent(connection: Connection, event: Event): void {
-  if (event.type === EventHarnessesChanged) refreshHarnesses(connection).catch(reportFailure);
-  if (event.type === EventComputersChanged) refreshComputers(connection).catch(reportFailure);
-  if (event.type === EventMembersChanged) refreshMe(connection).catch(reportFailure);
+function refreshOnEvent(
+  connection: Connection,
+  event: Event,
+  workspaceLifecycleVersion: number,
+): void {
+  if (event.type === EventHarnessesChanged) {
+    refreshHarnesses(connection, workspaceLifecycleVersion).catch(reportFailure);
+  }
+  if (event.type === EventComputersChanged) {
+    refreshComputers(connection, workspaceLifecycleVersion).catch(reportFailure);
+  }
+  if (event.type === EventMembersChanged) {
+    refreshMe(connection, workspaceLifecycleVersion).catch(reportFailure);
+  }
 }
 
-async function refresh(connection: Connection): Promise<void> {
+async function refresh(connection: Connection, workspaceLifecycleVersion: number): Promise<void> {
+  if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
   const request = beginMeRefresh(connection.server);
+  const botsRequest = captureBotRefreshRequest(connection.server);
   try {
     const [me, bots, sections, sessions] = await Promise.all([
       getMe(connection),
@@ -85,15 +130,18 @@ async function refresh(connection: Connection): Promise<void> {
       listSections(connection),
       listSessions(connection),
     ]);
+    if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
     setMeFromRefresh(connection.server, me, request);
-    replaceBots(connection.server, bots);
+    replaceBotsFromRefresh(connection.server, bots, botsRequest);
     replaceSections(connection.server, sections);
     replaceSessions(connection.server, sessions);
-    refreshHarnesses(connection).catch(reportFailure);
-    refreshComputers(connection).catch(reportFailure);
-    await reloadOpenChats(connection);
+    refreshHarnesses(connection, workspaceLifecycleVersion).catch(reportFailure);
+    refreshComputers(connection, workspaceLifecycleVersion).catch(reportFailure);
+    await reloadOpenChats(connection, workspaceLifecycleVersion);
+    if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
     setLiveError(connection.server, "");
   } catch (failure) {
+    if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
     setLiveError(connection.server, describeError(failure, "Couldn't reach the workspace."));
   }
 }
@@ -103,11 +151,12 @@ function LiveWorkspace(props: { connection: Connection }) {
 
   useEffect(() => {
     resetLive(connection.server);
-    void refresh(connection);
+    const workspaceLifecycleVersion = liveOf(connection.server).workspaceLifecycleVersion;
+    void refresh(connection, workspaceLifecycleVersion);
     const stop = startLive(
       connection,
-      () => void refresh(connection),
-      (event) => refreshOnEvent(connection, event),
+      () => void refresh(connection, workspaceLifecycleVersion),
+      (event) => refreshOnEvent(connection, event, workspaceLifecycleVersion),
     );
     return () => {
       stop();

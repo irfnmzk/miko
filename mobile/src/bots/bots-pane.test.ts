@@ -166,6 +166,8 @@ function live(patch: Partial<LiveWorkspace> = {}): LiveWorkspace {
         slashCommands: [],
       } satisfies HarnessCatalog,
     ],
+    harnessesLoaded: true,
+    harnessesError: "",
     computers: [],
     sessions: {},
     itemsBySession: {},

@@ -10,12 +10,15 @@ export type CreateBotAvailability =
   | "unpaired"
   | "reconnecting"
   | "loading-access"
+  | "loading-catalog"
+  | "catalog-error"
   | "bot-limit"
   | "no-models";
 
 export interface CreateBotTarget {
   server: string;
   name: string;
+  disambiguator: string;
   availability: CreateBotAvailability;
   detail: string;
   selection: SelectionRequest | null;
@@ -28,7 +31,14 @@ function makeTarget(
   detail: string,
   selection: SelectionRequest | null = null,
 ): CreateBotTarget {
-  return { server: workspace.server, name, availability, detail, selection };
+  return {
+    server: workspace.server,
+    name,
+    disambiguator: "",
+    availability,
+    detail,
+    selection,
+  };
 }
 
 function workspaceName(workspace: Workspace, live: LiveWorkspace | undefined): string {
@@ -81,6 +91,17 @@ function createBotTarget(
       "You've reached your bot limit. Ask the workspace owner for more.",
     );
   }
+  if (!live.harnessesLoaded) {
+    if (live.harnessesError) {
+      return makeTarget(
+        workspace,
+        name,
+        "catalog-error",
+        "Couldn't load coding agents. Reconnect to try again.",
+      );
+    }
+    return makeTarget(workspace, name, "loading-catalog", "Checking available coding agents.");
+  }
   const selection = availableSelection(live);
   if (selection === null) {
     return makeTarget(
@@ -98,7 +119,13 @@ export function createBotTargets(
   connections: Readonly<Record<string, Connection>>,
   byServer: Readonly<Record<string, LiveWorkspace>>,
 ): CreateBotTarget[] {
-  return workspaces.map((workspace) => createBotTarget(workspace, connections, byServer));
+  const targets = workspaces.map((workspace) => createBotTarget(workspace, connections, byServer));
+  const names = new Map<string, number>();
+  for (const target of targets) names.set(target.name, (names.get(target.name) ?? 0) + 1);
+  for (const target of targets) {
+    if ((names.get(target.name) ?? 0) > 1) target.disambiguator = target.server;
+  }
+  return targets;
 }
 
 export interface CreateBotAction {
@@ -127,6 +154,10 @@ export function createBotAction(targets: readonly CreateBotTarget[]): CreateBotA
       };
     case "loading-access":
       return { enabled: false, message: "Checking whether you can create a bot." };
+    case "loading-catalog":
+      return { enabled: false, message: "Checking available coding agents." };
+    case "catalog-error":
+      return { enabled: false, message: "Couldn't load coding agents. Reconnect to try again." };
     case "bot-limit":
       return {
         enabled: false,

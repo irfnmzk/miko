@@ -12,11 +12,12 @@ const api = vi.hoisted(() => ({
   listSessions: vi.fn(),
 }));
 const socket = vi.hoisted(() => {
-  const state: { onEvent?: (event: { type: string }) => void } = {};
+  const state: { onEvent?: (event: { type: string }) => void; onOpen?: () => void } = {};
   return {
     state,
     startLive: vi.fn(
-      (_connection: unknown, _onOpen: () => void, onEvent: (event: { type: string }) => void) => {
+      (_connection: unknown, onOpen: () => void, onEvent: (event: { type: string }) => void) => {
+        state.onOpen = onOpen;
         state.onEvent = onEvent;
         return () => undefined;
       },
@@ -36,8 +37,16 @@ vi.mock("@/workspaces/workspaces-store", () => ({
 }));
 
 import { EventMembersChanged } from "~/api/types";
+import { botFixture } from "~/features/bots/bot-fixture";
 
-import { liveOf, refreshWorkspaceSettings, useLiveStore } from "@/live/live-store";
+import { createBotTargets } from "@/bots/create-bot-targets";
+import {
+  liveOf,
+  refreshWorkspaceSettings,
+  setConnected,
+  upsertBot,
+  useLiveStore,
+} from "@/live/live-store";
 import { LiveWorkspaces } from "@/live/live-workspaces";
 
 async function settle(): Promise<void> {
@@ -48,16 +57,22 @@ async function settle(): Promise<void> {
 
 function deferred<Value>() {
   let resolve!: (value: Value) => void;
-  const promise = new Promise<Value>((complete) => {
-    resolve = complete;
-  });
-  return { promise, resolve };
+  let reject!: (reason?: unknown) => void;
+  return {
+    promise: new Promise<Value>((complete, fail) => {
+      resolve = complete;
+      reject = fail;
+    }),
+    resolve: (value: Value) => resolve(value),
+    reject: (reason?: unknown) => reject(reason),
+  };
 }
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
   socket.state.onEvent = undefined;
+  socket.state.onOpen = undefined;
   useLiveStore.setState({ byServer: {} });
   workspaces.connections = {
     "https://desk.example.test": { server: "https://desk.example.test", token: "token" },
@@ -81,6 +96,176 @@ describe("LiveWorkspaces", () => {
     });
 
     expect(liveOf("https://desk.example.test").workspaceName).toBe("Main Workspace");
+    act(() => renderer.unmount());
+  });
+
+  it("keeps a created bot when initial and reconnect list refreshes finish late", async () => {
+    const initialBots = deferred<never[]>();
+    const reconnectBots = deferred<never[]>();
+    api.listBots
+      .mockReturnValueOnce(initialBots.promise)
+      .mockReturnValueOnce(reconnectBots.promise);
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(LiveWorkspaces));
+      await settle();
+    });
+
+    const onOpen = socket.state.onOpen;
+    if (onOpen === undefined) throw new Error("Expected workspace ready handler.");
+    await act(async () => {
+      onOpen();
+      await settle();
+    });
+    expect(api.listBots).toHaveBeenCalledTimes(2);
+
+    const created = botFixture({ id: "new-bot", ownerId: "member" });
+    act(() => upsertBot("https://desk.example.test", created));
+
+    await act(async () => {
+      initialBots.resolve([]);
+      reconnectBots.resolve([]);
+      await settle();
+    });
+
+    expect(liveOf("https://desk.example.test").bots).toContainEqual(created);
+    act(() => renderer.unmount());
+  });
+
+  it("ignores an old pairing failure after a replacement pairing is ready", async () => {
+    const oldMe = deferred<{
+      id: string;
+      workspaceName: string;
+      limits: { bots: number; unlimited: boolean };
+    }>();
+    api.getMe.mockReturnValueOnce(oldMe.promise).mockResolvedValueOnce({
+      id: "replacement-member",
+      workspaceName: "Replacement Workspace",
+      limits: { bots: 1, unlimited: false },
+    });
+    api.listHarnesses.mockResolvedValue([
+      {
+        id: "kiro",
+        available: true,
+        models: [{ id: "auto", isDefault: true, options: [] }],
+      },
+    ]);
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(LiveWorkspaces));
+      await settle();
+    });
+
+    workspaces.connections = {
+      "https://desk.example.test": {
+        server: "https://desk.example.test",
+        token: "replacement-token",
+      },
+    };
+    await act(async () => {
+      renderer.update(createElement(LiveWorkspaces));
+      await settle();
+    });
+    act(() => setConnected("https://desk.example.test", true));
+
+    expect(liveOf("https://desk.example.test").error).toBe("");
+    expect(
+      createBotTargets(
+        [{ server: "https://desk.example.test", name: "Saved Desk" }],
+        workspaces.connections,
+        { "https://desk.example.test": liveOf("https://desk.example.test") },
+      )[0]?.availability,
+    ).toBe("ready");
+
+    await act(async () => {
+      oldMe.reject(new Error("Old pairing is unreachable."));
+      await settle();
+    });
+
+    expect(liveOf("https://desk.example.test").error).toBe("");
+    expect(
+      createBotTargets(
+        [{ server: "https://desk.example.test", name: "Saved Desk" }],
+        workspaces.connections,
+        { "https://desk.example.test": liveOf("https://desk.example.test") },
+      )[0]?.availability,
+    ).toBe("ready");
+    act(() => renderer.unmount());
+  });
+
+  it("waits through startup and reconnect before showing an empty catalog setup path", async () => {
+    const catalogs = deferred<never[]>();
+    api.getMe.mockResolvedValue({
+      id: "member",
+      workspaceName: "Main Workspace",
+      limits: { bots: 1, unlimited: false },
+    });
+    api.listHarnesses.mockReturnValue(catalogs.promise);
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(LiveWorkspaces));
+      await settle();
+    });
+
+    const onOpen = socket.state.onOpen;
+    if (onOpen === undefined) throw new Error("Expected workspace ready handler.");
+    await act(async () => {
+      onOpen();
+      await settle();
+    });
+    act(() => setConnected("https://desk.example.test", true));
+
+    const loadingTargets = createBotTargets(
+      [{ server: "https://desk.example.test", name: "Saved Desk" }],
+      workspaces.connections,
+      { "https://desk.example.test": liveOf("https://desk.example.test") },
+    );
+    expect(loadingTargets[0]).toMatchObject({
+      availability: "loading-catalog",
+      detail: "Checking available coding agents.",
+    });
+
+    await act(async () => {
+      catalogs.resolve([]);
+      await settle();
+    });
+
+    const emptyCatalogTargets = createBotTargets(
+      [{ server: "https://desk.example.test", name: "Saved Desk" }],
+      workspaces.connections,
+      { "https://desk.example.test": liveOf("https://desk.example.test") },
+    );
+    expect(emptyCatalogTargets[0]).toMatchObject({
+      availability: "no-models",
+      detail: "On desktop, open Settings > Harnesses to set up a coding agent.",
+    });
+    act(() => renderer.unmount());
+  });
+
+  it("reports a failed catalog fetch without advertising desktop setup", async () => {
+    api.getMe.mockResolvedValue({
+      id: "member",
+      workspaceName: "Main Workspace",
+      limits: { bots: 1, unlimited: false },
+    });
+    api.listHarnesses.mockRejectedValueOnce(new Error("Catalog unavailable."));
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(LiveWorkspaces));
+      await settle();
+    });
+    act(() => setConnected("https://desk.example.test", true));
+
+    const targets = createBotTargets(
+      [{ server: "https://desk.example.test", name: "Saved Desk" }],
+      workspaces.connections,
+      { "https://desk.example.test": liveOf("https://desk.example.test") },
+    );
+    expect(liveOf("https://desk.example.test").harnessesError).not.toBe("");
+    expect(targets[0]).toMatchObject({
+      availability: "catalog-error",
+      detail: "Couldn't load coding agents. Reconnect to try again.",
+    });
     act(() => renderer.unmount());
   });
 

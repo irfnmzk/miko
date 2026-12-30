@@ -14,7 +14,7 @@ const screen = vi.hoisted(() => ({
   live: {} as Record<string, LiveWorkspace>,
 }));
 const api = vi.hoisted(() => ({ createBot: vi.fn() }));
-const store = vi.hoisted(() => ({ upsertBot: vi.fn() }));
+const store = vi.hoisted(() => ({ liveOf: vi.fn(), upsertBot: vi.fn() }));
 
 interface ListRowProbeProps {
   label: string;
@@ -53,6 +53,7 @@ vi.mock("@/api/connection", () => ({
 }));
 vi.mock("@/api/endpoints", () => api);
 vi.mock("@/live/live-store", () => ({
+  liveOf: store.liveOf,
   upsertBot: store.upsertBot,
   useLiveStore: (selector: (state: { byServer: Record<string, LiveWorkspace> }) => unknown) =>
     selector({ byServer: screen.live }),
@@ -138,6 +139,8 @@ function live(patch: Partial<LiveWorkspace> = {}): LiveWorkspace {
         slashCommands: [],
       } satisfies HarnessCatalog,
     ],
+    harnessesLoaded: true,
+    harnessesError: "",
     computers: [],
     sessions: {},
     itemsBySession: {},
@@ -197,6 +200,7 @@ beforeEach(() => {
       bots: [botFixture({ id: "limited", ownerId: "member" })],
     }),
   };
+  store.liveOf.mockImplementation((server: string) => screen.live[server] ?? live());
   api.createBot.mockResolvedValue({ id: "new-bot", sessionId: "new-chat", name: "New bot" });
 });
 
@@ -222,6 +226,26 @@ describe("CreateBotScreen", () => {
     void act(() => frame.props.onBack());
 
     expect(screen.navigation.goBack).toHaveBeenCalledOnce();
+  });
+
+  it("distinguishes same-named connected workspaces by server", () => {
+    screen.live = {
+      [desk]: live({ workspaceName: "Desk" }),
+      [research]: live({ workspaceName: "Desk" }),
+    };
+    const renderer = renderScreen();
+    const targets = renderer.root
+      .findAllByType(ListRowProbe)
+      .filter((entry) => entry.props.label === "Desk");
+
+    expect(targets.map((entry) => entry.props.description)).toEqual([
+      "Ready to create a bot. · https://desk.example.test",
+      "Ready to create a bot. · https://research.example.test",
+    ]);
+    expect(targets.map((entry) => entry.props.accessibilityLabel)).toEqual([
+      "Create a bot in Desk, https://desk.example.test",
+      "Create a bot in Desk, https://research.example.test",
+    ]);
   });
 
   it("creates a bot in the selected workspace and replaces the chooser with its chat", async () => {
@@ -303,6 +327,32 @@ describe("CreateBotScreen", () => {
       sessionId: "new-chat",
       name: "New bot",
     });
+    expect(screen.navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it("does not add an old creation result to a replacement pairing", async () => {
+    const pending = deferred<{ id: string; sessionId: string; name: string }>();
+    api.createBot.mockReturnValueOnce(pending.promise);
+    const renderer = renderScreen();
+
+    void act(() => void row(renderer, "Desk").props.onPress?.());
+    void act(() => void renderer.root.findByType(ScreenFrameProbe).props.onBack());
+    act(() => renderer.unmount());
+    screen.connections = {
+      [desk]: { server: desk, token: "replacement-token" },
+      [research]: { server: research, token: "research-token" },
+    };
+    screen.live[desk] = live({
+      workspaceName: "Replacement Desk",
+      workspaceLifecycleVersion: 1,
+    });
+
+    await act(async () => {
+      pending.resolve({ id: "new-bot", sessionId: "new-chat", name: "New bot" });
+      await Promise.resolve();
+    });
+
+    expect(store.upsertBot).not.toHaveBeenCalled();
     expect(screen.navigation.replace).not.toHaveBeenCalled();
   });
 
