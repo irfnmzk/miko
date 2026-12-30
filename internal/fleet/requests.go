@@ -95,11 +95,11 @@ func (service *Service) currentComputer(ctx context.Context, botID string) (*sto
 }
 
 func (service *Service) checkCreate(ctx context.Context, input ComputerRequestInput) (store.ComputerRequest, string, error) {
-	machine, err := service.machineNamed(ctx, input.Machine)
+	ownerID, err := service.computerCreationOwner(ctx, input.BotID)
 	if err != nil {
 		return store.ComputerRequest{}, "", err
 	}
-	ownerID, err := service.botOwner(ctx, input.BotID)
+	machine, err := service.machineNamed(ctx, input.Machine)
 	if err != nil {
 		return store.ComputerRequest{}, "", err
 	}
@@ -226,6 +226,11 @@ func (service *Service) Approve(ctx context.Context, requestID string) error {
 	if err := service.requireCardActor(ctx, request.ItemID); err != nil {
 		return err
 	}
+	if api.ComputerCardAction(request.Action) == api.ComputerCardCreate {
+		if _, err := service.computerCreationOwner(ctx, request.BotID); err != nil {
+			return err
+		}
+	}
 	if service.hasWorkingRequest(ctx, request.BotID) {
 		return problem.New("Another computer change for this bot is still running.")
 	}
@@ -309,7 +314,7 @@ func (service *Service) carryOutRequest(request store.ComputerRequest) {
 func (service *Service) perform(ctx context.Context, request store.ComputerRequest, progress func(step string)) (string, error) {
 	switch api.ComputerCardAction(request.Action) {
 	case api.ComputerCardCreate:
-		ownerID, err := service.botOwner(ctx, request.BotID)
+		ownerID, err := service.computerCreationOwner(ctx, request.BotID)
 		if err != nil {
 			return "", err
 		}

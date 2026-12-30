@@ -90,6 +90,21 @@ func (service *Service) botOwner(ctx context.Context, botID string) (string, err
 	return bot.OwnerID, nil
 }
 
+func (service *Service) computerCreationOwner(ctx context.Context, botID string) (string, error) {
+	ownerID, err := service.botOwner(ctx, botID)
+	if err != nil {
+		return "", err
+	}
+	owner, err := service.options.Store.Member(ctx, ownerID)
+	if err != nil {
+		return "", err
+	}
+	if owner.Removed() || !owner.IsOwner() {
+		return "", member.ErrOwnerOnly
+	}
+	return ownerID, nil
+}
+
 func (service *Service) computerForBot(ctx context.Context, botID string, computerID string) (store.Computer, error) {
 	ownerID, err := service.botOwner(ctx, botID)
 	if err != nil {

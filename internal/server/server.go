@@ -139,7 +139,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/machines/{id}/check", ownerOnly(server.checkMachine))
 	routes.HandleFunc("POST /api/machines/{id}/remove-unused-images", ownerOnly(server.removeUnusedImages))
 	routes.HandleFunc("GET /api/computers", server.listComputers)
-	routes.HandleFunc("POST /api/computers", server.addComputer)
+	routes.HandleFunc("POST /api/computers", ownerOnly(server.addComputer))
 	routes.HandleFunc("POST /api/computers/standalone", allowedWhen(server.hosting.StandaloneComputers, server.addStandalone))
 	routes.HandleFunc("POST /api/computers/pc", allowedWhen(server.hosting.RegisterPC, server.registerPC))
 	routes.HandleFunc("POST /api/computers/join", server.joinComputer)
