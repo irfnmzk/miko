@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 interface ButtonProbeProps {
   label: string;
+  accessibilityLabel?: string;
+  compact?: boolean;
   disabled?: boolean;
   onPress?: () => void;
 }
@@ -166,6 +168,13 @@ async function continueSetup(renderer: ReactTestRenderer) {
   });
 }
 
+async function copyDockerCommand(renderer: ReactTestRenderer) {
+  await act(async () => {
+    button(renderer, "Copy Docker command").props.onPress?.();
+    await Promise.resolve();
+  });
+}
+
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   api.addStandalone.mockReset();
@@ -188,8 +197,16 @@ describe("standalone computer setup", () => {
 
     expect(api.addStandalone).toHaveBeenCalledWith(screen.connection, "sandbox");
     expect(hasSection(renderer, "Start sandbox")).toBe(true);
-    expect(button(renderer, "Copy Docker command").props.onPress).toBeTypeOf("function");
+    const copy = button(renderer, "Copy Docker command");
+    expect(copy.props.compact).toBeUndefined();
+    expect(copy.props.accessibilityLabel).toBe("Copy Docker command");
     expect(clipboard.setStringAsync).not.toHaveBeenCalled();
+
+    await copyDockerCommand(renderer);
+
+    const copied = button(renderer, "Copied Docker command");
+    expect(copied.props.accessibilityLabel).toBe("Copied Docker command");
+    expect(clipboard.setStringAsync).toHaveBeenCalledOnce();
     expect(screen.navigation.goBack).not.toHaveBeenCalled();
   });
 

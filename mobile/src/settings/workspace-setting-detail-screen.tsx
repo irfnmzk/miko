@@ -292,6 +292,9 @@ function StandaloneCommand(props: {
   copied: boolean;
   onCopy: () => Promise<void>;
 }) {
+  const actionLabel = props.copied
+    ? `Copied ${props.label} command`
+    : `Copy ${props.label} command`;
   return (
     <ListSection title={props.label}>
       <View className="gap-3 px-4 py-3">
@@ -299,8 +302,8 @@ function StandaloneCommand(props: {
           {props.command}
         </AppText>
         <Button
-          compact
-          label={props.copied ? "Copied" : `Copy ${props.label} command`}
+          label={actionLabel}
+          accessibilityLabel={actionLabel}
           onPress={() => void props.onCopy()}
         />
       </View>
