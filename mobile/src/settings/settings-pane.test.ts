@@ -15,7 +15,14 @@ interface ListRowProbeProps {
   description?: string;
   value?: string;
   accessibilityLabel?: string;
+  accessibilityState?: { selected?: boolean };
   onPress?: () => void;
+}
+
+interface ListSectionProbeProps {
+  title?: string;
+  footer?: string;
+  children: ReactNode;
 }
 
 interface WorkspaceSettingsMenuProbeProps {
@@ -24,6 +31,10 @@ interface WorkspaceSettingsMenuProbeProps {
 
 function ListRowProbe(props: ListRowProbeProps) {
   return createElement("ListRow", props);
+}
+
+function ListSectionProbe(props: ListSectionProbeProps) {
+  return createElement("ListSection", props, props.children);
 }
 
 function WorkspaceSettingsMenuProbe(props: WorkspaceSettingsMenuProbeProps) {
@@ -55,9 +66,7 @@ vi.mock("@/settings/workspace-settings-menu", () => ({
   WorkspaceSettingsMenu: WorkspaceSettingsMenuProbe,
 }));
 vi.mock("@/ui/list-row", () => ({ ListRow: ListRowProbe }));
-vi.mock("@/ui/list-section", () => ({
-  ListSection: (props: { children: ReactNode }) => props.children,
-}));
+vi.mock("@/ui/list-section", () => ({ ListSection: ListSectionProbe }));
 vi.mock("@/updates/update-row", () => ({ UpdateRow: () => null }));
 vi.mock("@/workspaces/forget-workspace", () => actions);
 vi.mock("@/workspaces/workspaces-store", () => ({
@@ -79,11 +88,21 @@ function renderPane(): ReactTestRenderer {
   return renderer;
 }
 
+function rows(renderer: ReactTestRenderer, label: string) {
+  return renderer.root.findAllByType(ListRowProbe).filter((entry) => entry.props.label === label);
+}
+
 function row(renderer: ReactTestRenderer, label: string) {
-  const found = renderer.root
-    .findAllByType(ListRowProbe)
-    .find((entry) => entry.props.label === label);
+  const found = rows(renderer, label)[0];
   if (!found) throw new Error(`Missing ${label} row.`);
+  return found;
+}
+
+function section(renderer: ReactTestRenderer, title: string) {
+  const found = renderer.root
+    .findAllByType(ListSectionProbe)
+    .find((entry) => entry.props.title === title);
+  if (!found) throw new Error(`Missing ${title} section.`);
   return found;
 }
 
@@ -103,17 +122,20 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("SettingsPane workspace management", () => {
-  it("adds a workspace from Settings when none is paired", () => {
+  it("adds a workspace from a separate management group when none is paired", () => {
     const renderer = renderPane();
     const add = row(renderer, "Add workspace");
 
     expect(renderer.root.findAllByType(WorkspaceSettingsMenuProbe)).toHaveLength(0);
+    expect(section(renderer, "Workspace management").props.footer).toBe(
+      "Add a workspace to manage its settings.",
+    );
     expect(add.props.accessibilityLabel).toBe("Add a workspace");
     add.props.onPress?.();
     expect(navigation.navigate).toHaveBeenCalledWith("AddWorkspace");
   });
 
-  it("shows the active workspace menu and removal action in Settings", () => {
+  it("shows one paired workspace as context without a no-op selector", () => {
     const workspace = { server: "https://desk.example.test", name: "desk.example.test" };
     screen.workspaces = [workspace];
     screen.connections = {
@@ -125,17 +147,26 @@ describe("SettingsPane workspace management", () => {
     const selected = row(renderer, "Main Workspace");
     const remove = row(renderer, "Remove from this phone");
 
-    expect(selected.props.description).toBe("Workspace settings shown below.");
+    expect(section(renderer, "Workspace").props.footer).toBe(
+      "Settings for this workspace are shown below.",
+    );
+    expect(selected.props.description).toBe("https://desk.example.test");
     expect(selected.props.value).toBe("Selected");
+    expect(selected.props.accessibilityState).toEqual({ selected: true });
+    expect(selected.props.onPress).toBeUndefined();
     expect(selected.props.accessibilityLabel).toBe(
-      "Selected workspace Main Workspace. Its settings are shown below.",
+      "Current workspace Main Workspace. Location https://desk.example.test. Its settings are shown below.",
     );
     expect(menu(renderer).props.server).toBe("https://desk.example.test");
+    expect(remove.props.description).toBe("Main Workspace · https://desk.example.test");
+    expect(remove.props.accessibilityLabel).toBe(
+      "Remove Main Workspace at https://desk.example.test from this phone",
+    );
     remove.props.onPress?.();
     expect(actions.confirmForgetWorkspace).toHaveBeenCalledWith(workspace, "Main Workspace");
   });
 
-  it("changes the visible menu when another workspace becomes active", () => {
+  it("distinguishes duplicate workspace names by safe location and changes the menu", () => {
     screen.workspaces = [
       { server: "https://main.example.test", name: "main.example.test" },
       { server: "https://research.example.test", name: "research.example.test" },
@@ -145,21 +176,42 @@ describe("SettingsPane workspace management", () => {
       "https://research.example.test": { server: "https://research.example.test", token: "token" },
     };
     screen.live = {
-      "https://main.example.test": { workspaceName: "Main Workspace" },
-      "https://research.example.test": { workspaceName: "Research" },
+      "https://main.example.test": { workspaceName: "Shared workspace" },
+      "https://research.example.test": { workspaceName: "Shared workspace" },
     };
 
     const renderer = renderPane();
+    const initialRows = rows(renderer, "Shared workspace");
 
-    expect(row(renderer, "Main Workspace").props.value).toBe("Selected");
+    expect(section(renderer, "Choose a workspace").props.footer).toBe(
+      "Choose the workspace whose settings you want to show.",
+    );
+    expect(initialRows.map((entry) => entry.props.description)).toEqual([
+      "https://main.example.test",
+      "https://research.example.test",
+    ]);
+    expect(initialRows[0]?.props.value).toBe("Selected");
+    expect(initialRows[0]?.props.accessibilityState).toEqual({ selected: true });
+    expect(initialRows[0]?.props.onPress).toBeUndefined();
+    expect(initialRows[1]?.props.accessibilityState).toEqual({ selected: false });
+    expect(initialRows[1]?.props.onPress).toBeTypeOf("function");
     expect(menu(renderer).props.server).toBe("https://main.example.test");
-    void act(() => row(renderer, "Research").props.onPress?.());
-    expect(row(renderer, "Main Workspace").props.value).toBeUndefined();
-    expect(row(renderer, "Research").props.value).toBe("Selected");
-    expect(row(renderer, "Research").props.accessibilityLabel).toBe(
-      "Selected workspace Research. Its settings are shown below.",
+
+    void act(() => initialRows[1]?.props.onPress?.());
+
+    const selectedRows = rows(renderer, "Shared workspace");
+    expect(selectedRows[0]?.props.value).toBeUndefined();
+    expect(selectedRows[1]?.props.value).toBe("Selected");
+    expect(selectedRows[1]?.props.accessibilityLabel).toBe(
+      "Current workspace Shared workspace. Location https://research.example.test. Its settings are shown below.",
     );
     expect(menu(renderer).props.server).toBe("https://research.example.test");
+    expect(
+      rows(renderer, "Remove from this phone").map((entry) => entry.props.description),
+    ).toEqual([
+      "Shared workspace · https://main.example.test",
+      "Shared workspace · https://research.example.test",
+    ]);
   });
 
   it("keeps a saved workspace without a token recoverable without mounting its menu", () => {
@@ -171,11 +223,15 @@ describe("SettingsPane workspace management", () => {
     const remove = row(renderer, "Remove from this phone");
 
     expect(renderer.root.findAllByType(WorkspaceSettingsMenuProbe)).toHaveLength(0);
-    expect(saved.props.description).toBe(
-      "This workspace isn't paired. Remove it from this phone or pair it again.",
+    expect(section(renderer, "Workspace").props.footer).toBe(
+      "Pair a workspace again or remove it from this phone.",
     );
+    expect(saved.props.description).toBe("https://desk.example.test");
     expect(saved.props.value).toBe("Not paired");
     expect(saved.props.onPress).toBeUndefined();
+    expect(saved.props.accessibilityLabel).toBe(
+      "Saved workspace Desk. Location https://desk.example.test. It isn't paired. Remove it from this phone or pair it again.",
+    );
     remove.props.onPress?.();
     expect(actions.confirmForgetWorkspace).toHaveBeenCalledWith(workspace, "Desk");
   });

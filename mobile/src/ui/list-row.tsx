@@ -1,6 +1,6 @@
 import { ChevronRight, type LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { type AccessibilityState, Pressable, View } from "react-native";
 
 import { AppText } from "@/ui/app-text";
 import { cn } from "@/ui/cn";
@@ -15,6 +15,7 @@ export interface ListRowProps {
   trailing?: ReactNode;
   tone?: "default" | "danger";
   accessibilityLabel?: string;
+  accessibilityState?: AccessibilityState;
   onPress?: () => void;
   onLongPress?: () => void;
 }
@@ -45,6 +46,7 @@ export function ListRow(props: ListRowProps) {
         props.accessibilityLabel ??
         [props.label, props.value, props.description].filter(Boolean).join(", ")
       }
+      accessibilityState={props.accessibilityState}
       onPress={props.onPress}
       onLongPress={props.onLongPress}
       android_ripple={{ color: ripple }}

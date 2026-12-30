@@ -23,6 +23,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { ErrorLine } from "@/ui/error-line";
 import { ListRow } from "@/ui/list-row";
 import { ListSection } from "@/ui/list-section";
+import { serverLocation } from "@/workspaces/pairing-link";
 import { ServerProvider, useConnection } from "@/workspaces/server-context";
 
 type Navigation = NativeStackNavigationProp<Routes>;
@@ -76,19 +77,31 @@ function WorkspaceSettingsMenuContent() {
   }
   const workspace = settings.value;
   const name = workspaceName || workspace.workspaceName;
+  const location = serverLocation(connection.server);
   const entries = visiblePhoneSettingsSections(isOwner(workspace.role), workspace.hosting);
   return (
     <>
       <View className="px-4">
         <ErrorLine message={settings.error} />
       </View>
-      <ListSection title="Workspace settings" footer={`Settings apply only to ${name}.`}>
+      <ListSection
+        title="Workspace settings"
+        footer={`Settings apply only to ${name} at ${location}.`}
+      >
+        <ListRow
+          label={name}
+          description={location}
+          value="Current"
+          accessibilityLabel={`Current workspace ${name}. Location ${location}.`}
+          accessibilityState={{ selected: true }}
+          trailing={null}
+        />
         {entries.map((entry) => (
           <ListRow
             key={entry.section}
             icon={icons[entry.section]}
             label={entry.label}
-            accessibilityLabel={`Open ${entry.label} settings for ${name}`}
+            accessibilityLabel={`Open ${entry.label} settings for ${name} at ${location}`}
             onPress={() =>
               navigation.navigate("WorkspaceSetting", {
                 server: connection.server,

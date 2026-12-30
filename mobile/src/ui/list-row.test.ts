@@ -76,6 +76,15 @@ describe("ListRow accessibility", () => {
     expect(row.props.accessibilityLabel).toBe("Remove Desk from this phone");
   });
 
+  it("passes a selected state to native accessibility", () => {
+    const row = renderedRow({
+      label: "Main Workspace",
+      accessibilityState: { selected: true },
+    });
+
+    expect(row.props.accessibilityState).toEqual({ selected: true });
+  });
+
   it("keeps every list row at least 56 dp tall", () => {
     const plain = renderedRow({ label: "Account" });
     const detailed = renderedRow({

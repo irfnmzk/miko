@@ -24,6 +24,10 @@ export function serverOrigin(text: string): string | null {
   return address !== null && isWebAddress(address) ? address.origin : null;
 }
 
+export function serverLocation(server: string): string {
+  return serverOrigin(server) ?? "Location unavailable";
+}
+
 function serverOfLink(link: URL): string | null {
   if (link.protocol === "miko:") return serverOrigin(link.searchParams.get("server") ?? "");
   if (isWebAddress(link) && link.pathname === "/pair") return link.origin;

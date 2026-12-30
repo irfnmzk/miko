@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { inviteFrom, reachableFromApp, serverName, serverOrigin } from "./pairing-link";
+import {
+  inviteFrom,
+  reachableFromApp,
+  serverLocation,
+  serverName,
+  serverOrigin,
+} from "./pairing-link";
 
 const code = "AbCdEfGhIjKlMnOpQrStUvWxYz0";
 
@@ -27,6 +33,17 @@ describe("pairing links", () => {
   it("keeps only the origin of a server address", () => {
     expect(serverOrigin("https://miko.example.com/bots/1?x=2")).toBe("https://miko.example.com");
     expect(serverOrigin("ftp://miko.example.com")).toBeNull();
+  });
+
+  it("shows a saved workspace's safe origin without pairing details", () => {
+    expect(
+      serverLocation(
+        "https://member:password@desk.example.test:7420/bots/1?token=secret#code=secret",
+      ),
+    ).toBe("https://desk.example.test:7420");
+    expect(serverLocation("miko://pair?server=https%3A%2F%2Fdesk.example.test#code=secret")).toBe(
+      "Location unavailable",
+    );
   });
 
   it("reaches https anywhere but plain http only on a tailnet", () => {

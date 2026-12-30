@@ -129,7 +129,9 @@ describe("WorkspacesScreen workspace settings chooser", () => {
 
     const workspace = row(renderScreen(), "Main Workspace");
 
-    expect(workspace.props.accessibilityLabel).toBe("Open workspace settings for Main Workspace");
+    expect(workspace.props.accessibilityLabel).toBe(
+      "Open workspace settings for Main Workspace at https://desk.example.test",
+    );
     void act(() => workspace.props.onPress?.());
     expect(screen.navigation.navigate).toHaveBeenCalledWith("WorkspaceSettings", {
       server: "https://desk.example.test",
@@ -152,10 +154,10 @@ describe("WorkspacesScreen workspace settings chooser", () => {
 
     expect(section.props.title).toBe("Choose a workspace");
     expect(row(renderer, "Main Workspace").props.accessibilityLabel).toBe(
-      "Open workspace settings for Main Workspace",
+      "Open workspace settings for Main Workspace at https://main.example.test",
     );
     expect(row(renderer, "Research").props.accessibilityLabel).toBe(
-      "Open workspace settings for Research",
+      "Open workspace settings for Research at https://research.example.test",
     );
   });
 });
@@ -164,8 +166,10 @@ describe("WorkspacesScreen removal", () => {
   it("shows a named removal action with an accessible workspace-specific label", () => {
     const removal = removalRow(renderScreen());
 
-    expect(removal.props.description).toBe("Desk");
-    expect(removal.props.accessibilityLabel).toBe("Remove Desk from this phone");
+    expect(removal.props.description).toBe("Desk · https://desk.example.test");
+    expect(removal.props.accessibilityLabel).toBe(
+      "Remove Desk at https://desk.example.test from this phone",
+    );
   });
 
   it("opens the existing confirmation from the named removal action", () => {
