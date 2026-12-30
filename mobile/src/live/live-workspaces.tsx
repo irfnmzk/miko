@@ -27,12 +27,12 @@ import {
   liveOf,
   replaceBotsFromRefresh,
   replaceComputers,
-  replaceHarnesses,
+  replaceHarnessesFromRefresh,
   refreshItemPage,
   replaceSections,
   replaceSessions,
   resetLive,
-  setHarnessesError,
+  setHarnessesErrorFromRefresh,
   setLiveError,
   setMeFromRefresh,
 } from "@/live/live-store";
@@ -69,14 +69,18 @@ async function refreshHarnesses(
   workspaceLifecycleVersion: number,
 ): Promise<void> {
   if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
-  beginHarnessRefresh(connection.server);
+  const request = beginHarnessRefresh(connection.server);
   try {
     const harnesses = await listHarnesses(connection);
     if (!workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) return;
-    replaceHarnesses(connection.server, harnesses);
+    replaceHarnessesFromRefresh(connection.server, harnesses, request);
   } catch (failure) {
     if (workspaceLifecycleIsCurrent(connection.server, workspaceLifecycleVersion)) {
-      setHarnessesError(connection.server, describeError(failure, "Couldn't load coding agents."));
+      setHarnessesErrorFromRefresh(
+        connection.server,
+        describeError(failure, "Couldn't load coding agents."),
+        request,
+      );
     }
     throw failure;
   }

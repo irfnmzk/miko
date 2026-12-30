@@ -36,7 +36,7 @@ vi.mock("@/workspaces/workspaces-store", () => ({
   useWorkspacesStore: (selector: (state: typeof workspaces) => unknown) => selector(workspaces),
 }));
 
-import { EventMembersChanged } from "~/api/types";
+import { EventHarnessesChanged, EventMembersChanged } from "~/api/types";
 import { botFixture } from "~/features/bots/bot-fixture";
 
 import { createBotTargets } from "@/bots/create-bot-targets";
@@ -239,6 +239,60 @@ describe("LiveWorkspaces", () => {
       availability: "no-models",
       detail: "On desktop, open Settings > Harnesses to set up a coding agent.",
     });
+    act(() => renderer.unmount());
+  });
+
+  it("keeps the latest catalog when an older harness refresh finishes late", async () => {
+    const initialCatalog = deferred<
+      {
+        id: string;
+        available: boolean;
+        models: { id: string; isDefault: boolean; options: never[] }[];
+      }[]
+    >();
+    const latestCatalog = deferred<never[]>();
+    api.getMe.mockResolvedValue({
+      id: "member",
+      workspaceName: "Main Workspace",
+      limits: { bots: 1, unlimited: false },
+    });
+    api.listHarnesses
+      .mockReturnValueOnce(initialCatalog.promise)
+      .mockReturnValueOnce(latestCatalog.promise);
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(LiveWorkspaces));
+      await settle();
+    });
+
+    const onEvent = socket.state.onEvent;
+    if (onEvent === undefined) throw new Error("Expected workspace event handler.");
+    await act(async () => {
+      onEvent({ type: EventHarnessesChanged });
+      await settle();
+    });
+    act(() => setConnected("https://desk.example.test", true));
+
+    await act(async () => {
+      latestCatalog.resolve([]);
+      await settle();
+    });
+
+    await act(async () => {
+      initialCatalog.resolve([
+        { id: "kiro", available: true, models: [{ id: "auto", isDefault: true, options: [] }] },
+      ]);
+      await settle();
+    });
+
+    expect(liveOf("https://desk.example.test").harnesses).toEqual([]);
+    expect(
+      createBotTargets(
+        [{ server: "https://desk.example.test", name: "Saved Desk" }],
+        workspaces.connections,
+        { "https://desk.example.test": liveOf("https://desk.example.test") },
+      )[0]?.availability,
+    ).toBe("no-models");
     act(() => renderer.unmount());
   });
 

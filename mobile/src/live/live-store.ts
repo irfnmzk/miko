@@ -88,6 +88,11 @@ export interface BotRefreshRequestState {
   workspaceLifecycleVersion: number;
 }
 
+export interface HarnessRefreshRequestState {
+  refreshVersion: number;
+  workspaceLifecycleVersion: number;
+}
+
 export interface MeRefreshRequest {
   workspaceSettingsVersion: number;
   workspaceLifecycleVersion: number;
@@ -98,6 +103,7 @@ let itemMutationSequence = 0;
 let itemRefreshSequence = 0;
 let botMutationSequence = 0;
 let botRefreshSequence = 0;
+let harnessRefreshSequence = 0;
 let workspaceLifecycleSequence = 0;
 let meRefreshSequence = 0;
 const itemMutationVersions = new Map<string, number>();
@@ -105,6 +111,7 @@ const itemRefreshVersions = new Map<string, number>();
 const botMutationVersions = new Map<string, number>();
 const botRemovalVersions = new Map<string, Map<string, number>>();
 const botRefreshVersions = new Map<string, number>();
+const harnessRefreshVersions = new Map<string, number>();
 const itemTextDeltas = new Map<string, ItemTextDelta>();
 const pendingItemUpdates = new Map<string, Item>();
 
@@ -205,6 +212,7 @@ function clearServerBotTracking(server: string) {
   }
   botRemovalVersions.delete(server);
   botRefreshVersions.delete(server);
+  harnessRefreshVersions.delete(server);
 }
 
 export function captureItemPageRequest(server: string, sessionId: string): ItemPageRequestState {
@@ -365,15 +373,40 @@ export function replaceSections(server: string, sections: Section[]): void {
   update(server, () => ({ sections }));
 }
 
-export function beginHarnessRefresh(server: string): void {
+export function beginHarnessRefresh(server: string): HarnessRefreshRequestState {
+  const workspace = liveOf(server);
+  harnessRefreshSequence += 1;
+  const request = {
+    refreshVersion: harnessRefreshSequence,
+    workspaceLifecycleVersion: workspace.workspaceLifecycleVersion,
+  };
+  harnessRefreshVersions.set(server, request.refreshVersion);
   update(server, () => ({ harnessesLoaded: false, harnessesError: "" }));
+  return request;
 }
 
-export function replaceHarnesses(server: string, harnesses: HarnessCatalog[]): void {
+function harnessRefreshMatches(server: string, request: HarnessRefreshRequestState): boolean {
+  return (
+    liveOf(server).workspaceLifecycleVersion === request.workspaceLifecycleVersion &&
+    harnessRefreshVersions.get(server) === request.refreshVersion
+  );
+}
+
+export function replaceHarnessesFromRefresh(
+  server: string,
+  harnesses: HarnessCatalog[],
+  request: HarnessRefreshRequestState,
+): void {
+  if (!harnessRefreshMatches(server, request)) return;
   update(server, () => ({ harnesses, harnessesLoaded: true, harnessesError: "" }));
 }
 
-export function setHarnessesError(server: string, harnessesError: string): void {
+export function setHarnessesErrorFromRefresh(
+  server: string,
+  harnessesError: string,
+  request: HarnessRefreshRequestState,
+): void {
+  if (!harnessRefreshMatches(server, request)) return;
   update(server, () => ({ harnessesLoaded: false, harnessesError }));
 }
 
