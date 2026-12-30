@@ -7,7 +7,7 @@ import type { Computer, Member, ToolRule } from "~/api/types";
 import { ErrorBotsWorking, ErrorNeedsForce, ToolAllow, ToolAsk, ToolBlock } from "~/api/types";
 import { composioUrl, suggestsComposio } from "~/features/connections/composio";
 import { connectionStatusView } from "~/features/connections/connection-status";
-import { limitsText } from "~/features/computers/machine-text";
+import { isCloud, limitsText } from "~/features/computers/machine-text";
 import { deleteDescription } from "~/features/computers/delete-computer-text";
 import { limitLine } from "~/features/harnesses/cli/limit-text";
 
@@ -231,14 +231,24 @@ function NewComputer(props: { id: string }) {
   );
   const [cpus, setCpus] = useState("2");
   const [memoryGb, setMemoryGb] = useState("4");
+  const selectedMachine = machines.value.find((item) => item.id === machineId);
+  const sized = !isCloud(selectedMachine);
+  const sizedCPUs = Number(cpus);
+  const sizedMemoryMb = Math.round(Number(memoryGb) * 1024);
+  const size = sized ? { cpus: sizedCPUs, memoryMb: sizedMemoryMb } : { cpus: 0, memoryMb: 0 };
   async function create() {
-    const memoryMb = Math.round(Number(memoryGb) * 1024);
-    if (name.trim() === "" || machineId === "" || Number(cpus) <= 0 || memoryMb <= 0) {
-      action.setError("Enter a name, machine, CPU and memory.");
+    if (
+      name.trim() === "" ||
+      machineId === "" ||
+      (sized && (sizedCPUs <= 0 || sizedMemoryMb <= 0))
+    ) {
+      action.setError(
+        sized ? "Enter a name, machine, CPU and memory." : "Enter a name and machine.",
+      );
       return;
     }
     await action.run(async () => {
-      await addComputer(connection, { name: name.trim(), machineId, cpus: Number(cpus), memoryMb });
+      await addComputer(connection, { name: name.trim(), machineId, ...size });
       navigation.goBack();
     }, "Couldn't create this computer.");
   }
@@ -250,8 +260,12 @@ function NewComputer(props: { id: string }) {
       <ErrorLine message={action.error || machines.error} />
       <ListSection title="Computer">
         <EntryField label="Name" value={name} onChange={setName} placeholder="research" />
-        <EntryField label="CPU" value={cpus} onChange={setCpus} />
-        <EntryField label="Memory in GB" value={memoryGb} onChange={setMemoryGb} />
+        {sized ? (
+          <>
+            <EntryField label="CPU" value={cpus} onChange={setCpus} />
+            <EntryField label="Memory in GB" value={memoryGb} onChange={setMemoryGb} />
+          </>
+        ) : null}
       </ListSection>
       <ListSection title="Machine">
         {machines.value.map((machine) => (
