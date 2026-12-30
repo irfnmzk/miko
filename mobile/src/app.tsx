@@ -9,6 +9,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BotScreen } from "@/bot/bot-screen";
 import { BotSettingsScreen } from "@/bot-settings/bot-settings-screen";
 import { PictureScreen } from "@/bot-settings/picture-screen";
+import { CreateBotScreen } from "@/bots/create-bot-screen";
 import { ChatScreen } from "@/chat/chat-screen";
 import { HomeScreen } from "@/home/home-screen";
 import { LiveWorkspaces } from "@/live/live-workspaces";
@@ -42,6 +43,7 @@ function Navigator() {
     <NavigationContainer ref={links.navigation} theme={theme}>
       <Stack.Navigator initialRouteName="Home" screenOptions={mainStackOptions}>
         <Stack.Screen name="Home" component={HomeScreen} />
+        <Stack.Screen name="CreateBot" component={CreateBotScreen} />
         <Stack.Screen name="Chat" component={ChatScreen} />
         <Stack.Screen name="Tasks" component={TasksScreen} />
         <Stack.Screen name="TaskDraft" component={TaskDraftScreen} />
