@@ -36,6 +36,7 @@ import {
   vaultTimestampText,
   workspaceBuiltText,
 } from "@/settings/timestamp-text";
+import { sharePairingCode } from "./pairing-share";
 import { useSettingsAction } from "@/settings/use-settings-action";
 import { useSettingsRequest } from "@/settings/use-settings-request";
 import {
@@ -155,9 +156,7 @@ function DevicesPage() {
   async function pair() {
     await action.run(async () => {
       const pairing = await makePairingCode(connection);
-      await Share.share({
-        message: `Pair with ${pairing.code}. This code expires ${pairing.expiresAt}.`,
-      });
+      await sharePairingCode(connection.server, pairing);
     }, "Couldn't make a pairing code.");
   }
   function revoke(session: AuthSession) {
