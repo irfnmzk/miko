@@ -8,7 +8,6 @@ import type { AuthSession, HarnessCatalog, Me, Vault as VaultData } from "~/api/
 import { amountText } from "~/features/harnesses/spend-format";
 import { harnessRowLine } from "~/features/harnesses/harness-row-text";
 import { connectionStatusView } from "~/features/connections/connection-status";
-import { formatCredits } from "~/features/harnesses/kiro/usage-text";
 import { computerSize, computerStatusText } from "~/features/computers/computer-text";
 import { groupComputers } from "~/features/computers/computer-groups";
 
@@ -27,16 +26,12 @@ import {
   listMachines,
   makeInvite,
   makePairingCode,
-  renameMe,
   renameWorkspace,
   revokeAuthSession,
 } from "@/settings/workspace-settings-api";
-import {
-  accountResetText,
-  vaultTimestampText,
-  workspaceBuiltText,
-} from "@/settings/timestamp-text";
+import { vaultTimestampText, workspaceBuiltText } from "@/settings/timestamp-text";
 import { sharePairingCode } from "./pairing-share";
+import { AccountPage } from "@/settings/account-page";
 import { useSettingsAction } from "@/settings/use-settings-action";
 import { useSettingsRequest } from "@/settings/use-settings-request";
 import {
@@ -76,57 +71,6 @@ function Loading(props: { label: string; loading: boolean; error: string }) {
     return <EmptyState title={props.label} detail="Loading this workspace setting." />;
   if (props.error) return <EmptyState title="Couldn't load settings" detail={props.error} />;
   return null;
-}
-
-function AccountPage() {
-  const connection = useConnection();
-  const page = useSettingsRequest(() => getMe(connection), null);
-  const action = useSettingsAction();
-  const me = page.value;
-  if (me === null)
-    return <Loading label="Reading your account" loading={page.loading} error={page.error} />;
-  const usage = me.usage;
-  const limits = me.limits;
-  const reset = accountResetText(limits.spendResets);
-  return (
-    <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
-      <ListSection title="Account" footer={action.error || undefined}>
-        <TextFieldRow
-          key={me.name}
-          label="Your name"
-          value={me.name}
-          required
-          maxLength={60}
-          onSave={(name) =>
-            void action.run(
-              async () => page.setValue(await renameMe(connection, name)),
-              "Couldn't rename you.",
-            )
-          }
-        />
-      </ListSection>
-      <ListSection title="This month" footer={reset || undefined}>
-        <ListRow label="Bots" value={`${usage.bots} of ${limits.bots}`} />
-        <ListRow label="Computers" value={`${usage.computers} of ${limits.computers}`} />
-        <ListRow label="CPU" value={`${usage.cpus} of ${limits.cpus}`} />
-        <ListRow
-          label="Memory"
-          value={`${Math.round(usage.memoryMb / 1024)} of ${Math.round(limits.memoryMb / 1024)} GB`}
-        />
-        <ListRow
-          label="Storage"
-          value={`${Math.round(usage.storageBytes / 1024 / 1024 / 1024)} of ${Math.round(limits.storageMb / 1024)} GB`}
-        />
-        {Object.entries(limits.spend).map(([unit, limit]) => (
-          <ListRow
-            key={unit}
-            label={unit}
-            value={`${formatCredits(usage.spent[unit] ?? 0)} of ${formatCredits(limit)}`}
-          />
-        ))}
-      </ListSection>
-    </ScrollView>
-  );
 }
 
 function AboutPage() {
