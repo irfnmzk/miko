@@ -1,12 +1,14 @@
+import * as Clipboard from "expo-clipboard";
 import * as ExpoLinking from "expo-linking";
 import { useNavigation, type RouteProp, useRoute } from "@react-navigation/native";
 import { AppState, Linking, ScrollView, TextInput, View } from "react-native";
 import { useEffect, useState } from "react";
 
-import type { Computer, Member, ToolRule } from "~/api/types";
+import type { Computer, Member, StandaloneJoin, ToolRule } from "~/api/types";
 import { ErrorBotsWorking, ErrorNeedsForce, ToolAllow, ToolAsk, ToolBlock } from "~/api/types";
 import { composioUrl, suggestsComposio } from "~/features/connections/composio";
 import { connectionStatusView } from "~/features/connections/connection-status";
+import { isComputerName } from "~/features/computers/computer-form";
 import { isCloud, limitsText } from "~/features/computers/machine-text";
 import { deleteDescription } from "~/features/computers/delete-computer-text";
 import { limitLine } from "~/features/harnesses/cli/limit-text";
@@ -16,6 +18,7 @@ import { getMe, getVault, listComputers, listMembers } from "@/api/endpoints";
 import {
   addAgentAccount,
   addComputer,
+  addStandalone,
   addConnection,
   checkMachine,
   checkServer,
@@ -279,6 +282,112 @@ function NewComputer(props: { id: string }) {
         ))}
       </ListSection>
       <Button label="Create computer" busy={action.busy} onPress={() => void create()} fullWidth />
+    </ScrollView>
+  );
+}
+
+function StandaloneCommand(props: {
+  label: string;
+  command: string;
+  copied: boolean;
+  onCopy: () => Promise<void>;
+}) {
+  const actionLabel = props.copied
+    ? `Copied ${props.label} command`
+    : `Copy ${props.label} command`;
+  return (
+    <ListSection title={props.label}>
+      <View className="gap-3 px-4 py-3">
+        <AppText selectable className="font-mono text-xs text-foreground">
+          {props.command}
+        </AppText>
+        <Button
+          label={actionLabel}
+          accessibilityLabel={actionLabel}
+          onPress={() => void props.onCopy()}
+        />
+      </View>
+    </ListSection>
+  );
+}
+
+function StandaloneSetup() {
+  const connection = useConnection();
+  const action = useSettingsAction();
+  const [name, setName] = useState("");
+  const [join, setJoin] = useState<StandaloneJoin | null>(null);
+  const [copied, setCopied] = useState("");
+
+  async function start() {
+    await action.run(async () => {
+      setJoin(await addStandalone(connection, name.trim()));
+    }, "Couldn't add the standalone computer.");
+  }
+
+  async function copy(label: string, command: string) {
+    try {
+      await Clipboard.setStringAsync(command);
+      setCopied(label);
+    } catch {
+      action.setError("Couldn't copy the command.");
+    }
+  }
+
+  if (join !== null) {
+    return (
+      <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
+        <ErrorLine message={action.error} />
+        <ListSection
+          title={`Start ${join.computer.name}`}
+          footer="Run one of these where the computer should run. The join token works once, for an hour."
+        >
+          <View className="px-4 py-3">
+            <AppText className="text-sm text-muted-foreground">
+              Choose the host runtime and copy its command.
+            </AppText>
+          </View>
+        </ListSection>
+        <StandaloneCommand
+          label="Docker"
+          command={join.docker}
+          copied={copied === "Docker"}
+          onCopy={() => copy("Docker", join.docker)}
+        />
+        <StandaloneCommand
+          label="Podman"
+          command={join.podman}
+          copied={copied === "Podman"}
+          onCopy={() => copy("Podman", join.podman)}
+        />
+        <StandaloneCommand
+          label="Kubernetes"
+          command={join.kubernetes}
+          copied={copied === "Kubernetes"}
+          onCopy={() => copy("Kubernetes", join.kubernetes)}
+        />
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView
+      contentContainerClassName="gap-6 px-4 pt-6 pb-10"
+      keyboardShouldPersistTaps="handled"
+    >
+      <ErrorLine message={action.error} />
+      <ListSection
+        title="Computer"
+        footer="A standalone computer runs on another host and connects to miko by itself."
+      >
+        <EntryField label="Name" value={name} onChange={setName} placeholder="laptop" />
+      </ListSection>
+      <Button
+        label="Continue"
+        busy={action.busy}
+        disabled={!isComputerName(name)}
+        onPress={() => void start()}
+        fullWidth
+      />
     </ScrollView>
   );
 }
@@ -827,6 +936,7 @@ function HarnessDetail(props: { id: string }) {
 function DetailBody(props: { section: PhoneSettingsSection; id: string }) {
   if (props.section === "computers") {
     if (props.id === "new") return <NewComputer id={props.id} />;
+    if (props.id === "standalone") return <StandaloneSetup />;
     if (props.id.startsWith("machine:")) return <MachineDetail id={props.id.slice(8)} />;
     return <ComputerDetail id={props.id.slice(9)} />;
   }
@@ -844,10 +954,13 @@ function DetailGate(props: { section: PhoneSettingsSection; id: string }) {
     return <DetailsLoading label="Reading settings" loading={me.loading} error={me.error} />;
   }
   const owner = isOwner(me.value.role);
-  if (
+  const unavailable =
     shownPhoneSettingsSection(props.section, owner, me.value.hosting) !== props.section ||
-    (props.section === "computers" && props.id === "new" && !owner)
-  ) {
+    (props.section === "computers" && props.id === "new" && !owner) ||
+    (props.section === "computers" &&
+      props.id === "standalone" &&
+      !me.value.hosting.standaloneComputers);
+  if (unavailable) {
     return (
       <EmptyState
         title="Settings unavailable"

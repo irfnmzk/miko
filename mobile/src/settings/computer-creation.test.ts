@@ -84,6 +84,7 @@ vi.mock("@react-navigation/native", () => ({
   useNavigation: () => screen.navigation,
   useRoute: () => screen.route,
 }));
+vi.mock("expo-clipboard", () => ({ setStringAsync: vi.fn() }));
 vi.mock("expo-linking", () => ({ createURL: vi.fn() }));
 vi.mock("react-native", () => ({
   AppState: { addEventListener: vi.fn(() => ({ remove: vi.fn() })) },
