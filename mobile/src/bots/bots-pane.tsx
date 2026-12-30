@@ -10,6 +10,11 @@ import type { Bot } from "~/api/types";
 
 import { botIsUnread } from "~/features/bots/bot-unread";
 
+import {
+  createBotAction,
+  createBotTargets,
+  type CreateBotAction as CreateBotActionState,
+} from "@/bots/create-bot-targets";
 import { gapOffset, type PlacedRow } from "@/bots/bot-drag-layout";
 import { rememberBots, useBotSeenStore } from "@/bots/bot-seen-store";
 import { BotDragPreview } from "@/bots/bot-drag-preview";
@@ -20,7 +25,7 @@ import { DraggableBotRow } from "@/bots/draggable-bot-row";
 import { ShiftingRow } from "@/bots/shifting-row";
 import { useBotDrag } from "@/bots/use-bot-drag";
 import { useBotOrder } from "@/bots/use-bot-order";
-import { tabBarClearance } from "@/home/home-tabs";
+import { floatingTabs, tabBarClearance } from "@/home/home-tabs";
 import { useLiveStore } from "@/live/live-store";
 import type { Routes } from "@/navigation/routes";
 import { AppText } from "@/ui/app-text";
@@ -30,6 +35,9 @@ import { ErrorLine } from "@/ui/error-line";
 import { useWorkspacesStore } from "@/workspaces/workspaces-store";
 
 type Navigation = NativeStackNavigationProp<Routes, "Home">;
+
+const createButtonHeight = 48;
+const createButtonGap = 16;
 
 function WorkspaceHeader(props: { name: string; status: string }) {
   return (
@@ -57,13 +65,17 @@ function GroupHeading(props: { label: string }) {
   );
 }
 
-function NoWorkspaces() {
+function NoWorkspaces(props: { unpaired: boolean }) {
   const navigation = useNavigation<Navigation>();
   return (
     <View className="flex-1 justify-center">
       <EmptyState
-        title="No workspaces connected"
-        detail="Add a workspace to chat with its bots."
+        title={props.unpaired ? "No paired workspaces" : "No workspaces connected"}
+        detail={
+          props.unpaired
+            ? "Pair a workspace again or remove it from Settings."
+            : "Add a workspace to chat with its bots."
+        }
         action={
           <Button
             label="Add workspace"
@@ -81,12 +93,56 @@ function EmptyGroup() {
   return <AppText className="px-4 pb-3 text-label text-muted-foreground">Drag chats here</AppText>;
 }
 
+function CreateBotButton(props: { action: CreateBotActionState; bottom: number }) {
+  const navigation = useNavigation<Navigation>();
+  const accessibilityLabel = props.action.enabled
+    ? "Create bot"
+    : `Create bot unavailable. ${props.action.message}`;
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{ position: "absolute", right: 16, bottom: props.bottom }}
+    >
+      <Button
+        label="Create bot"
+        accessibilityLabel={accessibilityLabel}
+        icon={Plus}
+        tone="primary"
+        disabled={!props.action.enabled}
+        onPress={() => {
+          if (props.action.enabled) navigation.navigate("CreateBot");
+        }}
+      />
+    </View>
+  );
+}
+
+function CreateBotUnavailable(props: { message: string }) {
+  if (props.message === "") return null;
+  return (
+    <View className="px-4 pt-3">
+      <AppText accessibilityRole="alert" className="text-sm text-muted-foreground">
+        {props.message}
+      </AppText>
+    </View>
+  );
+}
+
 function BotList() {
   const navigation = useNavigation<Navigation>();
   const insets = useSafeAreaInsets();
+  const workspaces = useWorkspacesStore((state) => state.workspaces);
+  const connections = useWorkspacesStore((state) => state.connections);
   const byServer = useLiveStore((state) => state.byServer);
   const seenByServer = useBotSeenStore((state) => state.seenByServer);
-  const clearance = tabBarClearance(insets.bottom);
+  const tabClearance = tabBarClearance(insets.bottom);
+  const buttonBottom = tabClearance + floatingTabs.shadow;
+  const clearance = buttonBottom + createButtonHeight + createButtonGap;
+  const targets = useMemo(
+    () => createBotTargets(workspaces, connections, byServer),
+    [byServer, connections, workspaces],
+  );
+  const createAction = useMemo(() => createBotAction(targets), [targets]);
   const order = useBotOrder();
   const drag = useBotDrag({ coveredBottom: clearance, onDrop: order.moveTo });
   const lists = useMemo(
@@ -124,7 +180,7 @@ function BotList() {
         recent={recent}
         moves={moveActions(list, bot.id)}
         onPress={() => openChat(server, bot)}
-        onMoveAction={(action) => order.moveBy(server, bot.id, action)}
+        onMoveAction={(move) => order.moveBy(server, bot.id, move)}
         {...drag.handlersOf(placed)}
       />
     );
@@ -132,6 +188,7 @@ function BotList() {
 
   return (
     <View className="flex-1">
+      <CreateBotUnavailable message={createAction.enabled ? "" : createAction.message} />
       {order.error ? (
         <View className="px-4 pt-4">
           <ErrorLine message={order.error} />
@@ -167,11 +224,14 @@ function BotList() {
           <BotDragPreview bot={drag.bot} height={drag.source.height} top={drag.previewTop} />
         ) : null}
       </View>
+      <CreateBotButton action={createAction} bottom={buttonBottom} />
     </View>
   );
 }
 
 export function BotsPane() {
-  const connected = useWorkspacesStore((state) => state.workspaces.length > 0);
-  return connected ? <BotList /> : <NoWorkspaces />;
+  const workspaces = useWorkspacesStore((state) => state.workspaces);
+  const connections = useWorkspacesStore((state) => state.connections);
+  const paired = workspaces.some((workspace) => connections[workspace.server] !== undefined);
+  return paired ? <BotList /> : <NoWorkspaces unpaired={workspaces.length > 0} />;
 }

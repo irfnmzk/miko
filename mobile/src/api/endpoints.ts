@@ -26,6 +26,7 @@ import type {
   BotOrderRequest,
   BotPage,
   Computer,
+  CreateBotRequest,
   HarnessCatalog,
   Item,
   ItemPage,
@@ -58,6 +59,10 @@ function taskPath(taskId: string): string {
 
 export function listBots(connection: Connection): Promise<Bot[]> {
   return requestJson(connection, "/api/bots", isBotList);
+}
+
+export function createBot(connection: Connection, request: CreateBotRequest): Promise<Bot> {
+  return requestJson(connection, "/api/bots", isBot, jsonBody(request));
 }
 
 export function updateBot(

@@ -1,6 +1,11 @@
 import { useEffect } from "react";
 
-import { EventComputersChanged, EventHarnessesChanged, type Event } from "~/api/types";
+import {
+  EventComputersChanged,
+  EventHarnessesChanged,
+  EventMembersChanged,
+  type Event,
+} from "~/api/types";
 
 import type { Connection } from "@/api/connection";
 import { describeError } from "@/api/connection";
@@ -14,6 +19,7 @@ import {
   listSessions,
 } from "@/api/endpoints";
 import {
+  beginMeRefresh,
   captureItemRefreshRequest,
   dropLive,
   liveOf,
@@ -25,8 +31,7 @@ import {
   replaceSessions,
   resetLive,
   setLiveError,
-  setMyId,
-  setWorkspaceNameFromRefresh,
+  setMeFromRefresh,
 } from "@/live/live-store";
 import { startLive } from "@/live/workspace-socket";
 import { useWorkspacesStore } from "@/workspaces/workspaces-store";
@@ -55,6 +60,12 @@ async function refreshComputers(connection: Connection): Promise<void> {
   replaceComputers(connection.server, await listComputers(connection));
 }
 
+async function refreshMe(connection: Connection): Promise<void> {
+  const request = beginMeRefresh(connection.server);
+  const me = await getMe(connection);
+  setMeFromRefresh(connection.server, me, request);
+}
+
 function reportFailure(failure: unknown): void {
   console.warn("Couldn't refresh the workspace's models or computers.", failure);
 }
@@ -62,12 +73,11 @@ function reportFailure(failure: unknown): void {
 function refreshOnEvent(connection: Connection, event: Event): void {
   if (event.type === EventHarnessesChanged) refreshHarnesses(connection).catch(reportFailure);
   if (event.type === EventComputersChanged) refreshComputers(connection).catch(reportFailure);
+  if (event.type === EventMembersChanged) refreshMe(connection).catch(reportFailure);
 }
 
 async function refresh(connection: Connection): Promise<void> {
-  const workspace = liveOf(connection.server);
-  const workspaceSettingsVersion = workspace.workspaceSettingsVersion;
-  const workspaceLifecycleVersion = workspace.workspaceLifecycleVersion;
+  const request = beginMeRefresh(connection.server);
   try {
     const [me, bots, sections, sessions] = await Promise.all([
       getMe(connection),
@@ -75,13 +85,7 @@ async function refresh(connection: Connection): Promise<void> {
       listSections(connection),
       listSessions(connection),
     ]);
-    setMyId(connection.server, me.id);
-    setWorkspaceNameFromRefresh(
-      connection.server,
-      me.workspaceName,
-      workspaceSettingsVersion,
-      workspaceLifecycleVersion,
-    );
+    setMeFromRefresh(connection.server, me, request);
     replaceBots(connection.server, bots);
     replaceSections(connection.server, sections);
     replaceSessions(connection.server, sessions);

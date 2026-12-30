@@ -6,6 +6,7 @@ import type {
   HarnessCatalog,
   Item,
   ItemPage,
+  Me,
   Routine,
   Section,
   Session,
@@ -14,10 +15,12 @@ import type {
 } from "~/api/types";
 
 export interface LiveWorkspace {
+  me?: Me;
   myId: string;
   workspaceName: string;
   workspaceSettingsVersion: number;
   workspaceLifecycleVersion: number;
+  meRefreshVersion: number;
   bots: Bot[];
   sections: Section[];
   harnesses: HarnessCatalog[];
@@ -43,6 +46,7 @@ export const emptyWorkspace: LiveWorkspace = {
   workspaceName: "",
   workspaceSettingsVersion: 0,
   workspaceLifecycleVersion: 0,
+  meRefreshVersion: 0,
   bots: [],
   sections: [],
   harnesses: [],
@@ -74,9 +78,16 @@ export interface ItemPageRequestState {
   lastItemId?: string;
 }
 
+export interface MeRefreshRequest {
+  workspaceSettingsVersion: number;
+  workspaceLifecycleVersion: number;
+  version: number;
+}
+
 let itemMutationSequence = 0;
 let itemRefreshSequence = 0;
 let workspaceLifecycleSequence = 0;
+let meRefreshSequence = 0;
 const itemMutationVersions = new Map<string, number>();
 const itemRefreshVersions = new Map<string, number>();
 const itemTextDeltas = new Map<string, ItemTextDelta>();
@@ -217,31 +228,42 @@ export function setLiveError(server: string, error: string): void {
   update(server, () => ({ error }));
 }
 
+export function beginMeRefresh(server: string): MeRefreshRequest {
+  const workspace = liveOf(server);
+  meRefreshSequence += 1;
+  const request = {
+    workspaceSettingsVersion: workspace.workspaceSettingsVersion,
+    workspaceLifecycleVersion: workspace.workspaceLifecycleVersion,
+    version: meRefreshSequence,
+  };
+  update(server, () => ({ meRefreshVersion: request.version }));
+  return request;
+}
+
 export function replaceBots(server: string, bots: Bot[]): void {
   update(server, () => ({ bots }));
 }
 
-export function setMyId(server: string, myId: string): void {
-  update(server, () => ({ myId }));
+export function setMeFromRefresh(server: string, me: Me, request: MeRefreshRequest): void {
+  const workspace = liveOf(server);
+  if (
+    workspace.workspaceLifecycleVersion !== request.workspaceLifecycleVersion ||
+    workspace.meRefreshVersion !== request.version
+  )
+    return;
+  const workspaceName =
+    workspace.workspaceSettingsVersion === request.workspaceSettingsVersion
+      ? me.workspaceName
+      : workspace.workspaceName;
+  update(server, () => ({
+    me: { ...me, workspaceName },
+    myId: me.id,
+    workspaceName,
+  }));
 }
 
 export function setWorkspaceName(server: string, workspaceName: string): void {
   update(server, () => ({ workspaceName }));
-}
-
-export function setWorkspaceNameFromRefresh(
-  server: string,
-  workspaceName: string,
-  workspaceSettingsVersion: number,
-  workspaceLifecycleVersion: number,
-): void {
-  const workspace = liveOf(server);
-  if (
-    workspace.workspaceSettingsVersion !== workspaceSettingsVersion ||
-    workspace.workspaceLifecycleVersion !== workspaceLifecycleVersion
-  )
-    return;
-  setWorkspaceName(server, workspaceName);
 }
 
 export function refreshWorkspaceSettings(server: string, workspaceName: string): void {
