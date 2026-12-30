@@ -16,6 +16,7 @@ import {
   isSecret,
   isSetup,
   isSignInState,
+  isStandaloneJoin,
   isUsage,
 } from "~/api/guards";
 import type {
@@ -26,6 +27,7 @@ import type {
   Computer,
   ConnectResponse,
   ConnectionDetails,
+  CreateStandaloneRequest,
   DollarSpending,
   Machine,
   MachineCheck,
@@ -35,6 +37,7 @@ import type {
   ServerCheck,
   Setup,
   SignInState,
+  StandaloneJoin,
   ToolRule,
   Usage,
 } from "~/api/types";
@@ -111,6 +114,14 @@ export function addComputer(
   request: { name: string; machineId: string; cpus: number; memoryMb: number },
 ): Promise<Computer> {
   return requestJson(connection, "/api/computers", isComputer, jsonBody(request));
+}
+
+export function addStandalone(
+  connection: WorkspaceConnection,
+  name: string,
+): Promise<StandaloneJoin> {
+  const request: CreateStandaloneRequest = { name };
+  return requestJson(connection, "/api/computers/standalone", isStandaloneJoin, jsonBody(request));
 }
 
 export function updateComputer(

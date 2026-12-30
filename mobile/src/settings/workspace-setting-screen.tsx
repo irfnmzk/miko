@@ -241,7 +241,7 @@ function HarnessesPage() {
   );
 }
 
-function ComputersPage(props: { owner: boolean }) {
+function ComputersPage(props: { owner: boolean; standalone: boolean }) {
   const connection = useConnection();
   const navigation = useNavigation<Navigation>();
   const machines = useSettingsRequest(() => listMachines(connection), []);
@@ -251,20 +251,36 @@ function ComputersPage(props: { owner: boolean }) {
   const groups = groupComputers(machines.value, computers, myId, members.value);
   return (
     <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
-      {props.owner ? (
-        <View className="flex-row justify-end">
-          <Button
-            label="New computer"
-            icon={Plus}
-            onPress={() =>
-              navigation.navigate("WorkspaceSettingDetail", {
-                server: connection.server,
-                section: "computers",
-                id: "new",
-                title: "New computer",
-              })
-            }
-          />
+      {props.owner || props.standalone ? (
+        <View className="flex-row flex-wrap justify-end gap-2">
+          {props.standalone ? (
+            <Button
+              label="Add standalone computer"
+              icon={Plus}
+              onPress={() =>
+                navigation.navigate("WorkspaceSettingDetail", {
+                  server: connection.server,
+                  section: "computers",
+                  id: "standalone",
+                  title: "Add standalone computer",
+                })
+              }
+            />
+          ) : null}
+          {props.owner ? (
+            <Button
+              label="New computer"
+              icon={Plus}
+              onPress={() =>
+                navigation.navigate("WorkspaceSettingDetail", {
+                  server: connection.server,
+                  section: "computers",
+                  id: "new",
+                  title: "New computer",
+                })
+              }
+            />
+          ) : null}
         </View>
       ) : null}
       <ErrorLine message={machines.error || members.error} />
@@ -490,12 +506,17 @@ function ConnectionsPage() {
   );
 }
 
-function SettingPage(props: { section: PhoneSettingsSection; owner: boolean }) {
+function SettingPage(props: {
+  section: PhoneSettingsSection;
+  owner: boolean;
+  standalone: boolean;
+}) {
   if (props.section === "account") return <AccountPage />;
   if (props.section === "about") return <AboutPage />;
   if (props.section === "devices") return <DevicesPage />;
   if (props.section === "harnesses") return <HarnessesPage />;
-  if (props.section === "computers") return <ComputersPage owner={props.owner} />;
+  if (props.section === "computers")
+    return <ComputersPage owner={props.owner} standalone={props.standalone} />;
   if (props.section === "members") return <MembersPage />;
   if (props.section === "vault") return <VaultPage />;
   return <ConnectionsPage />;
@@ -518,7 +539,13 @@ function SettingGate(props: { section: PhoneSettingsSection }) {
       />
     );
   }
-  return <SettingPage section={props.section} owner={isOwner(me.value.role)} />;
+  return (
+    <SettingPage
+      section={props.section}
+      owner={isOwner(me.value.role)}
+      standalone={me.value.hosting.standaloneComputers}
+    />
+  );
 }
 
 export function WorkspaceSettingScreen() {
