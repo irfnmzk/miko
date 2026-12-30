@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 interface ListRowProbeProps {
   label: string;
+  description?: string;
+  value?: string;
   accessibilityLabel?: string;
+  accessibilityState?: { selected?: boolean };
   onPress?: () => void;
 }
 
@@ -139,24 +142,36 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("WorkspaceSettingsMenu", () => {
-  it("shows the selected workspace context on the Settings page", async () => {
+  it("shows the selected workspace name and safe location with its settings", async () => {
     const renderer = await renderMenu();
     const section = renderer.root.findByType(ListSectionProbe);
+    const context = row(renderer, "Main Workspace");
 
     expect(section.props.title).toBe("Workspace settings");
-    expect(section.props.footer).toBe("Settings apply only to Main Workspace.");
+    expect(section.props.footer).toBe(
+      "Settings apply only to Main Workspace at https://desk.example.test.",
+    );
+    expect(context.props.description).toBe("https://desk.example.test");
+    expect(context.props.value).toBe("Current");
+    expect(context.props.accessibilityState).toEqual({ selected: true });
+    expect(context.props.onPress).toBeUndefined();
+    expect(context.props.accessibilityLabel).toBe(
+      "Current workspace Main Workspace. Location https://desk.example.test.",
+    );
   });
 
   it("gives each workspace settings destination an accurate contextual action", async () => {
     const renderer = await renderMenu();
     const account = row(renderer, "Account");
 
-    expect(account.props.accessibilityLabel).toBe("Open Account settings for Main Workspace");
+    expect(account.props.accessibilityLabel).toBe(
+      "Open Account settings for Main Workspace at https://desk.example.test",
+    );
     expect(row(renderer, "Connections").props.accessibilityLabel).toBe(
-      "Open Connections settings for Main Workspace",
+      "Open Connections settings for Main Workspace at https://desk.example.test",
     );
     expect(row(renderer, "Vault").props.accessibilityLabel).toBe(
-      "Open Vault settings for Main Workspace",
+      "Open Vault settings for Main Workspace at https://desk.example.test",
     );
     void act(() => account.props.onPress?.());
     expect(screen.navigation.navigate).toHaveBeenCalledWith("WorkspaceSetting", {
@@ -186,7 +201,7 @@ describe("WorkspaceSettingsMenu", () => {
 
     expect(api.getMe).toHaveBeenCalledTimes(2);
     expect(renderer.root.findByType(ListSectionProbe).props.footer).toBe(
-      "Settings apply only to Main Workspace.",
+      "Settings apply only to Main Workspace at https://desk.example.test.",
     );
   });
 
@@ -208,7 +223,7 @@ describe("WorkspaceSettingsMenu", () => {
 
     expect(api.getMe).toHaveBeenCalledTimes(2);
     expect(renderer.root.findByType(ListSectionProbe).props.footer).toBe(
-      "Settings apply only to Main Workspace.",
+      "Settings apply only to Main Workspace at https://desk.example.test.",
     );
   });
 
@@ -238,7 +253,7 @@ describe("WorkspaceSettingsMenu", () => {
     });
 
     expect(renderer.root.findByType(ListSectionProbe).props.footer).toBe(
-      "Settings apply only to Repaired Workspace.",
+      "Settings apply only to Repaired Workspace at https://desk.example.test.",
     );
   });
 
@@ -266,10 +281,10 @@ describe("WorkspaceSettingsMenu", () => {
 
     expect(api.getMe).toHaveBeenCalledTimes(2);
     expect(renderer.root.findByType(ListSectionProbe).props.footer).toBe(
-      "Settings apply only to Renamed Workspace.",
+      "Settings apply only to Renamed Workspace at https://desk.example.test.",
     );
     expect(row(renderer, "Account").props.accessibilityLabel).toBe(
-      "Open Account settings for Renamed Workspace",
+      "Open Account settings for Renamed Workspace at https://desk.example.test",
     );
   });
 });

@@ -5,6 +5,7 @@ import { ScrollView } from "react-native";
 
 import { useLiveStore } from "@/live/live-store";
 import type { Routes } from "@/navigation/routes";
+import { serverLocation } from "@/workspaces/pairing-link";
 import { confirmForgetWorkspace } from "@/workspaces/forget-workspace";
 import { ListRow } from "@/ui/list-row";
 import { ListSection } from "@/ui/list-section";
@@ -17,14 +18,15 @@ function WorkspaceRow(props: { workspace: Workspace }) {
   const navigation = useNavigation<Navigation>();
   const live = useLiveStore((state) => state.byServer[props.workspace.server]);
   const name = live?.workspaceName || props.workspace.name;
+  const location = serverLocation(props.workspace.server);
   const status = live?.connected ? "Connected" : live?.error || "Connecting…";
   return (
     <>
       <ListRow
         icon={Monitor}
         label={name}
-        description={`${status} · ${props.workspace.server}`}
-        accessibilityLabel={`Open workspace settings for ${name}`}
+        description={`${status} · ${location}`}
+        accessibilityLabel={`Open workspace settings for ${name} at ${location}`}
         onPress={() =>
           navigation.navigate("WorkspaceSettings", {
             server: props.workspace.server,
@@ -35,8 +37,8 @@ function WorkspaceRow(props: { workspace: Workspace }) {
       />
       <ListRow
         label="Remove from this phone"
-        description={name}
-        accessibilityLabel={`Remove ${name} from this phone`}
+        description={`${name} · ${location}`}
+        accessibilityLabel={`Remove ${name} at ${location} from this phone`}
         tone="danger"
         trailing={null}
         onPress={() => confirmForgetWorkspace(props.workspace, name)}
