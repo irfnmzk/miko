@@ -10,6 +10,7 @@ import type { LiveWorkspace } from "@/live/live-store";
 const legend = vi.hoisted(() => ({
   List: (_props: { contentContainerStyle?: { paddingBottom?: number } }) => null,
 }));
+const safeArea = vi.hoisted(() => ({ bottom: 0 }));
 const screen = vi.hoisted(() => ({
   navigation: { navigate: vi.fn() },
   workspaces: [] as { server: string; name: string }[],
@@ -21,6 +22,14 @@ interface ButtonProbeProps {
   label: string;
   accessibilityLabel?: string;
   disabled?: boolean;
+  onPress: () => void;
+}
+
+interface IconButtonProbeProps {
+  label: string;
+  disabled?: boolean;
+  small?: boolean;
+  variant?: string;
   onPress: () => void;
 }
 
@@ -38,6 +47,10 @@ function ButtonProbe(props: ButtonProbeProps) {
   return createElement("Button", props);
 }
 
+function IconButtonProbe(props: IconButtonProbeProps) {
+  return createElement("IconButton", props);
+}
+
 function EmptyStateProbe(props: EmptyStateProbeProps) {
   return createElement("EmptyState", props, props.action);
 }
@@ -50,7 +63,9 @@ vi.mock("@legendapp/list/react-native", () => ({ LegendList: legend.List }));
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => screen.navigation }));
 vi.mock("lucide-react-native", () => ({ Plus: "Plus" }));
 vi.mock("react-native", () => ({ View: ViewProbe }));
-vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ bottom: safeArea.bottom }),
+}));
 vi.mock("~/features/bots/bot-unread", () => ({ botIsUnread: () => false }));
 vi.mock("@/bots/bot-drag-layout", () => ({ gapOffset: () => 0 }));
 vi.mock("@/bots/bot-seen-store", () => ({
@@ -81,8 +96,8 @@ vi.mock("@/bots/use-bot-order", () => ({
   useBotOrder: () => ({ error: "", moveTo: () => undefined, moveBy: () => undefined }),
 }));
 vi.mock("@/home/home-tabs", () => ({
-  floatingTabs: { shadow: 8 },
-  tabBarClearance: () => 78,
+  floatingTabs: { edge: 16, bottom: 6, shadow: 8, height: 56 },
+  tabBarClearance: (bottom: number) => bottom + 78,
 }));
 vi.mock("@/live/live-store", () => ({
   useLiveStore: (selector: (state: { byServer: Record<string, LiveWorkspace> }) => unknown) =>
@@ -91,6 +106,7 @@ vi.mock("@/live/live-store", () => ({
 vi.mock("@/ui/app-text", () => ({ AppText: AppTextProbe }));
 vi.mock("@/ui/button", () => ({ Button: ButtonProbe }));
 vi.mock("@/ui/empty-state", () => ({ EmptyState: EmptyStateProbe }));
+vi.mock("@/ui/icon-button", () => ({ IconButton: IconButtonProbe }));
 vi.mock("@/ui/error-line", () => ({ ErrorLine: () => null }));
 vi.mock("@/workspaces/workspaces-store", () => ({
   useWorkspacesStore: (
@@ -198,9 +214,18 @@ function button(renderer: ReactTestRenderer, label: string) {
   return found;
 }
 
+function iconButton(renderer: ReactTestRenderer, label: string) {
+  const found = renderer.root
+    .findAllByType(IconButtonProbe)
+    .find((entry) => entry.props.label === label);
+  if (found === undefined) throw new Error(`Expected ${label} icon button.`);
+  return found;
+}
+
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   screen.navigation.navigate.mockReset();
+  safeArea.bottom = 0;
   screen.workspaces = [{ server, name: "Saved Desk" }];
   screen.connections = { [server]: { server, token: "token" } };
   screen.live = { [server]: live() };
@@ -209,24 +234,39 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("BotsPane create bot action", () => {
-  it("places a labeled creation action above the floating tabs and keeps list rows reachable", () => {
+  it("aligns an accessible primary icon action with the floating tabs and keeps list rows reachable", () => {
     const renderer = renderPane();
-    const action = button(renderer, "Create bot");
+    const action = iconButton(renderer, "Create bot");
     const list = renderer.root.findByType(legend.List);
     const overlay = renderer.root
       .findAllByType(ViewProbe)
       .find((view) => view.props.style?.position === "absolute");
 
     expect(action.props).toMatchObject({
-      accessibilityLabel: "Create bot",
+      label: "Create bot",
+      variant: "primary",
+      small: false,
       disabled: false,
     });
-    expect(overlay?.props.style).toEqual({ position: "absolute", right: 16, bottom: 86 });
-    expect(list.props.contentContainerStyle).toEqual({ paddingBottom: 150 });
+    expect(overlay?.props.style).toEqual({ position: "absolute", right: 16, bottom: 10 });
+    expect(list.props.contentContainerStyle).toEqual({ paddingBottom: 78 });
 
     void act(() => action.props.onPress());
 
     expect(screen.navigation.navigate).toHaveBeenCalledWith("CreateBot");
+  });
+
+  it("keeps the bottom action aligned and list clearance above the safe area", () => {
+    safeArea.bottom = 24;
+
+    const renderer = renderPane();
+    const list = renderer.root.findByType(legend.List);
+    const overlay = renderer.root
+      .findAllByType(ViewProbe)
+      .find((view) => view.props.style?.position === "absolute");
+
+    expect(overlay?.props.style).toEqual({ position: "absolute", right: 16, bottom: 34 });
+    expect(list.props.contentContainerStyle).toEqual({ paddingBottom: 102 });
   });
 
   it("keeps the action disabled and explains why a member at their bot limit cannot create", () => {
@@ -237,7 +277,10 @@ describe("BotsPane create bot action", () => {
     };
 
     const renderer = renderPane();
-    const action = button(renderer, "Create bot");
+    const action = iconButton(
+      renderer,
+      "Create bot unavailable. You've reached your bot limit in every connected workspace. Ask the workspace owner for more.",
+    );
     const notice = renderer.root
       .findAllByType(AppTextProbe)
       .find(
@@ -248,7 +291,7 @@ describe("BotsPane create bot action", () => {
 
     expect(action.props).toMatchObject({
       disabled: true,
-      accessibilityLabel:
+      label:
         "Create bot unavailable. You've reached your bot limit in every connected workspace. Ask the workspace owner for more.",
     });
     expect(notice).toBeDefined();
