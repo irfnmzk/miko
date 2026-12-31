@@ -31,13 +31,13 @@ import type { Routes } from "@/navigation/routes";
 import { AppText } from "@/ui/app-text";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
+import { IconButton } from "@/ui/icon-button";
 import { ErrorLine } from "@/ui/error-line";
 import { useWorkspacesStore } from "@/workspaces/workspaces-store";
 
 type Navigation = NativeStackNavigationProp<Routes, "Home">;
 
-const createButtonHeight = 48;
-const createButtonGap = 16;
+const createButtonSize = 48;
 
 function WorkspaceHeader(props: { name: string; status: string }) {
   return (
@@ -95,19 +95,20 @@ function EmptyGroup() {
 
 function CreateBotButton(props: { action: CreateBotActionState; bottom: number }) {
   const navigation = useNavigation<Navigation>();
-  const accessibilityLabel = props.action.enabled
+  const label = props.action.enabled
     ? "Create bot"
     : `Create bot unavailable. ${props.action.message}`;
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: "absolute", right: 16, bottom: props.bottom }}
+      style={{ position: "absolute", right: floatingTabs.edge, bottom: props.bottom }}
     >
-      <Button
-        label="Create bot"
-        accessibilityLabel={accessibilityLabel}
+      <IconButton
+        label={label}
         icon={Plus}
-        tone="primary"
+        variant="primary"
+        size={createButtonSize}
+        small={false}
         disabled={!props.action.enabled}
         onPress={() => {
           if (props.action.enabled) navigation.navigate("CreateBot");
@@ -135,9 +136,9 @@ function BotList() {
   const connections = useWorkspacesStore((state) => state.connections);
   const byServer = useLiveStore((state) => state.byServer);
   const seenByServer = useBotSeenStore((state) => state.seenByServer);
-  const tabClearance = tabBarClearance(insets.bottom);
-  const buttonBottom = tabClearance + floatingTabs.shadow;
-  const clearance = buttonBottom + createButtonHeight + createButtonGap;
+  const buttonBottom =
+    insets.bottom + floatingTabs.bottom + (floatingTabs.height - createButtonSize) / 2;
+  const clearance = tabBarClearance(insets.bottom);
   const targets = useMemo(
     () => createBotTargets(workspaces, connections, byServer),
     [byServer, connections, workspaces],

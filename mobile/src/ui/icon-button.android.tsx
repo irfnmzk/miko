@@ -39,7 +39,7 @@ export function IconButton(props: IconButtonProps) {
   const dark = useDark();
   const Component = components[variant];
   const Icon = props.icon;
-  const buttonSize = props.small ? 40 : 48;
+  const buttonSize = props.size ?? (props.small ? 40 : 48);
   const iconSize = props.small ? 18 : 24;
   const filled = variant !== "plain" && variant !== "header";
   return (

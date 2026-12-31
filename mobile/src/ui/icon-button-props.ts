@@ -8,6 +8,7 @@ export interface IconButtonProps {
   onPress: () => void;
   variant?: IconButtonVariant;
   disabled?: boolean;
+  size?: number;
   small?: boolean;
 }
 

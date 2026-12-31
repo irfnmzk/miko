@@ -20,6 +20,7 @@ export function IconButton(props: IconButtonProps) {
   const variant = props.variant ?? "plain";
   const color = useTokenColor(iconTintClasses[variant]);
   const Icon = props.icon;
+  const buttonSize = props.size ?? (props.small ? 36 : 44);
   return (
     <Pressable
       accessibilityRole="button"
@@ -28,9 +29,10 @@ export function IconButton(props: IconButtonProps) {
       disabled={props.disabled}
       onPress={props.onPress}
       hitSlop={8}
+      style={props.size === undefined ? undefined : { width: buttonSize, height: buttonSize }}
       className={cn(
         "items-center justify-center active:opacity-70",
-        props.small ? "size-9" : "size-11",
+        props.size === undefined && (props.small ? "size-9" : "size-11"),
         containerClasses[variant],
         props.disabled && "opacity-40",
       )}
