@@ -6,6 +6,8 @@ import type { Task } from "~/api/types";
 import { useNow } from "~/lib/use-now";
 
 import { tabBarClearance } from "@/home/home-tabs";
+import { taskFilterGroups, taskFilterLabel, type TaskFilter } from "@/tasks/task-filter";
+import { TaskFilterControl } from "@/tasks/task-filter-control";
 import type { TaskListEntry } from "@/tasks/task-list-rows";
 import { TaskCompletionNotice } from "@/tasks/task-completion-notice";
 import { TaskRow } from "@/tasks/task-row";
@@ -27,9 +29,11 @@ export function TasksPane() {
   const tasks = useAllTasks();
   const openTask = useOpenTask();
   const completion = useTaskCompletion();
+  const [filter, setFilter] = useState<TaskFilter>("open");
   const [completedTask, setCompletedTask] = useState<CompletedTask | null>(null);
   const now = useNow(60_000);
   const empty = tasks.open.length === 0 && tasks.settled.length === 0;
+  const groups = taskFilterGroups({ open: tasks.open, settled: tasks.settled }, filter);
   const dismissCompletion = useCallback(() => setCompletedTask(null), []);
 
   async function markDone(server: string, task: Task) {
@@ -69,6 +73,7 @@ export function TasksPane() {
       contentContainerClassName="gap-6 px-4 pt-6"
       contentContainerStyle={{ paddingBottom: tabBarClearance(insets.bottom) }}
     >
+      <TaskFilterControl value={filter} onChange={setFilter} />
       <ErrorLine message={tasks.error || completion.error} />
       {completedTask ? (
         <TaskCompletionNotice
@@ -85,10 +90,17 @@ export function TasksPane() {
           detail="Ask a bot for something bigger and it keeps track of it here."
         />
       ) : null}
-      {tasks.open.length > 0 ? <ListSection title="Open">{rows(tasks.open)}</ListSection> : null}
-      {tasks.settled.length > 0 ? (
-        <ListSection title="Done">{rows(tasks.settled)}</ListSection>
+      {!empty && groups.length === 0 ? (
+        <EmptyState
+          title={`No ${taskFilterLabel(filter)} tasks`}
+          detail="Choose another filter to see different tasks."
+        />
       ) : null}
+      {groups.map((group) => (
+        <ListSection key={group.title} title={group.title}>
+          {rows(group.entries)}
+        </ListSection>
+      ))}
     </ScrollView>
   );
 }
