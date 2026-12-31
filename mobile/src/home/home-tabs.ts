@@ -4,7 +4,7 @@ export type HomeTab = (typeof homeTabs)[number];
 
 export const homeTabTitles: Record<HomeTab, string> = {
   bots: "Bots",
-  tasks: "Tasks",
+  tasks: "All Tasks",
   settings: "Settings",
 };
 

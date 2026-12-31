@@ -6,6 +6,7 @@ const rendered = vi.hoisted(() => ({
   bots: 0,
   tasks: 0,
   settings: 0,
+  title: "",
   select: undefined as ((tab: "bots" | "tasks" | "settings") => void) | undefined,
 }));
 
@@ -37,7 +38,12 @@ vi.mock("@/home/tab-bar", () => ({
     return null;
   },
 }));
-vi.mock("@/ui/app-bar", () => ({ AppBar: () => null }));
+vi.mock("@/ui/app-bar", () => ({
+  AppBar: (props: { title: string }) => {
+    rendered.title = props.title;
+    return null;
+  },
+}));
 vi.mock("@/ui/cn", () => ({
   cn: (...values: Array<string | false>) => values.filter(Boolean).join(" "),
 }));
@@ -51,6 +57,7 @@ beforeEach(() => {
   rendered.bots = 0;
   rendered.tasks = 0;
   rendered.settings = 0;
+  rendered.title = "";
   rendered.select = undefined;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 });
@@ -73,6 +80,20 @@ describe("HomeScreen", () => {
     });
 
     expect(rendered).toMatchObject({ bots: 1, tasks: 1, settings: 1 });
+    act(() => renderer.unmount());
+  });
+
+  it("names the task tab All Tasks without selecting the All filter", () => {
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(createElement(HomeScreen));
+    });
+    const select = rendered.select;
+    if (select === undefined) throw new Error("Tab selection was not registered.");
+
+    act(() => select("tasks"));
+
+    expect(rendered.title).toBe("All Tasks");
     act(() => renderer.unmount());
   });
 });
