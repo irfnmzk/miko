@@ -65,7 +65,6 @@ export function TasksPane() {
     <SectionList<TaskListEntry, TaskSection>
       sections={sections}
       keyExtractor={(entry) => entry.key}
-      maxToRenderPerBatch={2}
       contentContainerClassName="pt-6"
       contentContainerStyle={{ paddingBottom: tabBarClearance(insets.bottom) }}
       ListHeaderComponent={

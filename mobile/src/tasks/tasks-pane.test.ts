@@ -49,7 +49,6 @@ interface TaskSectionProbe {
 interface SectionListProbeProps {
   sections: TaskSectionProbe[];
   keyExtractor: (entry: TaskListEntry) => string;
-  maxToRenderPerBatch: number;
   ListHeaderComponent: ReactNode;
   ListEmptyComponent: ReactNode;
   renderSectionHeader: (info: { section: TaskSectionProbe }) => ReactNode;
@@ -236,7 +235,7 @@ describe("TasksPane filters", () => {
     void act(() => remounted.unmount());
   });
 
-  it("uses stable keys and caps virtualized mount batches for the All filter", () => {
+  it("uses stable keys in a virtualized list for the All filter", () => {
     const todo = taskFixture({ id: "todo", state: TaskTodo });
     const done = taskFixture({ id: "done", state: TaskDone });
     screen.tasks = { open: [entry(todo)], settled: [entry(done)], loading: false, error: "" };
@@ -245,7 +244,6 @@ describe("TasksPane filters", () => {
     void act(() => filterControl(renderer).props.onChange("all"));
     const list = virtualList(renderer);
     expect(sections(renderer)).toEqual(["Open", "Done"]);
-    expect(list.props.maxToRenderPerBatch).toBe(2);
     expect(list.props.keyExtractor(entry(todo))).toBe("todo");
     expect(list.props.keyExtractor(entry(done))).toBe("done");
     expect(rows(renderer).map((row) => row.task.id)).toEqual(["todo", "done"]);
