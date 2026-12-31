@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { SectionList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Task } from "~/api/types";
@@ -14,14 +14,20 @@ import { TaskRow } from "@/tasks/task-row";
 import { useAllTasks } from "@/tasks/use-all-tasks";
 import { useOpenTask } from "@/tasks/use-open-task";
 import { useTaskCompletion } from "@/tasks/use-task-completion";
+import { AppText } from "@/ui/app-text";
+import { cn } from "@/ui/cn";
 import { EmptyState } from "@/ui/empty-state";
 import { ErrorLine } from "@/ui/error-line";
-import { ListSection } from "@/ui/list-section";
 import { Spinner } from "@/ui/spinner";
 
 interface CompletedTask {
   server: string;
   task: Task;
+}
+
+interface TaskSection {
+  title: string;
+  data: TaskListEntry[];
 }
 
 export function TasksPane() {
@@ -33,7 +39,10 @@ export function TasksPane() {
   const [completedTask, setCompletedTask] = useState<CompletedTask | null>(null);
   const now = useNow(60_000);
   const empty = tasks.open.length === 0 && tasks.settled.length === 0;
-  const groups = taskFilterGroups({ open: tasks.open, settled: tasks.settled }, filter);
+  const sections: TaskSection[] = taskFilterGroups(
+    { open: tasks.open, settled: tasks.settled },
+    filter,
+  ).map((group) => ({ title: group.title, data: group.entries }));
   const dismissCompletion = useCallback(() => setCompletedTask(null), []);
 
   async function markDone(server: string, task: Task) {
@@ -42,22 +51,6 @@ export function TasksPane() {
 
   async function markNotDone(server: string, task: Task) {
     if (await completion.markNotDone(server, task)) dismissCompletion();
-  }
-
-  function rows(entries: TaskListEntry[]) {
-    return entries.map((entry) => (
-      <TaskRow
-        key={entry.key}
-        task={entry.task}
-        bot={entry.bot}
-        place={entry.place}
-        now={now}
-        onPress={() => openTask(entry.server, entry.task)}
-        onMarkDone={(task) => void markDone(entry.server, task)}
-        onMarkNotDone={(task) => void markNotDone(entry.server, task)}
-        actionBusy={completion.isBusy(entry.server, entry.task)}
-      />
-    ));
   }
 
   if (empty && tasks.loading) {
@@ -69,38 +62,68 @@ export function TasksPane() {
   }
 
   return (
-    <ScrollView
-      contentContainerClassName="gap-6 px-4 pt-6"
+    <SectionList<TaskListEntry, TaskSection>
+      sections={sections}
+      keyExtractor={(entry) => entry.key}
+      contentContainerClassName="pt-6"
       contentContainerStyle={{ paddingBottom: tabBarClearance(insets.bottom) }}
-    >
-      <TaskFilterControl value={filter} onChange={setFilter} />
-      <ErrorLine message={tasks.error || completion.error} />
-      {completedTask ? (
-        <TaskCompletionNotice
-          task={completedTask.task}
-          busy={completion.isBusy(completedTask.server, completedTask.task)}
-          error={completion.error}
-          onUndo={() => void markNotDone(completedTask.server, completedTask.task)}
-          onDismiss={dismissCompletion}
-        />
-      ) : null}
-      {empty ? (
-        <EmptyState
-          title="No tasks yet"
-          detail="Ask a bot for something bigger and it keeps track of it here."
-        />
-      ) : null}
-      {!empty && groups.length === 0 ? (
-        <EmptyState
-          title={`No ${taskFilterLabel(filter)} tasks`}
-          detail="Choose another filter to see different tasks."
-        />
-      ) : null}
-      {groups.map((group) => (
-        <ListSection key={group.title} title={group.title}>
-          {rows(group.entries)}
-        </ListSection>
-      ))}
-    </ScrollView>
+      ListHeaderComponent={
+        <View className="gap-6 px-4 pb-6">
+          <TaskFilterControl value={filter} onChange={setFilter} />
+          <ErrorLine message={tasks.error || completion.error} />
+          {completedTask ? (
+            <TaskCompletionNotice
+              task={completedTask.task}
+              busy={completion.isBusy(completedTask.server, completedTask.task)}
+              error={completion.error}
+              onUndo={() => void markNotDone(completedTask.server, completedTask.task)}
+              onDismiss={dismissCompletion}
+            />
+          ) : null}
+        </View>
+      }
+      ListEmptyComponent={
+        <View className="px-4">
+          {empty ? (
+            <EmptyState
+              title="No tasks yet"
+              detail="Ask a bot for something bigger and it keeps track of it here."
+            />
+          ) : (
+            <EmptyState
+              title={`No ${taskFilterLabel(filter)} tasks`}
+              detail="Choose another filter to see different tasks."
+            />
+          )}
+        </View>
+      }
+      renderSectionHeader={({ section }) => (
+        <View className="mt-6 px-4 pb-2">
+          <AppText className="text-label font-medium text-muted-foreground">
+            {section.title}
+          </AppText>
+        </View>
+      )}
+      renderItem={({ item: entry, index, section }) => (
+        <View
+          className={cn(
+            "mx-4 overflow-hidden bg-grouped-card",
+            index === 0 && "rounded-t-sheet",
+            index === section.data.length - 1 && "rounded-b-sheet",
+          )}
+        >
+          <TaskRow
+            task={entry.task}
+            bot={entry.bot}
+            place={entry.place}
+            now={now}
+            onPress={() => openTask(entry.server, entry.task)}
+            onMarkDone={(task) => void markDone(entry.server, task)}
+            onMarkNotDone={(task) => void markNotDone(entry.server, task)}
+            actionBusy={completion.isBusy(entry.server, entry.task)}
+          />
+        </View>
+      )}
+    />
   );
 }

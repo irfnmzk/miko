@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -33,8 +33,37 @@ function TaskRowProbe(props: TaskRowProbeProps) {
   return createElement("View", props);
 }
 
+interface SectionListProbeProps {
+  sections: { data: TaskListEntry[] }[];
+  renderItem: (info: {
+    item: TaskListEntry;
+    index: number;
+    section: { data: TaskListEntry[] };
+  }) => ReactNode;
+}
+
+function SectionListProbe(props: SectionListProbeProps) {
+  return createElement(
+    "SectionList",
+    undefined,
+    props.sections.map((section) =>
+      createElement(
+        "Section",
+        { key: section.data[0]?.key ?? "empty" },
+        ...section.data.map((item, index) =>
+          createElement(
+            "SectionItem",
+            { key: item.key },
+            props.renderItem({ item, index, section }),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 vi.mock("react-native", () => ({
-  ScrollView: "ScrollView",
+  SectionList: SectionListProbe,
   View: "View",
 }));
 
@@ -60,9 +89,6 @@ vi.mock("@/tasks/task-completion-notice", () => ({ TaskCompletionNotice: () => n
 vi.mock("@/tasks/task-filter-control", () => ({ TaskFilterControl: () => null }));
 vi.mock("@/ui/empty-state", () => ({ EmptyState: () => null }));
 vi.mock("@/ui/error-line", () => ({ ErrorLine: () => null }));
-vi.mock("@/ui/list-section", () => ({
-  ListSection: (props: { children: React.ReactNode }) => props.children,
-}));
 vi.mock("@/ui/spinner", () => ({ Spinner: () => null }));
 vi.mock("~/lib/use-now", () => ({ useNow: () => 0 }));
 vi.mock("@/tasks/task-row", () => ({

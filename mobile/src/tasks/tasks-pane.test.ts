@@ -41,6 +41,24 @@ interface TaskRowProbeProps {
   actionBusy: boolean;
 }
 
+interface TaskSectionProbe {
+  title: string;
+  data: TaskListEntry[];
+}
+
+interface SectionListProbeProps {
+  sections: TaskSectionProbe[];
+  keyExtractor: (entry: TaskListEntry) => string;
+  ListHeaderComponent: ReactNode;
+  ListEmptyComponent: ReactNode;
+  renderSectionHeader: (info: { section: TaskSectionProbe }) => ReactNode;
+  renderItem: (info: {
+    item: TaskListEntry;
+    index: number;
+    section: TaskSectionProbe;
+  }) => ReactNode;
+}
+
 function TaskFilterControlProbe(props: TaskFilterControlProbeProps) {
   return createElement("TaskFilterControl", props);
 }
@@ -49,8 +67,28 @@ function TaskRowProbe(props: TaskRowProbeProps) {
   return createElement("TaskRow", props);
 }
 
-function ListSectionProbe(props: { title?: string; children?: ReactNode }) {
-  return createElement("ListSection", props, props.children);
+function SectionListProbe(props: SectionListProbeProps) {
+  return createElement(
+    "SectionList",
+    props,
+    props.ListHeaderComponent,
+    props.sections.length === 0
+      ? props.ListEmptyComponent
+      : props.sections.map((section) =>
+          createElement(
+            "Section",
+            { key: section.title },
+            props.renderSectionHeader({ section }),
+            ...section.data.map((item, index) =>
+              createElement(
+                "SectionItem",
+                { key: item.key },
+                props.renderItem({ item, index, section }),
+              ),
+            ),
+          ),
+        ),
+  );
 }
 
 function EmptyStateProbe(props: { title: string; detail: string }) {
@@ -65,7 +103,7 @@ function SpinnerProbe() {
   return createElement("Spinner");
 }
 
-vi.mock("react-native", () => ({ ScrollView: "ScrollView", View: "View" }));
+vi.mock("react-native", () => ({ SectionList: SectionListProbe, View: "View" }));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ bottom: 0 }),
 }));
@@ -75,9 +113,9 @@ vi.mock("@/tasks/use-task-completion", () => ({ useTaskCompletion: () => screen.
 vi.mock("@/tasks/task-filter-control", () => ({ TaskFilterControl: TaskFilterControlProbe }));
 vi.mock("@/tasks/task-row", () => ({ TaskRow: TaskRowProbe }));
 vi.mock("@/tasks/task-completion-notice", () => ({ TaskCompletionNotice: () => null }));
+vi.mock("@/ui/app-text", () => ({ AppText: () => null }));
 vi.mock("@/ui/empty-state", () => ({ EmptyState: EmptyStateProbe }));
 vi.mock("@/ui/error-line", () => ({ ErrorLine: ErrorLineProbe }));
-vi.mock("@/ui/list-section", () => ({ ListSection: ListSectionProbe }));
 vi.mock("@/ui/spinner", () => ({ Spinner: SpinnerProbe }));
 vi.mock("~/lib/use-now", () => ({ useNow: () => 0 }));
 
@@ -108,6 +146,10 @@ function filterControl(renderer: ReactTestRenderer) {
   return renderer.root.findByType(TaskFilterControlProbe);
 }
 
+function virtualList(renderer: ReactTestRenderer) {
+  return renderer.root.findByType(SectionListProbe);
+}
+
 function isTaskRowProbeProps(props: unknown): props is TaskRowProbeProps {
   return (
     typeof props === "object" &&
@@ -129,11 +171,26 @@ function rows(renderer: ReactTestRenderer): TaskRowProbeProps[] {
   return taskRows;
 }
 
+function hasTaskSections(value: unknown): value is { sections: TaskSectionProbe[] } {
+  if (typeof value !== "object" || value === null || !("sections" in value)) return false;
+  return (
+    Array.isArray(value.sections) &&
+    value.sections.every(
+      (section) =>
+        typeof section === "object" &&
+        section !== null &&
+        "title" in section &&
+        typeof section.title === "string" &&
+        "data" in section &&
+        Array.isArray(section.data),
+    )
+  );
+}
+
 function sections(renderer: ReactTestRenderer): string[] {
-  return renderer.root
-    .findAllByType(ListSectionProbe)
-    .map((section) => section.props.title)
-    .filter((title): title is string => title !== undefined);
+  const props: unknown = virtualList(renderer).props;
+  if (!hasTaskSections(props)) throw new Error("Expected task sections.");
+  return props.sections.map((section) => section.title);
 }
 
 beforeEach(() => {
@@ -178,15 +235,25 @@ describe("TasksPane filters", () => {
     void act(() => remounted.unmount());
   });
 
-  it("keeps All grouped and shows a filter-specific empty state", () => {
+  it("uses stable keys in a virtualized list for the All filter", () => {
     const todo = taskFixture({ id: "todo", state: TaskTodo });
     const done = taskFixture({ id: "done", state: TaskDone });
     screen.tasks = { open: [entry(todo)], settled: [entry(done)], loading: false, error: "" };
     const renderer = renderedPane();
 
     void act(() => filterControl(renderer).props.onChange("all"));
+    const list = virtualList(renderer);
     expect(sections(renderer)).toEqual(["Open", "Done"]);
+    expect(list.props.keyExtractor(entry(todo))).toBe("todo");
+    expect(list.props.keyExtractor(entry(done))).toBe("done");
     expect(rows(renderer).map((row) => row.task.id)).toEqual(["todo", "done"]);
+    void act(() => renderer.unmount());
+  });
+
+  it("shows a filter-specific empty state", () => {
+    const todo = taskFixture({ id: "todo", state: TaskTodo });
+    screen.tasks = { open: [entry(todo)], settled: [], loading: false, error: "" };
+    const renderer = renderedPane();
 
     void act(() => filterControl(renderer).props.onChange("needs_you"));
     expect(rows(renderer)).toEqual([]);
