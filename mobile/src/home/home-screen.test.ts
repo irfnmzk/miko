@@ -57,6 +57,7 @@ vi.mock("@/ui/screen-content", () => ({
 vi.mock("@/tasks/use-all-tasks", () => ({ useAllTasks: () => screen.tasks }));
 vi.mock("@/tasks/use-open-task", () => ({ useOpenTask: () => () => undefined }));
 vi.mock("@/tasks/task-completion-notice", () => ({ TaskCompletionNotice: () => null }));
+vi.mock("@/tasks/task-filter-control", () => ({ TaskFilterControl: () => null }));
 vi.mock("@/ui/empty-state", () => ({ EmptyState: () => null }));
 vi.mock("@/ui/error-line", () => ({ ErrorLine: () => null }));
 vi.mock("@/ui/list-section", () => ({
