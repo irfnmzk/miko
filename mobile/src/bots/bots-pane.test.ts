@@ -28,6 +28,7 @@ interface ButtonProbeProps {
 interface IconButtonProbeProps {
   label: string;
   disabled?: boolean;
+  size?: number;
   small?: boolean;
   variant?: string;
   onPress: () => void;
@@ -245,6 +246,7 @@ describe("BotsPane create bot action", () => {
     expect(action.props).toMatchObject({
       label: "Create bot",
       variant: "primary",
+      size: 48,
       small: false,
       disabled: false,
     });

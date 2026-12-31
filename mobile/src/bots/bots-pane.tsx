@@ -107,6 +107,7 @@ function CreateBotButton(props: { action: CreateBotActionState; bottom: number }
         label={label}
         icon={Plus}
         variant="primary"
+        size={createButtonSize}
         small={false}
         disabled={!props.action.enabled}
         onPress={() => {
