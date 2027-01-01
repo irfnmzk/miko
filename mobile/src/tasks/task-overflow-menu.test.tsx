@@ -26,6 +26,12 @@ function MenuButtonProbe(props: MenuButtonProbeProps) {
   return createElement("MenuButton", props);
 }
 
+vi.mock("lucide-react-native", () => ({
+  Check: "Check",
+  EllipsisVertical: "EllipsisVertical",
+  MessageCircle: "MessageCircle",
+  RotateCcw: "RotateCcw",
+}));
 vi.mock("@/ui/menu-button", () => ({ MenuButton: MenuButtonProbe }));
 
 import { TaskOverflowMenu } from "@/tasks/task-overflow-menu";
