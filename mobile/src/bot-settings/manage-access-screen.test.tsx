@@ -25,6 +25,14 @@ function AppTextProbe(props: { children?: ReactNode }) {
   return createElement("AppText", props, props.children);
 }
 
+function ViewProbe(props: Record<string, unknown>) {
+  return createElement("View", props);
+}
+
+function SearchProbe(props: Record<string, unknown>) {
+  return createElement("Search", props);
+}
+
 function PressableProbe(props: Record<string, unknown>) {
   return createElement("Pressable", props);
 }
@@ -49,6 +57,7 @@ function LegendListProbe(props: {
 }
 
 vi.mock("@legendapp/list/react-native", () => ({ LegendList: LegendListProbe }));
+vi.mock("lucide-react-native", () => ({ Search: SearchProbe, X: "X" }));
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ goBack: vi.fn() }),
   useRoute: () => ({ params: {} }),
@@ -78,7 +87,7 @@ vi.mock("@/workspaces/server-context", () => ({
 vi.mock("react-native", () => ({
   Pressable: PressableProbe,
   TextInput: "TextInput",
-  View: "View",
+  View: ViewProbe,
 }));
 
 import { ManageAccessPicker } from "@/bot-settings/manage-access-screen";
@@ -137,6 +146,17 @@ function checkbox(renderer: ReactTestRenderer, name: string) {
   return found;
 }
 
+function searchFieldContainer(renderer: ReactTestRenderer) {
+  const found = renderer.root
+    .findAllByType(ViewProbe)
+    .find(
+      (entry) =>
+        typeof entry.props.className === "string" && entry.props.className.includes("rounded-xl"),
+    );
+  if (found === undefined) throw new Error("Missing search field container.");
+  return found;
+}
+
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
@@ -154,11 +174,78 @@ describe("ManageAccessPicker", () => {
     }));
     const renderer = renderPicker(current({ members, sharedWith: [] }));
     const list = renderer.root.findByType(LegendListProbe);
+    const field = renderer.root.findByProps({ accessibilityLabel: "Search workspace members" });
 
     expect(list.props.data).toEqual([]);
+    expect(field.props.autoFocus).toBe(true);
+    expect(field.props.editable).toBe(true);
+    expect(field.props.accessibilityState).toEqual({ disabled: false });
+    expect(field.props.className).toContain("min-h-12");
+    expect(searchFieldContainer(renderer).props.className).toContain("border-muted-foreground");
+    expect(renderer.root.findByType(SearchProbe).props.accessible).toBe(false);
+  });
+
+  it("gives the field a distinct focus treatment without changing access", () => {
+    const sharing = current();
+    const renderer = renderPicker(sharing);
+    const field = renderer.root.findByProps({ accessibilityLabel: "Search workspace members" });
+
+    void act(() => field.props.onFocus());
+
+    expect(searchFieldContainer(renderer).props.className).toContain("border-2");
+    expect(sharing.change).not.toHaveBeenCalled();
+
+    void act(() => field.props.onBlur());
+
+    expect(searchFieldContainer(renderer).props.className).not.toContain("border-2");
+  });
+
+  it("shows a clear control only for a query and clears it locally", () => {
+    const sharing = current();
+    const renderer = renderPicker(sharing);
+    const field = renderer.root.findByProps({ accessibilityLabel: "Search workspace members" });
+
     expect(
-      renderer.root.findByProps({ accessibilityLabel: "Search workspace members" }).props.autoFocus,
+      renderer.root.findAllByProps({ accessibilityLabel: "Clear member search" }),
+    ).toHaveLength(0);
+
+    void act(() => field.props.onChangeText("alice"));
+
+    const clear = renderer.root.findByProps({ accessibilityLabel: "Clear member search" });
+    expect(clear.props.accessibilityState).toEqual({ disabled: false });
+    expect(clear.props.className).toContain("size-12");
+
+    void act(() => clear.props.onPress());
+
+    expect(field.props.value).toBe("");
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: "Clear member search" }),
+    ).toHaveLength(0);
+    expect(sharing.change).not.toHaveBeenCalled();
+  });
+
+  it("keeps the field available while loading and marks it disabled when unavailable", () => {
+    const loading = renderPicker(current({ members: [], loading: true }));
+    const loadingField = loading.root.findByProps({
+      accessibilityLabel: "Search workspace members",
+    });
+
+    expect(loadingField.props.editable).toBe(true);
+    expect(loadingField.props.accessibilityState).toEqual({ disabled: false });
+    expect(
+      loading.root
+        .findAllByType(AppTextProbe)
+        .some((entry) => entry.props.children === "Loading workspace members."),
     ).toBe(true);
+
+    const unavailable = renderPicker(current({ unavailable: true }));
+    const unavailableField = unavailable.root.findByProps({
+      accessibilityLabel: "Search workspace members",
+    });
+
+    expect(unavailableField.props.editable).toBe(false);
+    expect(unavailableField.props.accessibilityState).toEqual({ disabled: true });
+    expect(searchFieldContainer(unavailable).props.className).toContain("bg-muted");
   });
 
   it("filters locally only after input and shows visible accessible selection state", () => {
