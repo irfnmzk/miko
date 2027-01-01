@@ -120,6 +120,8 @@ export function TasksPane() {
             onPress={() => openTask(entry.server, entry.task)}
             onMarkDone={(task) => void markDone(entry.server, task)}
             onMarkNotDone={(task) => void markNotDone(entry.server, task)}
+            onOpenThread={() => openTask(entry.server, entry.task)}
+            showOverflowActions
             actionBusy={completion.isBusy(entry.server, entry.task)}
           />
         </View>

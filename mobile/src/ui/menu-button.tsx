@@ -9,7 +9,9 @@ export function MenuButton(props: MenuButtonProps) {
       icon={props.icon}
       label={props.label}
       small
-      disabled={props.disabled}
+      size={props.size}
+      disabled={props.disabled || props.busy}
+      busy={props.busy}
       onPress={() =>
         Alert.alert(props.label, undefined, [
           ...props.actions.map((action) => ({

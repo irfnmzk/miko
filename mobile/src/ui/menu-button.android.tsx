@@ -1,6 +1,13 @@
-import { DropdownMenu, DropdownMenuItem, Host, RNHostView, Text } from "@expo/ui/jetpack-compose";
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  HorizontalDivider,
+  Host,
+  RNHostView,
+  Text,
+} from "@expo/ui/jetpack-compose";
 import { defaultMinSize, size, width } from "@expo/ui/jetpack-compose/modifiers";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { View } from "react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
 
@@ -15,7 +22,12 @@ function ActionIcon(props: { action: MenuAction; color: string }) {
   const Icon = props.action.icon;
   return (
     <RNHostView matchContents modifiers={[size(iconSize, iconSize)]}>
-      <View pointerEvents="none" style={{ width: iconSize, height: iconSize }}>
+      <View
+        pointerEvents="none"
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        style={{ width: iconSize, height: iconSize }}
+      >
         <Icon size={iconSize} color={props.color} />
       </View>
     </RNHostView>
@@ -26,6 +38,7 @@ export function MenuButton(props: MenuButtonProps) {
   const [open, setOpen] = useState(false);
   const dark = useDark();
   const card = useTokenColor("bg-grouped-card");
+  const border = useTokenColor("border");
   const foreground = useTokenColor("text-foreground");
   async function openMenu(): Promise<void> {
     if (KeyboardController.isVisible()) await KeyboardController.dismiss();
@@ -50,27 +63,31 @@ export function MenuButton(props: MenuButtonProps) {
               icon={props.icon}
               label={props.label}
               small
-              disabled={props.disabled}
+              size={props.size}
+              disabled={props.disabled || props.busy}
+              busy={props.busy}
               onPress={() => void openMenu()}
             />
           </RNHostView>
         </DropdownMenu.Trigger>
         <DropdownMenu.Items>
           {props.actions.map((action) => (
-            <DropdownMenuItem
-              key={action.id}
-              onClick={() => choose(action.id)}
-              modifiers={[width(220), defaultMinSize({ minHeight: 48 })]}
-            >
-              <DropdownMenuItem.LeadingIcon>
-                <ActionIcon action={action} color={foreground} />
-              </DropdownMenuItem.LeadingIcon>
-              <DropdownMenuItem.Text>
-                <Text color={foreground} style={{ fontFamily: "Inter", fontSize: 16 }}>
-                  {action.title}
-                </Text>
-              </DropdownMenuItem.Text>
-            </DropdownMenuItem>
+            <Fragment key={action.id}>
+              {action.separatorBefore ? <HorizontalDivider color={border} /> : null}
+              <DropdownMenuItem
+                onClick={() => choose(action.id)}
+                modifiers={[width(220), defaultMinSize({ minHeight: 48 })]}
+              >
+                <DropdownMenuItem.LeadingIcon>
+                  <ActionIcon action={action} color={foreground} />
+                </DropdownMenuItem.LeadingIcon>
+                <DropdownMenuItem.Text>
+                  <Text color={foreground} style={{ fontFamily: "Inter", fontSize: 16 }}>
+                    {action.title}
+                  </Text>
+                </DropdownMenuItem.Text>
+              </DropdownMenuItem>
+            </Fragment>
           ))}
         </DropdownMenu.Items>
       </DropdownMenu>

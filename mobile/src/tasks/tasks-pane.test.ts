@@ -38,6 +38,8 @@ interface TaskRowProbeProps {
   onPress: () => void;
   onMarkDone: (task: Task) => void;
   onMarkNotDone: (task: Task) => void;
+  onOpenThread: (task: Task) => void;
+  showOverflowActions: boolean;
   actionBusy: boolean;
 }
 
@@ -161,6 +163,8 @@ function isTaskRowProbeProps(props: unknown): props is TaskRowProbeProps {
     "onPress" in props &&
     "onMarkDone" in props &&
     "onMarkNotDone" in props &&
+    "onOpenThread" in props &&
+    "showOverflowActions" in props &&
     "actionBusy" in props
   );
 }
@@ -284,18 +288,33 @@ describe("TasksPane filters", () => {
     void act(() => renderer.unmount());
   });
 
-  it("keeps row navigation and completion callbacks separate after filtering", () => {
-    const ready = taskFixture({ id: "task", state: TaskReview });
+  it("keeps card navigation and overflow actions separate after filtering", () => {
+    const ready = taskFixture({
+      id: "task",
+      state: TaskReview,
+      thread: {
+        id: "thread",
+        sessionId: "session",
+        summary: "",
+        lastReply: "",
+        startedBy: "",
+        cleaned: false,
+        worktrees: [],
+      },
+    });
     screen.tasks = { open: [entry(ready)], settled: [], loading: false, error: "" };
     const renderer = renderedPane();
     void act(() => filterControl(renderer).props.onChange("review"));
     const [row] = rows(renderer);
     if (row === undefined) throw new Error("Expected Ready task row.");
 
+    expect(row.showOverflowActions).toBe(true);
     void act(() => row.onPress());
+    void act(() => row.onOpenThread(ready));
     void act(() => row.onMarkDone(ready));
 
-    expect(screen.openTask).toHaveBeenCalledWith(server, ready);
+    expect(screen.openTask).toHaveBeenNthCalledWith(1, server, ready);
+    expect(screen.openTask).toHaveBeenNthCalledWith(2, server, ready);
     expect(screen.completion.markDone).toHaveBeenCalledWith(server, ready);
     void act(() => renderer.unmount());
   });
