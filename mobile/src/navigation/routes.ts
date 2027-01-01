@@ -16,6 +16,7 @@ export type Routes = {
   Screen: BotTarget;
   Bot: BotTarget;
   BotSettings: BotTarget;
+  ManageBotAccess: { server: string; botId: string };
   BotPicture: { server: string; botId: string };
   Model: { server: string; sessionId: string };
   Computer: { server: string; botId: string };

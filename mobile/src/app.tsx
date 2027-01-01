@@ -8,6 +8,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { BotScreen } from "@/bot/bot-screen";
 import { BotSettingsScreen } from "@/bot-settings/bot-settings-screen";
+import { ManageAccessScreen } from "@/bot-settings/manage-access-screen";
 import { PictureScreen } from "@/bot-settings/picture-screen";
 import { CreateBotScreen } from "@/bots/create-bot-screen";
 import { ChatScreen } from "@/chat/chat-screen";
@@ -50,6 +51,7 @@ function Navigator() {
         <Stack.Screen name="Screen" component={ScreenScreen} />
         <Stack.Screen name="Bot" component={BotScreen} />
         <Stack.Screen name="BotSettings" component={BotSettingsScreen} />
+        <Stack.Screen name="ManageBotAccess" component={ManageAccessScreen} />
         <Stack.Screen name="BotPicture" component={PictureScreen} />
         <Stack.Screen name="Model" component={ModelScreen} />
         <Stack.Screen name="Computer" component={ComputerScreen} />

@@ -12,7 +12,28 @@ export interface Sharing {
   shareWithAll: boolean;
 }
 
-export function useBotSharing(bot: Bot, myId: string, owner: boolean) {
+export interface BotSharing {
+  members: Member[];
+  shown: boolean;
+  loading: boolean;
+  membersError: string;
+  sharingError: string;
+  unavailable: boolean;
+  saving: boolean;
+  everyone: boolean;
+  sharedWith: string[];
+  retryMembers: () => void;
+  retrySharing: () => void;
+  setEveryone: (everyone: boolean) => void;
+  change: (next: Sharing) => void;
+}
+
+export function useBotSharing(
+  bot: Bot,
+  myId: string,
+  owner: boolean,
+  loadMembers = true,
+): BotSharing {
   const connection = useConnection();
   const [members, setMembers] = useState<Member[] | null>(null);
   const [membersError, setMembersError] = useState("");
@@ -23,7 +44,7 @@ export function useBotSharing(bot: Bot, myId: string, owner: boolean) {
   const membersRequest = useRef(0);
   const savingRef = useRef(false);
 
-  const loadMembers = useCallback(() => {
+  const loadMembersForPicker = useCallback(() => {
     membersRequest.current += 1;
     const request = membersRequest.current;
     setMembers(null);
@@ -41,16 +62,16 @@ export function useBotSharing(bot: Bot, myId: string, owner: boolean) {
   }, [connection, myId]);
 
   useEffect(() => {
-    if (!owner) return undefined;
+    if (!owner || !loadMembers) return undefined;
     let active = true;
     void Promise.resolve().then(() => {
-      if (active) loadMembers();
+      if (active) loadMembersForPicker();
     });
     return () => {
       active = false;
       membersRequest.current += 1;
     };
-  }, [loadMembers, owner]);
+  }, [loadMembers, loadMembersForPicker, owner]);
 
   const save = useCallback(
     (next: Sharing) => {
@@ -83,15 +104,15 @@ export function useBotSharing(bot: Bot, myId: string, owner: boolean) {
 
   return {
     members: members ?? [],
-    shown: members === null || members.length > 0 || membersError !== "",
-    loading: members === null && membersError === "",
+    shown: owner,
+    loading: loadMembers && members === null && membersError === "",
     membersError,
     sharingError,
     unavailable: bot.computer === "pc",
     saving,
     everyone: value.shareWithAll,
     sharedWith: value.shareWith,
-    retryMembers: loadMembers,
+    retryMembers: loadMembersForPicker,
     retrySharing: () => {
       if (failedChange !== null) save(failedChange);
     },
