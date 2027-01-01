@@ -189,6 +189,40 @@ describe("useBotSharing", () => {
     void act(() => screen.renderer.unmount());
   });
 
+  it("retries workspace sharing with the confirmed named recipients after a failure", async () => {
+    const bot = sharingBot({ sharedWith: ["confirmed"] });
+    api.updateBot.mockRejectedValueOnce(new Error("Offline"));
+    api.updateBot.mockResolvedValueOnce(
+      sharingBot({ sharedWith: ["confirmed"], sharedWithAll: true }),
+    );
+    const screen = render(bot);
+    await settle();
+
+    void act(() => currentSharing(screen.reference).setEveryone(true));
+    await settle();
+
+    expect(currentSharing(screen.reference).sharedWith).toEqual(["confirmed"]);
+    expect(currentSharing(screen.reference).everyone).toBe(false);
+    expect(currentSharing(screen.reference).sharingError).toBe("Offline");
+
+    void act(() => currentSharing(screen.reference).retrySharing());
+    await settle();
+
+    expect(api.updateBot).toHaveBeenNthCalledWith(
+      1,
+      { server: "https://desk.example.test", token: "token" },
+      "bot",
+      { shareWith: ["confirmed"], shareWithAll: true },
+    );
+    expect(api.updateBot).toHaveBeenNthCalledWith(
+      2,
+      { server: "https://desk.example.test", token: "token" },
+      "bot",
+      { shareWith: ["confirmed"], shareWithAll: true },
+    );
+    void act(() => screen.renderer.unmount());
+  });
+
   it("reloads the existing member list after a failed load", async () => {
     api.listMembers.mockRejectedValueOnce(new Error("Offline"));
     const screen = render();
