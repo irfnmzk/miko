@@ -2,7 +2,14 @@ import { useNavigation, type RouteProp, useRoute } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Constants from "expo-constants";
 import { Plus, Share2 } from "lucide-react-native";
-import { Share, ScrollView, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Share,
+  ScrollView,
+  View,
+} from "react-native";
 
 import type { AuthSession, HarnessCatalog, Me, Vault as VaultData } from "~/api/types";
 import { amountText } from "~/features/harnesses/spend-format";
@@ -11,10 +18,12 @@ import { connectionStatusView } from "~/features/connections/connection-status";
 import { computerSize, computerStatusText } from "~/features/computers/computer-text";
 import { groupComputers } from "~/features/computers/computer-groups";
 
+import { describeError } from "@/api/connection";
 import {
   getMe,
   getVault,
   listMembers,
+  listVaultActivity,
   listHarnesses,
   setAlwaysAllowSecrets,
 } from "@/api/endpoints";
@@ -30,6 +39,7 @@ import {
   revokeAuthSession,
 } from "@/settings/workspace-settings-api";
 import { vaultTimestampText, workspaceBuiltText } from "@/settings/timestamp-text";
+import { isNearActivityEnd, mergeVaultActivity, reconcileVault } from "@/settings/vault-activity";
 import { sharePairingCode } from "./pairing-share";
 import { AccountPage } from "@/settings/account-page";
 import { useSettingsAction } from "@/settings/use-settings-action";
@@ -42,6 +52,7 @@ import {
 import type { Routes } from "@/navigation/routes";
 import { refreshWorkspaceSettings } from "@/live/live-store";
 import { useLive } from "@/live/use-live";
+import { AppText } from "@/ui/app-text";
 import { Button } from "@/ui/button";
 import { confirm } from "@/ui/dialog";
 import { EmptyState } from "@/ui/empty-state";
@@ -326,16 +337,90 @@ function MembersPage() {
   );
 }
 
-function VaultPage() {
+export function VaultPage() {
   const connection = useConnection();
   const navigation = useNavigation<Navigation>();
-  const vault = useSettingsRequest(() => getVault(connection), null as VaultData | null);
+  const vault = useSettingsRequest(
+    () => getVault(connection),
+    null as VaultData | null,
+    reconcileVault,
+  );
   const bots = useLive((live) => live.bots);
+  const vaultVersion = useLive((live) => live.vaultVersion);
   const action = useSettingsAction();
+  const [loadingActivity, setLoadingActivity] = useState(false);
+  const [activityError, setActivityError] = useState("");
+  const [activityStatus, setActivityStatus] = useState("");
+  const activityRequest = useRef(false);
+  const userScrolling = useRef(false);
+  const seenVaultVersion = useRef(vaultVersion);
+
+  useEffect(() => {
+    if (seenVaultVersion.current === vaultVersion) return;
+    seenVaultVersion.current = vaultVersion;
+    void vault.refresh();
+  }, [vault, vaultVersion]);
+
+  async function loadOlderActivity(): Promise<void> {
+    const current = vault.value;
+    const before = current?.activity.at(-1)?.id;
+    if (
+      current === null ||
+      before === undefined ||
+      !current.hasOlderActivity ||
+      activityRequest.current
+    )
+      return;
+    activityRequest.current = true;
+    setLoadingActivity(true);
+    setActivityError("");
+    setActivityStatus("Loading older activity.");
+    try {
+      const page = await listVaultActivity(connection, before);
+      vault.setValue((loaded) => {
+        if (loaded === null) return loaded;
+        return {
+          ...loaded,
+          activity: mergeVaultActivity(loaded.activity, page.activity),
+          hasOlderActivity: page.hasOlderActivity,
+        };
+      });
+      setActivityStatus(
+        page.activity.length === 0
+          ? "End of activity."
+          : `Loaded ${page.activity.length} older activity ${page.activity.length === 1 ? "entry" : "entries"}.`,
+      );
+    } catch (failure) {
+      setActivityError(describeError(failure, "Couldn't load older activity."));
+      setActivityStatus("Couldn't load older activity. Retry is available.");
+    } finally {
+      activityRequest.current = false;
+      setLoadingActivity(false);
+    }
+  }
+
+  function scrollActivity(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    if (!userScrolling.current) return;
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    if (isNearActivityEnd(contentOffset.y, layoutMeasurement.height, contentSize.height))
+      void loadOlderActivity();
+  }
+
   if (vault.value === null)
     return <Loading label="Reading vault" loading={vault.loading} error={vault.error} />;
+  const activity = vault.value.activity;
   return (
-    <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
+    <ScrollView
+      contentContainerClassName="gap-6 px-4 pt-6 pb-10"
+      onScroll={scrollActivity}
+      onScrollBeginDrag={() => {
+        userScrolling.current = true;
+      }}
+      onScrollEndDrag={() => {
+        userScrolling.current = false;
+      }}
+      scrollEventThrottle={16}
+    >
       <View className="flex-row justify-end">
         <Button
           label="Add secret"
@@ -393,7 +478,7 @@ function VaultPage() {
         })}
       </ListSection>
       <ListSection title="Recent activity">
-        {vault.value.activity.map((use) => (
+        {activity.map((use) => (
           <ListRow
             key={use.id}
             label={use.secretName}
@@ -401,6 +486,44 @@ function VaultPage() {
             value={vaultTimestampText(use.createdAt) || undefined}
           />
         ))}
+        {activity.length === 0 ? (
+          <AppText className="px-4 py-3 text-sm text-muted-foreground">No recent activity.</AppText>
+        ) : null}
+        {activityStatus ? (
+          <AppText
+            accessibilityLiveRegion="polite"
+            className="px-4 py-3 text-sm text-muted-foreground"
+          >
+            {activityStatus}
+          </AppText>
+        ) : null}
+        {loadingActivity ? (
+          <AppText
+            accessibilityLiveRegion="polite"
+            className="px-4 py-3 text-sm text-muted-foreground"
+          >
+            Loading older activity.
+          </AppText>
+        ) : null}
+        {activityError ? (
+          <View className="gap-2 px-4 py-3">
+            <ErrorLine message={activityError} />
+            <Button
+              compact={false}
+              label="Retry loading activity"
+              accessibilityLabel="Retry loading older activity"
+              onPress={() => void loadOlderActivity()}
+            />
+          </View>
+        ) : null}
+        {!vault.value.hasOlderActivity && activity.length > 0 && !loadingActivity ? (
+          <AppText
+            accessibilityLiveRegion="polite"
+            className="px-4 py-3 text-sm text-muted-foreground"
+          >
+            End of activity.
+          </AppText>
+        ) : null}
       </ListSection>
     </ScrollView>
   );

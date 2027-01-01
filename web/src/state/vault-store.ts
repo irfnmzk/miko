@@ -7,7 +7,7 @@ interface VaultState {
 }
 
 export const useVaultStore = create<VaultState>(() => ({
-  vault: { secrets: [], bots: [], activity: [] },
+  vault: { secrets: [], bots: [], activity: [], hasOlderActivity: false },
 }));
 
 export function replaceVault(vault: Vault) {

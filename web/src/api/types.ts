@@ -1097,10 +1097,15 @@ export interface BotSecretAccess {
   botId: string;
   alwaysAllow: boolean;
 }
+export interface SecretUsePage {
+  activity: SecretUse[];
+  hasOlderActivity: boolean;
+}
 export interface Vault {
   secrets: Secret[];
   bots: BotSecretAccess[];
   activity: SecretUse[];
+  hasOlderActivity: boolean;
 }
 export interface SetAlwaysAllowRequest {
   alwaysAllow: boolean;

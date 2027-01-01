@@ -19,6 +19,7 @@ export interface LiveWorkspace {
   myId: string;
   workspaceName: string;
   workspaceSettingsVersion: number;
+  vaultVersion: number;
   workspaceLifecycleVersion: number;
   meRefreshVersion: number;
   bots: Bot[];
@@ -47,6 +48,7 @@ export const emptyWorkspace: LiveWorkspace = {
   myId: "",
   workspaceName: "",
   workspaceSettingsVersion: 0,
+  vaultVersion: 0,
   workspaceLifecycleVersion: 0,
   meRefreshVersion: 0,
   bots: [],
@@ -367,6 +369,10 @@ export function refreshWorkspaceSettings(server: string, workspaceName: string):
     workspaceName,
     workspaceSettingsVersion: workspace.workspaceSettingsVersion + 1,
   }));
+}
+
+export function refreshVault(server: string): void {
+  update(server, (workspace) => ({ vaultVersion: workspace.vaultVersion + 1 }));
 }
 
 export function replaceSections(server: string, sections: Section[]): void {

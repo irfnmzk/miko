@@ -191,6 +191,7 @@ func New(dependencies Dependencies) http.Handler {
 	routes.HandleFunc("POST /api/connection-proposals/{id}/dismiss", server.dismissProposal)
 	routes.HandleFunc("POST /api/connection-cards/{itemId}/dismiss", server.dismissConnectionCard)
 	routes.HandleFunc("GET /api/vault", server.showVault)
+	routes.HandleFunc("GET /api/vault/activity", server.listVaultActivity)
 	routes.HandleFunc("POST /api/vault/secrets", server.saveSecret)
 	routes.HandleFunc("DELETE /api/vault/secrets/{id}", server.deleteSecret)
 	routes.HandleFunc("PUT /api/vault/bots/{id}", server.guarded(server.ownBot, server.setAlwaysAllowSecrets))

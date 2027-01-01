@@ -15,6 +15,10 @@ const activityLimit = 100
 var errNotYourBot = problem.New("Only the bot's owner can do this.")
 
 func (service *Service) Vault(ctx context.Context) (api.Vault, error) {
+	return service.VaultPage(ctx, activityLimit)
+}
+
+func (service *Service) VaultPage(ctx context.Context, limit int) (api.Vault, error) {
 	ownerID := member.CurrentID(ctx)
 	records, err := service.options.Store.SecretsOf(ctx, ownerID)
 	if err != nil {
@@ -24,11 +28,16 @@ func (service *Service) Vault(ctx context.Context) (api.Vault, error) {
 	if err != nil {
 		return api.Vault{}, err
 	}
-	uses, err := service.options.Store.SecretUsesOf(ctx, ownerID, activityLimit)
+	uses, hasOlderActivity, err := service.options.Store.SecretUsesPageOf(ctx, ownerID, "", limit)
 	if err != nil {
 		return api.Vault{}, err
 	}
-	vault := api.Vault{Secrets: []api.Secret{}, Bots: bots, Activity: []api.SecretUse{}}
+	vault := api.Vault{
+		Secrets:          []api.Secret{},
+		Bots:             bots,
+		Activity:         []api.SecretUse{},
+		HasOlderActivity: hasOlderActivity,
+	}
 	for _, record := range records {
 		vault.Secrets = append(vault.Secrets, toAPISecret(record))
 	}
@@ -36,6 +45,23 @@ func (service *Service) Vault(ctx context.Context) (api.Vault, error) {
 		vault.Activity = append(vault.Activity, toAPIUse(use))
 	}
 	return vault, nil
+}
+
+func (service *Service) ActivityPage(ctx context.Context, beforeID string, limit int) (api.SecretUsePage, error) {
+	uses, hasOlderActivity, err := service.options.Store.SecretUsesPageOf(
+		ctx,
+		member.CurrentID(ctx),
+		beforeID,
+		limit,
+	)
+	if err != nil {
+		return api.SecretUsePage{}, err
+	}
+	page := api.SecretUsePage{Activity: []api.SecretUse{}, HasOlderActivity: hasOlderActivity}
+	for _, use := range uses {
+		page.Activity = append(page.Activity, toAPIUse(use))
+	}
+	return page, nil
 }
 
 func (service *Service) botAccess(ctx context.Context, ownerID string) ([]api.BotSecretAccess, error) {

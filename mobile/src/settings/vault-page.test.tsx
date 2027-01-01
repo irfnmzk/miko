@@ -1,0 +1,191 @@
+import { createElement, type ReactNode } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import type { SecretUse, Vault } from "~/api/types";
+
+const api = vi.hoisted(() => ({
+  getVault: vi.fn(),
+  listVaultActivity: vi.fn(),
+  setAlwaysAllowSecrets: vi.fn(),
+}));
+const connection = vi.hoisted(() => ({ server: "https://desk.example.test", token: "session" }));
+const live = vi.hoisted(() => ({ bots: [], vaultVersion: 0 }));
+
+function Probe(props: { children?: ReactNode }) {
+  return createElement("Probe", props, props.children);
+}
+
+vi.mock("expo-constants", () => ({ default: { expoConfig: {} } }));
+vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
+vi.mock("lucide-react-native", () => ({ Plus: "Plus", Share2: "Share2" }));
+vi.mock("react-native", () => ({
+  ScrollView: "ScrollView",
+  View: "View",
+  Share: { share: vi.fn() },
+  Platform: { constants: { reactNativeVersion: { minor: 88 } } },
+  Appearance: {
+    getColorScheme: () => "light",
+    addChangeListener: () => ({ remove: () => undefined }),
+  },
+}));
+vi.mock("@/api/endpoints", () => api);
+vi.mock("@/workspaces/server-context", () => ({ useConnection: () => connection }));
+vi.mock("@/live/use-live", () => ({
+  useLive: (select: (value: typeof live) => unknown) => select(live),
+}));
+vi.mock("@/ui/app-text", () => ({ AppText: Probe }));
+vi.mock("@/ui/button", () => ({ Button: Probe }));
+vi.mock("@/ui/error-line", () => ({ ErrorLine: Probe }));
+vi.mock("@/ui/list-row", () => ({ ListRow: Probe }));
+vi.mock("@/ui/list-section", () => ({ ListSection: Probe }));
+vi.mock("@/ui/switch-row", () => ({ SwitchRow: Probe }));
+vi.mock("@/ui/text-field-row", () => ({ TextFieldRow: Probe }));
+vi.mock("@/ui/empty-state", () => ({ EmptyState: Probe }));
+vi.mock("@/ui/screen-frame", () => ({ ScreenFrame: Probe }));
+vi.mock("@/ui/dialog", () => ({ confirm: vi.fn() }));
+vi.mock("@/settings/account-page", () => ({ AccountPage: Probe }));
+vi.mock("@/settings/workspace-settings-api", () => ({}));
+vi.mock("@/settings/pairing-share", () => ({ sharePairingCode: vi.fn() }));
+
+import { VaultPage } from "@/settings/workspace-setting-screen";
+
+function activity(id: string, number: number): SecretUse {
+  return {
+    id,
+    secretName: `secret-${id}`,
+    botId: "bot",
+    kind: "use",
+    approval: "approved",
+    createdAt: `2027-01-01T00:00:${String(number).padStart(2, "0")}Z`,
+  };
+}
+
+function vault(entries: SecretUse[], hasOlderActivity: boolean): Vault {
+  return { secrets: [], bots: [], activity: entries, hasOlderActivity };
+}
+
+function scrollEvent(offset = 500) {
+  return {
+    nativeEvent: {
+      contentOffset: { y: offset },
+      contentSize: { height: 1_000 },
+      layoutMeasurement: { height: 400 },
+    },
+  };
+}
+
+async function settle(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+async function renderVault(): Promise<ReactTestRenderer> {
+  let renderer!: ReactTestRenderer;
+  await act(async () => {
+    renderer = create(createElement(VaultPage));
+    await settle();
+  });
+  return renderer;
+}
+
+function scrollView(renderer: ReactTestRenderer) {
+  return renderer.root.find(
+    (node) => typeof node.type === "string" && (node.type as string) === "ScrollView",
+  );
+}
+
+function buttons(renderer: ReactTestRenderer, label: string) {
+  return renderer.root.findAllByType(Probe).filter((node) => node.props.label === label);
+}
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.clearAllMocks();
+  live.vaultVersion = 0;
+  api.getVault.mockResolvedValue(
+    vault(
+      [
+        activity("five", 5),
+        activity("four", 4),
+        activity("three", 3),
+        activity("two", 2),
+        activity("one", 1),
+      ],
+      true,
+    ),
+  );
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("VaultPage activity", () => {
+  it("loads one older page only after a user scroll reaches the end", async () => {
+    let resolve!: (value: { activity: SecretUse[]; hasOlderActivity: boolean }) => void;
+    api.listVaultActivity.mockReturnValue(
+      new Promise((complete) => {
+        resolve = complete;
+      }),
+    );
+    const renderer = await renderVault();
+    const view = scrollView(renderer);
+
+    await act(async () => {
+      view.props.onScroll(scrollEvent());
+      await settle();
+    });
+    expect(api.listVaultActivity).not.toHaveBeenCalled();
+
+    await act(async () => {
+      view.props.onScrollBeginDrag();
+      view.props.onScroll(scrollEvent());
+      view.props.onScroll(scrollEvent());
+      await settle();
+    });
+    expect(api.listVaultActivity).toHaveBeenCalledOnce();
+    expect(api.listVaultActivity).toHaveBeenCalledWith(connection, "one");
+
+    await act(async () => {
+      resolve({ activity: [activity("zero", 0)], hasOlderActivity: false });
+      await settle();
+    });
+    const labels = renderer.root
+      .findAllByType(Probe)
+      .map((node) => node.props.label)
+      .filter((label): label is string => typeof label === "string");
+    expect(labels.filter((label) => label === "secret-zero")).toHaveLength(1);
+    const text = renderer.root
+      .findAllByType(Probe)
+      .map((node) => node.props.children)
+      .filter((value): value is string => typeof value === "string");
+    expect(text).toContain("End of activity.");
+  });
+
+  it("keeps loaded activity and retries only the failed page", async () => {
+    api.listVaultActivity
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ activity: [activity("zero", 0)], hasOlderActivity: false });
+    const renderer = await renderVault();
+    const view = scrollView(renderer);
+
+    await act(async () => {
+      view.props.onScrollBeginDrag();
+      view.props.onScroll(scrollEvent());
+      await settle();
+    });
+    expect(buttons(renderer, "Retry loading activity")).toHaveLength(1);
+
+    await act(async () => {
+      buttons(renderer, "Retry loading activity")[0]?.props.onPress();
+      await settle();
+    });
+    expect(api.listVaultActivity).toHaveBeenCalledTimes(2);
+    expect(api.listVaultActivity).toHaveBeenLastCalledWith(connection, "one");
+    const labels = renderer.root
+      .findAllByType(Probe)
+      .map((node) => node.props.label)
+      .filter((label): label is string => typeof label === "string");
+    expect(labels).toContain("secret-five");
+    expect(labels).toContain("secret-zero");
+  });
+});

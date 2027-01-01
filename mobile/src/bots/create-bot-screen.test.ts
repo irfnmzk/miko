@@ -114,6 +114,7 @@ function live(patch: Partial<LiveWorkspace> = {}): LiveWorkspace {
     myId: "member",
     workspaceName: "Desk",
     workspaceSettingsVersion: 0,
+    vaultVersion: 0,
     workspaceLifecycleVersion: 0,
     meRefreshVersion: 0,
     bots: [],

@@ -2,19 +2,52 @@ package server
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/irfnmzk/miko/internal/api"
 )
 
 const secretFormLimit = 2 << 20
+const vaultActivityPageLimit = 10
+const vaultMaximumActivityLimit = 100
 
 func (server *Server) showVault(writer http.ResponseWriter, request *http.Request) {
-	vault, err := server.vault.Vault(request.Context())
+	limit, valid := vaultActivityLimit(request.URL.Query().Get("activityLimit"))
+	if !valid {
+		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: "invalid vault activity limit"})
+		return
+	}
+	vault, err := server.vault.VaultPage(request.Context(), limit)
 	if err != nil {
 		writeError(writer, err)
 		return
 	}
 	writeJSON(writer, http.StatusOK, vault)
+}
+
+func (server *Server) listVaultActivity(writer http.ResponseWriter, request *http.Request) {
+	beforeID := request.URL.Query().Get("before")
+	if beforeID == "" {
+		writeJSON(writer, http.StatusBadRequest, api.ErrorResponse{Error: "missing vault activity cursor"})
+		return
+	}
+	activity, err := server.vault.ActivityPage(request.Context(), beforeID, vaultActivityPageLimit)
+	if err != nil {
+		writeError(writer, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, activity)
+}
+
+func vaultActivityLimit(value string) (int, bool) {
+	if value == "" {
+		return vaultMaximumActivityLimit, true
+	}
+	limit, err := strconv.Atoi(value)
+	if err != nil || limit < 1 || limit > vaultMaximumActivityLimit {
+		return 0, false
+	}
+	return limit, true
 }
 
 func (server *Server) saveSecret(writer http.ResponseWriter, request *http.Request) {
