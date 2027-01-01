@@ -174,17 +174,35 @@ function PickerHeader(props: {
 
 export function ManageAccessPicker(props: { bot: Bot; sharing: BotSharing }) {
   const [query, setQuery] = useState("");
+  return (
+    <ManageAccessDraft
+      key={props.sharing.everyone ? "everyone" : "named"}
+      bot={props.bot}
+      sharing={props.sharing}
+      query={query}
+      onQueryChange={setQuery}
+    />
+  );
+}
+
+function ManageAccessDraft(props: {
+  bot: Bot;
+  sharing: BotSharing;
+  query: string;
+  onQueryChange: (query: string) => void;
+}) {
   const [draft, setDraft] = useState<string[] | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const selected =
-    submitted && !props.sharing.saving && props.sharing.sharingError !== ""
+    props.sharing.everyone ||
+    (submitted && !props.sharing.saving && props.sharing.sharingError !== "")
       ? props.sharing.sharedWith
       : (draft ?? props.sharing.sharedWith);
   const items = useMemo(
-    () => recipientItems(props.sharing.members, selected, query),
-    [props.sharing.members, query, selected],
+    () => recipientItems(props.sharing.members, selected, props.query),
+    [props.sharing.members, props.query, selected],
   );
-  const changed = !sameRecipients(selected, props.sharing.sharedWith);
+  const changed = !props.sharing.everyone && !sameRecipients(selected, props.sharing.sharedWith);
   const changesUnavailable =
     props.sharing.unavailable || props.sharing.everyone || props.sharing.saving;
 
@@ -227,7 +245,13 @@ export function ManageAccessPicker(props: { bot: Bot; sharing: BotSharing }) {
         : "Only named recipients will have access again.",
       confirmText: everyone ? "Share with everyone" : "Stop sharing",
       destructive: !everyone,
-      onConfirm: () => props.sharing.setEveryone(everyone),
+      onConfirm: () => {
+        if (everyone) {
+          setDraft(null);
+          setSubmitted(false);
+        }
+        props.sharing.setEveryone(everyone);
+      },
     });
   }
 
@@ -241,8 +265,8 @@ export function ManageAccessPicker(props: { bot: Bot; sharing: BotSharing }) {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <PickerHeader
-            query={query}
-            onQueryChange={setQuery}
+            query={props.query}
+            onQueryChange={props.onQueryChange}
             sharing={props.sharing}
             selectedCount={selected.length}
             onEveryoneChange={confirmEveryone}

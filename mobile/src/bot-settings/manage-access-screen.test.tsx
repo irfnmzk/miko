@@ -241,6 +241,146 @@ describe("ManageAccessPicker", () => {
     });
   });
 
+  it("discards an unconfirmed named draft when workspace sharing is confirmed", () => {
+    const sharing = current({ sharedWith: [beatriz.id] });
+    const renderer = renderPicker(sharing);
+    const field = renderer.root.findByProps({ accessibilityLabel: "Search workspace members" });
+    void act(() => field.props.onChangeText("alice"));
+    void act(() => checkbox(renderer, "Alice Adams").props.onPress());
+
+    const workspaceSwitch = renderer.root.findByType(SwitchRowProbe);
+    void act(() => workspaceSwitch.props.onChange(true));
+    const request = dialogs.request;
+    if (request === null) throw new Error("Missing workspace confirmation.");
+    sharing.everyone = true;
+    void act(() => request.onConfirm());
+
+    expect(sharing.setEveryone).toHaveBeenCalledWith(true);
+    expect(sharing.change).not.toHaveBeenCalled();
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: "Review named access changes" }),
+    ).toHaveLength(0);
+    expect(checkbox(renderer, "Alice Adams").props.accessibilityState).toEqual({
+      checked: false,
+      disabled: true,
+    });
+    expect(checkbox(renderer, "Beatriz").props.accessibilityState).toEqual({
+      checked: true,
+      disabled: true,
+    });
+  });
+
+  it("keeps a named draft when workspace sharing confirmation is cancelled", () => {
+    const sharing = current({ sharedWith: [] });
+    const renderer = renderPicker(sharing);
+    const field = renderer.root.findByProps({ accessibilityLabel: "Search workspace members" });
+    void act(() => field.props.onChangeText("alice"));
+    void act(() => checkbox(renderer, "Alice Adams").props.onPress());
+
+    void act(() => renderer.root.findByType(SwitchRowProbe).props.onChange(true));
+
+    expect(dialogs.request).toEqual(
+      expect.objectContaining({ title: "Share with everyone in this workspace?" }),
+    );
+    expect(sharing.setEveryone).not.toHaveBeenCalled();
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: "Review named access changes" }),
+    ).not.toHaveLength(0);
+    expect(checkbox(renderer, "Alice Adams").props.accessibilityState).toEqual({
+      checked: true,
+      disabled: false,
+    });
+  });
+
+  it("does not restore a discarded draft after a workspace-sharing mutation fails", () => {
+    const sharing = current({ sharedWith: [beatriz.id] });
+    const renderer = renderPicker(sharing);
+    const field = renderer.root.findByProps({ accessibilityLabel: "Search workspace members" });
+    void act(() => field.props.onChangeText("alice"));
+    void act(() => checkbox(renderer, "Alice Adams").props.onPress());
+    void act(() => renderer.root.findByType(SwitchRowProbe).props.onChange(true));
+    const request = dialogs.request;
+    if (request === null) throw new Error("Missing workspace confirmation.");
+    sharing.everyone = true;
+    void act(() => request.onConfirm());
+
+    sharing.everyone = false;
+    sharing.sharingError = "Couldn't update sharing.";
+    void act(() => renderer.update(createElement(ManageAccessPicker, { bot, sharing })));
+
+    expect(sharing.change).not.toHaveBeenCalled();
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: "Review named access changes" }),
+    ).toHaveLength(0);
+    const retry = renderer.root
+      .findAllByType(PressableProbe)
+      .find((entry) => entry.props.accessibilityLabel === "Retry sharing change");
+    if (retry === undefined) throw new Error("Missing sharing retry.");
+    void act(() => retry.props.onPress());
+    expect(sharing.retrySharing).toHaveBeenCalledOnce();
+  });
+
+  it("clears a named draft when a live update enables workspace sharing", () => {
+    const renderer = renderPicker(current({ sharedWith: [beatriz.id] }));
+    const field = renderer.root.findByProps({ accessibilityLabel: "Search workspace members" });
+    void act(() => field.props.onChangeText("alice"));
+    void act(() => checkbox(renderer, "Alice Adams").props.onPress());
+
+    const workspaceSharing = current({ everyone: true, sharedWith: [beatriz.id] });
+    void act(() =>
+      renderer.update(createElement(ManageAccessPicker, { bot, sharing: workspaceSharing })),
+    );
+
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: "Review named access changes" }),
+    ).toHaveLength(0);
+    expect(checkbox(renderer, "Alice Adams").props.accessibilityState).toEqual({
+      checked: false,
+      disabled: true,
+    });
+
+    const namedSharing = current({ everyone: false, sharedWith: [beatriz.id] });
+    void act(() =>
+      renderer.update(createElement(ManageAccessPicker, { bot, sharing: namedSharing })),
+    );
+
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: "Review named access changes" }),
+    ).toHaveLength(0);
+    expect(checkbox(renderer, "Beatriz").props.accessibilityState).toEqual({
+      checked: true,
+      disabled: false,
+    });
+  });
+
+  it("restores confirmed named recipients before allowing a new named edit", () => {
+    const sharing = current({ everyone: true, sharedWith: [beatriz.id] });
+    const renderer = renderPicker(sharing);
+    void act(() => renderer.root.findByType(SwitchRowProbe).props.onChange(false));
+    const request = dialogs.request;
+    if (request === null) throw new Error("Missing workspace confirmation.");
+    sharing.everyone = false;
+    void act(() => request.onConfirm());
+
+    const field = renderer.root.findByProps({ accessibilityLabel: "Search workspace members" });
+    void act(() => field.props.onChangeText("alice"));
+    void act(() => checkbox(renderer, "Alice Adams").props.onPress());
+    const review = renderer.root
+      .findAllByType(PressableProbe)
+      .find((entry) => entry.props.accessibilityLabel === "Review named access changes");
+    if (review === undefined) throw new Error("Missing review action.");
+    void act(() => review.props.onPress());
+    const namedRequest = dialogs.request;
+    if (namedRequest === null) throw new Error("Missing named confirmation.");
+    void act(() => namedRequest.onConfirm());
+
+    expect(sharing.setEveryone).toHaveBeenCalledWith(false);
+    expect(sharing.change).toHaveBeenCalledWith({
+      shareWith: [beatriz.id, alice.id],
+      shareWithAll: false,
+    });
+  });
+
   it("preserves the query through member-load retry and exposes clear error states", () => {
     const retryMembers = vi.fn();
     const renderer = renderPicker(
