@@ -1,7 +1,7 @@
 import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation, type RouteProp, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 
 import type { Bot, Member } from "~/api/types";
@@ -25,6 +25,50 @@ type PickerItem =
 
 function sameRecipients(first: string[], second: string[]): boolean {
   return first.length === second.length && first.every((memberId) => second.includes(memberId));
+}
+
+interface SharingConfirmation {
+  current: {
+    generation: number;
+    sharing: BotSharing;
+  };
+}
+
+function sharingChanged(first: BotSharing, second: BotSharing): boolean {
+  return (
+    first.everyone !== second.everyone ||
+    !sameRecipients(first.sharedWith, second.sharedWith) ||
+    first.saving !== second.saving ||
+    first.sharingError !== second.sharingError ||
+    first.unavailable !== second.unavailable
+  );
+}
+
+function useSharingConfirmation(sharing: BotSharing): SharingConfirmation {
+  const confirmation = useRef({ generation: 0, sharing });
+  useLayoutEffect(() => {
+    if (sharingChanged(confirmation.current.sharing, sharing)) {
+      confirmation.current.generation += 1;
+    }
+    confirmation.current.sharing = sharing;
+  });
+  useEffect(
+    () => () => {
+      confirmation.current.generation += 1;
+    },
+    [],
+  );
+  return confirmation;
+}
+
+function confirmationIsCurrent(confirmation: SharingConfirmation, generation: number): boolean {
+  const sharing = confirmation.current.sharing;
+  return (
+    confirmation.current.generation === generation &&
+    !sharing.unavailable &&
+    !sharing.saving &&
+    sharing.sharingError === ""
+  );
 }
 
 function recipientItems(members: Member[], selected: string[], query: string): PickerItem[] {
@@ -174,11 +218,13 @@ function PickerHeader(props: {
 
 export function ManageAccessPicker(props: { bot: Bot; sharing: BotSharing }) {
   const [query, setQuery] = useState("");
+  const confirmation = useSharingConfirmation(props.sharing);
   return (
     <ManageAccessDraft
       key={props.sharing.everyone ? "everyone" : "named"}
       bot={props.bot}
       sharing={props.sharing}
+      confirmation={confirmation}
       query={query}
       onQueryChange={setQuery}
     />
@@ -188,6 +234,7 @@ export function ManageAccessPicker(props: { bot: Bot; sharing: BotSharing }) {
 function ManageAccessDraft(props: {
   bot: Bot;
   sharing: BotSharing;
+  confirmation: SharingConfirmation;
   query: string;
   onQueryChange: (query: string) => void;
 }) {
@@ -223,6 +270,7 @@ function ManageAccessDraft(props: {
     const names = props.sharing.members
       .filter((member) => selected.includes(member.id))
       .map(displayedMemberName);
+    const generation = props.confirmation.current.generation;
     confirm({
       title: "Save named access?",
       message:
@@ -231,13 +279,15 @@ function ManageAccessDraft(props: {
           : `${props.bot.name} will be shared with ${names.join(", ")}.`,
       confirmText: "Save access",
       onConfirm: () => {
+        if (!confirmationIsCurrent(props.confirmation, generation)) return;
         setSubmitted(true);
-        props.sharing.change({ shareWith: selected, shareWithAll: false });
+        props.confirmation.current.sharing.change({ shareWith: selected, shareWithAll: false });
       },
     });
   }
 
   function confirmEveryone(everyone: boolean) {
+    const generation = props.confirmation.current.generation;
     confirm({
       title: everyone ? "Share with everyone in this workspace?" : "Stop sharing with everyone?",
       message: everyone
@@ -246,11 +296,12 @@ function ManageAccessDraft(props: {
       confirmText: everyone ? "Share with everyone" : "Stop sharing",
       destructive: !everyone,
       onConfirm: () => {
+        if (!confirmationIsCurrent(props.confirmation, generation)) return;
         if (everyone) {
           setDraft(null);
           setSubmitted(false);
         }
-        props.sharing.setEveryone(everyone);
+        props.confirmation.current.sharing.setEveryone(everyone);
       },
     });
   }

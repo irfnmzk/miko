@@ -215,6 +215,51 @@ describe("ManageAccessPicker", () => {
     expect(sharing.change).toHaveBeenCalledWith({ shareWith: [alice.id], shareWithAll: false });
   });
 
+  it("ignores a named confirmation after workspace sharing becomes active", () => {
+    const namedSharing = current({ sharedWith: [] });
+    const renderer = renderPicker(namedSharing);
+    const field = renderer.root.findByProps({ accessibilityLabel: "Search workspace members" });
+    void act(() => field.props.onChangeText("alice"));
+    void act(() => checkbox(renderer, "Alice Adams").props.onPress());
+    const review = renderer.root
+      .findAllByType(PressableProbe)
+      .find((entry) => entry.props.accessibilityLabel === "Review named access changes");
+    if (review === undefined) throw new Error("Missing review action.");
+    void act(() => review.props.onPress());
+    const request = dialogs.request;
+    if (request === null) throw new Error("Missing named confirmation.");
+
+    const workspaceSharing = current({ everyone: true, sharedWith: [beatriz.id] });
+    void act(() =>
+      renderer.update(createElement(ManageAccessPicker, { bot, sharing: workspaceSharing })),
+    );
+    void act(() => request.onConfirm());
+
+    expect(namedSharing.change).not.toHaveBeenCalled();
+    expect(workspaceSharing.change).not.toHaveBeenCalled();
+  });
+
+  it("ignores an everyone confirmation after named recipients change", () => {
+    const originalSharing = current({ sharedWith: [beatriz.id] });
+    const renderer = renderPicker(originalSharing);
+    void act(() => renderer.root.findByType(SwitchRowProbe).props.onChange(true));
+    const request = dialogs.request;
+    if (request === null) throw new Error("Missing workspace confirmation.");
+
+    const updatedSharing = current({ sharedWith: [alice.id] });
+    void act(() =>
+      renderer.update(createElement(ManageAccessPicker, { bot, sharing: updatedSharing })),
+    );
+    void act(() => request.onConfirm());
+
+    expect(originalSharing.setEveryone).not.toHaveBeenCalled();
+    expect(updatedSharing.setEveryone).not.toHaveBeenCalled();
+    expect(checkbox(renderer, "Alice Adams").props.accessibilityState).toEqual({
+      checked: true,
+      disabled: false,
+    });
+  });
+
   it("confirms workspace-wide sharing separately and retains named selections", () => {
     const sharing = current({ everyone: false, sharedWith: [beatriz.id] });
     const renderer = renderPicker(sharing);
