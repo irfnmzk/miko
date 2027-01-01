@@ -25,7 +25,7 @@ export function IconButton(props: IconButtonProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.label}
-      accessibilityState={{ disabled: props.disabled === true }}
+      accessibilityState={{ disabled: props.disabled === true, busy: props.busy === true }}
       disabled={props.disabled}
       onPress={props.onPress}
       hitSlop={8}

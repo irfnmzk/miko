@@ -9,6 +9,7 @@ import { shortAgo } from "~/lib/short-ago";
 
 import { BotAvatar } from "@/bots/bot-avatar";
 import { taskCompletionAction } from "@/tasks/task-completion-actions";
+import { TaskOverflowMenu } from "@/tasks/task-overflow-menu";
 import { TaskCompletionButton } from "@/tasks/task-completion-button";
 import { StatusSlime } from "@/tasks/status-slime";
 import { AppText } from "@/ui/app-text";
@@ -28,6 +29,8 @@ export function TaskRow(props: {
   onPress: () => void;
   onMarkDone: (task: Task) => void;
   onMarkNotDone: (task: Task) => void;
+  onOpenThread?: (task: Task) => void;
+  showOverflowActions?: boolean;
   actionBusy: boolean;
 }) {
   const { task } = props;
@@ -68,7 +71,15 @@ export function TaskRow(props: {
           </View>
         </View>
       </Pressable>
-      {action === null ? null : (
+      {props.showOverflowActions ? (
+        <TaskOverflowMenu
+          task={task}
+          busy={props.actionBusy}
+          onOpenThread={props.onOpenThread ?? props.onPress}
+          onMarkDone={props.onMarkDone}
+          onMarkNotDone={props.onMarkNotDone}
+        />
+      ) : action === null ? null : (
         <TaskCompletionButton
           task={task}
           action={action}

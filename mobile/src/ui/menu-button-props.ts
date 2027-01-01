@@ -4,6 +4,7 @@ export interface MenuAction {
   id: string;
   title: string;
   icon: LucideIcon;
+  separatorBefore?: boolean;
 }
 
 export interface MenuButtonProps {
@@ -12,4 +13,6 @@ export interface MenuButtonProps {
   actions: MenuAction[];
   onSelect: (id: string) => void;
   disabled?: boolean;
+  busy?: boolean;
+  size?: number;
 }
