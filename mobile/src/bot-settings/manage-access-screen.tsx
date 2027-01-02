@@ -1,6 +1,7 @@
 import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation, type RouteProp, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Search, X } from "lucide-react-native";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 
@@ -10,6 +11,7 @@ import { displayedMemberName, filterMembers } from "@/bot-settings/member-filter
 import { type BotSharing, useBotSharing } from "@/bot-settings/use-bot-sharing";
 import type { Routes } from "@/navigation/routes";
 import { AppText } from "@/ui/app-text";
+import { cn } from "@/ui/cn";
 import { confirm } from "@/ui/dialog";
 import { ErrorLine } from "@/ui/error-line";
 import { ScreenFrame } from "@/ui/screen-frame";
@@ -136,9 +138,11 @@ function PickerHeader(props: {
   selectedCount: number;
   onEveryoneChange: (everyone: boolean) => void;
 }) {
+  const [focused, setFocused] = useState(false);
   const inputColor = useTokenColor("text-foreground");
-  const placeholder = useTokenColor("text-muted-foreground");
+  const muted = useTokenColor("text-muted-foreground");
   const { sharing } = props;
+  const disabled = sharing.unavailable;
   const noMatch =
     !sharing.loading &&
     sharing.membersError === "" &&
@@ -159,22 +163,60 @@ function PickerHeader(props: {
           this is turned off.
         </Status>
       ) : null}
-      <View className="min-h-20 justify-center gap-1 px-4 py-3">
-        <AppText className="text-sm text-muted-foreground">Search workspace members</AppText>
-        <TextInput
-          accessibilityLabel="Search workspace members"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoFocus
-          editable={!sharing.unavailable}
-          onChangeText={props.onQueryChange}
-          placeholder="Type a name"
-          placeholderTextColor={placeholder}
-          returnKeyType="search"
-          value={props.query}
-          className="min-h-12 py-1 font-sans text-heading text-foreground"
-          style={{ color: inputColor }}
-        />
+      <View className="gap-1 px-4 py-3">
+        <AppText accessible={false} className="text-sm text-muted-foreground">
+          Search workspace members
+        </AppText>
+        <View
+          className={cn(
+            "min-h-12 flex-row items-center rounded-xl bg-card pl-3",
+            disabled
+              ? "border border-muted-foreground bg-muted"
+              : focused
+                ? "border-2 border-primary"
+                : "border border-muted-foreground",
+          )}
+        >
+          <Search
+            accessible={false}
+            accessibilityElementsHidden
+            color={muted}
+            importantForAccessibility="no"
+            size={20}
+          />
+          <TextInput
+            accessibilityLabel="Search workspace members"
+            accessibilityState={{ disabled }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoFocus
+            editable={!disabled}
+            onBlur={() => setFocused(false)}
+            onChangeText={props.onQueryChange}
+            onFocus={() => setFocused(true)}
+            placeholder="Type a name"
+            placeholderTextColor={muted}
+            returnKeyType="search"
+            value={props.query}
+            className="min-h-12 flex-1 py-1 pl-2 font-sans text-heading text-foreground"
+            style={{ color: inputColor }}
+          />
+          {props.query !== "" ? (
+            <Pressable
+              accessibilityLabel="Clear member search"
+              accessibilityRole="button"
+              accessibilityState={{ disabled }}
+              disabled={disabled}
+              onPress={() => props.onQueryChange("")}
+              className={cn(
+                "size-12 items-center justify-center active:opacity-70",
+                disabled && "opacity-50",
+              )}
+            >
+              <X color={muted} size={20} />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
       {sharing.loading ? <Status>Loading workspace members.</Status> : null}
       {sharing.membersError ? (
