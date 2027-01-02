@@ -25,6 +25,7 @@ interface ScreenFrameProbeProps {
 const screen = vi.hoisted(() => ({
   confirm: vi.fn(),
   forgetWorkspace: vi.fn(),
+  startForgetWorkspace: vi.fn(),
   live: {} as Record<string, { connected?: boolean; error?: string; workspaceName?: string }>,
   navigation: { goBack: vi.fn(), navigate: vi.fn() },
   workspaces: [{ server: "", name: "" }],
@@ -59,7 +60,7 @@ vi.mock("@/ui/list-row", () => listRow);
 vi.mock("@/ui/list-section", () => ({ ListSection: ListSectionProbe }));
 vi.mock("@/ui/screen-frame", () => ({ ScreenFrame: ScreenFrameProbe }));
 vi.mock("@/workspaces/workspaces-store", () => ({
-  forgetWorkspace: screen.forgetWorkspace,
+  startForgetWorkspace: screen.startForgetWorkspace,
   useWorkspacesStore: () => screen.workspaces,
 }));
 
@@ -98,6 +99,10 @@ function settingsSection(renderer: ReactTestRenderer, title: string) {
 beforeEach(() => {
   screen.confirm.mockReset();
   screen.forgetWorkspace.mockReset();
+  screen.startForgetWorkspace.mockReset();
+  screen.startForgetWorkspace.mockImplementation((server: string) => async () => {
+    screen.forgetWorkspace(server);
+  });
   screen.navigation.goBack.mockReset();
   screen.navigation.navigate.mockReset();
   screen.live = {};
@@ -206,6 +211,44 @@ describe("WorkspacesScreen removal", () => {
     void act(() => request.onConfirm());
 
     expect(screen.forgetWorkspace).toHaveBeenCalledWith("https://desk.example.test");
+  });
+
+  it("keeps a failed removal visible and retries the same operation", async () => {
+    const remove = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("SecureStore unavailable"))
+      .mockResolvedValueOnce(undefined);
+    screen.startForgetWorkspace.mockReturnValue(remove);
+    const removal = removalRow(renderScreen());
+
+    void act(() => removal.props.onPress?.());
+    const request = screen.confirm.mock.calls[0]?.[0];
+    if (request === undefined) throw new Error("Expected a confirmation request.");
+    await act(async () => {
+      request.onConfirm();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const retry = screen.confirm.mock.calls[1]?.[0];
+    if (retry === undefined) throw new Error("Expected a retry request.");
+    expect(retry).toEqual(
+      expect.objectContaining({
+        title: "Couldn't remove Desk",
+        message: "SecureStore unavailable Your sign-in is still on this phone.",
+        confirmText: "Retry",
+        destructive: true,
+      }),
+    );
+    expect(screen.startForgetWorkspace).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      retry.onConfirm();
+      await Promise.resolve();
+    });
+
+    expect(remove).toHaveBeenCalledTimes(2);
+    expect(screen.startForgetWorkspace).toHaveBeenCalledOnce();
   });
 
   it("keeps long press as an alternative that asks for confirmation", () => {

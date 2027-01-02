@@ -76,10 +76,16 @@ type BotSecretAccess struct {
 	AlwaysAllow bool   `json:"alwaysAllow"`
 }
 
+type SecretUsePage struct {
+	Activity         []SecretUse `json:"activity"`
+	HasOlderActivity bool        `json:"hasOlderActivity"`
+}
+
 type Vault struct {
-	Secrets  []Secret          `json:"secrets"`
-	Bots     []BotSecretAccess `json:"bots"`
-	Activity []SecretUse       `json:"activity"`
+	Secrets          []Secret          `json:"secrets"`
+	Bots             []BotSecretAccess `json:"bots"`
+	Activity         []SecretUse       `json:"activity"`
+	HasOlderActivity bool              `json:"hasOlderActivity"`
 }
 
 type SetAlwaysAllowRequest struct {

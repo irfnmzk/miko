@@ -49,6 +49,7 @@ import type {
   ScanMachineResponse,
   Secret,
   SecretUse,
+  SecretUsePage,
   Section,
   ServerCheck,
   Session,
@@ -562,6 +563,15 @@ function isSecretUse(value: unknown): value is SecretUse {
   return hasStrings(value, ["id", "secretName", "botId", "kind", "approval", "createdAt"]);
 }
 
+export function isSecretUsePage(value: unknown): value is SecretUsePage {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.activity) &&
+    value.activity.every(isSecretUse) &&
+    hasBooleans(value, ["hasOlderActivity"])
+  );
+}
+
 export function isVault(value: unknown): value is Vault {
   if (!isRecord(value)) return false;
   return (
@@ -570,7 +580,8 @@ export function isVault(value: unknown): value is Vault {
     Array.isArray(value.bots) &&
     value.bots.every(isBotSecretAccess) &&
     Array.isArray(value.activity) &&
-    value.activity.every(isSecretUse)
+    value.activity.every(isSecretUse) &&
+    (value.hasOlderActivity === undefined || typeof value.hasOlderActivity === "boolean")
   );
 }
 

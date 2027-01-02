@@ -11,6 +11,7 @@ import {
   isMemberList,
   isRoutineList,
   isScreenTicket,
+  isSecretUsePage,
   isSession,
   isSectionList,
   isSessionList,
@@ -33,6 +34,7 @@ import type {
   Me,
   Member,
   Routine,
+  SecretUsePage,
   Section,
   SelectionRequest,
   SendMessageRequest,
@@ -86,7 +88,12 @@ export function listMembers(connection: Connection): Promise<Member[]> {
 }
 
 export function getVault(connection: Connection): Promise<Vault> {
-  return requestJson(connection, "/api/vault", isVault);
+  return requestJson(connection, "/api/vault?activityLimit=5", isVault);
+}
+
+export function listVaultActivity(connection: Connection, before: string): Promise<SecretUsePage> {
+  const query = new URLSearchParams({ before });
+  return requestJson(connection, `/api/vault/activity?${query.toString()}`, isSecretUsePage);
 }
 
 export async function setAlwaysAllowSecrets(

@@ -8,6 +8,7 @@ import {
   EventSectionsChanged,
   EventSessionChanged,
   EventTasksChanged,
+  EventVaultChanged,
   EventWatchersChanged,
   type Event,
 } from "~/api/types";
@@ -15,6 +16,7 @@ import {
 import {
   appendItemText,
   removeBot,
+  refreshVault,
   replaceRoutines,
   replaceSections,
   replaceTasks,
@@ -59,6 +61,10 @@ export function applyEvent(server: string, event: Event): void {
   }
   if (event.type === EventWatchersChanged && event.botId) {
     replaceWatchers(server, event.botId, event.watchers ?? []);
+    return;
+  }
+  if (event.type === EventVaultChanged) {
+    refreshVault(server);
     return;
   }
   if (event.type === EventTasksChanged && event.botId) {

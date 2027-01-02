@@ -134,24 +134,74 @@ func (store *Store) AddSecretUse(ctx context.Context, use SecretUse) error {
 }
 
 func (store *Store) SecretUsesOf(ctx context.Context, ownerID string, limit int) ([]SecretUse, error) {
-	rows, err := store.database.QueryContext(ctx,
-		`SELECT id, owner_id, secret_id, secret_name, bot_id, kind, approval, created_at FROM secret_uses WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?`,
-		ownerID, limit)
+	uses, _, err := store.SecretUsesPageOf(ctx, ownerID, "", limit)
+	return uses, err
+}
+
+func (store *Store) SecretUsesPageOf(
+	ctx context.Context,
+	ownerID string,
+	beforeID string,
+	limit int,
+) ([]SecretUse, bool, error) {
+	query := `SELECT id, owner_id, secret_id, secret_name, bot_id, kind, approval, created_at FROM secret_uses WHERE owner_id = ?`
+	arguments := []any{ownerID}
+	if beforeID != "" {
+		cursor, err := store.secretUse(ctx, ownerID, beforeID)
+		if err != nil {
+			return nil, false, err
+		}
+		query += ` AND (created_at < ? OR (created_at = ? AND id < ?))`
+		arguments = append(arguments, formatTime(cursor.CreatedAt), formatTime(cursor.CreatedAt), cursor.ID)
+	}
+	query += ` ORDER BY created_at DESC, id DESC LIMIT ?`
+	rows, err := store.database.QueryContext(ctx, query, append(arguments, limit+1)...)
 	if err != nil {
-		return nil, fmt.Errorf("list secret uses: %w", err)
+		return nil, false, fmt.Errorf("list secret uses: %w", err)
 	}
 	defer rows.Close()
 	uses := []SecretUse{}
 	for rows.Next() {
-		var use SecretUse
-		var createdAt string
-		if err := rows.Scan(&use.ID, &use.OwnerID, &use.SecretID, &use.SecretName, &use.BotID, &use.Kind, &use.Approval, &createdAt); err != nil {
-			return nil, fmt.Errorf("read secret use: %w", err)
+		use, err := scanSecretUse(rows)
+		if err != nil {
+			return nil, false, err
 		}
-		use.CreatedAt = parseTime(createdAt)
 		uses = append(uses, use)
 	}
-	return uses, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, false, err
+	}
+	hasOlder := len(uses) > limit
+	if hasOlder {
+		uses = uses[:limit]
+	}
+	return uses, hasOlder, nil
+}
+
+func (store *Store) secretUse(ctx context.Context, ownerID string, id string) (SecretUse, error) {
+	use, err := scanSecretUse(store.database.QueryRowContext(
+		ctx,
+		`SELECT id, owner_id, secret_id, secret_name, bot_id, kind, approval, created_at FROM secret_uses WHERE owner_id = ? AND id = ?`,
+		ownerID,
+		id,
+	))
+	if errors.Is(err, sql.ErrNoRows) {
+		return SecretUse{}, ErrNotFound
+	}
+	if err != nil {
+		return SecretUse{}, fmt.Errorf("read secret use: %w", err)
+	}
+	return use, nil
+}
+
+func scanSecretUse(row rowScanner) (SecretUse, error) {
+	var use SecretUse
+	var createdAt string
+	if err := row.Scan(&use.ID, &use.OwnerID, &use.SecretID, &use.SecretName, &use.BotID, &use.Kind, &use.Approval, &createdAt); err != nil {
+		return SecretUse{}, fmt.Errorf("read secret use: %w", err)
+	}
+	use.CreatedAt = parseTime(createdAt)
+	return use, nil
 }
 
 func (store *Store) AlwaysAllowSecrets(ctx context.Context, botID string) (bool, error) {

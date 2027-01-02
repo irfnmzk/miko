@@ -2,7 +2,15 @@ import { useNavigation, type RouteProp, useRoute } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Constants from "expo-constants";
 import { Plus, Share2 } from "lucide-react-native";
-import { Share, ScrollView, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Share,
+  ScrollView,
+  type ScrollViewInstance,
+  View,
+} from "react-native";
 
 import type { AuthSession, HarnessCatalog, Me, Vault as VaultData } from "~/api/types";
 import { amountText } from "~/features/harnesses/spend-format";
@@ -11,10 +19,13 @@ import { connectionStatusView } from "~/features/connections/connection-status";
 import { computerSize, computerStatusText } from "~/features/computers/computer-text";
 import { groupComputers } from "~/features/computers/computer-groups";
 
+import type { Connection } from "@/api/connection";
+import { describeError } from "@/api/connection";
 import {
   getMe,
   getVault,
   listMembers,
+  listVaultActivity,
   listHarnesses,
   setAlwaysAllowSecrets,
 } from "@/api/endpoints";
@@ -30,6 +41,17 @@ import {
   revokeAuthSession,
 } from "@/settings/workspace-settings-api";
 import { vaultTimestampText, workspaceBuiltText } from "@/settings/timestamp-text";
+import { isNearActivityEnd } from "@/settings/vault-activity";
+import {
+  beginVaultActivityPage,
+  failVaultActivityPage,
+  finishVaultActivityPage,
+  reconcileVaultActivity,
+  type VaultActivityPageRequest,
+  saveVaultActivityScroll,
+  useVaultActivityStore,
+  vaultActivityGeneration,
+} from "@/settings/vault-activity-store";
 import { sharePairingCode } from "./pairing-share";
 import { AccountPage } from "@/settings/account-page";
 import { useSettingsAction } from "@/settings/use-settings-action";
@@ -42,6 +64,7 @@ import {
 import type { Routes } from "@/navigation/routes";
 import { refreshWorkspaceSettings } from "@/live/live-store";
 import { useLive } from "@/live/use-live";
+import { AppText } from "@/ui/app-text";
 import { Button } from "@/ui/button";
 import { confirm } from "@/ui/dialog";
 import { EmptyState } from "@/ui/empty-state";
@@ -326,16 +349,215 @@ function MembersPage() {
   );
 }
 
-function VaultPage() {
+export function VaultPage() {
   const connection = useConnection();
+  return <VaultActivityPage key={connection.token} connection={connection} />;
+}
+
+function VaultActivityPage(props: { connection: Connection }) {
+  const { connection } = props;
   const navigation = useNavigation<Navigation>();
   const vault = useSettingsRequest(() => getVault(connection), null as VaultData | null);
+  const activityState = useVaultActivityStore((state) => state.byServer[connection.server]);
   const bots = useLive((live) => live.bots);
+  const vaultVersion = useLive((live) => live.vaultVersion);
   const action = useSettingsAction();
+  const [activityStatus, setActivityStatus] = useState("");
+  const activityStatusRequest = useRef<VaultActivityPageRequest | null>(null);
+  const [, setRefreshLayoutVersion] = useState(0);
+  const scrollView = useRef<ScrollViewInstance>(null);
+  const scrollOffset = useRef(activityState?.scrollOffset ?? 0);
+  const contentHeight = useRef<number | null>(null);
+  const restoreScrollOffset = useRef(activityState?.scrollOffset ?? 0);
+  const refreshGeneration = useRef(0);
+  const refreshRequest = useRef<{
+    generation: number;
+    offset: number | null;
+    activityIDs: Set<string>;
+    vault: VaultData | null;
+    applied: boolean;
+  } | null>(null);
+  const refreshLayout = useRef<{
+    generation: number;
+    offset: number;
+    activityIDs: Set<string>;
+    heights: Map<string, number>;
+  } | null>(null);
+  const activityGeneration = useRef(vaultActivityGeneration(connection.server));
+  const userScrolling = useRef(false);
+  const seenVaultVersion = useRef(vaultVersion);
+  const activity = useMemo(
+    () => activityState?.activity ?? vault.value?.activity ?? [],
+    [activityState?.activity, vault.value],
+  );
+
+  useEffect(() => {
+    if (vault.value !== null) {
+      const reconciled = reconcileVaultActivity(
+        connection.server,
+        vault.value,
+        activityGeneration.current,
+      );
+      if (activityStatusRequest.current !== null && reconciled?.pageStatus !== "loading") {
+        activityStatusRequest.current = null;
+        setActivityStatus("");
+      }
+    }
+  }, [connection.server, vault.value]);
+
+  useEffect(() => {
+    if (seenVaultVersion.current === vaultVersion) return;
+    seenVaultVersion.current = vaultVersion;
+    const generation = refreshGeneration.current + 1;
+    refreshGeneration.current = generation;
+    refreshLayout.current = null;
+    const offset =
+      contentHeight.current !== null && scrollOffset.current !== 0 ? scrollOffset.current : null;
+    const request = {
+      generation,
+      offset,
+      activityIDs: new Set(activity.map((entry) => entry.id)),
+      vault: vault.value,
+      applied: false,
+    };
+    refreshRequest.current = request;
+    void vault.refreshResult().then((applied) => {
+      if (!applied || refreshRequest.current !== request || offset === null) return;
+      request.applied = true;
+      setRefreshLayoutVersion((version) => version + 1);
+    });
+  }, [activity, vault, vaultVersion]);
+
+  useEffect(() => {
+    const request = refreshRequest.current;
+    if (
+      request === null ||
+      !request.applied ||
+      request.offset === null ||
+      vault.value === null ||
+      vault.value === request.vault
+    )
+      return;
+    const firstKnownActivity = vault.value.activity.findIndex((entry) =>
+      request.activityIDs.has(entry.id),
+    );
+    const addedActivity = vault.value.activity.slice(
+      0,
+      firstKnownActivity === -1 ? vault.value.activity.length : firstKnownActivity,
+    );
+    refreshRequest.current = null;
+    if (addedActivity.length === 0) return;
+    refreshLayout.current = {
+      generation: request.generation,
+      offset: request.offset,
+      activityIDs: new Set(addedActivity.map((entry) => entry.id)),
+      heights: new Map(),
+    };
+    setRefreshLayoutVersion((version) => version + 1);
+  }, [vault.value]);
+
+  function layoutRefreshActivity(id: string, height: number) {
+    const pending = refreshLayout.current;
+    if (
+      pending === null ||
+      pending.generation !== refreshGeneration.current ||
+      !pending.activityIDs.has(id) ||
+      pending.heights.has(id)
+    )
+      return;
+    pending.heights.set(id, height);
+    if (pending.heights.size !== pending.activityIDs.size) return;
+    const offset =
+      pending.offset + [...pending.heights.values()].reduce((total, value) => total + value, 0);
+    refreshLayout.current = null;
+    scrollView.current?.scrollTo({ y: offset, animated: false });
+    scrollOffset.current = offset;
+    saveVaultActivityScroll(connection.server, offset);
+    setRefreshLayoutVersion((version) => version + 1);
+  }
+
+  async function loadOlderActivity(): Promise<void> {
+    const request = beginVaultActivityPage(connection.server);
+    if (request === null) return;
+    activityStatusRequest.current = request;
+    setActivityStatus("Loading older activity.");
+    try {
+      const page = await listVaultActivity(connection, request.before);
+      if (finishVaultActivityPage(connection.server, request, page) === "discarded") {
+        if (activityStatusRequest.current === request) {
+          activityStatusRequest.current = null;
+          setActivityStatus("");
+        }
+        return;
+      }
+      if (activityStatusRequest.current !== request) return;
+      activityStatusRequest.current = null;
+      setActivityStatus(
+        page.activity.length === 0
+          ? ""
+          : `Loaded ${page.activity.length} older activity ${page.activity.length === 1 ? "entry" : "entries"}.`,
+      );
+    } catch (failure) {
+      const error = describeError(failure, "Couldn't load older activity.");
+      if (failVaultActivityPage(connection.server, request, error) === "discarded") {
+        if (activityStatusRequest.current === request) {
+          activityStatusRequest.current = null;
+          setActivityStatus("");
+        }
+        return;
+      }
+      if (activityStatusRequest.current !== request) return;
+      activityStatusRequest.current = null;
+      setActivityStatus("Couldn't load older activity. Retry is available.");
+    }
+  }
+
+  function scrollActivity(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    scrollOffset.current = contentOffset.y;
+    if (!userScrolling.current) return;
+    if (isNearActivityEnd(contentOffset.y, layoutMeasurement.height, contentSize.height))
+      void loadOlderActivity();
+  }
+
+  function finishDrag(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    scrollActivity(event);
+    userScrolling.current = (event.nativeEvent.velocity?.y ?? 0) !== 0;
+    if (!userScrolling.current) saveVaultActivityScroll(connection.server, scrollOffset.current);
+  }
+
+  function finishMomentum(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    scrollActivity(event);
+    userScrolling.current = false;
+    saveVaultActivityScroll(connection.server, scrollOffset.current);
+  }
+
+  function contentSized(_width: number, height: number) {
+    contentHeight.current = height;
+    if (restoreScrollOffset.current > 0) {
+      scrollView.current?.scrollTo({ y: restoreScrollOffset.current, animated: false });
+      restoreScrollOffset.current = 0;
+    }
+  }
+
   if (vault.value === null)
     return <Loading label="Reading vault" loading={vault.loading} error={vault.error} />;
+  const hasOlderActivity = activityState?.hasOlderActivity ?? vault.value.hasOlderActivity;
+  const loadingActivity = activityState?.pageStatus === "loading";
+  const activityError = activityState?.pageStatus === "failed" ? activityState.pageError : "";
   return (
-    <ScrollView contentContainerClassName="gap-6 px-4 pt-6 pb-10">
+    <ScrollView
+      ref={scrollView}
+      contentContainerClassName="gap-6 px-4 pt-6 pb-10"
+      onContentSizeChange={contentSized}
+      onScroll={scrollActivity}
+      onScrollBeginDrag={() => {
+        userScrolling.current = true;
+      }}
+      onScrollEndDrag={finishDrag}
+      onMomentumScrollEnd={finishMomentum}
+      scrollEventThrottle={16}
+    >
       <View className="flex-row justify-end">
         <Button
           label="Add secret"
@@ -393,14 +615,45 @@ function VaultPage() {
         })}
       </ListSection>
       <ListSection title="Recent activity">
-        {vault.value.activity.map((use) => (
+        {activity.map((use) => (
           <ListRow
             key={use.id}
             label={use.secretName}
             description={`${use.kind} · ${use.approval}`}
             value={vaultTimestampText(use.createdAt) || undefined}
+            onLayout={(event) => layoutRefreshActivity(use.id, event.nativeEvent.layout.height)}
           />
         ))}
+        {activity.length === 0 ? (
+          <AppText className="px-4 py-3 text-sm text-muted-foreground">No recent activity.</AppText>
+        ) : null}
+        {activityStatus ? (
+          <AppText
+            accessibilityLiveRegion="polite"
+            className="px-4 py-3 text-sm text-muted-foreground"
+          >
+            {activityStatus}
+          </AppText>
+        ) : null}
+        {activityError ? (
+          <View className="gap-2 px-4 py-3">
+            <ErrorLine message={activityError} />
+            <Button
+              compact={false}
+              label="Retry loading activity"
+              accessibilityLabel="Retry loading older activity"
+              onPress={() => void loadOlderActivity()}
+            />
+          </View>
+        ) : null}
+        {!hasOlderActivity && activity.length > 0 && !loadingActivity ? (
+          <AppText
+            accessibilityLiveRegion="polite"
+            className="px-4 py-3 text-sm text-muted-foreground"
+          >
+            End of activity.
+          </AppText>
+        ) : null}
       </ListSection>
     </ScrollView>
   );
