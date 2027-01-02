@@ -253,6 +253,9 @@ describe("workspace activity teardown", () => {
     });
 
     useWorkspacesStore.setState({ loaded: false, workspaces: [], connections: {} });
+    storage.writeSecret.mockImplementation(async (key: string, value: string) => {
+      storage.values.set(key, value);
+    });
     await loadWorkspaces();
 
     expect(useWorkspacesStore.getState().connections[server]).toBeUndefined();
@@ -309,5 +312,120 @@ describe("workspace activity teardown", () => {
 
     releaseFirstDelete.resolve();
     await Promise.all([rePair, remove]);
+  });
+
+  it("recovers activity after a crash following a durable forget intent", async () => {
+    const server = "https://desk.example.test";
+    storage.values.set("workspaces", JSON.stringify([{ server, name: "Desk" }]));
+    storage.values.set(tokenKey(server), "member-one-token");
+    storage.values.set(
+      "workspace-lifecycle",
+      JSON.stringify({ [server]: { kind: "forget", revision: 1 } }),
+    );
+    storage.values.set(
+      "vault-activity",
+      JSON.stringify({
+        [server]: {
+          activity: [activity("member-one")],
+          hasOlderActivity: false,
+          scrollOffset: 0,
+          pageStatus: "idle",
+          pageError: "",
+        },
+      }),
+    );
+
+    await loadWorkspaces();
+
+    expect(useWorkspacesStore.getState()).toMatchObject({
+      loaded: true,
+      workspaces: [],
+      connections: {},
+    });
+    expect(storage.values.get(tokenKey(server))).toBeUndefined();
+    expect(JSON.parse(storage.values.get("workspaces") ?? "[]")).toEqual([]);
+    expect(JSON.parse(storage.values.get("vault-activity") ?? "{}")).not.toHaveProperty(server);
+    expect(JSON.parse(storage.values.get("workspace-lifecycle") ?? "{}")).toEqual({});
+  });
+
+  it("retains a forget intent when recovery activity clear fails, then retries it", async () => {
+    const server = "https://desk.example.test";
+    storage.values.set("workspaces", JSON.stringify([{ server, name: "Desk" }]));
+    storage.values.set(tokenKey(server), "member-one-token");
+    storage.values.set(
+      "workspace-lifecycle",
+      JSON.stringify({ [server]: { kind: "forget", revision: 1 } }),
+    );
+    storage.values.set(
+      "vault-activity",
+      JSON.stringify({
+        [server]: {
+          activity: [activity("member-one")],
+          hasOlderActivity: false,
+          scrollOffset: 0,
+          pageStatus: "idle",
+          pageError: "",
+        },
+      }),
+    );
+    storage.writeSecret.mockImplementationOnce(async (key: string, value: string) => {
+      storage.values.set(key, value);
+    });
+    storage.writeSecret.mockRejectedValueOnce(new Error("SecureStore unavailable"));
+
+    await expect(loadWorkspaces()).rejects.toThrow("SecureStore unavailable");
+
+    expect(useWorkspacesStore.getState()).toMatchObject({
+      loaded: true,
+      workspaces: [],
+      connections: {},
+    });
+    expect(storage.values.get(tokenKey(server))).toBeUndefined();
+    expect(JSON.parse(storage.values.get("vault-activity") ?? "{}")).toHaveProperty(server);
+    expect(JSON.parse(storage.values.get("workspace-lifecycle") ?? "{}")).toMatchObject({
+      [server]: { kind: "forget", revision: 1 },
+    });
+
+    useWorkspacesStore.setState({ loaded: false, workspaces: [], connections: {} });
+    await loadWorkspaces();
+
+    expect(JSON.parse(storage.values.get("vault-activity") ?? "{}")).not.toHaveProperty(server);
+    expect(JSON.parse(storage.values.get("workspace-lifecycle") ?? "{}")).toEqual({});
+  });
+
+  it("clears activity for an invalidated remembered identity during recovery", async () => {
+    const server = "https://desk.example.test";
+    storage.values.set("workspaces", JSON.stringify([{ server, name: "Desk" }]));
+    storage.values.set(
+      tokenKey(server),
+      JSON.stringify({ token: "member-one-token", revision: 1 }),
+    );
+    storage.values.set(
+      "workspace-lifecycle",
+      JSON.stringify({ [server]: { kind: "remember", revision: 2 } }),
+    );
+    storage.values.set(
+      "vault-activity",
+      JSON.stringify({
+        [server]: {
+          activity: [activity("member-one")],
+          hasOlderActivity: false,
+          scrollOffset: 0,
+          pageStatus: "idle",
+          pageError: "",
+        },
+      }),
+    );
+
+    await loadWorkspaces();
+
+    expect(useWorkspacesStore.getState()).toMatchObject({
+      loaded: true,
+      workspaces: [],
+      connections: {},
+    });
+    expect(storage.values.get(tokenKey(server))).toBeUndefined();
+    expect(JSON.parse(storage.values.get("vault-activity") ?? "{}")).not.toHaveProperty(server);
+    expect(JSON.parse(storage.values.get("workspace-lifecycle") ?? "{}")).toEqual({});
   });
 });

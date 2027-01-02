@@ -173,6 +173,7 @@ export async function loadWorkspaces(): Promise<void> {
   if (Object.keys(intents).length === 0) return;
   await writeSecret(listKey, JSON.stringify(workspaces));
   await Promise.all([...removeTokens].map((server) => deleteSecret(tokenKey(server))));
+  await Promise.all([...removeTokens].map((server) => clearVaultActivity(server)));
   const clear = workspaceIntentQueue
     .catch(() => undefined)
     .then(async () => {
