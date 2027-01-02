@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { loadBotSeen } from "@/bots/bot-seen-store";
 import { loadAppearance } from "@/settings/appearance-store";
 import { loadBotActivity } from "@/settings/bot-activity-store";
+import { loadVaultActivity } from "@/settings/vault-activity-store";
 import { loadWorkspaces } from "@/workspaces/workspaces-store";
 
 export function useAppReady(): boolean {
@@ -14,6 +15,7 @@ export function useAppReady(): boolean {
       loadAppearance(),
       loadBotActivity(),
       loadBotSeen(),
+      loadVaultActivity(),
     ]).finally(() => setReady(true));
   }, []);
 

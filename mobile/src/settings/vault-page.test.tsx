@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from "react";
+import { createElement, forwardRef, type ReactNode, useImperativeHandle } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -11,6 +11,11 @@ const api = vi.hoisted(() => ({
 }));
 const connection = vi.hoisted(() => ({ server: "https://desk.example.test", token: "session" }));
 const live = vi.hoisted(() => ({ bots: [], vaultVersion: 0 }));
+const storage = vi.hoisted(() => ({
+  readSecret: vi.fn(async () => null),
+  writeSecret: vi.fn(async () => undefined),
+}));
+const scroll = vi.hoisted(() => ({ scrollTo: vi.fn() }));
 
 function Probe(props: { children?: ReactNode }) {
   return createElement("Probe", props, props.children);
@@ -20,7 +25,10 @@ vi.mock("expo-constants", () => ({ default: { expoConfig: {} } }));
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
 vi.mock("lucide-react-native", () => ({ Plus: "Plus", Share2: "Share2" }));
 vi.mock("react-native", () => ({
-  ScrollView: "ScrollView",
+  ScrollView: forwardRef((props: { children?: ReactNode }, reference) => {
+    useImperativeHandle(reference, () => scroll);
+    return createElement("ScrollView", props, props.children);
+  }),
   View: "View",
   Share: { share: vi.fn() },
   Platform: { constants: { reactNativeVersion: { minor: 88 } } },
@@ -47,8 +55,10 @@ vi.mock("@/ui/dialog", () => ({ confirm: vi.fn() }));
 vi.mock("@/settings/account-page", () => ({ AccountPage: Probe }));
 vi.mock("@/settings/workspace-settings-api", () => ({}));
 vi.mock("@/settings/pairing-share", () => ({ sharePairingCode: vi.fn() }));
+vi.mock("@/workspaces/secret-storage", () => storage);
 
 import { VaultPage } from "@/settings/workspace-setting-screen";
+import { useVaultActivityStore } from "@/settings/vault-activity-store";
 
 function activity(id: string, number: number): SecretUse {
   return {
@@ -65,12 +75,13 @@ function vault(entries: SecretUse[], hasOlderActivity: boolean): Vault {
   return { secrets: [], bots: [], activity: entries, hasOlderActivity };
 }
 
-function scrollEvent(offset = 500) {
+function scrollEvent(offset = 500, velocity = 0) {
   return {
     nativeEvent: {
       contentOffset: { y: offset },
       contentSize: { height: 1_000 },
       layoutMeasurement: { height: 400 },
+      velocity: { y: velocity },
     },
   };
 }
@@ -80,12 +91,15 @@ async function settle(): Promise<void> {
   await Promise.resolve();
 }
 
+let rendered: ReactTestRenderer[] = [];
+
 async function renderVault(): Promise<ReactTestRenderer> {
   let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(createElement(VaultPage));
     await settle();
   });
+  rendered.push(renderer);
   return renderer;
 }
 
@@ -102,6 +116,8 @@ function buttons(renderer: ReactTestRenderer, label: string) {
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
+  scroll.scrollTo.mockClear();
+  useVaultActivityStore.setState({ byServer: {} });
   live.vaultVersion = 0;
   api.getVault.mockResolvedValue(
     vault(
@@ -117,7 +133,13 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(async () => {
+  await act(async () => {
+    for (const renderer of rendered) renderer.unmount();
+  });
+  rendered = [];
+  vi.unstubAllGlobals();
+});
 
 describe("VaultPage activity", () => {
   it("loads one older page only after a user scroll reaches the end", async () => {
@@ -187,5 +209,103 @@ describe("VaultPage activity", () => {
       .filter((label): label is string => typeof label === "string");
     expect(labels).toContain("secret-five");
     expect(labels).toContain("secret-zero");
+  });
+
+  it("retains paging eligibility through a drag that reaches the end during momentum", async () => {
+    api.listVaultActivity.mockResolvedValue({
+      activity: [activity("zero", 0)],
+      hasOlderActivity: false,
+    });
+    const renderer = await renderVault();
+    const view = scrollView(renderer);
+
+    await act(async () => {
+      view.props.onScrollBeginDrag();
+      view.props.onScrollEndDrag(scrollEvent(100, 200));
+      view.props.onScroll(scrollEvent());
+      await settle();
+    });
+
+    expect(api.listVaultActivity).toHaveBeenCalledOnce();
+    expect(api.listVaultActivity).toHaveBeenCalledWith(connection, "one");
+  });
+
+  it("restores loaded pages and the saved offset after the page remounts", async () => {
+    api.listVaultActivity.mockResolvedValue({
+      activity: [activity("zero", 0)],
+      hasOlderActivity: false,
+    });
+    const first = await renderVault();
+    const firstView = scrollView(first);
+
+    await act(async () => {
+      firstView.props.onScrollBeginDrag();
+      firstView.props.onScroll(scrollEvent());
+      await settle();
+      firstView.props.onScrollEndDrag(scrollEvent(320));
+      await settle();
+    });
+    await act(async () => {
+      first.unmount();
+      await settle();
+    });
+    scroll.scrollTo.mockClear();
+
+    const restored = await renderVault();
+    const restoredView = scrollView(restored);
+    await act(async () => {
+      restoredView.props.onContentSizeChange(0, 1_000);
+      await settle();
+    });
+
+    const labels = restored.root
+      .findAllByType(Probe)
+      .map((node) => node.props.label)
+      .filter((label): label is string => typeof label === "string");
+    expect(labels).toContain("secret-zero");
+    expect(scroll.scrollTo).toHaveBeenCalledWith({ y: 320, animated: false });
+    expect(api.listVaultActivity).toHaveBeenCalledOnce();
+  });
+
+  it("compensates the offset when a live refresh prepends newer activity", async () => {
+    let resolve!: (value: Vault) => void;
+    api.getVault
+      .mockResolvedValueOnce(
+        vault(
+          [
+            activity("five", 5),
+            activity("four", 4),
+            activity("three", 3),
+            activity("two", 2),
+            activity("one", 1),
+          ],
+          true,
+        ),
+      )
+      .mockReturnValueOnce(
+        new Promise((complete) => {
+          resolve = complete;
+        }),
+      );
+    const renderer = await renderVault();
+    const view = scrollView(renderer);
+
+    await act(async () => {
+      view.props.onScroll(scrollEvent(300));
+      view.props.onContentSizeChange(0, 1_000);
+      live.vaultVersion = 1;
+      renderer.update(createElement(VaultPage));
+      await settle();
+    });
+    await act(async () => {
+      resolve(vault([activity("six", 6), activity("five", 5)], true));
+      await settle();
+    });
+    await act(async () => {
+      scrollView(renderer).props.onContentSizeChange(0, 1_200);
+      await settle();
+    });
+
+    expect(scroll.scrollTo).toHaveBeenLastCalledWith({ y: 500, animated: false });
   });
 });

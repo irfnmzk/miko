@@ -8,6 +8,7 @@ import {
   type NativeSyntheticEvent,
   Share,
   ScrollView,
+  type ScrollViewInstance,
   View,
 } from "react-native";
 
@@ -39,7 +40,15 @@ import {
   revokeAuthSession,
 } from "@/settings/workspace-settings-api";
 import { vaultTimestampText, workspaceBuiltText } from "@/settings/timestamp-text";
-import { isNearActivityEnd, mergeVaultActivity, reconcileVault } from "@/settings/vault-activity";
+import { isNearActivityEnd } from "@/settings/vault-activity";
+import {
+  beginVaultActivityPage,
+  failVaultActivityPage,
+  finishVaultActivityPage,
+  reconcileVaultActivity,
+  saveVaultActivityScroll,
+  useVaultActivityStore,
+} from "@/settings/vault-activity-store";
 import { sharePairingCode } from "./pairing-share";
 import { AccountPage } from "@/settings/account-page";
 import { useSettingsAction } from "@/settings/use-settings-action";
@@ -340,85 +349,103 @@ function MembersPage() {
 export function VaultPage() {
   const connection = useConnection();
   const navigation = useNavigation<Navigation>();
-  const vault = useSettingsRequest(
-    () => getVault(connection),
-    null as VaultData | null,
-    reconcileVault,
-  );
+  const vault = useSettingsRequest(() => getVault(connection), null as VaultData | null);
+  const activityState = useVaultActivityStore((state) => state.byServer[connection.server]);
   const bots = useLive((live) => live.bots);
   const vaultVersion = useLive((live) => live.vaultVersion);
   const action = useSettingsAction();
-  const [loadingActivity, setLoadingActivity] = useState(false);
-  const [activityError, setActivityError] = useState("");
   const [activityStatus, setActivityStatus] = useState("");
-  const activityRequest = useRef(false);
+  const scrollView = useRef<ScrollViewInstance>(null);
+  const scrollOffset = useRef(activityState?.scrollOffset ?? 0);
+  const contentHeight = useRef<number | null>(null);
+  const restoreScrollOffset = useRef(activityState?.scrollOffset ?? 0);
+  const refreshScrollOffset = useRef<number | null>(null);
   const userScrolling = useRef(false);
   const seenVaultVersion = useRef(vaultVersion);
 
   useEffect(() => {
+    if (vault.value !== null) reconcileVaultActivity(connection.server, vault.value);
+  }, [connection.server, vault.value]);
+
+  useEffect(() => {
     if (seenVaultVersion.current === vaultVersion) return;
     seenVaultVersion.current = vaultVersion;
+    if (contentHeight.current !== null && scrollOffset.current !== 0)
+      refreshScrollOffset.current = scrollOffset.current;
     void vault.refresh();
   }, [vault, vaultVersion]);
 
   async function loadOlderActivity(): Promise<void> {
-    const current = vault.value;
-    const before = current?.activity.at(-1)?.id;
-    if (
-      current === null ||
-      before === undefined ||
-      !current.hasOlderActivity ||
-      activityRequest.current
-    )
-      return;
-    activityRequest.current = true;
-    setLoadingActivity(true);
-    setActivityError("");
+    const before = beginVaultActivityPage(connection.server);
+    if (before === null) return;
     setActivityStatus("Loading older activity.");
     try {
       const page = await listVaultActivity(connection, before);
-      vault.setValue((loaded) => {
-        if (loaded === null) return loaded;
-        return {
-          ...loaded,
-          activity: mergeVaultActivity(loaded.activity, page.activity),
-          hasOlderActivity: page.hasOlderActivity,
-        };
-      });
+      finishVaultActivityPage(connection.server, page);
       setActivityStatus(
         page.activity.length === 0
           ? "End of activity."
           : `Loaded ${page.activity.length} older activity ${page.activity.length === 1 ? "entry" : "entries"}.`,
       );
     } catch (failure) {
-      setActivityError(describeError(failure, "Couldn't load older activity."));
+      const error = describeError(failure, "Couldn't load older activity.");
+      failVaultActivityPage(connection.server, error);
       setActivityStatus("Couldn't load older activity. Retry is available.");
-    } finally {
-      activityRequest.current = false;
-      setLoadingActivity(false);
     }
   }
 
   function scrollActivity(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    if (!userScrolling.current) return;
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    scrollOffset.current = contentOffset.y;
+    if (!userScrolling.current) return;
     if (isNearActivityEnd(contentOffset.y, layoutMeasurement.height, contentSize.height))
       void loadOlderActivity();
   }
 
+  function finishDrag(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    scrollActivity(event);
+    userScrolling.current = (event.nativeEvent.velocity?.y ?? 0) !== 0;
+    if (!userScrolling.current) saveVaultActivityScroll(connection.server, scrollOffset.current);
+  }
+
+  function finishMomentum(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    scrollActivity(event);
+    userScrolling.current = false;
+    saveVaultActivityScroll(connection.server, scrollOffset.current);
+  }
+
+  function contentSized(_width: number, height: number) {
+    const previousHeight = contentHeight.current;
+    contentHeight.current = height;
+    if (restoreScrollOffset.current > 0) {
+      scrollView.current?.scrollTo({ y: restoreScrollOffset.current, animated: false });
+      restoreScrollOffset.current = 0;
+    }
+    if (previousHeight === null || refreshScrollOffset.current === null) return;
+    const offset = refreshScrollOffset.current + height - previousHeight;
+    scrollView.current?.scrollTo({ y: offset, animated: false });
+    scrollOffset.current = offset;
+    refreshScrollOffset.current = null;
+    saveVaultActivityScroll(connection.server, offset);
+  }
+
   if (vault.value === null)
     return <Loading label="Reading vault" loading={vault.loading} error={vault.error} />;
-  const activity = vault.value.activity;
+  const activity = activityState?.activity ?? vault.value.activity;
+  const hasOlderActivity = activityState?.hasOlderActivity ?? vault.value.hasOlderActivity;
+  const loadingActivity = activityState?.pageStatus === "loading";
+  const activityError = activityState?.pageStatus === "failed" ? activityState.pageError : "";
   return (
     <ScrollView
+      ref={scrollView}
       contentContainerClassName="gap-6 px-4 pt-6 pb-10"
+      onContentSizeChange={contentSized}
       onScroll={scrollActivity}
       onScrollBeginDrag={() => {
         userScrolling.current = true;
       }}
-      onScrollEndDrag={() => {
-        userScrolling.current = false;
-      }}
+      onScrollEndDrag={finishDrag}
+      onMomentumScrollEnd={finishMomentum}
       scrollEventThrottle={16}
     >
       <View className="flex-row justify-end">
@@ -516,7 +543,7 @@ export function VaultPage() {
             />
           </View>
         ) : null}
-        {!vault.value.hasOlderActivity && activity.length > 0 && !loadingActivity ? (
+        {!hasOlderActivity && activity.length > 0 && !loadingActivity ? (
           <AppText
             accessibilityLiveRegion="polite"
             className="px-4 py-3 text-sm text-muted-foreground"

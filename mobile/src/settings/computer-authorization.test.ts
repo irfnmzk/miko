@@ -98,6 +98,7 @@ vi.mock("@/workspaces/server-context", () => ({
   ServerProvider: (props: { children?: ReactNode }) => props.children,
   useConnection: () => screen.connection,
 }));
+vi.mock("@/workspaces/secret-storage", () => ({ readSecret: vi.fn(), writeSecret: vi.fn() }));
 
 import { WorkspaceSettingDetailScreen } from "@/settings/workspace-setting-detail-screen";
 import { WorkspaceSettingScreen } from "@/settings/workspace-setting-screen";
