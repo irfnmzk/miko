@@ -36,6 +36,13 @@ function vault(entries: SecretUse[], hasOlderActivity: boolean): Vault {
   return { secrets: [], bots: [], activity: entries, hasOlderActivity };
 }
 
+function activityRange(newest: number, oldest: number): SecretUse[] {
+  return Array.from({ length: newest - oldest + 1 }, (_, index) => {
+    const number = newest - index;
+    return activity(String(number), number);
+  });
+}
+
 async function settleStorage(): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
@@ -113,6 +120,73 @@ describe("Vault activity state", () => {
       "two",
     ]);
     expect(restored?.hasOlderActivity).toBe(false);
+  });
+
+  it("rebuilds exhausted offline activity and resumes every missing page in order", () => {
+    const server = "https://desk.example.test";
+    reconcileVaultActivity(server, vault(activityRange(15, 11), true));
+    const retainedPage = beginVaultActivityPage(server);
+    if (retainedPage === null) throw new Error("Expected retained page request.");
+    expect(retainedPage.before).toBe("11");
+    finishVaultActivityPage(server, retainedPage, {
+      activity: activityRange(10, 1),
+      hasOlderActivity: false,
+    });
+
+    reconcileVaultActivity(server, vault(activityRange(26, 22), true));
+    let current = useVaultActivityStore.getState().byServer[server];
+    expect(current?.activity.map((entry) => entry.id)).toEqual(["26", "25", "24", "23", "22"]);
+    expect(current?.hasOlderActivity).toBe(true);
+    expect(current?.pageStatus).toBe("idle");
+
+    const firstFreshPage = beginVaultActivityPage(server);
+    if (firstFreshPage === null) throw new Error("Expected first fresh page request.");
+    expect(firstFreshPage.before).toBe("22");
+    finishVaultActivityPage(server, firstFreshPage, {
+      activity: activityRange(21, 12),
+      hasOlderActivity: true,
+    });
+
+    const secondFreshPage = beginVaultActivityPage(server);
+    if (secondFreshPage === null) throw new Error("Expected second fresh page request.");
+    expect(secondFreshPage.before).toBe("12");
+    finishVaultActivityPage(server, secondFreshPage, {
+      activity: activityRange(11, 1),
+      hasOlderActivity: false,
+    });
+
+    current = useVaultActivityStore.getState().byServer[server];
+    expect(current?.activity.map((entry) => entry.id)).toEqual(
+      activityRange(26, 1).map((entry) => entry.id),
+    );
+    expect(current?.hasOlderActivity).toBe(false);
+  });
+
+  it("ignores a stale page after a fresh snapshot replaces its cursor boundary", () => {
+    const server = "https://desk.example.test";
+    reconcileVaultActivity(server, vault(activityRange(5, 1), true));
+    const stalePage = beginVaultActivityPage(server);
+    if (stalePage === null) throw new Error("Expected stale page request.");
+
+    reconcileVaultActivity(server, vault(activityRange(16, 12), true));
+    const freshPage = beginVaultActivityPage(server);
+    if (freshPage === null) throw new Error("Expected fresh page request.");
+    expect(freshPage.before).toBe("12");
+
+    finishVaultActivityPage(server, stalePage, {
+      activity: [activity("stale", 0)],
+      hasOlderActivity: false,
+    });
+    finishVaultActivityPage(server, freshPage, {
+      activity: activityRange(11, 1),
+      hasOlderActivity: false,
+    });
+
+    const current = useVaultActivityStore.getState().byServer[server];
+    expect(current?.activity.map((entry) => entry.id)).toEqual(
+      activityRange(16, 1).map((entry) => entry.id),
+    );
+    expect(current?.hasOlderActivity).toBe(false);
   });
 
   it("serializes removal after an in-flight writer so activity cannot return", async () => {

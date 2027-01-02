@@ -9,8 +9,18 @@ export function mergeVaultActivity(current: SecretUse[], incoming: SecretUse[]):
   });
 }
 
+export function sharesVaultActivity(current: SecretUse[], incoming: SecretUse[]): boolean {
+  const currentIDs = new Set(current.map((entry) => entry.id));
+  return incoming.some((entry) => currentIDs.has(entry.id));
+}
+
 export function reconcileVault(current: Vault | null, incoming: Vault | null): Vault | null {
-  if (incoming === null || current === null) return incoming;
+  if (
+    incoming === null ||
+    current === null ||
+    !sharesVaultActivity(current.activity, incoming.activity)
+  )
+    return incoming;
   return {
     ...incoming,
     activity: mergeVaultActivity(current.activity, incoming.activity),

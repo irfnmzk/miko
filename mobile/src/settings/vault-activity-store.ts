@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 import type { SecretUse, SecretUsePage, Vault } from "~/api/types";
 
-import { mergeVaultActivity } from "@/settings/vault-activity";
+import { mergeVaultActivity, reconcileVault, sharesVaultActivity } from "@/settings/vault-activity";
 import { readSecret, writeSecret } from "@/workspaces/secret-storage";
 
 const vaultActivityKey = "vault-activity";
@@ -193,9 +193,17 @@ export function reconcileVaultActivity(
     replaceActivity(server, next);
     return next;
   }
+  const hasSharedActivity = sharesVaultActivity(current.activity, vault.activity);
+  const reconciled = reconcileVault(
+    { ...vault, activity: current.activity, hasOlderActivity: current.hasOlderActivity },
+    vault,
+  );
+  if (reconciled === null) return undefined;
   const next = {
     ...current,
-    activity: mergeVaultActivity(current.activity, vault.activity),
+    activity: reconciled.activity,
+    hasOlderActivity: reconciled.hasOlderActivity,
+    ...(hasSharedActivity ? {} : { pageStatus: "idle" as const, pageError: "" }),
   };
   replaceActivity(server, next);
   return next;
@@ -223,7 +231,12 @@ export function finishVaultActivityPage(
 ): void {
   if (isClearingActivity(server) || request.generation !== vaultActivityGeneration(server)) return;
   const current = activityOf(server);
-  if (current === undefined || current.pageStatus !== "loading") return;
+  if (
+    current === undefined ||
+    current.pageStatus !== "loading" ||
+    current.activity.at(-1)?.id !== request.before
+  )
+    return;
   replaceActivity(server, {
     ...current,
     activity: mergeVaultActivity(current.activity, page.activity),
@@ -240,7 +253,12 @@ export function failVaultActivityPage(
 ): void {
   if (isClearingActivity(server) || request.generation !== vaultActivityGeneration(server)) return;
   const current = activityOf(server);
-  if (current === undefined || current.pageStatus !== "loading") return;
+  if (
+    current === undefined ||
+    current.pageStatus !== "loading" ||
+    current.activity.at(-1)?.id !== request.before
+  )
+    return;
   replaceActivity(server, { ...current, pageStatus: "failed", pageError: error });
 }
 

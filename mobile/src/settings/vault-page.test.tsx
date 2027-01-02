@@ -75,6 +75,13 @@ function vault(entries: SecretUse[], hasOlderActivity: boolean): Vault {
   return { secrets: [], bots: [], activity: entries, hasOlderActivity };
 }
 
+function activityRange(newest: number, oldest: number): SecretUse[] {
+  return Array.from({ length: newest - oldest + 1 }, (_, index) => {
+    const number = newest - index;
+    return activity(String(number), number);
+  });
+}
+
 function scrollEvent(offset = 500, velocity = 0) {
   return {
     nativeEvent: {
@@ -209,6 +216,57 @@ describe("VaultPage activity", () => {
       .filter((label): label is string => typeof label === "string");
     expect(labels).toContain("secret-five");
     expect(labels).toContain("secret-zero");
+  });
+
+  it("rebuilds exhausted offline pages when a live refresh skips the retained boundary", async () => {
+    api.getVault
+      .mockResolvedValueOnce(vault(activityRange(15, 11), true))
+      .mockResolvedValueOnce(vault(activityRange(26, 22), true));
+    api.listVaultActivity
+      .mockResolvedValueOnce({ activity: activityRange(10, 1), hasOlderActivity: false })
+      .mockResolvedValueOnce({ activity: activityRange(21, 12), hasOlderActivity: true })
+      .mockResolvedValueOnce({ activity: activityRange(11, 1), hasOlderActivity: false });
+    const renderer = await renderVault();
+
+    await act(async () => {
+      scrollView(renderer).props.onScrollBeginDrag();
+      scrollView(renderer).props.onScroll(scrollEvent());
+      await settle();
+    });
+    expect(api.listVaultActivity).toHaveBeenLastCalledWith(connection, "11");
+
+    await act(async () => {
+      live.vaultVersion = 1;
+      renderer.update(createElement(VaultPage));
+      await settle();
+    });
+
+    await act(async () => {
+      scrollView(renderer).props.onScrollBeginDrag();
+      scrollView(renderer).props.onScroll(scrollEvent());
+      await settle();
+    });
+    expect(api.listVaultActivity).toHaveBeenLastCalledWith(connection, "22");
+
+    await act(async () => {
+      scrollView(renderer).props.onScrollBeginDrag();
+      scrollView(renderer).props.onScroll(scrollEvent());
+      await settle();
+    });
+    expect(api.listVaultActivity).toHaveBeenLastCalledWith(connection, "12");
+
+    const labels = renderer.root
+      .findAllByType(Probe)
+      .map((node) => node.props.label)
+      .filter((label): label is string => typeof label === "string");
+    expect(labels.filter((label) => label.startsWith("secret-"))).toEqual(
+      activityRange(26, 1).map((entry) => `secret-${entry.id}`),
+    );
+    const text = renderer.root
+      .findAllByType(Probe)
+      .map((node) => node.props.children)
+      .filter((value): value is string => typeof value === "string");
+    expect(text).toContain("End of activity.");
   });
 
   it("retains paging eligibility through a drag that reaches the end during momentum", async () => {

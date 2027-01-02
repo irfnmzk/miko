@@ -29,6 +29,31 @@ describe("mergeVaultActivity", () => {
     expect(merged.map((entry) => entry.id)).toEqual(["five", "four", "three"]);
   });
 
+  it("rebuilds a stale retained cache from a non-overlapping first page", () => {
+    const reconciled = reconcileVault(
+      vault(
+        [
+          activity("five", "2027-01-01T00:05:00Z"),
+          activity("four", "2027-01-01T00:04:00Z"),
+          activity("three", "2027-01-01T00:03:00Z"),
+        ],
+        false,
+      ),
+      vault(
+        [
+          activity("ten", "2027-01-01T00:10:00Z"),
+          activity("nine", "2027-01-01T00:09:00Z"),
+          activity("eight", "2027-01-01T00:08:00Z"),
+        ],
+        true,
+      ),
+    );
+
+    if (reconciled === null) throw new Error("Expected reconciled vault.");
+    expect(reconciled.activity.map((entry) => entry.id)).toEqual(["ten", "nine", "eight"]);
+    expect(reconciled.hasOlderActivity).toBe(true);
+  });
+
   it("reconciles a refresh without discarding older loaded pages", () => {
     const reconciled = reconcileVault(
       vault(
