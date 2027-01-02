@@ -635,14 +635,6 @@ function VaultActivityPage(props: { connection: Connection }) {
             {activityStatus}
           </AppText>
         ) : null}
-        {loadingActivity ? (
-          <AppText
-            accessibilityLiveRegion="polite"
-            className="px-4 py-3 text-sm text-muted-foreground"
-          >
-            Loading older activity.
-          </AppText>
-        ) : null}
         {activityError ? (
           <View className="gap-2 px-4 py-3">
             <ErrorLine message={activityError} />

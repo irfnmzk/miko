@@ -198,6 +198,39 @@ describe("VaultPage activity", () => {
     expect(text).toContain("End of activity.");
   });
 
+  it("announces page status once from request start through completion", async () => {
+    let resolve!: (value: { activity: SecretUse[]; hasOlderActivity: boolean }) => void;
+    api.listVaultActivity.mockReturnValue(
+      new Promise((complete) => {
+        resolve = complete;
+      }),
+    );
+    const renderer = await renderVault();
+    const view = scrollView(renderer);
+
+    expect(activityStatusMessages(renderer)).toEqual([]);
+
+    await act(async () => {
+      view.props.onScrollBeginDrag();
+      view.props.onScroll(scrollEvent());
+      await settle();
+    });
+    const loadingMessages = activityStatusMessages(renderer);
+    expect(loadingMessages).toEqual(["Loading older activity."]);
+    expect(loadingMessages.filter((message) => message === "Loading older activity.")).toHaveLength(
+      1,
+    );
+
+    await act(async () => {
+      resolve({ activity: [activity("zero", 0)], hasOlderActivity: false });
+      await settle();
+    });
+    expect(activityStatusMessages(renderer)).toEqual([
+      "Loaded 1 older activity entry.",
+      "End of activity.",
+    ]);
+  });
+
   it("keeps loaded activity and retries only the failed page", async () => {
     api.listVaultActivity
       .mockRejectedValueOnce(new Error("offline"))
