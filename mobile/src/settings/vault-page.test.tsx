@@ -231,6 +231,20 @@ describe("VaultPage activity", () => {
     ]);
   });
 
+  it("announces an empty final page once from terminal activity status", async () => {
+    api.listVaultActivity.mockResolvedValue({ activity: [], hasOlderActivity: false });
+    const renderer = await renderVault();
+    const view = scrollView(renderer);
+
+    await act(async () => {
+      view.props.onScrollBeginDrag();
+      view.props.onScroll(scrollEvent());
+      await settle();
+    });
+
+    expect(activityStatusMessages(renderer)).toEqual(["End of activity."]);
+  });
+
   it("keeps loaded activity and retries only the failed page", async () => {
     api.listVaultActivity
       .mockRejectedValueOnce(new Error("offline"))

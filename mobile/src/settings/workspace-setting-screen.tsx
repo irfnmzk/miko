@@ -494,7 +494,7 @@ function VaultActivityPage(props: { connection: Connection }) {
       activityStatusRequest.current = null;
       setActivityStatus(
         page.activity.length === 0
-          ? "End of activity."
+          ? ""
           : `Loaded ${page.activity.length} older activity ${page.activity.length === 1 ? "entry" : "entries"}.`,
       );
     } catch (failure) {
