@@ -13,15 +13,38 @@ import (
 	"testing"
 
 	"github.com/irfnmzk/miko/internal/agent/home"
+	"github.com/irfnmzk/miko/internal/store"
 )
 
 const fakeRuntimeVariable = "MIKO_FLEET_FAKE_RUNTIME"
+
+var fixtureDatabase []byte
 
 func TestMain(m *testing.M) {
 	if state := os.Getenv(fakeRuntimeVariable); state != "" {
 		os.Exit(runFakeRuntime(state, os.Args[1:]))
 	}
-	os.Exit(m.Run())
+	folder, err := os.MkdirTemp("", "miko-fleet-fixture-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "create fixture folder:", err)
+		os.Exit(1)
+	}
+	database, err := store.Open(filepath.Join(folder, "miko.db"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "open fixture database:", err)
+		os.RemoveAll(folder)
+		os.Exit(1)
+	}
+	database.Close()
+	fixtureDatabase, err = os.ReadFile(filepath.Join(folder, "miko.db"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "read fixture database:", err)
+		os.RemoveAll(folder)
+		os.Exit(1)
+	}
+	status := m.Run()
+	os.RemoveAll(folder)
+	os.Exit(status)
 }
 
 func runFakeRuntime(state string, arguments []string) int {

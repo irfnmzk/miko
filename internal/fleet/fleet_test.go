@@ -30,6 +30,9 @@ type fixture struct {
 func newFixture(t *testing.T, localCommand string) fixture {
 	t.Helper()
 	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, "miko.db"), fixtureDatabase, 0o600); err != nil {
+		t.Fatalf("copy fixture database: %v", err)
+	}
 	database, err := store.Open(filepath.Join(home, "miko.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
@@ -38,6 +41,17 @@ func newFixture(t *testing.T, localCommand string) fixture {
 	service := New(Options{Store: database, Home: home, HostRoot: filepath.Join(home, "bots"), LocalCommand: localCommand, BuiltInName: "miko-computer-test", Image: "miko-computer:test"})
 	t.Cleanup(service.Close)
 	return fixture{service: service, store: database, home: home}
+}
+
+func TestNewFleetFixturesUseSeparateDatabases(t *testing.T) {
+	first := newFixture(t, "docker")
+	if _, err := first.service.CreateStandalone(context.Background(), "sandbox", "https://miko.example.ts.net"); err != nil {
+		t.Fatalf("create standalone computer: %v", err)
+	}
+	second := newFixture(t, "docker")
+	if _, err := second.store.ComputerByName(context.Background(), "sandbox"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("expected a separate fixture database, got %v", err)
+	}
 }
 
 func needsUnixTrue(t *testing.T) {
