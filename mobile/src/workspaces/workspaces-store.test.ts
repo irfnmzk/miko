@@ -18,6 +18,7 @@ import {
 } from "@/settings/vault-activity-store";
 import {
   forgetWorkspace,
+  loadWorkspaces,
   rememberWorkspace,
   startForgetWorkspace,
   useWorkspacesStore,
@@ -178,7 +179,7 @@ describe("workspace activity teardown", () => {
     });
     storage.values.set(tokenKey(server), oldConnection.token);
     storage.writeSecret.mockImplementation(async (key: string, value: string) => {
-      if (key === tokenKey(server) && value === "member-two-token") {
+      if (key === tokenKey(server) && value.includes("member-two-token")) {
         tokenWriteStarted.resolve();
         await releaseTokenWrite.promise;
       }
@@ -228,9 +229,85 @@ describe("workspace activity teardown", () => {
       server,
       token: "member-two-token",
     });
-    expect(storage.values.get(tokenKey(server))).toBe("member-two-token");
+    expect(JSON.parse(storage.values.get(tokenKey(server)) ?? "{}")).toMatchObject({
+      token: "member-two-token",
+    });
     expect(JSON.parse(storage.values.get("workspaces") ?? "[]")).toEqual([
       { server, name: "desk.example.test" },
     ]);
+  });
+
+  it("does not restore a prior token after a newer same-server pair is staged", async () => {
+    const server = "https://desk.example.test";
+    await rememberWorkspace(server, "member-one-token");
+    storage.writeSecret.mockImplementation(async (key: string, value: string) => {
+      if (key === "vault-activity") throw new Error("SecureStore unavailable");
+      storage.values.set(key, value);
+    });
+
+    await expect(rememberWorkspace(server, "member-two-token")).rejects.toThrow(
+      "SecureStore unavailable",
+    );
+    expect(JSON.parse(storage.values.get("workspace-lifecycle") ?? "{}")).toMatchObject({
+      [server]: { kind: "remember", revision: 2 },
+    });
+
+    useWorkspacesStore.setState({ loaded: false, workspaces: [], connections: {} });
+    await loadWorkspaces();
+
+    expect(useWorkspacesStore.getState().connections[server]).toBeUndefined();
+    expect(storage.values.get(tokenKey(server))).toBeUndefined();
+    expect(JSON.parse(storage.values.get("workspaces") ?? "[]")).toEqual([]);
+  });
+
+  it("recovers a queued removal after a newer token write before list deletion", async () => {
+    const server = "https://desk.example.test";
+    const tokenWriteStarted = deferred<void>();
+    const removalIntentWritten = deferred<void>();
+    const firstDeleteStarted = deferred<void>();
+    const releaseTokenWrite = deferred<void>();
+    const releaseFirstDelete = deferred<void>();
+    let deletingToken = 0;
+    storage.values.set("workspaces", JSON.stringify([{ server, name: "Desk" }]));
+    storage.values.set(tokenKey(server), "member-one-token");
+    storage.writeSecret.mockImplementation(async (key: string, value: string) => {
+      if (key === tokenKey(server) && value.includes("member-two-token")) {
+        tokenWriteStarted.resolve();
+        await releaseTokenWrite.promise;
+      }
+      if (key === "workspace-lifecycle" && value.includes('"kind":"forget"')) {
+        removalIntentWritten.resolve();
+      }
+      storage.values.set(key, value);
+    });
+    storage.deleteSecret.mockImplementation(async (key: string) => {
+      if (key === tokenKey(server) && deletingToken++ === 0) {
+        firstDeleteStarted.resolve();
+        await releaseFirstDelete.promise;
+      }
+      storage.values.delete(key);
+    });
+
+    const rePair = rememberWorkspace(server, "member-two-token");
+    await tokenWriteStarted.promise;
+    const remove = forgetWorkspace(server);
+    await removalIntentWritten.promise;
+    releaseTokenWrite.resolve();
+    await firstDeleteStarted.promise;
+
+    useWorkspacesStore.setState({ loaded: false, workspaces: [], connections: {} });
+    await loadWorkspaces();
+
+    expect(useWorkspacesStore.getState()).toMatchObject({
+      loaded: true,
+      workspaces: [],
+      connections: {},
+    });
+    expect(storage.values.get(tokenKey(server))).toBeUndefined();
+    expect(JSON.parse(storage.values.get("workspaces") ?? "[]")).toEqual([]);
+    expect(JSON.parse(storage.values.get("workspace-lifecycle") ?? "{}")).toEqual({});
+
+    releaseFirstDelete.resolve();
+    await Promise.all([rePair, remove]);
   });
 });
