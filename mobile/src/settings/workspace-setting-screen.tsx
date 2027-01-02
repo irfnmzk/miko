@@ -471,7 +471,10 @@ function VaultActivityPage(props: { connection: Connection }) {
     setActivityStatus("Loading older activity.");
     try {
       const page = await listVaultActivity(connection, request.before);
-      finishVaultActivityPage(connection.server, request, page);
+      if (finishVaultActivityPage(connection.server, request, page) === "discarded") {
+        setActivityStatus("");
+        return;
+      }
       setActivityStatus(
         page.activity.length === 0
           ? "End of activity."
@@ -479,7 +482,10 @@ function VaultActivityPage(props: { connection: Connection }) {
       );
     } catch (failure) {
       const error = describeError(failure, "Couldn't load older activity.");
-      failVaultActivityPage(connection.server, request, error);
+      if (failVaultActivityPage(connection.server, request, error) === "discarded") {
+        setActivityStatus("");
+        return;
+      }
       setActivityStatus("Couldn't load older activity. Retry is available.");
     }
   }

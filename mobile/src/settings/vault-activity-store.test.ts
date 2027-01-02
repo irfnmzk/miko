@@ -173,20 +173,39 @@ describe("Vault activity state", () => {
     if (freshPage === null) throw new Error("Expected fresh page request.");
     expect(freshPage.before).toBe("12");
 
-    finishVaultActivityPage(server, stalePage, {
-      activity: [activity("stale", 0)],
-      hasOlderActivity: false,
-    });
-    finishVaultActivityPage(server, freshPage, {
-      activity: activityRange(11, 1),
-      hasOlderActivity: false,
-    });
+    expect(
+      finishVaultActivityPage(server, stalePage, {
+        activity: [activity("stale", 0)],
+        hasOlderActivity: false,
+      }),
+    ).toBe("discarded");
+    expect(
+      finishVaultActivityPage(server, freshPage, {
+        activity: activityRange(11, 1),
+        hasOlderActivity: false,
+      }),
+    ).toBe("applied");
 
     const current = useVaultActivityStore.getState().byServer[server];
     expect(current?.activity.map((entry) => entry.id)).toEqual(
       activityRange(16, 1).map((entry) => entry.id),
     );
     expect(current?.hasOlderActivity).toBe(false);
+  });
+
+  it("discards a stale page failure after a fresh snapshot replaces its cursor boundary", () => {
+    const server = "https://desk.example.test";
+    reconcileVaultActivity(server, vault(activityRange(5, 1), true));
+    const stalePage = beginVaultActivityPage(server);
+    if (stalePage === null) throw new Error("Expected stale page request.");
+
+    reconcileVaultActivity(server, vault(activityRange(16, 12), true));
+
+    expect(failVaultActivityPage(server, stalePage, "offline")).toBe("discarded");
+    expect(useVaultActivityStore.getState().byServer[server]).toMatchObject({
+      pageStatus: "idle",
+      pageError: "",
+    });
   });
 
   it("serializes removal after an in-flight writer so activity cannot return", async () => {

@@ -26,6 +26,8 @@ export interface VaultActivityPageRequest {
   generation: number;
 }
 
+export type VaultActivityPageResult = "applied" | "discarded";
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -228,15 +230,16 @@ export function finishVaultActivityPage(
   server: string,
   request: VaultActivityPageRequest,
   page: SecretUsePage,
-): void {
-  if (isClearingActivity(server) || request.generation !== vaultActivityGeneration(server)) return;
+): VaultActivityPageResult {
+  if (isClearingActivity(server) || request.generation !== vaultActivityGeneration(server))
+    return "discarded";
   const current = activityOf(server);
   if (
     current === undefined ||
     current.pageStatus !== "loading" ||
     current.activity.at(-1)?.id !== request.before
   )
-    return;
+    return "discarded";
   replaceActivity(server, {
     ...current,
     activity: mergeVaultActivity(current.activity, page.activity),
@@ -244,22 +247,25 @@ export function finishVaultActivityPage(
     pageStatus: "idle",
     pageError: "",
   });
+  return "applied";
 }
 
 export function failVaultActivityPage(
   server: string,
   request: VaultActivityPageRequest,
   error: string,
-): void {
-  if (isClearingActivity(server) || request.generation !== vaultActivityGeneration(server)) return;
+): VaultActivityPageResult {
+  if (isClearingActivity(server) || request.generation !== vaultActivityGeneration(server))
+    return "discarded";
   const current = activityOf(server);
   if (
     current === undefined ||
     current.pageStatus !== "loading" ||
     current.activity.at(-1)?.id !== request.before
   )
-    return;
+    return "discarded";
   replaceActivity(server, { ...current, pageStatus: "failed", pageError: error });
+  return "applied";
 }
 
 export function saveVaultActivityScroll(server: string, scrollOffset: number): void {

@@ -120,6 +120,14 @@ function buttons(renderer: ReactTestRenderer, label: string) {
   return renderer.root.findAllByType(Probe).filter((node) => node.props.label === label);
 }
 
+function activityStatusMessages(renderer: ReactTestRenderer): string[] {
+  return renderer.root
+    .findAllByType(Probe)
+    .filter((node) => node.props.accessibilityLiveRegion === "polite")
+    .map((node) => node.props.children)
+    .filter((value): value is string => typeof value === "string");
+}
+
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
@@ -267,6 +275,76 @@ describe("VaultPage activity", () => {
       .map((node) => node.props.children)
       .filter((value): value is string => typeof value === "string");
     expect(text).toContain("End of activity.");
+  });
+
+  it("does not announce a stale loaded page after a live refresh changes its cursor boundary", async () => {
+    let resolvePage!: (value: { activity: SecretUse[]; hasOlderActivity: boolean }) => void;
+    api.getVault
+      .mockResolvedValueOnce(vault(activityRange(5, 1), true))
+      .mockResolvedValueOnce(vault(activityRange(16, 12), true));
+    api.listVaultActivity.mockReturnValue(
+      new Promise((complete) => {
+        resolvePage = complete;
+      }),
+    );
+    const renderer = await renderVault();
+
+    await act(async () => {
+      scrollView(renderer).props.onScrollBeginDrag();
+      scrollView(renderer).props.onScroll(scrollEvent());
+      await settle();
+      live.vaultVersion = 1;
+      renderer.update(createElement(VaultPage));
+      await settle();
+    });
+    expect(api.listVaultActivity).toHaveBeenCalledWith(connection, "1");
+
+    await act(async () => {
+      resolvePage({ activity: [activity("stale", 0)], hasOlderActivity: false });
+      await settle();
+    });
+
+    expect(activityStatusMessages(renderer)).not.toContain("Loaded 1 older activity entry.");
+    expect(activityStatusMessages(renderer)).not.toContain("End of activity.");
+    expect(
+      renderer.root
+        .findAllByType(Probe)
+        .map((node) => node.props.label)
+        .filter((label): label is string => typeof label === "string"),
+    ).not.toContain("secret-stale");
+  });
+
+  it("does not announce retry for a stale page failure after a live refresh changes its cursor boundary", async () => {
+    let rejectPage!: (reason: unknown) => void;
+    api.getVault
+      .mockResolvedValueOnce(vault(activityRange(5, 1), true))
+      .mockResolvedValueOnce(vault(activityRange(16, 12), true));
+    api.listVaultActivity.mockReturnValue(
+      new Promise((_complete, reject) => {
+        rejectPage = reject;
+      }),
+    );
+    const renderer = await renderVault();
+
+    await act(async () => {
+      scrollView(renderer).props.onScrollBeginDrag();
+      scrollView(renderer).props.onScroll(scrollEvent());
+      await settle();
+      live.vaultVersion = 1;
+      renderer.update(createElement(VaultPage));
+      await settle();
+    });
+    expect(api.listVaultActivity).toHaveBeenCalledWith(connection, "1");
+
+    await act(async () => {
+      rejectPage(new Error("offline"));
+      await settle();
+    });
+
+    expect(activityStatusMessages(renderer)).not.toContain(
+      "Couldn't load older activity. Retry is available.",
+    );
+    expect(buttons(renderer, "Retry loading activity")).toHaveLength(0);
   });
 
   it("retains paging eligibility through a drag that reaches the end during momentum", async () => {
