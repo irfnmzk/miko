@@ -19,6 +19,7 @@ import {
 import {
   forgetWorkspace,
   rememberWorkspace,
+  startForgetWorkspace,
   useWorkspacesStore,
 } from "@/workspaces/workspaces-store";
 
@@ -35,6 +36,18 @@ function activity(id: string): SecretUse {
 
 function vault(entries: SecretUse[]): Vault {
   return { secrets: [], bots: [], activity: entries, hasOlderActivity: false };
+}
+
+function deferred<Value>() {
+  let resolve!: (value: Value | PromiseLike<Value>) => void;
+  const promise = new Promise<Value>((complete) => {
+    resolve = complete;
+  });
+  return { promise, resolve };
+}
+
+function tokenKey(server: string): string {
+  return `token-${server.replace(/[^A-Za-z0-9._-]/g, "_")}`;
 }
 
 async function settleStorage(): Promise<void> {
@@ -107,6 +120,117 @@ describe("workspace activity teardown", () => {
     expect(JSON.parse(storage.values.get("vault-activity") ?? "{}")).not.toHaveProperty(server);
     useVaultActivityStore.setState({ byServer: {} });
     await loadVaultActivity();
-    expect(useVaultActivityStore.getState().byServer[server]).toBeUndefined();
+    expect(useVaultActivityStore.getState().byServer).not.toHaveProperty(server);
+  });
+
+  it("preserves workspace state when removal cannot clear its activity", async () => {
+    const server = "https://desk.example.test";
+    const workspace = { server, name: "Desk" };
+    const connection = { server, token: "member-token" };
+    useWorkspacesStore.setState({ workspaces: [workspace], connections: { [server]: connection } });
+    reconcileVaultActivity(server, vault([activity("member-one")]));
+    await settleStorage();
+    storage.writeSecret.mockRejectedValueOnce(new Error("SecureStore unavailable"));
+
+    await expect(forgetWorkspace(server)).rejects.toThrow("SecureStore unavailable");
+
+    expect(useWorkspacesStore.getState().workspaces).toEqual([workspace]);
+    expect(useWorkspacesStore.getState().connections).toEqual({ [server]: connection });
+    expect(
+      useVaultActivityStore.getState().byServer[server]?.activity.map((entry) => entry.id),
+    ).toEqual(["member-one"]);
+  });
+
+  it("does not let a failed removal retry remove a newer re-pair", async () => {
+    const server = "https://desk.example.test";
+    const workspace = { server, name: "Desk" };
+    const oldConnection = { server, token: "member-one-token" };
+    useWorkspacesStore.setState({
+      workspaces: [workspace],
+      connections: { [server]: oldConnection },
+    });
+    reconcileVaultActivity(server, vault([activity("member-one")]));
+    await settleStorage();
+    storage.writeSecret.mockRejectedValueOnce(new Error("SecureStore unavailable"));
+    const retryRemove = startForgetWorkspace(server);
+
+    await expect(retryRemove()).rejects.toThrow("SecureStore unavailable");
+    await rememberWorkspace(server, "member-two-token");
+    await retryRemove();
+
+    expect(useWorkspacesStore.getState().workspaces).toEqual([
+      { server, name: "desk.example.test" },
+    ]);
+    expect(useWorkspacesStore.getState().connections[server]).toEqual({
+      server,
+      token: "member-two-token",
+    });
+  });
+
+  it("leaves a re-pair removed when removal is requested before its token write finishes", async () => {
+    const server = "https://desk.example.test";
+    const oldConnection = { server, token: "member-one-token" };
+    const tokenWriteStarted = deferred<void>();
+    const releaseTokenWrite = deferred<void>();
+    useWorkspacesStore.setState({
+      workspaces: [{ server, name: "Desk" }],
+      connections: { [server]: oldConnection },
+    });
+    storage.values.set(tokenKey(server), oldConnection.token);
+    storage.writeSecret.mockImplementation(async (key: string, value: string) => {
+      if (key === tokenKey(server) && value === "member-two-token") {
+        tokenWriteStarted.resolve();
+        await releaseTokenWrite.promise;
+      }
+      storage.values.set(key, value);
+    });
+
+    const rePair = rememberWorkspace(server, "member-two-token");
+    await tokenWriteStarted.promise;
+    const remove = forgetWorkspace(server);
+    releaseTokenWrite.resolve();
+    await Promise.all([rePair, remove]);
+
+    expect(useWorkspacesStore.getState().workspaces).toEqual([]);
+    expect(useWorkspacesStore.getState().connections[server]).toBeUndefined();
+    expect(storage.values.get(tokenKey(server))).toBeUndefined();
+    expect(JSON.parse(storage.values.get("workspaces") ?? "[]")).toEqual([]);
+  });
+
+  it("keeps the latest re-pair when it follows an in-flight removal", async () => {
+    const server = "https://desk.example.test";
+    const oldConnection = { server, token: "member-one-token" };
+    const deleteStarted = deferred<void>();
+    const releaseDelete = deferred<void>();
+    useWorkspacesStore.setState({
+      workspaces: [{ server, name: "Desk" }],
+      connections: { [server]: oldConnection },
+    });
+    storage.values.set(tokenKey(server), oldConnection.token);
+    storage.deleteSecret.mockImplementation(async (key: string) => {
+      if (key === tokenKey(server)) {
+        deleteStarted.resolve();
+        await releaseDelete.promise;
+      }
+      storage.values.delete(key);
+    });
+
+    const remove = forgetWorkspace(server);
+    await deleteStarted.promise;
+    const rePair = rememberWorkspace(server, "member-two-token");
+    releaseDelete.resolve();
+    await Promise.all([remove, rePair]);
+
+    expect(useWorkspacesStore.getState().workspaces).toEqual([
+      { server, name: "desk.example.test" },
+    ]);
+    expect(useWorkspacesStore.getState().connections[server]).toEqual({
+      server,
+      token: "member-two-token",
+    });
+    expect(storage.values.get(tokenKey(server))).toBe("member-two-token");
+    expect(JSON.parse(storage.values.get("workspaces") ?? "[]")).toEqual([
+      { server, name: "desk.example.test" },
+    ]);
   });
 });
