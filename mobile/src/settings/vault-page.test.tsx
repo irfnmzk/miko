@@ -347,6 +347,110 @@ describe("VaultPage activity", () => {
     expect(buttons(renderer, "Retry loading activity")).toHaveLength(0);
   });
 
+  it("keeps a current loaded status when an earlier stale page succeeds", async () => {
+    let resolveStale!: (value: { activity: SecretUse[]; hasOlderActivity: boolean }) => void;
+    let resolveCurrent!: (value: { activity: SecretUse[]; hasOlderActivity: boolean }) => void;
+    api.getVault
+      .mockResolvedValueOnce(vault(activityRange(5, 1), true))
+      .mockResolvedValueOnce(vault(activityRange(16, 12), true));
+    api.listVaultActivity
+      .mockReturnValueOnce(
+        new Promise((complete) => {
+          resolveStale = complete;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise((complete) => {
+          resolveCurrent = complete;
+        }),
+      );
+    const renderer = await renderVault();
+
+    await act(async () => {
+      scrollView(renderer).props.onScrollBeginDrag();
+      scrollView(renderer).props.onScroll(scrollEvent());
+      await settle();
+    });
+    await act(async () => {
+      live.vaultVersion = 1;
+      renderer.update(createElement(VaultPage));
+      await settle();
+    });
+    await act(async () => {
+      scrollView(renderer).props.onScrollBeginDrag();
+      scrollView(renderer).props.onScroll(scrollEvent());
+      await settle();
+    });
+    expect(api.listVaultActivity).toHaveBeenLastCalledWith(connection, "12");
+
+    await act(async () => {
+      resolveCurrent({ activity: [activity("eleven", 11)], hasOlderActivity: false });
+      await settle();
+    });
+    expect(activityStatusMessages(renderer)).toContain("Loaded 1 older activity entry.");
+
+    await act(async () => {
+      resolveStale({ activity: [activity("stale", 0)], hasOlderActivity: false });
+      await settle();
+    });
+    expect(activityStatusMessages(renderer)).toContain("Loaded 1 older activity entry.");
+  });
+
+  it("keeps a current retry status when an earlier stale page fails", async () => {
+    let rejectStale!: (reason: unknown) => void;
+    let rejectCurrent!: (reason: unknown) => void;
+    api.getVault
+      .mockResolvedValueOnce(vault(activityRange(5, 1), true))
+      .mockResolvedValueOnce(vault(activityRange(16, 12), true));
+    api.listVaultActivity
+      .mockReturnValueOnce(
+        new Promise((_complete, reject) => {
+          rejectStale = reject;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise((_complete, reject) => {
+          rejectCurrent = reject;
+        }),
+      );
+    const renderer = await renderVault();
+
+    await act(async () => {
+      scrollView(renderer).props.onScrollBeginDrag();
+      scrollView(renderer).props.onScroll(scrollEvent());
+      await settle();
+    });
+    await act(async () => {
+      live.vaultVersion = 1;
+      renderer.update(createElement(VaultPage));
+      await settle();
+    });
+    await act(async () => {
+      scrollView(renderer).props.onScrollBeginDrag();
+      scrollView(renderer).props.onScroll(scrollEvent());
+      await settle();
+    });
+    expect(api.listVaultActivity).toHaveBeenLastCalledWith(connection, "12");
+
+    await act(async () => {
+      rejectCurrent(new Error("offline"));
+      await settle();
+    });
+    expect(activityStatusMessages(renderer)).toContain(
+      "Couldn't load older activity. Retry is available.",
+    );
+    expect(buttons(renderer, "Retry loading activity")).toHaveLength(1);
+
+    await act(async () => {
+      rejectStale(new Error("offline"));
+      await settle();
+    });
+    expect(activityStatusMessages(renderer)).toContain(
+      "Couldn't load older activity. Retry is available.",
+    );
+    expect(buttons(renderer, "Retry loading activity")).toHaveLength(1);
+  });
+
   it("retains paging eligibility through a drag that reaches the end during momentum", async () => {
     api.listVaultActivity.mockResolvedValue({
       activity: [activity("zero", 0)],

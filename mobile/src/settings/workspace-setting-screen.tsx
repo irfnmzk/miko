@@ -47,6 +47,7 @@ import {
   failVaultActivityPage,
   finishVaultActivityPage,
   reconcileVaultActivity,
+  type VaultActivityPageRequest,
   saveVaultActivityScroll,
   useVaultActivityStore,
   vaultActivityGeneration,
@@ -362,6 +363,7 @@ function VaultActivityPage(props: { connection: Connection }) {
   const vaultVersion = useLive((live) => live.vaultVersion);
   const action = useSettingsAction();
   const [activityStatus, setActivityStatus] = useState("");
+  const activityStatusRequest = useRef<VaultActivityPageRequest | null>(null);
   const [, setRefreshLayoutVersion] = useState(0);
   const scrollView = useRef<ScrollViewInstance>(null);
   const scrollOffset = useRef(activityState?.scrollOffset ?? 0);
@@ -390,8 +392,17 @@ function VaultActivityPage(props: { connection: Connection }) {
   );
 
   useEffect(() => {
-    if (vault.value !== null)
-      reconcileVaultActivity(connection.server, vault.value, activityGeneration.current);
+    if (vault.value !== null) {
+      const reconciled = reconcileVaultActivity(
+        connection.server,
+        vault.value,
+        activityGeneration.current,
+      );
+      if (activityStatusRequest.current !== null && reconciled?.pageStatus !== "loading") {
+        activityStatusRequest.current = null;
+        setActivityStatus("");
+      }
+    }
   }, [connection.server, vault.value]);
 
   useEffect(() => {
@@ -468,13 +479,19 @@ function VaultActivityPage(props: { connection: Connection }) {
   async function loadOlderActivity(): Promise<void> {
     const request = beginVaultActivityPage(connection.server);
     if (request === null) return;
+    activityStatusRequest.current = request;
     setActivityStatus("Loading older activity.");
     try {
       const page = await listVaultActivity(connection, request.before);
       if (finishVaultActivityPage(connection.server, request, page) === "discarded") {
-        setActivityStatus("");
+        if (activityStatusRequest.current === request) {
+          activityStatusRequest.current = null;
+          setActivityStatus("");
+        }
         return;
       }
+      if (activityStatusRequest.current !== request) return;
+      activityStatusRequest.current = null;
       setActivityStatus(
         page.activity.length === 0
           ? "End of activity."
@@ -483,9 +500,14 @@ function VaultActivityPage(props: { connection: Connection }) {
     } catch (failure) {
       const error = describeError(failure, "Couldn't load older activity.");
       if (failVaultActivityPage(connection.server, request, error) === "discarded") {
-        setActivityStatus("");
+        if (activityStatusRequest.current === request) {
+          activityStatusRequest.current = null;
+          setActivityStatus("");
+        }
         return;
       }
+      if (activityStatusRequest.current !== request) return;
+      activityStatusRequest.current = null;
       setActivityStatus("Couldn't load older activity. Retry is available.");
     }
   }
