@@ -19,6 +19,7 @@ import { connectionStatusView } from "~/features/connections/connection-status";
 import { computerSize, computerStatusText } from "~/features/computers/computer-text";
 import { groupComputers } from "~/features/computers/computer-groups";
 
+import type { Connection } from "@/api/connection";
 import { describeError } from "@/api/connection";
 import {
   getMe,
@@ -48,6 +49,7 @@ import {
   reconcileVaultActivity,
   saveVaultActivityScroll,
   useVaultActivityStore,
+  vaultActivityGeneration,
 } from "@/settings/vault-activity-store";
 import { sharePairingCode } from "./pairing-share";
 import { AccountPage } from "@/settings/account-page";
@@ -348,6 +350,11 @@ function MembersPage() {
 
 export function VaultPage() {
   const connection = useConnection();
+  return <VaultActivityPage key={connection.token} connection={connection} />;
+}
+
+function VaultActivityPage(props: { connection: Connection }) {
+  const { connection } = props;
   const navigation = useNavigation<Navigation>();
   const vault = useSettingsRequest(() => getVault(connection), null as VaultData | null);
   const activityState = useVaultActivityStore((state) => state.byServer[connection.server]);
@@ -359,29 +366,37 @@ export function VaultPage() {
   const scrollOffset = useRef(activityState?.scrollOffset ?? 0);
   const contentHeight = useRef<number | null>(null);
   const restoreScrollOffset = useRef(activityState?.scrollOffset ?? 0);
-  const refreshScrollOffset = useRef<number | null>(null);
+  const refreshScrollOffset = useRef<{ generation: number; offset: number } | null>(null);
+  const refreshGeneration = useRef(0);
+  const activityGeneration = useRef(vaultActivityGeneration(connection.server));
   const userScrolling = useRef(false);
   const seenVaultVersion = useRef(vaultVersion);
 
   useEffect(() => {
-    if (vault.value !== null) reconcileVaultActivity(connection.server, vault.value);
+    if (vault.value !== null)
+      reconcileVaultActivity(connection.server, vault.value, activityGeneration.current);
   }, [connection.server, vault.value]);
 
   useEffect(() => {
     if (seenVaultVersion.current === vaultVersion) return;
     seenVaultVersion.current = vaultVersion;
-    if (contentHeight.current !== null && scrollOffset.current !== 0)
-      refreshScrollOffset.current = scrollOffset.current;
-    void vault.refresh();
+    const generation = refreshGeneration.current + 1;
+    refreshGeneration.current = generation;
+    const offset =
+      contentHeight.current !== null && scrollOffset.current !== 0 ? scrollOffset.current : null;
+    void vault.refreshResult().then((applied) => {
+      if (!applied || generation !== refreshGeneration.current || offset === null) return;
+      refreshScrollOffset.current = { generation, offset };
+    });
   }, [vault, vaultVersion]);
 
   async function loadOlderActivity(): Promise<void> {
-    const before = beginVaultActivityPage(connection.server);
-    if (before === null) return;
+    const request = beginVaultActivityPage(connection.server);
+    if (request === null) return;
     setActivityStatus("Loading older activity.");
     try {
-      const page = await listVaultActivity(connection, before);
-      finishVaultActivityPage(connection.server, page);
+      const page = await listVaultActivity(connection, request.before);
+      finishVaultActivityPage(connection.server, request, page);
       setActivityStatus(
         page.activity.length === 0
           ? "End of activity."
@@ -389,7 +404,7 @@ export function VaultPage() {
       );
     } catch (failure) {
       const error = describeError(failure, "Couldn't load older activity.");
-      failVaultActivityPage(connection.server, error);
+      failVaultActivityPage(connection.server, request, error);
       setActivityStatus("Couldn't load older activity. Retry is available.");
     }
   }
@@ -421,8 +436,14 @@ export function VaultPage() {
       scrollView.current?.scrollTo({ y: restoreScrollOffset.current, animated: false });
       restoreScrollOffset.current = 0;
     }
-    if (previousHeight === null || refreshScrollOffset.current === null) return;
-    const offset = refreshScrollOffset.current + height - previousHeight;
+    const pendingRefresh = refreshScrollOffset.current;
+    if (
+      previousHeight === null ||
+      pendingRefresh === null ||
+      pendingRefresh.generation !== refreshGeneration.current
+    )
+      return;
+    const offset = pendingRefresh.offset + height - previousHeight;
     scrollView.current?.scrollTo({ y: offset, animated: false });
     scrollOffset.current = offset;
     refreshScrollOffset.current = null;

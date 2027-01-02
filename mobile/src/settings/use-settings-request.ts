@@ -17,21 +17,27 @@ export function useSettingsRequest<Value>(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function refresh(): Promise<void> {
+  async function refreshResult(): Promise<boolean> {
     const version = requestVersion.current + 1;
     requestVersion.current = version;
     setLoading(true);
     setError("");
     try {
       const loaded = await loadCurrent();
-      if (version === requestVersion.current)
-        setValue((current) => reconcileCurrent.current(current, loaded));
+      if (version !== requestVersion.current) return false;
+      setValue((current) => reconcileCurrent.current(current, loaded));
+      return true;
     } catch (failure) {
       if (version === requestVersion.current)
         setError(describeError(failure, "Couldn't read this setting."));
+      return false;
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
+  }
+
+  async function refresh(): Promise<void> {
+    await refreshResult();
   }
 
   useEffect(() => {
@@ -54,5 +60,5 @@ export function useSettingsRequest<Value>(
     };
   }, []);
 
-  return { value, setValue, loading, error, refresh };
+  return { value, setValue, loading, error, refresh, refreshResult };
 }

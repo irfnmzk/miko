@@ -21,6 +21,11 @@ interface VaultActivityStore {
   byServer: Record<string, VaultActivityState>;
 }
 
+export interface VaultActivityPageRequest {
+  before: string;
+  generation: number;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -81,15 +86,35 @@ export const emptyVaultActivity: VaultActivityState = {
 
 export const useVaultActivityStore = create<VaultActivityStore>(() => ({ byServer: {} }));
 
+let activityGenerationSequence = 0;
+let storageGeneration = 0;
+let persistence = Promise.resolve();
+const activityGenerations = new Map<string, number>();
+
+export function vaultActivityGeneration(server: string): number {
+  const known = activityGenerations.get(server);
+  if (known !== undefined) return known;
+  activityGenerationSequence += 1;
+  activityGenerations.set(server, activityGenerationSequence);
+  return activityGenerationSequence;
+}
+
 function activityOf(server: string): VaultActivityState | undefined {
   return useVaultActivityStore.getState().byServer[server];
 }
 
+function persistActivity(): Promise<void> {
+  persistence = persistence
+    .catch(() => undefined)
+    .then(() =>
+      writeSecret(vaultActivityKey, JSON.stringify(useVaultActivityStore.getState().byServer)),
+    )
+    .catch(() => undefined);
+  return persistence;
+}
+
 function saveActivity(): void {
-  void writeSecret(
-    vaultActivityKey,
-    JSON.stringify(useVaultActivityStore.getState().byServer),
-  ).catch(() => undefined);
+  void persistActivity();
 }
 
 function replaceActivity(server: string, activity: VaultActivityState): void {
@@ -100,15 +125,36 @@ function replaceActivity(server: string, activity: VaultActivityState): void {
 }
 
 export async function loadVaultActivity(): Promise<void> {
+  const loadedStorageGeneration = storageGeneration;
   try {
     const stored: unknown = JSON.parse((await readSecret(vaultActivityKey)) ?? "{}");
+    if (loadedStorageGeneration !== storageGeneration) return;
     useVaultActivityStore.setState({ byServer: readStoredActivity(stored) });
   } catch {
-    useVaultActivityStore.setState({ byServer: {} });
+    if (loadedStorageGeneration === storageGeneration)
+      useVaultActivityStore.setState({ byServer: {} });
   }
 }
 
-export function reconcileVaultActivity(server: string, vault: Vault): VaultActivityState {
+export async function clearVaultActivity(server: string): Promise<void> {
+  activityGenerationSequence += 1;
+  activityGenerations.set(server, activityGenerationSequence);
+  storageGeneration += 1;
+  useVaultActivityStore.setState((state) => {
+    if (!(server in state.byServer)) return state;
+    const byServer = { ...state.byServer };
+    delete byServer[server];
+    return { byServer };
+  });
+  await persistActivity();
+}
+
+export function reconcileVaultActivity(
+  server: string,
+  vault: Vault,
+  generation = vaultActivityGeneration(server),
+): VaultActivityState | undefined {
+  if (generation !== vaultActivityGeneration(server)) return undefined;
   const current = activityOf(server);
   if (current === undefined) {
     const next = { ...emptyVaultActivity, ...vault };
@@ -123,7 +169,7 @@ export function reconcileVaultActivity(server: string, vault: Vault): VaultActiv
   return next;
 }
 
-export function beginVaultActivityPage(server: string): string | null {
+export function beginVaultActivityPage(server: string): VaultActivityPageRequest | null {
   const current = activityOf(server);
   const before = current?.activity.at(-1)?.id;
   if (
@@ -134,10 +180,15 @@ export function beginVaultActivityPage(server: string): string | null {
   )
     return null;
   replaceActivity(server, { ...current, pageStatus: "loading", pageError: "" });
-  return before;
+  return { before, generation: vaultActivityGeneration(server) };
 }
 
-export function finishVaultActivityPage(server: string, page: SecretUsePage): void {
+export function finishVaultActivityPage(
+  server: string,
+  request: VaultActivityPageRequest,
+  page: SecretUsePage,
+): void {
+  if (request.generation !== vaultActivityGeneration(server)) return;
   const current = activityOf(server);
   if (current === undefined || current.pageStatus !== "loading") return;
   replaceActivity(server, {
@@ -149,7 +200,12 @@ export function finishVaultActivityPage(server: string, page: SecretUsePage): vo
   });
 }
 
-export function failVaultActivityPage(server: string, error: string): void {
+export function failVaultActivityPage(
+  server: string,
+  request: VaultActivityPageRequest,
+  error: string,
+): void {
+  if (request.generation !== vaultActivityGeneration(server)) return;
   const current = activityOf(server);
   if (current === undefined || current.pageStatus !== "loading") return;
   replaceActivity(server, { ...current, pageStatus: "failed", pageError: error });

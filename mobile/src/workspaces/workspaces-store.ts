@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import type { Connection } from "@/api/connection";
+import { clearVaultActivity } from "@/settings/vault-activity-store";
 import { deleteSecret, readSecret, writeSecret } from "@/workspaces/secret-storage";
 import { serverName } from "@/workspaces/pairing-link";
 
@@ -58,6 +59,7 @@ export async function loadWorkspaces(): Promise<void> {
 }
 
 export async function rememberWorkspace(server: string, token: string): Promise<void> {
+  await clearVaultActivity(server);
   await writeSecret(tokenKey(server), token);
   const state = useWorkspacesStore.getState();
   const others = state.workspaces.filter((item) => item.server !== server);
@@ -70,6 +72,7 @@ export async function rememberWorkspace(server: string, token: string): Promise<
 }
 
 export async function forgetWorkspace(server: string): Promise<void> {
+  await clearVaultActivity(server);
   await deleteSecret(tokenKey(server));
   const state = useWorkspacesStore.getState();
   const workspaces = state.workspaces.filter((item) => item.server !== server);
