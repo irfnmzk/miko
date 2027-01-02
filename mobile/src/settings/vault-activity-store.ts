@@ -90,6 +90,7 @@ let activityGenerationSequence = 0;
 let storageGeneration = 0;
 let persistence = Promise.resolve();
 const activityGenerations = new Map<string, number>();
+const clearingServers = new Map<string, Promise<void>>();
 
 export function vaultActivityGeneration(server: string): number {
   const known = activityGenerations.get(server);
@@ -103,21 +104,33 @@ function activityOf(server: string): VaultActivityState | undefined {
   return useVaultActivityStore.getState().byServer[server];
 }
 
-function persistActivity(): Promise<void> {
+function isClearingActivity(server: string): boolean {
+  return clearingServers.has(server);
+}
+
+function storageActivity(
+  byServer: Record<string, VaultActivityState>,
+): Record<string, VaultActivityState> {
+  const stored = { ...byServer };
+  for (const server of clearingServers.keys()) delete stored[server];
+  return stored;
+}
+
+function persistActivity(byServer: Record<string, VaultActivityState>): Promise<void> {
   persistence = persistence
     .catch(() => undefined)
-    .then(() =>
-      writeSecret(vaultActivityKey, JSON.stringify(useVaultActivityStore.getState().byServer)),
-    )
-    .catch(() => undefined);
+    .then(() => writeSecret(vaultActivityKey, JSON.stringify(byServer)));
   return persistence;
 }
 
 function saveActivity(): void {
-  void persistActivity();
+  void persistActivity(storageActivity(useVaultActivityStore.getState().byServer)).catch(
+    () => undefined,
+  );
 }
 
 function replaceActivity(server: string, activity: VaultActivityState): void {
+  if (isClearingActivity(server)) return;
   useVaultActivityStore.setState((state) => ({
     byServer: { ...state.byServer, [server]: activity },
   }));
@@ -137,16 +150,31 @@ export async function loadVaultActivity(): Promise<void> {
 }
 
 export async function clearVaultActivity(server: string): Promise<void> {
-  activityGenerationSequence += 1;
-  activityGenerations.set(server, activityGenerationSequence);
-  storageGeneration += 1;
-  useVaultActivityStore.setState((state) => {
-    if (!(server in state.byServer)) return state;
-    const byServer = { ...state.byServer };
-    delete byServer[server];
-    return { byServer };
+  const pending = clearingServers.get(server);
+  if (pending !== undefined) {
+    await pending;
+    return;
+  }
+  const byServer = { ...useVaultActivityStore.getState().byServer };
+  delete byServer[server];
+  clearingServers.set(server, Promise.resolve());
+  const clear = persistActivity(storageActivity(byServer)).then(() => {
+    storageGeneration += 1;
+    activityGenerationSequence += 1;
+    activityGenerations.set(server, activityGenerationSequence);
+    useVaultActivityStore.setState((state) => {
+      if (!(server in state.byServer)) return state;
+      const current = { ...state.byServer };
+      delete current[server];
+      return { byServer: current };
+    });
   });
-  await persistActivity();
+  clearingServers.set(server, clear);
+  try {
+    await clear;
+  } finally {
+    clearingServers.delete(server);
+  }
 }
 
 export function reconcileVaultActivity(
@@ -154,7 +182,8 @@ export function reconcileVaultActivity(
   vault: Vault,
   generation = vaultActivityGeneration(server),
 ): VaultActivityState | undefined {
-  if (generation !== vaultActivityGeneration(server)) return undefined;
+  if (isClearingActivity(server) || generation !== vaultActivityGeneration(server))
+    return undefined;
   const current = activityOf(server);
   if (current === undefined) {
     const next = { ...emptyVaultActivity, ...vault };
@@ -170,6 +199,7 @@ export function reconcileVaultActivity(
 }
 
 export function beginVaultActivityPage(server: string): VaultActivityPageRequest | null {
+  if (isClearingActivity(server)) return null;
   const current = activityOf(server);
   const before = current?.activity.at(-1)?.id;
   if (
@@ -188,7 +218,7 @@ export function finishVaultActivityPage(
   request: VaultActivityPageRequest,
   page: SecretUsePage,
 ): void {
-  if (request.generation !== vaultActivityGeneration(server)) return;
+  if (isClearingActivity(server) || request.generation !== vaultActivityGeneration(server)) return;
   const current = activityOf(server);
   if (current === undefined || current.pageStatus !== "loading") return;
   replaceActivity(server, {
@@ -205,7 +235,7 @@ export function failVaultActivityPage(
   request: VaultActivityPageRequest,
   error: string,
 ): void {
-  if (request.generation !== vaultActivityGeneration(server)) return;
+  if (isClearingActivity(server) || request.generation !== vaultActivityGeneration(server)) return;
   const current = activityOf(server);
   if (current === undefined || current.pageStatus !== "loading") return;
   replaceActivity(server, { ...current, pageStatus: "failed", pageError: error });

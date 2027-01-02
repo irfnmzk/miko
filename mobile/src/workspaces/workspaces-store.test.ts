@@ -70,6 +70,32 @@ describe("workspace activity teardown", () => {
     expect(useVaultActivityStore.getState().byServer[server]).toBeUndefined();
   });
 
+  it("keeps prior activity after a failed clear until the same-server replacement retries", async () => {
+    const server = "https://desk.example.test";
+    reconcileVaultActivity(server, vault([activity("member-one")]));
+    await settleStorage();
+    storage.writeSecret.mockRejectedValueOnce(new Error("SecureStore unavailable"));
+
+    await expect(rememberWorkspace(server, "member-two-token")).rejects.toThrow(
+      "SecureStore unavailable",
+    );
+    expect(useWorkspacesStore.getState().connections[server]).toBeUndefined();
+
+    useVaultActivityStore.setState({ byServer: {} });
+    await loadVaultActivity();
+    expect(
+      useVaultActivityStore.getState().byServer[server]?.activity.map((entry) => entry.id),
+    ).toEqual(["member-one"]);
+
+    await rememberWorkspace(server, "member-two-token");
+
+    expect(useWorkspacesStore.getState().connections[server]?.token).toBe("member-two-token");
+    expect(JSON.parse(storage.values.get("vault-activity") ?? "{}")).not.toHaveProperty(server);
+    useVaultActivityStore.setState({ byServer: {} });
+    await loadVaultActivity();
+    expect(useVaultActivityStore.getState().byServer[server]).toBeUndefined();
+  });
+
   it("clears persisted activity when a workspace is removed", async () => {
     const server = "https://desk.example.test";
     await rememberWorkspace(server, "member-token");

@@ -2,7 +2,7 @@ import { useNavigation, type RouteProp, useRoute } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Constants from "expo-constants";
 import { Plus, Share2 } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -362,15 +362,32 @@ function VaultActivityPage(props: { connection: Connection }) {
   const vaultVersion = useLive((live) => live.vaultVersion);
   const action = useSettingsAction();
   const [activityStatus, setActivityStatus] = useState("");
+  const [, setRefreshLayoutVersion] = useState(0);
   const scrollView = useRef<ScrollViewInstance>(null);
   const scrollOffset = useRef(activityState?.scrollOffset ?? 0);
   const contentHeight = useRef<number | null>(null);
   const restoreScrollOffset = useRef(activityState?.scrollOffset ?? 0);
-  const refreshScrollOffset = useRef<{ generation: number; offset: number } | null>(null);
   const refreshGeneration = useRef(0);
+  const refreshRequest = useRef<{
+    generation: number;
+    offset: number | null;
+    activityIDs: Set<string>;
+    vault: VaultData | null;
+    applied: boolean;
+  } | null>(null);
+  const refreshLayout = useRef<{
+    generation: number;
+    offset: number;
+    activityIDs: Set<string>;
+    heights: Map<string, number>;
+  } | null>(null);
   const activityGeneration = useRef(vaultActivityGeneration(connection.server));
   const userScrolling = useRef(false);
   const seenVaultVersion = useRef(vaultVersion);
+  const activity = useMemo(
+    () => activityState?.activity ?? vault.value?.activity ?? [],
+    [activityState?.activity, vault.value],
+  );
 
   useEffect(() => {
     if (vault.value !== null)
@@ -382,13 +399,71 @@ function VaultActivityPage(props: { connection: Connection }) {
     seenVaultVersion.current = vaultVersion;
     const generation = refreshGeneration.current + 1;
     refreshGeneration.current = generation;
+    refreshLayout.current = null;
     const offset =
       contentHeight.current !== null && scrollOffset.current !== 0 ? scrollOffset.current : null;
+    const request = {
+      generation,
+      offset,
+      activityIDs: new Set(activity.map((entry) => entry.id)),
+      vault: vault.value,
+      applied: false,
+    };
+    refreshRequest.current = request;
     void vault.refreshResult().then((applied) => {
-      if (!applied || generation !== refreshGeneration.current || offset === null) return;
-      refreshScrollOffset.current = { generation, offset };
+      if (!applied || refreshRequest.current !== request || offset === null) return;
+      request.applied = true;
+      setRefreshLayoutVersion((version) => version + 1);
     });
-  }, [vault, vaultVersion]);
+  }, [activity, vault, vaultVersion]);
+
+  useEffect(() => {
+    const request = refreshRequest.current;
+    if (
+      request === null ||
+      !request.applied ||
+      request.offset === null ||
+      vault.value === null ||
+      vault.value === request.vault
+    )
+      return;
+    const firstKnownActivity = vault.value.activity.findIndex((entry) =>
+      request.activityIDs.has(entry.id),
+    );
+    const addedActivity = vault.value.activity.slice(
+      0,
+      firstKnownActivity === -1 ? vault.value.activity.length : firstKnownActivity,
+    );
+    refreshRequest.current = null;
+    if (addedActivity.length === 0) return;
+    refreshLayout.current = {
+      generation: request.generation,
+      offset: request.offset,
+      activityIDs: new Set(addedActivity.map((entry) => entry.id)),
+      heights: new Map(),
+    };
+    setRefreshLayoutVersion((version) => version + 1);
+  }, [vault.value]);
+
+  function layoutRefreshActivity(id: string, height: number) {
+    const pending = refreshLayout.current;
+    if (
+      pending === null ||
+      pending.generation !== refreshGeneration.current ||
+      !pending.activityIDs.has(id) ||
+      pending.heights.has(id)
+    )
+      return;
+    pending.heights.set(id, height);
+    if (pending.heights.size !== pending.activityIDs.size) return;
+    const offset =
+      pending.offset + [...pending.heights.values()].reduce((total, value) => total + value, 0);
+    refreshLayout.current = null;
+    scrollView.current?.scrollTo({ y: offset, animated: false });
+    scrollOffset.current = offset;
+    saveVaultActivityScroll(connection.server, offset);
+    setRefreshLayoutVersion((version) => version + 1);
+  }
 
   async function loadOlderActivity(): Promise<void> {
     const request = beginVaultActivityPage(connection.server);
@@ -430,29 +505,15 @@ function VaultActivityPage(props: { connection: Connection }) {
   }
 
   function contentSized(_width: number, height: number) {
-    const previousHeight = contentHeight.current;
     contentHeight.current = height;
     if (restoreScrollOffset.current > 0) {
       scrollView.current?.scrollTo({ y: restoreScrollOffset.current, animated: false });
       restoreScrollOffset.current = 0;
     }
-    const pendingRefresh = refreshScrollOffset.current;
-    if (
-      previousHeight === null ||
-      pendingRefresh === null ||
-      pendingRefresh.generation !== refreshGeneration.current
-    )
-      return;
-    const offset = pendingRefresh.offset + height - previousHeight;
-    scrollView.current?.scrollTo({ y: offset, animated: false });
-    scrollOffset.current = offset;
-    refreshScrollOffset.current = null;
-    saveVaultActivityScroll(connection.server, offset);
   }
 
   if (vault.value === null)
     return <Loading label="Reading vault" loading={vault.loading} error={vault.error} />;
-  const activity = activityState?.activity ?? vault.value.activity;
   const hasOlderActivity = activityState?.hasOlderActivity ?? vault.value.hasOlderActivity;
   const loadingActivity = activityState?.pageStatus === "loading";
   const activityError = activityState?.pageStatus === "failed" ? activityState.pageError : "";
@@ -532,6 +593,7 @@ function VaultActivityPage(props: { connection: Connection }) {
             label={use.secretName}
             description={`${use.kind} · ${use.approval}`}
             value={vaultTimestampText(use.createdAt) || undefined}
+            onLayout={(event) => layoutRefreshActivity(use.id, event.nativeEvent.layout.height)}
           />
         ))}
         {activity.length === 0 ? (

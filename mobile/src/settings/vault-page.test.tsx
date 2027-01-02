@@ -305,11 +305,20 @@ describe("VaultPage activity", () => {
       scrollView(renderer).props.onContentSizeChange(0, 1_200);
       await settle();
     });
+    expect(scroll.scrollTo).not.toHaveBeenCalled();
+
+    await act(async () => {
+      renderer.root
+        .findAllByType(Probe)
+        .find((node) => node.props.label === "secret-six")
+        ?.props.onLayout({ nativeEvent: { layout: { height: 200 } } });
+      await settle();
+    });
 
     expect(scroll.scrollTo).toHaveBeenLastCalledWith({ y: 500, animated: false });
   });
 
-  it("waits for the matching refresh before compensating an older page completion", async () => {
+  it("ignores an older page content-size delta after a refresh completes", async () => {
     let resolvePage!: (value: { activity: SecretUse[]; hasOlderActivity: boolean }) => void;
     let resolveRefresh!: (value: Vault) => void;
     api.listVaultActivity.mockReturnValue(
@@ -343,6 +352,69 @@ describe("VaultPage activity", () => {
       view.props.onContentSizeChange(0, 1_000);
       view.props.onScrollBeginDrag();
       view.props.onScroll(scrollEvent());
+      view.props.onScroll(scrollEvent(300));
+      live.vaultVersion = 1;
+      renderer.update(createElement(VaultPage));
+      await settle();
+    });
+    scroll.scrollTo.mockClear();
+
+    await act(async () => {
+      resolveRefresh(vault([activity("six", 6), activity("five", 5)], true));
+      await settle();
+      resolvePage({ activity: [activity("zero", 0)], hasOlderActivity: false });
+      await settle();
+      scrollView(renderer).props.onContentSizeChange(0, 1_500);
+      await settle();
+    });
+    expect(scroll.scrollTo).not.toHaveBeenCalled();
+
+    await act(async () => {
+      renderer.root
+        .findAllByType(Probe)
+        .find((node) => node.props.label === "secret-six")
+        ?.props.onLayout({ nativeEvent: { layout: { height: 200 } } });
+      await settle();
+    });
+
+    expect(scroll.scrollTo).toHaveBeenLastCalledWith({ y: 500, animated: false });
+  });
+
+  it("compensates only fresh rows when the older page completes first", async () => {
+    let resolvePage!: (value: { activity: SecretUse[]; hasOlderActivity: boolean }) => void;
+    let resolveRefresh!: (value: Vault) => void;
+    api.listVaultActivity.mockReturnValue(
+      new Promise((complete) => {
+        resolvePage = complete;
+      }),
+    );
+    api.getVault
+      .mockResolvedValueOnce(
+        vault(
+          [
+            activity("five", 5),
+            activity("four", 4),
+            activity("three", 3),
+            activity("two", 2),
+            activity("one", 1),
+          ],
+          true,
+        ),
+      )
+      .mockReturnValueOnce(
+        new Promise((complete) => {
+          resolveRefresh = complete;
+        }),
+      );
+    const renderer = await renderVault();
+    const view = scrollView(renderer);
+
+    await act(async () => {
+      view.props.onScroll(scrollEvent(300));
+      view.props.onContentSizeChange(0, 1_000);
+      view.props.onScrollBeginDrag();
+      view.props.onScroll(scrollEvent());
+      view.props.onScroll(scrollEvent(300));
       live.vaultVersion = 1;
       renderer.update(createElement(VaultPage));
       await settle();
@@ -352,7 +424,7 @@ describe("VaultPage activity", () => {
     await act(async () => {
       resolvePage({ activity: [activity("zero", 0)], hasOlderActivity: false });
       await settle();
-      scrollView(renderer).props.onContentSizeChange(0, 1_100);
+      scrollView(renderer).props.onContentSizeChange(0, 1_300);
       await settle();
     });
     expect(scroll.scrollTo).not.toHaveBeenCalled();
@@ -360,10 +432,19 @@ describe("VaultPage activity", () => {
     await act(async () => {
       resolveRefresh(vault([activity("six", 6), activity("five", 5)], true));
       await settle();
-      scrollView(renderer).props.onContentSizeChange(0, 1_300);
+      scrollView(renderer).props.onContentSizeChange(0, 1_500);
+      await settle();
+    });
+    expect(scroll.scrollTo).not.toHaveBeenCalled();
+
+    await act(async () => {
+      renderer.root
+        .findAllByType(Probe)
+        .find((node) => node.props.label === "secret-six")
+        ?.props.onLayout({ nativeEvent: { layout: { height: 200 } } });
       await settle();
     });
 
-    expect(scroll.scrollTo).toHaveBeenLastCalledWith({ y: 700, animated: false });
+    expect(scroll.scrollTo).toHaveBeenLastCalledWith({ y: 500, animated: false });
   });
 });
