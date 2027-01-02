@@ -90,17 +90,17 @@ function RunsOnSection(props: { bot: Bot }) {
   );
 }
 
-function SecretsSection(props: { botId: string }) {
-  const allowing = useAlwaysAllow(props.botId, true);
-  if (allowing.alwaysAllow === null && allowing.error === "") return null;
+export function SecretsSection(props: { bot: Bot }) {
+  const navigation = useNavigation<Navigation>();
+  const connection = useConnection();
+  const allowing = useAlwaysAllow(props.bot.id, true);
   return (
     <ListSection title="Secrets" footer={allowing.error || undefined}>
-      <SwitchRow
+      <ListRow
         label="Always allow secrets"
         description={alwaysAllowDescription}
-        on={allowing.alwaysAllow === true}
-        disabled={allowing.alwaysAllow === null}
-        onChange={(next) => void allowing.change(next)}
+        value={allowing.alwaysAllow === true ? "On" : "Off"}
+        onPress={() => navigation.navigate("ManageAlwaysAllow", { server: connection.server })}
       />
     </ListSection>
   );
@@ -174,7 +174,7 @@ function SettingsBody(props: { botId: string }) {
       {settings.owner ? <IdentitySection bot={bot} settings={settings} /> : null}
       {settings.owner ? <RunsOnSection bot={bot} /> : null}
       {settings.owner ? <SharingSection bot={bot} myId={settings.myId} /> : null}
-      {settings.owner ? <SecretsSection botId={bot.id} /> : null}
+      {settings.owner ? <SecretsSection bot={bot} /> : null}
       <ThisPhoneSection />
       {settings.owner ? <ManageSection bot={bot} settings={settings} /> : null}
     </ScrollView>

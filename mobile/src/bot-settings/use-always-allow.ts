@@ -1,42 +1,37 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { describeError } from "@/api/connection";
-import { getVault, setAlwaysAllowSecrets } from "@/api/endpoints";
+import { getVault } from "@/api/endpoints";
+import { useLive } from "@/live/use-live";
 import { useConnection } from "@/workspaces/server-context";
 
 export function useAlwaysAllow(botId: string, owner: boolean) {
   const connection = useConnection();
+  const vaultVersion = useLive((live) => live.vaultVersion);
   const [alwaysAllow, setAlwaysAllow] = useState<boolean | null>(null);
   const [error, setError] = useState("");
+  const requestVersion = useRef(0);
 
   useEffect(() => {
     if (!owner) return undefined;
-    let current = true;
+    const watchedVaultVersion = vaultVersion;
+    requestVersion.current += 1;
+    const request = requestVersion.current;
     getVault(connection)
       .then((vault) => {
-        if (!current) return;
+        if (request !== requestVersion.current || watchedVaultVersion !== vaultVersion) return;
         const access = vault.bots.find((each) => each.botId === botId);
         setAlwaysAllow(access?.alwaysAllow ?? false);
+        setError("");
       })
       .catch((failure: unknown) => {
-        if (current) setError(describeError(failure, "Couldn't load secrets."));
+        if (request === requestVersion.current && watchedVaultVersion === vaultVersion)
+          setError(describeError(failure, "Couldn't load secret access."));
       });
     return () => {
-      current = false;
+      requestVersion.current += 1;
     };
-  }, [connection, botId, owner]);
+  }, [botId, connection, owner, vaultVersion]);
 
-  async function change(next: boolean): Promise<void> {
-    const previous = alwaysAllow;
-    setAlwaysAllow(next);
-    setError("");
-    try {
-      await setAlwaysAllowSecrets(connection, botId, next);
-    } catch (failure) {
-      setAlwaysAllow(previous);
-      setError(describeError(failure, "Couldn't change it."));
-    }
-  }
-
-  return { alwaysAllow, error, change };
+  return { alwaysAllow, error };
 }

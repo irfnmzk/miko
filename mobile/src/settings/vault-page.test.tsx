@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   setAlwaysAllowSecrets: vi.fn(),
 }));
 const connection = vi.hoisted(() => ({ server: "https://desk.example.test", token: "session" }));
+const navigation = vi.hoisted(() => ({ navigate: vi.fn() }));
 const live = vi.hoisted(() => ({ bots: [], vaultVersion: 0 }));
 const storage = vi.hoisted(() => ({
   readSecret: vi.fn(async () => null),
@@ -22,7 +23,7 @@ function Probe(props: { children?: ReactNode }) {
 }
 
 vi.mock("expo-constants", () => ({ default: { expoConfig: {} } }));
-vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
+vi.mock("@react-navigation/native", () => ({ useNavigation: () => navigation }));
 vi.mock("lucide-react-native", () => ({ Plus: "Plus", Share2: "Share2" }));
 vi.mock("react-native", () => ({
   ScrollView: forwardRef((props: { children?: ReactNode }, reference) => {
@@ -157,6 +158,34 @@ afterEach(async () => {
 });
 
 describe("VaultPage activity", () => {
+  it("routes Always allow through the reviewed picker", async () => {
+    api.getVault.mockResolvedValueOnce({
+      secrets: [],
+      bots: [{ botId: "bot", alwaysAllow: true }],
+      activity: [],
+      hasOlderActivity: false,
+    });
+    const renderer = await renderVault();
+
+    const manage = renderer.root
+      .findAllByType(Probe)
+      .find((node) => node.props.label === "Manage always allow");
+    expect(manage).toBeDefined();
+    expect(
+      renderer.root
+        .findAllByType(Probe)
+        .some((node) => node.type === Probe && node.props.onChange !== undefined),
+    ).toBe(false);
+
+    await act(async () => {
+      manage?.props.onPress();
+      await settle();
+    });
+    expect(navigation.navigate).toHaveBeenCalledWith("ManageAlwaysAllow", {
+      server: connection.server,
+    });
+  });
+
   it("loads one older page only after a user scroll reaches the end", async () => {
     let resolve!: (value: { activity: SecretUse[]; hasOlderActivity: boolean }) => void;
     api.listVaultActivity.mockReturnValue(

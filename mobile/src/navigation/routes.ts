@@ -17,6 +17,7 @@ export type Routes = {
   Bot: BotTarget;
   BotSettings: BotTarget;
   ManageBotAccess: { server: string; botId: string };
+  ManageAlwaysAllow: { server: string };
   BotPicture: { server: string; botId: string };
   Model: { server: string; sessionId: string };
   Computer: { server: string; botId: string };

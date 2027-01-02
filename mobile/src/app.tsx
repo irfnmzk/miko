@@ -24,6 +24,7 @@ import { PageScreen } from "@/pages/page-screen";
 import { usePairingLinks } from "@/navigation/use-pairing-links";
 import { ScreenScreen } from "@/screen/screen-screen";
 import { AppearanceScreen } from "@/settings/appearance-screen";
+import { ManageAlwaysAllowScreen } from "@/settings/manage-always-allow-screen";
 import { WorkspaceSettingDetailScreen } from "@/settings/workspace-setting-detail-screen";
 import { WorkspaceSettingScreen } from "@/settings/workspace-setting-screen";
 import { WorkspaceSettingsScreen } from "@/settings/workspace-settings-screen";
@@ -52,6 +53,7 @@ function Navigator() {
         <Stack.Screen name="Bot" component={BotScreen} />
         <Stack.Screen name="BotSettings" component={BotSettingsScreen} />
         <Stack.Screen name="ManageBotAccess" component={ManageAccessScreen} />
+        <Stack.Screen name="ManageAlwaysAllow" component={ManageAlwaysAllowScreen} />
         <Stack.Screen name="BotPicture" component={PictureScreen} />
         <Stack.Screen name="Model" component={ModelScreen} />
         <Stack.Screen name="Computer" component={ComputerScreen} />

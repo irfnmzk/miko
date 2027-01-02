@@ -21,14 +21,7 @@ import { groupComputers } from "~/features/computers/computer-groups";
 
 import type { Connection } from "@/api/connection";
 import { describeError } from "@/api/connection";
-import {
-  getMe,
-  getVault,
-  listMembers,
-  listVaultActivity,
-  listHarnesses,
-  setAlwaysAllowSecrets,
-} from "@/api/endpoints";
+import { getMe, getVault, listMembers, listVaultActivity, listHarnesses } from "@/api/endpoints";
 import {
   aboutMiko,
   getDollarSpending,
@@ -41,6 +34,7 @@ import {
   revokeAuthSession,
 } from "@/settings/workspace-settings-api";
 import { vaultTimestampText, workspaceBuiltText } from "@/settings/timestamp-text";
+import { alwaysAllowSummary } from "@/settings/always-allow";
 import { isNearActivityEnd } from "@/settings/vault-activity";
 import {
   beginVaultActivityPage,
@@ -72,7 +66,6 @@ import { ErrorLine } from "@/ui/error-line";
 import { ListRow } from "@/ui/list-row";
 import { ListSection } from "@/ui/list-section";
 import { ScreenFrame } from "@/ui/screen-frame";
-import { SwitchRow } from "@/ui/switch-row";
 import { TextFieldRow } from "@/ui/text-field-row";
 import { ServerProvider, useConnection } from "@/workspaces/server-context";
 
@@ -361,7 +354,6 @@ function VaultActivityPage(props: { connection: Connection }) {
   const activityState = useVaultActivityStore((state) => state.byServer[connection.server]);
   const bots = useLive((live) => live.bots);
   const vaultVersion = useLive((live) => live.vaultVersion);
-  const action = useSettingsAction();
   const [activityStatus, setActivityStatus] = useState("");
   const activityStatusRequest = useRef<VaultActivityPageRequest | null>(null);
   const [, setRefreshLayoutVersion] = useState(0);
@@ -572,7 +564,6 @@ function VaultActivityPage(props: { connection: Connection }) {
           }
         />
       </View>
-      <ErrorLine message={action.error} />
       <ListSection title="Secrets">
         {vault.value.secrets.map((secret) => {
           const lastUsed = vaultTimestampText(secret.lastUsedAt);
@@ -595,24 +586,12 @@ function VaultActivityPage(props: { connection: Connection }) {
         })}
       </ListSection>
       <ListSection title="Always allow">
-        {vault.value.bots.map((access) => {
-          const bot = bots.find((known) => known.id === access.botId);
-          return (
-            <SwitchRow
-              key={access.botId}
-              label={bot?.name ?? access.botId}
-              description="Let this bot use vault secrets without asking."
-              on={access.alwaysAllow}
-              disabled={action.busy}
-              onChange={(alwaysAllow) =>
-                void action.run(async () => {
-                  await setAlwaysAllowSecrets(connection, access.botId, alwaysAllow);
-                  await vault.refresh();
-                }, "Couldn't update secret access.")
-              }
-            />
-          );
-        })}
+        <ListRow
+          label="Manage always allow"
+          description={alwaysAllowSummary(vault.value.bots, bots)}
+          value="Manage"
+          onPress={() => navigation.navigate("ManageAlwaysAllow", { server: connection.server })}
+        />
       </ListSection>
       <ListSection title="Recent activity">
         {activity.map((use) => (
