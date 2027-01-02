@@ -348,6 +348,68 @@ describe("workspace activity teardown", () => {
     expect(JSON.parse(storage.values.get("workspace-lifecycle") ?? "{}")).toEqual({});
   });
 
+  it("preserves valid cached activity while startup recovery clears another server", async () => {
+    const staleServer = "https://stale.example.test";
+    const validServer = "https://valid.example.test";
+    const initialActivity = JSON.stringify({
+      [staleServer]: {
+        activity: [activity("stale-member")],
+        hasOlderActivity: false,
+        scrollOffset: 0,
+        pageStatus: "idle",
+        pageError: "",
+      },
+      [validServer]: {
+        activity: [activity("valid-member")],
+        hasOlderActivity: true,
+        scrollOffset: 240,
+        pageStatus: "idle",
+        pageError: "",
+      },
+    });
+    const delayedStartupRead = deferred<string | null>();
+    let activityReads = 0;
+    storage.values.set(
+      "workspaces",
+      JSON.stringify([
+        { server: staleServer, name: "Stale" },
+        { server: validServer, name: "Valid" },
+      ]),
+    );
+    storage.values.set(tokenKey(staleServer), "stale-member-token");
+    storage.values.set(tokenKey(validServer), "valid-member-token");
+    storage.values.set(
+      "workspace-lifecycle",
+      JSON.stringify({ [staleServer]: { kind: "forget", revision: 1 } }),
+    );
+    storage.values.set("vault-activity", initialActivity);
+    storage.readSecret.mockImplementation(async (key: string) => {
+      if (key !== "vault-activity") return storage.values.get(key) ?? null;
+      activityReads += 1;
+      return activityReads === 1 ? delayedStartupRead.promise : (storage.values.get(key) ?? null);
+    });
+
+    const restoreActivity = loadVaultActivity();
+    const recoverWorkspaces = loadWorkspaces();
+    await recoverWorkspaces;
+    delayedStartupRead.resolve(initialActivity);
+    await restoreActivity;
+
+    const persisted = JSON.parse(storage.values.get("vault-activity") ?? "{}");
+    expect(persisted).not.toHaveProperty(staleServer);
+    expect(persisted).toMatchObject({
+      [validServer]: { activity: [expect.objectContaining({ id: "valid-member" })] },
+    });
+    expect(useVaultActivityStore.getState().byServer).toMatchObject({
+      [validServer]: {
+        activity: [expect.objectContaining({ id: "valid-member" })],
+        hasOlderActivity: true,
+        scrollOffset: 240,
+      },
+    });
+    expect(useVaultActivityStore.getState().byServer).not.toHaveProperty(staleServer);
+  });
+
   it("retains a forget intent when recovery activity clear fails, then retries it", async () => {
     const server = "https://desk.example.test";
     storage.values.set("workspaces", JSON.stringify([{ server, name: "Desk" }]));

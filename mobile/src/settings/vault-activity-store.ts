@@ -108,25 +108,20 @@ function isClearingActivity(server: string): boolean {
   return clearingServers.has(server);
 }
 
-function storageActivity(
-  byServer: Record<string, VaultActivityState>,
-): Record<string, VaultActivityState> {
-  const stored = { ...byServer };
-  for (const server of clearingServers.keys()) delete stored[server];
-  return stored;
-}
-
-function persistActivity(byServer: Record<string, VaultActivityState>): Promise<void> {
+function persistActivity(
+  update: (stored: Record<string, VaultActivityState>) => Record<string, VaultActivityState>,
+): Promise<void> {
   persistence = persistence
     .catch(() => undefined)
-    .then(() => writeSecret(vaultActivityKey, JSON.stringify(byServer)));
+    .then(async () => {
+      const stored = readStoredActivity(JSON.parse((await readSecret(vaultActivityKey)) ?? "{}"));
+      await writeSecret(vaultActivityKey, JSON.stringify(update(stored)));
+    });
   return persistence;
 }
 
-function saveActivity(): void {
-  void persistActivity(storageActivity(useVaultActivityStore.getState().byServer)).catch(
-    () => undefined,
-  );
+function saveActivity(server: string, activity: VaultActivityState): void {
+  void persistActivity((stored) => ({ ...stored, [server]: activity })).catch(() => undefined);
 }
 
 function replaceActivity(server: string, activity: VaultActivityState): void {
@@ -134,18 +129,25 @@ function replaceActivity(server: string, activity: VaultActivityState): void {
   useVaultActivityStore.setState((state) => ({
     byServer: { ...state.byServer, [server]: activity },
   }));
-  saveActivity();
+  saveActivity(server, activity);
 }
 
 export async function loadVaultActivity(): Promise<void> {
   const loadedStorageGeneration = storageGeneration;
   try {
     const stored: unknown = JSON.parse((await readSecret(vaultActivityKey)) ?? "{}");
-    if (loadedStorageGeneration !== storageGeneration) return;
-    useVaultActivityStore.setState({ byServer: readStoredActivity(stored) });
+    if (loadedStorageGeneration !== storageGeneration) return loadVaultActivity();
+    const restored = readStoredActivity(stored);
+    useVaultActivityStore.setState((state) => ({
+      byServer: { ...restored, ...state.byServer },
+    }));
+    return;
   } catch {
-    if (loadedStorageGeneration === storageGeneration)
-      useVaultActivityStore.setState({ byServer: {} });
+    if (loadedStorageGeneration !== storageGeneration) return loadVaultActivity();
+    useVaultActivityStore.setState((state) =>
+      Object.keys(state.byServer).length === 0 ? { byServer: {} } : state,
+    );
+    return;
   }
 }
 
@@ -155,10 +157,11 @@ export async function clearVaultActivity(server: string): Promise<void> {
     await pending;
     return;
   }
-  const byServer = { ...useVaultActivityStore.getState().byServer };
-  delete byServer[server];
   clearingServers.set(server, Promise.resolve());
-  const clear = persistActivity(storageActivity(byServer)).then(() => {
+  const clear = persistActivity((stored) => {
+    const { [server]: _, ...remaining } = stored;
+    return remaining;
+  }).then(() => {
     storageGeneration += 1;
     activityGenerationSequence += 1;
     activityGenerations.set(server, activityGenerationSequence);
